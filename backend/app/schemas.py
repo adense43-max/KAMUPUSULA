@@ -36,3 +36,35 @@ class FavoriteOut(BaseModel):
     user_id: str
     listing_id: int
     favorite_count: int
+
+
+class UserProfile(BaseModel):
+    city: str | None = Field(default=None, max_length=100)
+    education_level: str | None = Field(default=None, max_length=80)
+    department: str | None = Field(default=None, max_length=160)
+    kpss_score_type: str | None = Field(default=None, max_length=30)
+
+
+class SavedSearchCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    city: str | None = Field(default=None, max_length=100)
+    institution_type: str | None = Field(default=None, max_length=100)
+    education_level: str | None = Field(default=None, max_length=80)
+    department: str | None = Field(default=None, max_length=160)
+    kpss_score_type: str | None = Field(default=None, max_length=30)
+
+
+class ApplicationCreate(BaseModel):
+    listing_id: int
+    status: Literal["applied", "exam", "interview", "result_pending", "accepted", "rejected"] = "applied"
+    note: str = Field(default="", max_length=4000)
+    result_date: str | None = None
+    exam_date: str | None = None
+    interview_date: str | None = None
+
+
+class ReminderCreate(BaseModel):
+    listing_id: int | None = None
+    kind: Literal["deadline", "exam", "interview", "result", "custom"]
+    remind_at: str = Field(min_length=10, max_length=40)
+    note: str = Field(default="", max_length=1000)
