@@ -45,9 +45,23 @@ button.secondary{background:#e8edf5;color:#172033}.muted{font-size:13px;color:#6
  const headers=()=>({'X-Admin-Token':tokenInput.value.trim()});
  async function api(path,options={}) {
    if(!tokenInput.value.trim()) throw new Error('Önce yönetici anahtarını girin.');
-   const response=await fetch(path,{...options,headers:{...headers(),...(options.headers||{})}});
-   const body=await response.json().catch(()=>({}));
-   if(!response.ok) throw new Error(body.detail||('HTTP '+response.status));
+   let response;
+   try {
+     response=await fetch(path,{...options,headers:{...headers(),...(options.headers||{})}});
+   } catch(networkError) {
+     throw new Error('Sunucuya ulaşılamadı. İnternet bağlantısını ve API adresini kontrol edin. Ayrıntı: '+(networkError?.message||String(networkError)));
+   }
+   const raw=await response.text();
+   let body={};
+   if(raw){
+     try { body=JSON.parse(raw); }
+     catch { body={detail:raw}; }
+   }
+   if(!response.ok){
+     const detail=body?.detail ?? body?.message ?? body;
+     const message=typeof detail==='string' ? detail : JSON.stringify(detail,null,2);
+     throw new Error(message || ('HTTP '+response.status));
+   }
    return body;
  }
  function say(message,isError=false){status.textContent=message;status.style.color=isError?'#a12622':'#185c37';}
