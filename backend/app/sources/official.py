@@ -24,7 +24,7 @@ SOURCES = {
     "OSYM": {"name": "ÖSYM", "url": "https://www.osym.gov.tr/Duyurular/Index", "mode": "active"},
     "RESMI_GAZETE": {"name": "Resmî Gazete", "url": "https://www.resmigazete.gov.tr/", "mode": "active"},
     "SBB_KAMU_ILAN": {"name": "SBB Kamu İlan Portalı", "url": "https://kamuilan.sbb.gov.tr/", "mode": "active"},
-    "ILAN_GOV": {"name": "ilan.gov.tr (Basın İlan Kurumu)", "url": "https://www.ilan.gov.tr/", "mode": "active"},
+    "ILAN_GOV": {"name": "ilan.gov.tr (Basın İlan Kurumu)", "url": "https://www.ilan.gov.tr/ilan/tum-ilanlar/personel-alimi?ats=5", "mode": "active"},
     "KARIYER_KAPISI": {"name": "Kariyer Kapısı", "url": "https://kariyerkapisi.gov.tr/isealim", "mode": "public_page_review"},
     "ISKUR": {"name": "İŞKUR", "url": "https://www.iskur.gov.tr/", "mode": "public_page_review"},
 }
@@ -174,18 +174,30 @@ def fetch_all_announcements():
             host = urlparse(source_url).hostname
             found = []
             for href, label in parser.links:
-                if not _is_recruitment(label):
-                    continue
                 url = urljoin(source_url, href)
                 parsed = urlparse(url)
-                if parsed.scheme == "https" and parsed.hostname == host:
-                    found.append({
-                        "title": label[:240],
-                        "institution": SOURCES[key]["name"],
-                        "description": "Resmî portalın herkese açık HTML sayfasında personel alımıyla ilişkili bağlantı tespit edildi. İlanın kurum bilgisi, şartları ve tarihleri yönetici tarafından asıl metinden doğrulanmalıdır.",
-                        "source_url": url,
-                        "source_name": SOURCES[key]["name"],
-                    })
+                if parsed.scheme != "https" or parsed.hostname != host:
+                    continue
+                if key == "ILAN_GOV":
+                    # This URL is already scoped to the Personel Alımı category.
+                    # Accept only individual announcement detail links, not
+                    # unrelated navigation links or other portal categories.
+                    if not parsed.path.startswith("/ilan/kurum-ilanlari") or not parsed.query:
+                        continue
+                    title = label.strip() or "ilan.gov.tr personel alımı ilanı"
+                else:
+                    if not _is_recruitment(label):
+                        continue
+                    title = label.strip()
+                if not title:
+                    continue
+                found.append({
+                    "title": title[:240],
+                    "institution": SOURCES[key]["name"],
+                    "description": "ilan.gov.tr Personel Alımı kategorisindeki herkese açık ilan bağlantısı. Kurum, pozisyon, şartlar ve başvuru tarihleri yönetici tarafından ilan detayından doğrulanmalıdır.",
+                    "source_url": url,
+                    "source_name": SOURCES[key]["name"],
+                })
             rows.extend(found)
             _record_status(key, True, len(found))
         except Exception as exc:
