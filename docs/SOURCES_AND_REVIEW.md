@@ -26,4 +26,4 @@ Kariyer Kapısı, İŞKUR, Resmî Gazete ve kurumların kendi ilan sayfaları i�
 
 ## Güvenlik notu
 
-Yönetici uç noktaları mevcut geliştirme amaçlı `KAMUPUSULA_ADMIN_TOKEN` başlığını kullanır. Bu API internete açılmadan önce gerçek yönetici kimlik doğrulaması, rol kontrolü, hız sınırlaması ve HTTPS zorunludur. Mevcut yöntem üretim güvenliği olarak kabul edilmemelidir.
+Yönetici uç noktaları mevcut geliştirme amaçlı `KAMUPUSULA_ADMIN_TOKEN` başlığını kullanır. İnceleme arayüzü API sunucusunda `/admin` adresinden açılır; anahtar yalnızca açık sayfa oturumunda kullanılır ve tarayıcı depolamasına yazılmaz. Bu API internete açılmadan önce gerçek yönetici kimlik doğrulaması, rol kontrolü, hız sınırlaması ve HTTPS zorunludur. Mevcut yöntem üretim güvenliği olarak kabul edilmemelidir.
