@@ -104,6 +104,44 @@ def admin_all_listings(request: Request):
         ).fetchall()]
 
 
+@app.put("/admin/listings/{listing_id}", response_model=ListingOut)
+def update_listing(listing_id: int, payload: ListingCreate, request: Request):
+    require_admin(request, None)
+    rules_value = payload.eligibility_rules
+    positions_value = payload.positions
+    if USE_POSTGRES:
+        from psycopg.types.json import Jsonb
+        rules_value = Jsonb(rules_value)
+        positions_value = Jsonb(positions_value)
+    else:
+        rules_value = json.dumps(rules_value, ensure_ascii=False)
+        positions_value = json.dumps(positions_value, ensure_ascii=False)
+    with connect() as db:
+        cur = db.execute("""UPDATE listings SET
+            title=?, institution=?, description=?, source_url=?, last_checked_at=?, deadline=?,
+            eligibility_rules=?, city=?, institution_type=?, recruitment_type=?, vacancy_count=?,
+            application_method=?, pdf_url=?, announcement_start_date=?, application_start_date=?,
+            application_end_date=?, positions=?
+            WHERE id=?""",
+            (payload.title, payload.institution, payload.description, str(payload.source_url),
+             payload.last_checked_at, payload.deadline, rules_value, payload.city,
+             payload.institution_type, payload.recruitment_type, payload.vacancy_count,
+             payload.application_method, str(payload.pdf_url) if payload.pdf_url else None,
+             payload.announcement_start_date, payload.application_start_date,
+             payload.application_end_date, positions_value, listing_id))
+        if cur.rowcount == 0:
+            raise HTTPException(404, "İlan bulunamadı")
+        return listing_dict(db.execute("SELECT * FROM listings WHERE id=?", (listing_id,)).fetchone())
+
+
+@app.delete("/admin/listings/pending")
+def delete_all_pending_listings(request: Request):
+    require_admin(request, None)
+    with connect() as db:
+        cur = db.execute("DELETE FROM listings WHERE status='pending'")
+        return {"deleted": cur.rowcount}
+
+
 @app.delete("/admin/listings/{listing_id}")
 def delete_listing(listing_id: int, request: Request):
     require_admin(request, None)
