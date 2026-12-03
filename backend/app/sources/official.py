@@ -272,7 +272,10 @@ def _detail(url, card_label=""):
         if row_match:
             position_details = [{"title":row_match.group(1),"vacancy":row_match.group(2),
                 "education":row_match.group(3),"exam_type":None,"duty":"","preferences":"","other_conditions":""}]
-    if position_details: rules["position_details"] = position_details
+    if position_details:
+        rules["position_details"] = position_details
+        # Store concise position names separately; keep full requirements in eligibility_rules.
+        positions = list(dict.fromkeys(x["title"] for x in position_details if x.get("title")))
     if institution.startswith("Kurum bilgisi"):
         institution_match = re.search(r"([A-ZÇĞİÖŞÜ][^|.]{2,100}(?:Belediye Başkanlığı|Belediyesi|Üniversitesi|Genel Müdürlüğü|Bakanlığı))", text)
         if institution_match: institution = institution_match.group(1).strip()[:180]
