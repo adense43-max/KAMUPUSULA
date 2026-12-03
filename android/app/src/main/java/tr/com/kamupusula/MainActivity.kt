@@ -111,6 +111,13 @@ class ReminderReceiver : BroadcastReceiver() {
     }
 }
 
+private fun notifyNewListings(context: Context, count: Int) {
+    if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) manager.createNotificationChannel(NotificationChannel("kamupusula_new_listings", "Yeni ilan bildirimleri", NotificationManager.IMPORTANCE_DEFAULT))
+    val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(context, "kamupusula_new_listings") else Notification.Builder(context)
+    manager.notify(7301, builder.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("KamuPusula · Yeni ilanlar").setContentText("$count yeni kamu personel ilanı yayımlandı.").setAutoCancel(true).build())
+}
 private fun scheduleLocalReminder(context: Context, listingId: Int, title: String, atMillis: Long) {
     val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     val intent = Intent(context, ReminderReceiver::class.java).apply {
@@ -216,7 +223,8 @@ private fun KamuPusulaApp() {
     val context = LocalContext.current
     var searchText by remember { mutableStateOf("") }
     val localPrefs = remember { context.getSharedPreferences("kamupusula_local", android.content.Context.MODE_PRIVATE) }
-    var darkMode by remember { mutableStateOf(localPrefs.getBoolean("dark_mode", false)) }
+    val darkMode = false
+    var notificationsEnabled by remember { mutableStateOf(localPrefs.getBoolean("new_listing_notifications", false)) }
     var profileCity by remember { mutableStateOf(localPrefs.getString("profile_city", "") ?: "") }
     var cityFilter by remember { mutableStateOf(localPrefs.getString("profile_city", "") ?: "") }
     var institutionFilter by remember { mutableStateOf(localPrefs.getString("institution_filter", "") ?: "") }
@@ -244,24 +252,16 @@ private fun KamuPusulaApp() {
         value = fetchListings(searchText)
     }
     val navy = androidx.compose.ui.graphics.Color(0xFF1B2333)
-    val muted = if (darkMode) androidx.compose.ui.graphics.Color(0xFFD0D5DD) else androidx.compose.ui.graphics.Color(0xFF5B6475)
+    val muted = androidx.compose.ui.graphics.Color(0xFF5B6475)
     val brand = androidx.compose.ui.graphics.Color(0xFF2456E5)
     val page = androidx.compose.ui.graphics.Color(0xFFF4F6FB)
     var selectedTab by remember { mutableStateOf(if (localPrefs.getBoolean("profile_completed", false)) "İlanlar" else "Profil") }
     MaterialTheme(
-        colorScheme = if (darkMode) darkColorScheme(
-            primary = androidx.compose.ui.graphics.Color(0xFF9CB4FF),
-            background = androidx.compose.ui.graphics.Color(0xFF101828),
-            surface = androidx.compose.ui.graphics.Color(0xFF1D2939),
-            onBackground = androidx.compose.ui.graphics.Color(0xFFF2F4F7),
-            onSurface = androidx.compose.ui.graphics.Color(0xFFF2F4F7),
-            surfaceVariant = androidx.compose.ui.graphics.Color(0xFF344054),
-            onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFFD0D5DD)
-        ) else lightColorScheme(primary = brand, background = page, surface = androidx.compose.ui.graphics.Color.White,
-            onBackground = navy, onSurface = navy)
+        colorScheme = lightColorScheme(primary = brand, background = page, surface = androidx.compose.ui.graphics.Color.White,
+            onBackground = navy, onSurface = navy, onSurfaceVariant = muted)
     ) {
         Scaffold(
-            containerColor = if (darkMode) MaterialTheme.colorScheme.background else page,
+            containerColor = page,
             bottomBar = {
                 if (selected == null) NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                     listOf("İlanlar", "Kayıtlı", "Profil").forEach { tab ->
@@ -287,7 +287,18 @@ private fun KamuPusulaApp() {
                         onBack = { selected = null }
                     )
                 } else {
-                Spacer(Modifier.height(28.dp))
+                Spacer(Modifier.height(20.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(color = brand, shape = RoundedCornerShape(13.dp), modifier = Modifier.size(42.dp)) {
+                        Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text("KP", color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.Bold) }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("KamuPusula", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = navy)
+                        Text("Kamu kariyerinin pusulası", style = MaterialTheme.typography.labelSmall, color = muted)
+                    }
+                    TextButton(onClick = { refreshKey++ }) { Text("Yenile") }
+                }
+                Spacer(Modifier.height(18.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column {
                         Text(
@@ -310,8 +321,8 @@ private fun KamuPusulaApp() {
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    TextButton(onClick = { darkMode = !darkMode; localPrefs.edit().putBoolean("dark_mode", darkMode).apply() }) {
-                        Text(if (darkMode) "Açık mod" else "Koyu mod")
+                    if (selectedTab == "İlanlar") Surface(color = androidx.compose.ui.graphics.Color(0xFFEAF0FF), shape = RoundedCornerShape(50)) {
+                        Text("● Güncel ilanlar", Modifier.padding(horizontal = 10.dp, vertical = 7.dp), color = brand, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 Spacer(Modifier.height(18.dp))
@@ -320,9 +331,15 @@ private fun KamuPusulaApp() {
                         Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        Card(colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFFEAF0FF)), shape = RoundedCornerShape(18.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("KPSS PROFİL KARTI", style = MaterialTheme.typography.labelSmall, color = brand, fontWeight = FontWeight.Bold)
+                                Text(if (profileKpssScore.isBlank()) "KPSS puanını ekle" else "KPSS ${profileKpssYear.ifBlank { "—" }} · ${profileKpssType.ifBlank { "Puan türü seçilmedi" }}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = navy)
+                                Text(if (profileKpssScore.isBlank()) "Puanını ve eğitim bilgilerini kaydet; ilan eşleşmelerini kişiselleştir." else "Puanın: $profileKpssScore · Eğitim: ${profileEducation.ifBlank { "Belirtilmedi" }}", style = MaterialTheme.typography.bodySmall, color = muted)
+                            }
+                        }
                         Text("İlan tercihlerin", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text("İlk kullanım profilini oluştur. Bilgiler bu cihazda saklanır; eksik ilan şartları kesin uygunluk sayılmaz.",
-                            style = MaterialTheme.typography.bodySmall, color = muted)
+                        Text("Bilgilerin bu cihazda saklanır. Eşleşme yüzdesi ilan metaverisine göre tahminidir; kesin başvuru uygunluğu değildir.", style = MaterialTheme.typography.bodySmall, color = muted)
                         OutlinedTextField(cityFilter, { cityFilter = it }, modifier = Modifier.fillMaxWidth(),
                             singleLine = true, label = { Text("Şehir") }, placeholder = { Text("İstanbul") })
                         OutlinedTextField(institutionFilter, { institutionFilter = it }, modifier = Modifier.fillMaxWidth(),
@@ -339,6 +356,20 @@ private fun KamuPusulaApp() {
                             singleLine = true, label = { Text("KPSS puanın") }, placeholder = { Text("82,50") })
                         OutlinedTextField(profileBirthDate, { profileBirthDate = it }, modifier = Modifier.fillMaxWidth(),
                             singleLine = true, label = { Text("Doğum tarihi (YYYY-AA-GG)") })
+                        Card(shape = RoundedCornerShape(16.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Yeni ilan bildirimleri", fontWeight = FontWeight.SemiBold)
+                                Text("Yeni ilanlar uygulamaya geldiğinde telefonuna bildirim gönder.", style = MaterialTheme.typography.bodySmall, color = muted)
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(if (notificationsEnabled) "Bildirimler açık" else "Bildirimler kapalı", color = muted)
+                                    Switch(checked = notificationsEnabled, onCheckedChange = { enabled ->
+                                        if (enabled && Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) (context as? Activity)?.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7401)
+                                        notificationsEnabled = enabled
+                                        localPrefs.edit().putBoolean("new_listing_notifications", enabled).apply()
+                                    })
+                                }
+                            }
+                        }
                         Button(onClick = {
                             localPrefs.edit().putString("profile_city", cityFilter.trim())
                                 .putString("institution_filter", institutionFilter.trim())
@@ -395,6 +426,13 @@ private fun KamuPusulaApp() {
                         is ListingState.Failed -> InfoPanel("İlanlar alınamadı", current.message) { refreshKey++ }
                         is ListingState.Loaded -> {
                             current.sourceMessage?.let { Text(it, color = muted, style = MaterialTheme.typography.bodySmall) }
+                            val currentIds = current.listings.map { it.id.toString() }.toSet()
+                            LaunchedEffect(currentIds, notificationsEnabled) {
+                                val previousIds = localPrefs.getStringSet("known_listing_ids", emptySet())?.toSet().orEmpty()
+                                val newCount = if (previousIds.isEmpty()) 0 else (currentIds - previousIds).size
+                                if (notificationsEnabled && newCount > 0) notifyNewListings(context, newCount)
+                                if (currentIds.isNotEmpty()) localPrefs.edit().putStringSet("known_listing_ids", currentIds).apply()
+                            }
                             val favoriteIds = localPrefs.getStringSet("favorite_ids", emptySet()) ?: emptySet()
                             val filtered = current.listings.filter { item ->
                                 (selectedTab != "Kayıtlı" || favoriteIds.contains(item.id.toString())) &&
@@ -477,8 +515,13 @@ private fun KamuPusulaApp() {
                                                     listOfNotNull(listing.city, listing.recruitmentType).joinToString(" · ").ifBlank { "Resmî ilan" },
                                                     style = MaterialTheme.typography.bodySmall, color = muted
                                                 )
-                                                listing.vacancyCount?.let {
-                                                    Text("Kontenjan: $it kişi", style = MaterialTheme.typography.labelSmall, color = muted)
+                                                listing.vacancyCount?.let { Text("Kontenjan: $it kişi", style = MaterialTheme.typography.labelSmall, color = muted) }
+                                                profileMatchPercent(listing, cityFilter, profileEducation, profileDepartment, profileKpssType, profileKpssScore)?.let { percent ->
+                                                    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                        Text("Profil eşleşmesi", style = MaterialTheme.typography.labelSmall, color = muted)
+                                                        Text("%$percent", style = MaterialTheme.typography.labelMedium, color = brand, fontWeight = FontWeight.Bold)
+                                                        LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.weight(1f), color = brand, trackColor = androidx.compose.ui.graphics.Color(0xFFE4EAF7))
+                                                    }
                                                 }
                                             }
                                         }
@@ -531,6 +574,16 @@ private fun buildProfileJson(birthDate: String, education: String, department: S
 
 private fun institutionInitials(name: String): String =
     name.split(" ").filter { it.isNotBlank() }.take(2).mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("").take(2).ifBlank { "KP" }
+
+private fun profileMatchPercent(listing: JobListing, city: String, education: String, department: String, kpssType: String, kpssScore: String): Int? {
+    val checks = mutableListOf<Boolean>()
+    if (city.isNotBlank()) checks += !listing.city.isNullOrBlank() && listing.city.contains(city.trim(), ignoreCase = true)
+    if (education.isNotBlank()) checks += listing.allowedEducation.any { it.equals(education.trim(), ignoreCase = true) }
+    if (department.isNotBlank()) checks += listing.allowedDepartments.any { it.equals(department.trim(), ignoreCase = true) }
+    if (kpssType.isNotBlank()) checks += listing.allowedKpssTypes.any { it.equals(kpssType.trim(), ignoreCase = true) }
+    if (kpssScore.isNotBlank()) { val score = kpssScore.replace(',', '.').toDoubleOrNull(); checks += score != null && listing.minKpssScore != null && score >= listing.minKpssScore }
+    return if (checks.isEmpty()) null else (checks.count { it }.toDouble() / checks.size * 100).toInt()
+}
 
 @Composable
 private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPrefs: android.content.SharedPreferences, onBack: () -> Unit) {
