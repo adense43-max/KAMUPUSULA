@@ -234,7 +234,7 @@ def _api_post(page: int) -> dict:
             endpoint,
             data=json.dumps(body).encode("utf-8"),
             headers={
-                "User-Agent": "Mozilla/5.0 (compatible; KamuPusula/0.5; +https://github.com/adense43-max/KAMUPUSULA)",
+                "User-Agent": "Mozilla/5.0 (compatible; KamuPusula/0.5)",
                 "Content-Type": "application/json",
                 "Accept": "application/json, text/plain, */*",
                 "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8",
@@ -253,17 +253,13 @@ def _api_post(page: int) -> dict:
             if not isinstance(payload, dict) or not isinstance(payload.get("result"), dict):
                 raise RuntimeError("API yanıtında result nesnesi yok")
             result = payload["result"]
-            # ABP tabanlı servisler genellikle items döndürür; bazı sürümler ads kullanır.
             rows = result.get("ads")
             if rows is None:
                 rows = result.get("items")
             if rows is None:
                 rows = result.get("data")
             if not isinstance(rows, list):
-                raise RuntimeError(
-                    "API ilan listesi alanı bulunamadı; result alanları: "
-                    + ", ".join(sorted(str(key) for key in result.keys())[:20])
-                )
+                raise RuntimeError("API ilan listesi alanı bulunamadı; result alanları: " + ", ".join(sorted(str(key) for key in result.keys())[:20]))
             result["ads"] = rows
             return result
         except Exception as exc:
@@ -279,7 +275,133 @@ def _api_post(page: int) -> dict:
             else:
                 detail = f"{type(exc).__name__}: {exc}"
             errors.append(f"{endpoint}: {detail}")
-            # 403/429 are access/rate-limit responses; do not try alternate routes.
             if isinstance(exc, HTTPError) and exc.code in (403, 429):
                 break
     raise RuntimeError("ilan.gov.tr API isteği başarısız. " + " | ".join(errors)[:1200])
+
+
+def _api_item_candidate(item: dict) -> dict | None:
+    url_str = str(item.get("urlStr") or "").strip()
+    if not url_str:
+        return None
+    url = urljoin("https://www.ilan.gov.tr", url_str)
+    if not _is_detail_url(url):
+        return None
+    ad_no = str(item.get("adNo") or "").strip()
+    title = str(item.get("title") or "ilan.gov.tr personel alımı ilanı").strip()
+    institution = str(item.get("advertiserName") or "İlan sahibi kurum incelemede doğrulanacak").strip()
+    city = str(item.get("addressCityName") or "").strip() or None
+    publish_date = str(item.get("publishStartDate") or "").strip()
+    source_name = str(item.get("adSourceName") or "").strip()
+    filters = item.get("adTypeFilters") or []
+    filter_text = " | ".join(
+        f"{x.get('key')}: {x.get('value')}" for x in filters
+        if isinstance(x, dict) and x.get("key") and x.get("value")
+    )
+    details = [
+        f"İlan No: {ad_no}" if ad_no else "",
+        f"Yayın tarihi: {publish_date}" if publish_date else "",
+        f"İlan bilgileri: {filter_text}" if filter_text else "",
+    ]
+    description = " | ".join(x for x in details if x)
+    description += (
+        " | İlan.gov.tr API liste kaydı. Tam şartlar ve PDF, resmî ilan bağlantısından "
+        "yönetici tarafından kontrol edilmelidir."
+    )
+    return {
+        "title": title[:240],
+        "institution": institution[:180],
+        "city": city,
+        "description": description[:10000],
+        "source_url": url,
+        "source_name": SOURCES["ILAN_GOV"]["name"],
+        "pdf_url": None,
+        "eligibility_rules": {},
+        "published_at": publish_date or None,
+        "ad_no": ad_no or None,
+        "ad_source_name": source_name or None,
+    }
+
+
+def fetch_ilan_gov_announcements() -> list[dict]:
+    """Read the official ilan.gov.tr Personel Alımı API, newest-first, page by page."""
+    found = []
+    seen = set()
+    pages_checked = 0
+    total_count = None
+    page = 1
+    while len(found) < MAX_TOTAL:
+        try:
+            result = _api_post(page)
+        except Exception as exc:
+            status_match = re.search(r"\bHTTP\s+(\d{3})\b", str(exc))
+            _LAST_STATUS["ILAN_GOV"] = {
+                "last_checked_at": checked_at(),
+                "last_result": "error",
+                "candidates_found": len(found),
+                "total_count": total_count,
+                "error": str(exc)[:1200],
+                "http_status": int(status_match.group(1)) if status_match else None,
+                "pages_checked": pages_checked,
+                "sort": "publish_time_desc",
+            }
+            raise
+        pages_checked += 1
+        ads = result["ads"]
+        if total_count is None:
+            try:
+                total_count = int(result.get("totalCount", len(ads)))
+            except (TypeError, ValueError):
+                total_count = len(ads)
+        for item in ads:
+            if not isinstance(item, dict):
+                continue
+            candidate = _api_item_candidate(item)
+            if candidate and candidate["source_url"] not in seen:
+                seen.add(candidate["source_url"])
+                found.append(candidate)
+        if not ads or len(ads) < PAGE_SIZE or len(found) >= min(total_count, MAX_TOTAL):
+            break
+        page += 1
+    _LAST_STATUS["ILAN_GOV"] = {
+        "last_checked_at": checked_at(),
+        "last_result": "success" if found and len(found) >= min(total_count or len(found), MAX_TOTAL) else "partial",
+        "candidates_found": len(found),
+        "total_count": total_count,
+        "error": None if found and len(found) >= min(total_count or len(found), MAX_TOTAL) else (
+            f"Kaynak toplamı {total_count or 0}; doğrulanıp alınan kayıt {len(found)}. "
+            "Eksik kayıtlar için API yanıtı ve sayfalama kontrol edilmeli."
+            if found else "ilan.gov.tr API yanıt verdi ancak Personel Alımı filtresinde ilan kaydı döndürmedi."
+        ),
+        "pages_checked": pages_checked,
+        "sort": "publish_time_desc",
+    }
+    return found
+
+
+def source_status() -> list[dict]:
+    item = SOURCES["ILAN_GOV"]
+    last = _LAST_STATUS.get("ILAN_GOV", {})
+    return [{
+        "key": "ILAN_GOV",
+        "name": item["name"],
+        "url": item["url"],
+        "mode": "Yalnızca Personel Alımı kategorisi; yayın tarihi azalan sırada (en yeni önce)",
+        "last_checked_at": last.get("last_checked_at"),
+        "last_result": last.get("last_result", "not_checked"),
+        "candidates_found": last.get("candidates_found", 0),
+        "total_count": last.get("total_count"),
+        "error": last.get("error"),
+        "pages_checked": last.get("pages_checked", 0),
+        "http_status": last.get("http_status"),
+        "sort": last.get("sort", "publish_time_desc"),
+    }]
+
+
+def checked_at() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+# Backward-compatible import name used by existing scheduler/tests.
+def fetch_all_announcements() -> list[dict]:
+    return fetch_ilan_gov_announcements()
