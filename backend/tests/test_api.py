@@ -181,6 +181,48 @@ def test_memurobotu_ingestion_creates_pending_only_and_skips_duplicates(monkeypa
         assert refreshed["positions"] == ["2 Mühendis", "3 Büro Personeli"]
 
 
+
+def test_ingestion_rolls_back_failed_candidate_and_continues(monkeypatch):
+    from app import main
+    original = main._find_duplicate
+
+    def fail_one_candidate(db, item):
+        if item["source_url"].endswith("/bad"):
+            raise RuntimeError("simulated candidate failure")
+        return original(db, item)
+
+    monkeypatch.setattr(main, "_find_duplicate", fail_one_candidate)
+    candidates = [
+        {
+            "title": "Başarılı Personel Alımı",
+            "institution": "Örnek Kurum",
+            "description": "Okunabilir ilan metni",
+            "source_url": "https://memurobotu.com/ilan/good",
+            "source_name": "MemuRobotu",
+            "eligibility_rules": {},
+            "positions": [],
+        },
+        {
+            "title": "Hatalı Personel Alımı",
+            "institution": "Başka Kurum",
+            "description": "Hatalı kayıt",
+            "source_url": "https://memurobotu.com/ilan/bad",
+            "source_name": "MemuRobotu",
+            "eligibility_rules": {},
+            "positions": [],
+        },
+    ]
+    result = main._ingest_candidates(candidates, "MemuRobotu")
+    assert result["inserted_pending"] == 1
+    assert result["duplicates_skipped"] == 1
+    with connect() as db:
+        row = db.execute("SELECT title FROM listings WHERE source_url=?", (
+            "https://memurobotu.com/ilan/good",
+        )).fetchone()
+        assert row is not None
+        assert row["title"] == "Başarılı Personel Alımı"
+
+
 def test_memurobotu_ingestion_requires_admin_token():
     with TestClient(app) as client:
         assert client.post("/admin/ingest/memurobotu").status_code == 401
