@@ -140,6 +140,7 @@ def _labeled_date(blocks, text, labels):
 
 def _extract_positions(blocks):
     labels = ("Kadrolar", "Kadro", "Kadro bilgileri", "Kadro dağılımı", "Alınacak kadrolar", "Pozisyonlar", "Unvanlar", "Alım yapılacak kadrolar")
+    label_pattern = "|".join(re.escape(label) for label in sorted(labels, key=len, reverse=True))
     values, collecting = [], False
     for _, block in blocks:
         clean = block.strip()
