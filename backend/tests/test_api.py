@@ -391,7 +391,7 @@ def test_admin_dashboard_stats_counts_profiles_and_listing_statuses():
         })
         assert client.get("/admin/dashboard/stats").status_code == 401
         client.post("/admin/login", json={"password": "admin-test-password"})
-        stats = client.get("/admin/dashboard/stats")
+        stats = client.get("/admin/dashboard/stats", headers={"X-Admin-Token": "test-secret"})
         assert stats.status_code == 200
         assert stats.json()["total_listings"] == 2
         assert stats.json()["pending_listings"] == 1
