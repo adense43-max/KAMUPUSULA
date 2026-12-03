@@ -119,8 +119,13 @@ def _institution_from(blocks: list[tuple[str, str]]) -> str:
         r"Genel Müdürlüğü|Bakanlığı|Başkanlığı|Kaymakamlığı|Valiliği|"
         r"İl Müdürlüğü|Müdürlüğü|Rektörlüğü)$"
     )
-    for _, value in blocks:
-        candidate = value.strip(" :-")
+    values = [value.strip(" :-") for _, value in blocks]
+    for index, candidate in enumerate(values):
+        if re.search(r"^İlan Sahibi$", candidate, re.IGNORECASE) and index + 1 < len(values):
+            owner = values[index + 1]
+            if len(owner) >= 3 and owner.casefold() not in {"ilan sahibi", "personel alımı"}:
+                return owner[:180]
+    for candidate in values:
         if re.search(patterns, candidate, re.IGNORECASE):
             return candidate[:180]
     return "İlan sahibi kurum incelemede doğrulanacak"
