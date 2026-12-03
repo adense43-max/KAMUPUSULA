@@ -208,12 +208,23 @@ def _detail(url, card_label=""):
     if scores: rules["kpss_score_types"] = scores
     city_names = ["Adana","Ankara","Antalya","Bursa","İstanbul","İzmir","Kayseri","Konya","Samsun","Trabzon","Van","Eskişehir","Gaziantep","Mersin","Muğla","Rize","Sivas","Yozgat","Ardahan","Bilecik","Çanakkale","Denizli","Diyarbakır","Erzurum","Malatya","Manisa","Mardin","Ordu","Şanlıurfa","Tekirdağ","Tokat","Uşak","Yalova","Zonguldak"]
     cities = [c for c in city_names if re.search(r"(?<!\w)"+re.escape(c)+r"(?!\w)", text, re.I)]
+    # Keep the scraped text as readable paragraphs instead of a single pipe-delimited blob.
     desc = []
     if category: desc.append("İlan türü: "+category)
     if deadline: desc.append("Son başvuru: "+deadline)
     if count: desc.append("Kontenjan: "+str(count))
-    if blocks: desc.append(" ".join(blocks[:100])[:8000])
-    return {"title":title[:240], "institution":institution, "description":" | ".join(desc)[:10000],
+    seen_blocks = set()
+    ignored = {"ana sayfa", "ilanlar", "ilan ara", "giriş yap", "üye ol", "devamını oku"}
+    for value in blocks:
+        clean = re.sub(r"\\s+", " ", value).strip()
+        key = clean.casefold()
+        if len(clean) < 3 or key == title.casefold() or key in ignored or key in seen_blocks:
+            continue
+        seen_blocks.add(key)
+        desc.append(clean)
+        if len(desc) >= 100:
+            break
+    return {"title":title[:240], "institution":institution, "description":"\\n\\n".join(desc)[:10000],
       "source_url":url, "source_name":SOURCE_NAME, "pdf_url":pdf_url, "eligibility_rules":rules,
       "city":cities[0] if len(set(cities)) == 1 else None, "deadline":deadline,
       "announcement_start_date":announcement_start, "application_start_date":application_start,
