@@ -46,7 +46,7 @@ def evaluate_eligibility(profile: dict[str, Any], rules: dict[str, Any]) -> dict
                 reasons.append(f"Yaş şartı: {age_min} yaşından küçük olmama koşulu sağlanmıyor.")
             if age_max is not None and age > int(age_max):
                 failures += 1
-                reasons.append(f"Yaş şartı: {age_max} yaşını doldurmamış olma koşulu sağlanmıyor.")
+                reasons.append(f"Yaş şartı: {age_max} yaşını aşmama koşulu sağlanmıyor.")
 
     education_levels = rules.get("education_levels") or []
     if education_levels:
