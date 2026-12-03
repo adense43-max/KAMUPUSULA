@@ -434,7 +434,7 @@ def _ingest_candidates(candidates, source_label):
                     else:
                         positions_value = json.dumps(positions_value, ensure_ascii=False)
                     db.execute("""UPDATE listings SET
-                        institution=CASE WHEN ? IS NOT NULL AND ? NOT LIKE 'Kurum bilgisi%' THEN ? ELSE institution END,
+                        institution=CASE WHEN ? IS NOT NULL AND ? NOT LIKE 'Kurum bilgisi%%' THEN ? ELSE institution END,
                         city=COALESCE(?,city),
                         recruitment_type=COALESCE(?,recruitment_type),
                         announcement_start_date=COALESCE(?,announcement_start_date),
