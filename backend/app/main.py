@@ -7,7 +7,8 @@ from pathlib import Path
 from .db import connect, init_db
 from .eligibility import evaluate_eligibility
 from .schemas import EligibilityProfile, ListingCreate, ListingOut, FavoriteOut
-from .sources.osym import fetch_announcements, checked_at
+from .sources.osym import fetch_announcements, checked_at as osym_checked_at
+from .sources.official import fetch_all_announcements, source_status
 
 ADMIN_TOKEN = os.getenv("KAMUPUSULA_ADMIN_TOKEN")
 
@@ -41,6 +42,11 @@ def listing_dict(row):
 @app.get("/admin", include_in_schema=False)
 def admin_dashboard():
     return FileResponse(Path(__file__).with_name("admin.html"))
+
+
+@app.get("/sources")
+def public_sources():
+    return source_status()
 
 
 @app.get("/health")
@@ -112,32 +118,86 @@ def decide_listing(listing_id: int, decision: str = Query(pattern="^(approved|re
         return listing_dict(db.execute("SELECT * FROM listings WHERE id=?", (listing_id,)).fetchone())
 
 
+def _identity_text(value: str) -> str:
+    import re
+    import unicodedata
+    value = unicodedata.normalize("NFKD", value.casefold())
+    value = "".join(ch for ch in value if not unicodedata.combining(ch))
+    value = re.sub(r"[^a-z0-9]+", " ", value)
+    return " ".join(value.split())
+
+
+def _find_duplicate(db, item):
+    from difflib import SequenceMatcher
+    title = _identity_text(item["title"])
+    institution = _identity_text(item["institution"])
+    rows = db.execute("SELECT id,title,institution,source_url,source_name FROM listings WHERE status!='rejected'").fetchall()
+    for row in rows:
+        old_title = _identity_text(row["title"])
+        old_institution = _identity_text(row["institution"])
+        same_institution = institution == old_institution or (
+            institution and old_institution and
+            (institution in old_institution or old_institution in institution)
+        )
+        # Require both institution and title similarity; avoids merging unrelated vacancies.
+        similarity = SequenceMatcher(None, title, old_title).ratio()
+        if same_institution and similarity >= 0.88:
+            return row
+    return None
+
+
+def _ingest_candidates(candidates, source_label):
+    inserted = 0
+    linked = 0
+    skipped = 0
+    checked = osym_checked_at()
+    with connect() as db:
+        for item in candidates:
+            duplicate = _find_duplicate(db, item)
+            if duplicate:
+                try:
+                    db.execute("""INSERT OR IGNORE INTO listing_sources
+                        (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)""",
+                        (duplicate["id"],item["source_url"],item.get("source_name") or source_label,checked))
+                    if db.execute("SELECT changes()").fetchone()[0]:
+                        linked += 1
+                    else:
+                        skipped += 1
+                except Exception:
+                    skipped += 1
+                continue
+            try:
+                cur = db.execute("""INSERT INTO listings
+                    (title,institution,description,source_url,last_checked_at,status,source_name)
+                    VALUES(?,?,?,?,?,'pending',?)""",
+                    (item["title"],item["institution"],item.get("description",""),item["source_url"],checked,item.get("source_name") or source_label))
+                db.execute("""INSERT OR IGNORE INTO listing_sources
+                    (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)""",
+                    (cur.lastrowid,item["source_url"],item.get("source_name") or source_label,checked))
+                inserted += 1
+            except Exception:
+                skipped += 1
+    return {"found":len(candidates),"inserted_pending":inserted,
+            "additional_sources_linked":linked,"duplicates_skipped":skipped,
+            "approval_required":True}
+
+
 @app.post("/admin/ingest/osym")
 def ingest_osym(x_admin_token: str | None = Header(default=None)):
-    """Collect candidate notices from the public ÖSYM index into the pending queue."""
     require_admin(x_admin_token)
     try:
         candidates = fetch_announcements()
     except Exception as exc:
         raise HTTPException(502, f"ÖSYM kaynağı şu anda okunamadı: {type(exc).__name__}") from exc
+    return {"source":"ÖSYM",**_ingest_candidates(candidates,"ÖSYM")}
 
-    inserted = 0
-    skipped = 0
-    checked = checked_at()
-    with connect() as db:
-        for item in candidates:
-            exists = db.execute("SELECT 1 FROM listings WHERE source_url=? LIMIT 1", (item["source_url"],)).fetchone()
-            if exists:
-                skipped += 1
-                continue
-            db.execute("""INSERT INTO listings
-                (title,institution,description,source_url,last_checked_at,status,source_name)
-                VALUES(?,?,?,?,?,'pending',?)""",
-                (item["title"], item["institution"], item["description"], item["source_url"], checked, item["source_name"]),
-            )
-            inserted += 1
-    return {"source": "ÖSYM", "found": len(candidates), "inserted_pending": inserted,
-            "duplicates_skipped": skipped, "approval_required": True}
+
+@app.post("/admin/ingest/all")
+def ingest_all(x_admin_token: str | None = Header(default=None)):
+    """Scan supported official public sources and merge duplicates into one listing."""
+    require_admin(x_admin_token)
+    candidates = fetch_all_announcements()
+    return {"source":"Resmî kaynaklar",**_ingest_candidates(candidates,"Resmî kaynak")}
 
 @app.get("/users/{user_id}/favorites")
 def get_favorites(user_id: str):
