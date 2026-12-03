@@ -29,6 +29,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.activity.compose.BackHandler
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.Worker
+import androidx.work.WorkerParameters
+import java.util.concurrent.TimeUnit
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalContext
@@ -82,6 +90,39 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent { KamuPusulaApp() }
+        val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+        val request = PeriodicWorkRequestBuilder<NewListingsWorker>(15, TimeUnit.MINUTES)
+            .setConstraints(constraints).build()
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+            "kamupusula_new_listing_check", ExistingPeriodicWorkPolicy.KEEP, request
+        )
+    }
+}
+
+class NewListingsWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
+    override fun doWork(): Result {
+        val prefs = applicationContext.getSharedPreferences("kamupusula_local", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("new_listing_notifications", false)) return Result.success()
+        var connection: HttpURLConnection? = null
+        return try {
+            val base = BuildConfig.API_BASE_URL.trim().trimEnd('/')
+            connection = (URL("$base/listings").openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"; connectTimeout = 10000; readTimeout = 20000
+                setRequestProperty("Accept", "application/json")
+            }
+            if (connection.responseCode !in 200..299) return Result.retry()
+            val array = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+            val currentIds = buildSet { for (i in 0 until array.length()) add(array.getJSONObject(i).optInt("id").toString()) }
+            val previousIds = prefs.getStringSet("known_listing_ids", emptySet())?.toSet().orEmpty()
+            val newCount = if (previousIds.isEmpty()) 0 else (currentIds - previousIds).size
+            if (newCount > 0) notifyNewListings(applicationContext, newCount)
+            if (currentIds.isNotEmpty()) prefs.edit().putStringSet("known_listing_ids", currentIds).apply()
+            Result.success()
+        } catch (_: Exception) {
+            Result.retry()
+        } finally {
+            connection?.disconnect()
+        }
     }
 }
 
