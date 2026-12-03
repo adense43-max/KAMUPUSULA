@@ -16,6 +16,9 @@ android {
         versionCode = 6
         versionName = "0.6.0"
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+        manifestPlaceholders["admobAppId"] = "ca-app-pub-6778423087693284~5347534633"
+        buildConfigField("String", "BANNER_AD_UNIT_ID", "\"ca-app-pub-6778423087693284/9921204462\"")
+        buildConfigField("String", "NATIVE_AD_UNIT_ID", "\" \"")
     }
     signingConfigs {
         create("release") {
@@ -27,6 +30,11 @@ android {
         }
     }
     buildTypes {
+        getByName("debug") {
+            manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
+            buildConfigField("String", "BANNER_AD_UNIT_ID", "\"ca-app-pub-3940256099942544/9214589741\"")
+            buildConfigField("String", "NATIVE_AD_UNIT_ID", "\"ca-app-pub-3940256099942544/2247696110\"")
+        }
         getByName("release") {
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
