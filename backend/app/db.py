@@ -43,12 +43,67 @@ def init_db():
             UNIQUE(listing_id, source_url)
         );
         CREATE INDEX IF NOT EXISTS idx_listing_sources_listing ON listing_sources(listing_id);
+
+        CREATE TABLE IF NOT EXISTS user_profiles (
+            user_id TEXT PRIMARY KEY,
+            city TEXT,
+            education_level TEXT,
+            department TEXT,
+            kpss_score_type TEXT,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE IF NOT EXISTS saved_searches (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id TEXT NOT NULL,
+            name TEXT NOT NULL,
+            city TEXT,
+            institution_type TEXT,
+            education_level TEXT,
+            department TEXT,
+            kpss_score_type TEXT,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_saved_searches_user ON saved_searches(user_id);
+        CREATE TABLE IF NOT EXISTS applications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id TEXT NOT NULL,
+            listing_id INTEGER NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
+            status TEXT NOT NULL DEFAULT 'applied',
+            note TEXT NOT NULL DEFAULT '',
+            result_date TEXT,
+            exam_date TEXT,
+            interview_date TEXT,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(user_id, listing_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_applications_user ON applications(user_id);
+        CREATE TABLE IF NOT EXISTS reminders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id TEXT NOT NULL,
+            listing_id INTEGER REFERENCES listings(id) ON DELETE CASCADE,
+            kind TEXT NOT NULL,
+            remind_at TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            completed INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_reminders_user_date ON reminders(user_id,remind_at);
         """)
         columns = {row["name"] for row in db.execute("PRAGMA table_info(listings)")}
         if "eligibility_rules" not in columns:
             db.execute("ALTER TABLE listings ADD COLUMN eligibility_rules TEXT NOT NULL DEFAULT '{}'")
         if "source_name" not in columns:
             db.execute("ALTER TABLE listings ADD COLUMN source_name TEXT")
+        for column, declaration in {
+            "city": "TEXT",
+            "institution_type": "TEXT",
+            "recruitment_type": "TEXT",
+            "vacancy_count": "INTEGER",
+            "application_method": "TEXT",
+            "pdf_url": "TEXT",
+        }.items():
+            if column not in columns:
+                db.execute(f"ALTER TABLE listings ADD COLUMN {column} {declaration}")
         db.execute("CREATE INDEX IF NOT EXISTS idx_listings_source_url ON listings(source_url)")
         # Preserve the original source and all newly discovered alternate links.
         db.execute("""INSERT OR IGNORE INTO listing_sources(listing_id,source_url,source_name,last_checked_at)
