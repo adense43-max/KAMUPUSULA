@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 from contextlib import asynccontextmanager
@@ -13,10 +14,33 @@ from .sources.official import fetch_all_announcements, source_status
 ADMIN_TOKEN = os.getenv("KAMUPUSULA_ADMIN_TOKEN")
 
 
+async def _scheduled_source_scan():
+    interval = max(3600, int(os.getenv("KAMUPUSULA_SCAN_INTERVAL_SECONDS", "21600")))
+    while True:
+        try:
+            candidates = await asyncio.to_thread(fetch_all_announcements)
+            await asyncio.to_thread(_ingest_candidates, candidates, "Resmî kaynak")
+        except Exception:
+            # Source failures must never crash the API service.
+            pass
+        await asyncio.sleep(interval)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
-    yield
+    scan_task = None
+    if os.getenv("KAMUPUSULA_AUTO_SCAN_ENABLED", "false").lower() == "true":
+        scan_task = asyncio.create_task(_scheduled_source_scan())
+    try:
+        yield
+    finally:
+        if scan_task:
+            scan_task.cancel()
+            try:
+                await scan_task
+            except asyncio.CancelledError:
+                pass
 
 
 app = FastAPI(title="KamuPusula API", version="0.2.0")
