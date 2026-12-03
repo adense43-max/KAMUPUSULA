@@ -727,7 +727,7 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(listing.pdfUrl))) }
                 }.padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("PDF", color = Color(0xFF5B46D9), fontWeight = FontWeight.ExtraBold)
+                    Text("PDF", color = Color(0xFF1557D6), fontWeight = FontWeight.ExtraBold)
                     Column(Modifier.weight(1f)) {
                         Text("Resmî ilan metni (PDF)", fontWeight = FontWeight.Bold)
                         Text("Kaynak: İlan belgesi", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -818,12 +818,12 @@ private fun extractListingField(text: String, labels: List<String>): String? {
 @Composable
 private fun DetailTag(text: String, warning: Boolean) {
     Surface(
-        color = if (warning) Color(0xFFFFF1EF) else Color(0xFFF1EEFD),
+        color = if (warning) Color(0xFFFFF1EF) else Color(0xFFEAF2FF),
         shape = RoundedCornerShape(50),
-        border = androidx.compose.foundation.BorderStroke(1.dp, if (warning) Color(0xFFF2D2CD) else Color(0xFFDED8FA))
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (warning) Color(0xFFF2D2CD) else Color(0xFFD7E4F8))
     ) {
         Text(text, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            color = if (warning) Color(0xFFAD413B) else Color(0xFF5B46D9),
+            color = if (warning) Color(0xFFAD413B) else Color(0xFF1557D6),
             style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
     }
 }
@@ -833,8 +833,8 @@ private fun DetailInfoCard(icon: String, label: String, value: String) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(17.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFF8F7FC)),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFECEAF2)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFF7F9FD)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5EBF5)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
@@ -842,7 +842,7 @@ private fun DetailInfoCard(icon: String, label: String, value: String) {
             horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             UiGlyph(icon,Modifier.size(25.dp),Color(0xFF1557D6))
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(label, color = Color(0xFF686779), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
+                Text(label, color = Color(0xFF65748B), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
                 Text(value, color = Color(0xFF171A2E), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
         }
