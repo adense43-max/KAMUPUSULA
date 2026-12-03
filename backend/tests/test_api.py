@@ -372,7 +372,7 @@ def test_admin_can_edit_listing_and_bulk_delete_pending():
         assert deleted.status_code == 200
         assert deleted.json()["deleted"] == 2
         assert client.get("/admin/listings/pending", headers=headers).json() == []
-        assert len(client.get("/admin/listings").json()) == 0
+        assert len(client.get("/admin/listings", headers=headers).json()) == 0
 
 
 
