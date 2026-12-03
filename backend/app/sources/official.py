@@ -23,6 +23,8 @@ _LAST_STATUS = {}
 SOURCES = {
     "OSYM": {"name": "ÖSYM", "url": "https://www.osym.gov.tr/Duyurular/Index", "mode": "active"},
     "RESMI_GAZETE": {"name": "Resmî Gazete", "url": "https://www.resmigazete.gov.tr/", "mode": "active"},
+    "SBB_KAMU_ILAN": {"name": "SBB Kamu İlan Portalı", "url": "https://kamuilan.sbb.gov.tr/", "mode": "active"},
+    "ILAN_GOV": {"name": "ilan.gov.tr (Basın İlan Kurumu)", "url": "https://www.ilan.gov.tr/", "mode": "active"},
     "KARIYER_KAPISI": {"name": "Kariyer Kapısı", "url": "https://kariyerkapisi.gov.tr/isealim", "mode": "public_page_review"},
     "ISKUR": {"name": "İŞKUR", "url": "https://www.iskur.gov.tr/", "mode": "public_page_review"},
 }
@@ -152,8 +154,36 @@ def fetch_all_announcements():
     except Exception as exc:
         _record_status("KARIYER_KAPISI", False, error=exc)
 
-    # İŞKUR is not marked as scanned until a verified public adapter exists.
-    _record_status("ISKUR", False, count=0, error="Otomatik ilan aktarımı henüz geliştirilmedi")
+    # Public central portals: collect only links explicitly exposed in public HTML.
+    for key in ("SBB_KAMU_ILAN", "ILAN_GOV"):
+        source_url = SOURCES[key]["url"]
+        try:
+            html = _get(source_url)
+            parser = _Links()
+            parser.feed(html)
+            host = urlparse(source_url).hostname
+            found = []
+            for href, label in parser.links:
+                if not _is_recruitment(label):
+                    continue
+                url = urljoin(source_url, href)
+                parsed = urlparse(url)
+                if parsed.scheme == "https" and parsed.hostname == host:
+                    found.append({
+                        "title": label[:240],
+                        "institution": SOURCES[key]["name"],
+                        "description": "Resmî portalın herkese açık HTML sayfasında personel alımıyla ilişkili bağlantı tespit edildi. İlanın kurum bilgisi, şartları ve tarihleri yönetici tarafından asıl metinden doğrulanmalıdır.",
+                        "source_url": url,
+                        "source_name": SOURCES[key]["name"],
+                    })
+            rows.extend(found)
+            _record_status(key, True, len(found))
+        except Exception as exc:
+            _record_status(key, False, error=exc)
+
+    # İŞKUR e-Şube has authenticated/search and security-control flows.
+    # We do not automate those flows or bypass access controls.
+    _record_status("ISKUR", False, count=0, error="Güvenlik kontrolü/oturum gerektiren ilan araması otomatikleştirilmedi")
 
     unique = {}
     for row in rows:
@@ -166,9 +196,11 @@ def source_status():
     for key, item in SOURCES.items():
         last = _LAST_STATUS.get(key, {})
         if key == "ISKUR":
-            mode = "Otomatik aktarım henüz geliştirilmedi"
+            mode = "Oturum/güvenlik kontrolü nedeniyle otomatik aktarım kapalı"
         elif key == "KARIYER_KAPISI":
             mode = "Yalnızca herkese açık HTML bağlantıları kontrol edilir"
+        elif key in {"SBB_KAMU_ILAN", "ILAN_GOV"}:
+            mode = "Herkese açık HTML bağlantıları taranır; dinamik içerik görünmeyebilir"
         else:
             mode = "Herkese açık duyuru sayfası taranır"
         result.append({
