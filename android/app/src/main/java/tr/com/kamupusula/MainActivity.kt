@@ -100,6 +100,47 @@ private data class JobListing(
 )
 private data class ListingFlag(val icon: String, val label: String)
 
+private fun explicitKpssTypes(item: JobListing): Set<String> {
+    val fromFields = item.allowedKpssTypes.map { it.uppercase().replace(" ", "") }.toSet()
+    val fromText = Regex("""(?i)KPSS\\s*(P\\d{1,3})""").findAll(item.description)
+        .map { it.groupValues[1].uppercase() }.toSet()
+    return fromFields + fromText
+}
+
+private fun explicitMinimumKpss(item: JobListing): Double? {
+    item.minKpssScore?.let { return it }
+    val texts = listOfNotNull(item.scoreRequirement, item.description)
+    val patterns = listOf(
+        Regex("""(?i)KPSS\\s*P\\d{1,3}[^.!?;]{0,100}?(?:en\\s+az|asgari|minimum)\\s*[:：]?\\s*(\\d{2,3}(?:[.,]\\d+)?)"""),
+        Regex("""(?i)(?:en\\s+az|asgari|minimum)\\s*[:：]?\\s*(\\d{2,3}(?:[.,]\\d+)?)[^.!?;]{0,100}?KPSS\\s*P\\d{1,3}""")
+    )
+    for (text in texts) for (pattern in patterns) {
+        val value = pattern.find(text)?.groupValues?.getOrNull(1)?.replace(',', '.')?.toDoubleOrNull()
+        if (value != null && value in 0.0..100.0) return value
+    }
+    return null
+}
+
+private fun profileCompatible(
+    item: JobListing, city: String, education: String, department: String,
+    kpssType: String, kpssScore: String
+): Boolean {
+    // Bilgi ilanda açıkça yazmıyorsa kullanıcıyı otomatik eleme; yalnızca açık çelişkileri ele.
+    if (city.isNotBlank() && !item.city.isNullOrBlank() && !item.city.contains(city, true)) return false
+    if (education.isNotBlank() && item.allowedEducation.isNotEmpty() &&
+        item.allowedEducation.none { it.equals(education, true) }) return false
+    if (department.isNotBlank() && item.allowedDepartments.isNotEmpty() &&
+        item.allowedDepartments.none { it.equals(department, true) }) return false
+    val declaredTypes = explicitKpssTypes(item)
+    if (kpssType.isNotBlank() && declaredTypes.isNotEmpty() &&
+        kpssType.uppercase().replace(" ", "") !in declaredTypes) return false
+    val score = Regex("""\\d{1,3}(?:[.,]\\d+)?""").find(kpssScore)?.value
+        ?.replace(',', '.')?.toDoubleOrNull()
+    val minimum = explicitMinimumKpss(item)
+    if (score != null && minimum != null && score < minimum) return false
+    return true
+}
+
 private fun listingFlags(title: String): List<ListingFlag> {
     val normalized = title.lowercase()
     return buildList {
@@ -357,16 +398,12 @@ private fun KamuPusulaApp() {
     }
     val listings = (state as? ListingState.Loaded)?.listings.orEmpty()
     val favoriteIds = prefs.getStringSet("favorite_ids", emptySet())?.toSet().orEmpty()
-    val profileKpssScore = Regex("""\d{1,3}(?:[.,]\d+)?""").find(kpssScore)?.value
-        ?.replace(',', '.')?.toDoubleOrNull()
-    val filtered = listings.filter { item ->
-        (search.isBlank() || item.title.contains(search, true) || item.institution.contains(search, true)) &&
-        (city.isBlank() || (!item.city.isNullOrBlank() && item.city.contains(city, true))) &&
+    val allListings = listings.filter { item ->
+        search.isBlank() || item.title.contains(search, true) || item.institution.contains(search, true)
+    }
+    val filtered = allListings.filter { item ->
         (institution.isBlank() || item.institution.contains(institution, true)) &&
-        (education.isBlank() || item.allowedEducation.any { it.equals(education, true) }) &&
-        (department.isBlank() || item.allowedDepartments.any { it.equals(department, true) }) &&
-        (kpssType.isBlank() || item.allowedKpssTypes.isEmpty() || item.allowedKpssTypes.any { it.equals(kpssType, true) }) &&
-        (profileKpssScore == null || item.minKpssScore == null || profileKpssScore >= item.minKpssScore)
+        profileCompatible(item, city, education, department, kpssType, kpssScore)
     }
     val brand = androidx.compose.ui.graphics.Color(0xFF1557D6)
     val brandDark = androidx.compose.ui.graphics.Color(0xFF082F70)
@@ -442,16 +479,30 @@ private fun KamuPusulaApp() {
                         }
                         Spacer(Modifier.height(20.dp))
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-                            Column { Text("Sana uygun ilanlar",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=brandDark);Text("Yeni fırsatları gözden geçir",style=MaterialTheme.typography.labelSmall,color=muted) }
-                            TextButton(onClick={tab="İlanlar"}){Text("Tümünü gör  →")}
+                            Column { Text("Sana uygun ilanlar",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=brandDark);Text("Profilinle açıkça çelişmeyen ilanlar",style=MaterialTheme.typography.labelSmall,color=muted) }
+                            TextButton(onClick={tab="Filtreler"}){Text("Profili düzenle")}
                         }
                         when(val current=state){
                             ListingState.Loading->LinearProgressIndicator(Modifier.fillMaxWidth())
-                            ListingState.NotConfigured->InfoPanel("Sunucu bağlantısı kurulamadı","Onaylanmış gerçek ilanlar API bağlantısı kurulduğunda gösterilecek.")
+                            ListingState.NotConfigured->InfoPanel("Sunucu bağlantısı kurulamadı","Onaylanmış ilanlar bağlantı kurulduğunda gösterilecek.")
                             is ListingState.Failed->InfoPanel("İlanlar alınamadı",current.message){refresh++}
                             is ListingState.Loaded->{
-                                if(filtered.isEmpty()) InfoPanel("Henüz eşleşen ilan yok","Profil tercihlerini veya arama kelimeni değiştirerek diğer ilanları da inceleyebilirsin.") { tab="Filtreler" }
-                                else filtered.take(6).forEach{ListingPreviewCard(it,city,education,department,kpssType,kpssScore){selected=it}}
+                                if(filtered.isEmpty()) InfoPanel("Şimdilik eşleşme bulunamadı","Profil şartlarını güncelleyebilir veya tüm ilanları inceleyebilirsin.") { tab="Filtreler" }
+                                else filtered.take(5).forEach{ListingPreviewCard(it,city,education,department,kpssType,kpssScore){selected=it}}
+                            }
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+                            Column { Text("Tüm ilanlar",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=brandDark);Text("${allListings.size} ilan · Profil filtresi uygulanmaz",style=MaterialTheme.typography.labelSmall,color=muted) }
+                            TextButton(onClick={tab="İlanlar"}){Text("Hepsini gör  →")}
+                        }
+                        when(val current=state){
+                            ListingState.Loading->Unit
+                            ListingState.NotConfigured->Unit
+                            is ListingState.Failed->Unit
+                            is ListingState.Loaded->{
+                                if(allListings.isEmpty()) InfoPanel("İlan bulunamadı","Arama kelimesini değiştirebilirsin.")
+                                else allListings.take(5).forEach{ListingPreviewCard(it,city,education,department,kpssType,kpssScore){selected=it}}
                             }
                         }
                         Spacer(Modifier.height(8.dp))
@@ -465,8 +516,8 @@ private fun KamuPusulaApp() {
                     } else if(tab=="İlanlar") {
                         ScreenHeader("İlanlar","Kamu kurumlarının yayımladığı fırsatları keşfet")
                         OutlinedTextField(search,{search=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Kurum veya pozisyon ara")},shape=RoundedCornerShape(16.dp))
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("${filtered.size} ilan bulundu",color=muted);TextButton(onClick={tab="Filtreler"}){Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Icon(Icons.Filled.Tune,null,tint=brand);Spacer(Modifier.width(4.dp));Text("Filtreler")}}}
-                        when(val current=state){ListingState.Loading->LinearProgressIndicator(Modifier.fillMaxWidth());ListingState.NotConfigured->InfoPanel("Bağlantı kurulamadı","İlanlar sunucudan yüklenecek.");is ListingState.Failed->InfoPanel("İlanlar alınamadı",current.message){refresh++};is ListingState.Loaded->filtered.forEach{ListingPreviewCard(it,city,education,department,kpssType,kpssScore){selected=it}}}
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("${allListings.size} ilan bulundu",color=muted);TextButton(onClick={tab="Filtreler"}){Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Icon(Icons.Filled.Tune,null,tint=brand);Spacer(Modifier.width(4.dp));Text("Profil filtreleri")}}}
+                        when(val current=state){ListingState.Loading->LinearProgressIndicator(Modifier.fillMaxWidth());ListingState.NotConfigured->InfoPanel("Bağlantı kurulamadı","İlanlar sunucudan yüklenecek.");is ListingState.Failed->InfoPanel("İlanlar alınamadı",current.message){refresh++};is ListingState.Loaded->allListings.forEach{ListingPreviewCard(it,city,education,department,kpssType,kpssScore){selected=it}}}
                     } else if(tab=="Filtreler") {
                         ScreenHeader("Gelişmiş Filtreler","Aradığınız ilanları hassas şekilde filtreleyin")
                         FilterField("Şehir Seçin",city,{city=it},"Tüm Şehirler")
