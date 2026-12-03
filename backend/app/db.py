@@ -81,7 +81,16 @@ def init_db():
         # Additive, backwards-compatible metadata migration for existing production databases.
         with connect() as db:
             db.execute("SELECT 1")
+            # Keep production PostgreSQL aligned with every metadata field used by
+            # the API, including deployments created from the earlier minimal schema.
             for column, declaration in {
+                "eligibility_rules": "JSONB NOT NULL DEFAULT '{}'::jsonb",
+                "city": "TEXT",
+                "institution_type": "TEXT",
+                "recruitment_type": "TEXT",
+                "vacancy_count": "INTEGER",
+                "application_method": "TEXT",
+                "pdf_url": "TEXT",
                 "announcement_start_date": "TEXT",
                 "application_start_date": "TEXT",
                 "application_end_date": "TEXT",
