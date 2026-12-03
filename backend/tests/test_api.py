@@ -112,38 +112,38 @@ def test_eligibility_not_available_for_pending_listing():
         ).status_code == 404
 
 
-def test_ilan_gov_ingestion_creates_pending_only_and_skips_duplicates(monkeypatch):
+def test_memurobotu_ingestion_creates_pending_only_and_skips_duplicates(monkeypatch):
     from app import main
-    monkeypatch.setattr(main, "fetch_ilan_gov_announcements", lambda: [{
+    monkeypatch.setattr(main, "fetch_memurobotu_announcements", lambda: [{
         "title": "Kamu-Akademik Personel Alımı",
         "institution": "İlan sahibi kurum incelemede doğrulanacak",
-        "description": "ilan.gov.tr Personel Alımı kategorisinden tespit edildi.",
-        "source_url": "https://www.ilan.gov.tr/ilan/kurum-ilanlari?adv=TEST001",
-        "source_name": "ilan.gov.tr – Personel Alımı",
-        "pdf_url": "https://www.ilan.gov.tr/dosya/test.pdf",
+        "description": "MemuRobotu ilan listesinden tespit edildi.",
+        "source_url": "https://memurobotu.com/ilan/test-ilan-001",
+        "source_name": "MemuRobotu – Tüm kamu personel ilanları",
+        "pdf_url": "https://memurobotu.com/files/test.pdf",
         "eligibility_rules": {"kpss_score_types": ["P3"], "kpss_min_score": 70},
     }])
     headers = {"X-Admin-Token": "test-secret"}
     with TestClient(app) as client:
-        first = client.post("/admin/ingest/ilan-gov", headers=headers)
+        first = client.post("/admin/ingest/memurobotu", headers=headers)
         assert first.status_code == 200
         assert first.json()["inserted_pending"] == 1
         assert first.json()["approval_required"] is True
         assert client.get("/listings").json() == []
         pending = client.get("/admin/listings/pending", headers=headers).json()
         assert len(pending) == 1
-        assert pending[0]["source_name"] == "ilan.gov.tr – Personel Alımı"
-        assert pending[0]["pdf_url"] == "https://www.ilan.gov.tr/dosya/test.pdf"
+        assert pending[0]["source_name"] == "MemuRobotu – Tüm kamu personel ilanları"
+        assert pending[0]["pdf_url"] == "https://memurobotu.com/files/test.pdf"
         assert pending[0]["eligibility_rules"]["kpss_min_score"] == 70
-        second = client.post("/admin/ingest/ilan-gov", headers=headers)
+        second = client.post("/admin/ingest/memurobotu", headers=headers)
         assert second.status_code == 200
         assert second.json()["inserted_pending"] == 0
         assert second.json()["duplicates_skipped"] == 1
 
 
-def test_ilan_gov_ingestion_requires_admin_token():
+def test_memurobotu_ingestion_requires_admin_token():
     with TestClient(app) as client:
-        assert client.post("/admin/ingest/ilan-gov").status_code == 401
+        assert client.post("/admin/ingest/memurobotu").status_code == 401
 
 
 def test_admin_dashboard_is_served():
@@ -164,10 +164,10 @@ def test_source_catalog_is_visible():
     with TestClient(app) as client:
         rows = client.get("/sources").json()
         assert len(rows) == 1
-        assert rows[0]["key"] == "ILAN_GOV"
-        assert rows[0]["name"] == "ilan.gov.tr – Personel Alımı"
-        assert "currentPage=1" in rows[0]["url"]
-        assert "order=desc" in rows[0]["url"]
+        assert rows[0]["key"] == "MEMUROBOTU"
+        assert rows[0]["name"] == "MemuRobotu – Tüm kamu personel ilanları"
+        assert "memurobotu.com/ilanlar/tumu" in rows[0]["url"]
+        assert "MemuRobotu" in rows[0]["name"]
 
 
 def test_profile_personalized_feed_saved_search_application_and_reminder():
