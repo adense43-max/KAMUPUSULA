@@ -184,8 +184,8 @@ def _detail_candidate(url: str, card_title: str) -> dict:
         parser.feed(html)
         links = _Links()
         links.feed(html)
-        for href, _ in links.links:
-            if href and ".pdf" in href.lower():
+        for href, label in links.links:
+            if href and (".pdf" in href.lower() or "pdf" in label.casefold() or "belgeyi indir" in label.casefold()):
                 candidate = urljoin(url, href)
                 parsed_pdf = urlparse(candidate)
                 if parsed_pdf.scheme == "https" and parsed_pdf.hostname in {"www.ilan.gov.tr", "ilan.gov.tr"}:
