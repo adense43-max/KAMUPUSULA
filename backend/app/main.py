@@ -175,7 +175,7 @@ def list_listings(
     if q:
         sql += " AND (title LIKE ? OR description LIKE ? OR institution LIKE ?)"
         args.extend([f"%{q}%", f"%{q}%", f"%{q}%"])
-    sql += " ORDER BY deadline IS NULL, deadline ASC, id DESC LIMIT 200"
+    sql += " ORDER BY id DESC LIMIT 200"
     with connect() as db:
         return [listing_dict(row) for row in db.execute(sql, args).fetchall()]
 
