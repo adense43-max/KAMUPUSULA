@@ -126,9 +126,13 @@ def test_memurobotu_ingestion_creates_pending_only_and_skips_duplicates(monkeypa
     headers = {"X-Admin-Token": "test-secret"}
     with TestClient(app) as client:
         first = client.post("/admin/ingest/memurobotu", headers=headers)
-        assert first.status_code == 200
-        assert first.json()["inserted_pending"] == 1
-        assert first.json()["approval_required"] is True
+        assert first.status_code == 202
+        assert first.json()["status"] == "started"
+        first_status = client.get("/admin/ingest/memurobotu/status", headers=headers)
+        assert first_status.status_code == 200
+        assert first_status.json()["status"] == "completed"
+        assert first_status.json()["result"]["inserted_pending"] == 1
+        assert first_status.json()["result"]["approval_required"] is True
         assert client.get("/listings").json() == []
         pending = client.get("/admin/listings/pending", headers=headers).json()
         assert len(pending) == 1
@@ -136,9 +140,12 @@ def test_memurobotu_ingestion_creates_pending_only_and_skips_duplicates(monkeypa
         assert pending[0]["pdf_url"] == "https://memurobotu.com/files/test.pdf"
         assert pending[0]["eligibility_rules"]["kpss_min_score"] == 70
         second = client.post("/admin/ingest/memurobotu", headers=headers)
-        assert second.status_code == 200
-        assert second.json()["inserted_pending"] == 0
-        assert second.json()["duplicates_skipped"] == 1
+        assert second.status_code == 202
+        second_status = client.get("/admin/ingest/memurobotu/status", headers=headers)
+        assert second_status.status_code == 200
+        assert second_status.json()["status"] == "completed"
+        assert second_status.json()["result"]["inserted_pending"] == 0
+        assert second_status.json()["result"]["duplicates_skipped"] == 1
 
 
 def test_memurobotu_ingestion_requires_admin_token():
