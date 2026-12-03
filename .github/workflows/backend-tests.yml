@@ -1,4 +1,5 @@
 name: Backend tests
+# Run the complete backend regression suite on every main-branch push.
 on:
   push:
     branches: [main]
