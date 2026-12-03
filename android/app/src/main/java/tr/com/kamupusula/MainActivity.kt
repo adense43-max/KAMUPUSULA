@@ -65,7 +65,7 @@ private data class JobListing(
     val recruitmentType: String?, val vacancyCount: Int?, val applicationMethod: String?, val pdfUrl: String?,
     val city: String?, val institutionType: String?,
     val allowedEducation: List<String>, val allowedDepartments: List<String>, val allowedKpssTypes: List<String>, val minKpssScore: Double?,
-    val ageMin: Int?, val ageMax: Int?, val ageAsOf: String?, val scoreRequirement: String?, val examType: String?, val applicationPlace: String?
+    val ageMin: Int?, val ageMax: Int?, val ageAsOf: String?, val scoreRequirement: String?, val examType: String?, val applicationPlace: String?, val positionDetails: List<String>
 )
 private data class ListingFlag(val icon: String, val label: String)
 
@@ -237,7 +237,18 @@ private suspend fun fetchListings(query: String): ListingState = withContext(Dis
                     rules?.optString("age_as_of")?.takeIf { it.isNotBlank() && it != "null" },
                     rules?.optString("score_requirement")?.takeIf { it.isNotBlank() && it != "null" },
                     rules?.optString("exam_type")?.takeIf { it.isNotBlank() && it != "null" },
-                    rules?.optString("application_place")?.takeIf { it.isNotBlank() && it != "null" }
+                    rules?.optString("application_place")?.takeIf { it.isNotBlank() && it != "null" },
+                    rules?.optJSONArray("position_details")?.let { rows -> buildList {
+                        for (rowIndex in 0 until rows.length()) {
+                            val row = rows.optJSONObject(rowIndex) ?: continue
+                            val heading = listOf(row.optString("title"), row.optString("vacancy"), row.optString("education"), row.optString("exam_type"))
+                                .filter { it.isNotBlank() && it != "null" }.joinToString(" · ")
+                            val extra = listOf("Görev tanımı" to row.optString("duty"), "Tercih sebepleri" to row.optString("preferences"), "Diğer şartlar" to row.optString("other_conditions"))
+                                .filter { it.second.isNotBlank() && it.second != "null" }
+                                .joinToString("\\n\\n") { "${it.first}: ${it.second}" }
+                            add(listOf(heading, extra).filter { it.isNotBlank() }.joinToString("\\n"))
+                        }
+                    } } ?: emptyList()
                 ))
             }
         }
@@ -657,7 +668,19 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
             Text("İlan belgesi bağlantısı kaynakta bulunmuyor.")
         }
         Text("Kadrolar", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        if (listing.positions.isEmpty()) {
+        if (listing.positionDetails.isNotEmpty()) {
+            listing.positionDetails.forEach { detail ->
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(detail.substringBefore("\\n"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                        val extra = detail.substringAfter("\\n", "")
+                        if (extra.isNotBlank()) Text(extra, style = MaterialTheme.typography.bodyMedium)
+                        Text("Yer: ${listing.city ?: "İlan geneli"}", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        } else if (listing.positions.isEmpty()) {
             DetailInfoCard("♟", "Kadro ayrıntısı", "İlan geneli")
         } else {
             listing.positions.forEach { position ->
@@ -669,8 +692,6 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
                             DetailTag(listing.vacancyCount?.let { "$it kişi" } ?: "Kontenjan: ilanda belirtilmemiş", false)
                             DetailTag(exam, false)
                         }
-                        Text("Bu kadro için ilanda ayrıca okunmuş bir ayrıntı yoksa resmî ilan metnini inceleyin.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
