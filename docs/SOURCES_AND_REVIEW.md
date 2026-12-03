@@ -6,22 +6,23 @@ KamuPusula otomatik ilan toplama işlemi yalnızca Basın İlan Kurumu'nun ilan.
 
 - https://www.ilan.gov.tr/ilan/tum-ilanlar/personel-alimi?currentPage=1&order=desc&field=publish_time&ats=5
 
-Sıralama yayın tarihine göre azalan düzendedir; en yeni ilanlar önce taranır. Sayfa 1 düzenli aralıklarla yeniden kontrol edilir. İcra, ihale, tebligat, ÖSYM, Resmî Gazete, SBB, Kariyer Kapısı ve İŞKUR otomatik toplama kapsamından çıkarılmıştır.
+Sıralama yayın tarihine göre azalan düzendedir; en yeni ilanlar önce taranır. İlan listesi HTML içinden değil, ilan.gov.tr'nin `Ad/AdsByFilter` JSON servisinden alınır. Personel alımı için `txv: [73]` filtresi ve `publish_time desc` sıralaması kullanılır. 50 kayıtlık sayfalar, kaynak toplamı kadar sayfa sayfa çekilir (en fazla 500 kayıt). İcra, ihale, tebligat, ÖSYM, Resmî Gazete, SBB, Kariyer Kapısı ve İŞKUR otomatik toplama kapsamından çıkarılmıştır.
 
 ## Otomatik toplama ve inceleme
 
 1. Zamanlanmış tarama varsayılan olarak 6 saatte bir çalışacak şekilde yapılandırılmıştır.
-2. Yalnızca ilan.gov.tr alan adındaki Personel Alımı detay bağlantıları kabul edilir.
-3. İlan detay sayfasından okunabilen başlık ve metin önizlemesi alınır. İlan sahibi kurum güvenilir biçimde tespit edilemiyorsa alan açıkça **İlan sahibi kurum incelemede doğrulanacak** olarak işaretlenir; tahmin yürütülmez.
+2. API'nin `result.ads` kayıtları okunur; ilan numarası, başlık, kurum, şehir, yayın tarihi ve mevcut filtre bilgileri alınır.
+3. Yalnızca ilan.gov.tr alan adındaki Personel Alımı detay bağlantıları kabul edilir.
 4. Bulunan ilanlar pending durumunda yönetici inceleme kuyruğuna eklenir.
 5. Yönetici ilan sahibini, pozisyonu, kontenjanı, şehirleri, başvuru tarihlerini, KPSS/özel şartları ve resmî PDF'yi kontrol eder.
 6. Yalnızca yönetici onayından sonra ilan mobil uygulamada yayımlanır.
 
 ## Sınırlar ve doğruluk
 
-- Sadece HTTPS üzerinden herkese açık ilan.gov.tr HTML sayfaları okunur.
-- Giriş, CAPTCHA veya başka erişim kontrolleri aşılmaz.
-- Site ilan listesini JavaScript/iframe ile sunarsa HTML taraması ilan bağlantılarını göremeyebilir. Bu durumda kaynak durumu partial olur; sıfır ilan bulunduğu, sitede ilan olmadığı şeklinde yorumlanmaz.
+- Yalnızca HTTPS üzerinden herkese açık ilan.gov.tr JSON servisi kullanılır; kimlik doğrulama, CAPTCHA veya erişim kontrolleri aşılmaz.
+- API erişilemezse veya beklenmeyen yanıt döndürürse tarama hata verir; boş sonuç başarılı tarama olarak gösterilmez.
+- API toplam kayıt sayısı ile toplanan kayıt sayısı yönetici panelinde ayrı gösterilir. Yeni kayıtlar veritabanına eski-yeni sırasıyla eklenir; mobil akışta en yeni ilanlar önce görünür.
+- API kart verileri tek başına ilanın tüm şartlarını doğrulamaz. PDF ve ayrıntılı şartlar yönetici tarafından resmî sayfadan kontrol edilmelidir.
 - Otomatik metin çıkarımı yönetici onayı yerine geçmez. Eksik veya belirsiz alanlar tahmin edilmez.
 - Render ücretsiz hizmetinde servis uykuya geçerse zamanlanmış tarama servis yeniden uyanana kadar gecikebilir; 6 saatlik ayar kesintisiz çalışma garantisi değildir.
 
