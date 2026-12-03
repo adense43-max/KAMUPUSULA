@@ -34,6 +34,9 @@ def probe(label, request, xml=False):
 
 probe("robots", Request(BASE + "/robots.txt", headers={"User-Agent": UA, "Accept": "text/plain"}))
 probe("personnel_category", Request(CATEGORY, headers={"User-Agent": UA, "Accept": "text/html"}))
+cookies = list(opener.handlers[0].cookiejar)
+print(json.dumps({"target": "category_cookies", "cookie_names": [cookie.name for cookie in cookies]}, ensure_ascii=False))
+
 
 # Inspect the readable category HTML for server-rendered links and frontend bundles.
 try:
@@ -89,11 +92,16 @@ body = json.dumps({
     "skipCount": 0,
     "maxResultCount": 50,
 }).encode()
-probe("ads_by_filter_api", Request(API, data=body, headers={
+api_headers = {
     "User-Agent": UA,
-    "Accept": "application/json, text/plain, */*",
+    "Accept": "text/plain",
     "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8",
     "Origin": BASE,
     "Referer": CATEGORY,
-    "Content-Type": "application/json",
-}, method="POST"))
+    "Content-Type": "application/json-patch+json",
+}
+from urllib.parse import unquote
+xsrf = next((cookie.value for cookie in cookies if cookie.name.lower() == "xsrf-token"), None)
+if xsrf:
+    api_headers["X-XSRF-TOKEN"] = unquote(xsrf)
+probe("ads_by_filter_api_angular_headers", Request(API, data=body, headers=api_headers, method="POST"))
