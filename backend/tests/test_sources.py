@@ -1,0 +1,23 @@
+from app.sources.osym import parse_announcements
+
+
+def test_osym_parser_keeps_only_recruitment_links_on_official_host():
+    html = """
+    <a href="/Duyuru/1">Sözleşmeli Personel Alımı Başvuruları</a>
+    <a href="https://evil.example/steal">Personel Alımı</a>
+    <a href="/Duyuru/2">KPSS başvuru tarihleri</a>
+    <a href="/Duyuru/1">Sözleşmeli Personel Alımı Başvuruları</a>
+    """
+    rows = parse_announcements(html)
+    assert len(rows) == 1
+    assert rows[0]["title"] == "Sözleşmeli Personel Alımı Başvuruları"
+    assert rows[0]["source_url"] == "https://www.osym.gov.tr/Duyuru/1"
+    assert rows[0]["source_name"] == "ÖSYM"
+
+
+def test_osym_parser_rejects_non_https_and_external_redirect_targets():
+    html = """
+    <a href="http://www.osym.gov.tr/Duyuru/1">Memur Alımı</a>
+    <a href="//evil.example/ilan">Memur Alımı</a>
+    """
+    assert parse_announcements(html) == []
