@@ -14,12 +14,23 @@ def setup_function():
         db.executescript("DELETE FROM favorites; DELETE FROM listings;")
 
 
-def approved_listing(client):
-    payload = {"title":"Uzman Yardımcısı Alımı", "institution":"Örnek Bakanlık", "description":"KPSS şartı", "source_url":"https://example.gov.tr/ilan", "last_checked_at":"2026-12-03T10:00:00+03:00"}
-    response = client.post("/admin/listings", json=payload, headers={"X-Admin-Token":"test-secret"})
+def approved_listing(client, eligibility_rules=None):
+    payload = {
+        "title": "Uzman Yardımcısı Alımı",
+        "institution": "Örnek Bakanlık",
+        "description": "KPSS şartı",
+        "source_url": "https://example.gov.tr/ilan",
+        "last_checked_at": "2026-12-03T10:00:00+03:00",
+        "eligibility_rules": eligibility_rules or {},
+    }
+    response = client.post("/admin/listings", json=payload, headers={"X-Admin-Token": "test-secret"})
     assert response.status_code == 201
     listing_id = response.json()["id"]
-    response = client.post(f"/admin/listings/{listing_id}/decision?decision=approved", headers={"X-Admin-Token":"test-secret"})
+    assert response.json()["eligibility_rules"] == (eligibility_rules or {})
+    response = client.post(
+        f"/admin/listings/{listing_id}/decision?decision=approved",
+        headers={"X-Admin-Token": "test-secret"},
+    )
     assert response.status_code == 200
     return listing_id
 
@@ -27,12 +38,20 @@ def approved_listing(client):
 def test_health_and_approval_gate():
     with TestClient(app) as client:
         assert client.get("/health").json()["status"] == "ok"
-        payload = {"title":"Uzman Yardımcısı Alımı", "institution":"Örnek Bakanlık", "source_url":"https://example.gov.tr/ilan", "last_checked_at":"2026-12-03T10:00:00+03:00"}
-        response = client.post("/admin/listings", json=payload, headers={"X-Admin-Token":"test-secret"})
+        payload = {
+            "title": "Uzman Yardımcısı Alımı",
+            "institution": "Örnek Bakanlık",
+            "source_url": "https://example.gov.tr/ilan",
+            "last_checked_at": "2026-12-03T10:00:00+03:00",
+        }
+        response = client.post("/admin/listings", json=payload, headers={"X-Admin-Token": "test-secret"})
         assert response.status_code == 201
         assert client.get("/listings").json() == []
         listing_id = response.json()["id"]
-        client.post(f"/admin/listings/{listing_id}/decision?decision=approved", headers={"X-Admin-Token":"test-secret"})
+        client.post(
+            f"/admin/listings/{listing_id}/decision?decision=approved",
+            headers={"X-Admin-Token": "test-secret"},
+        )
         assert len(client.get("/listings").json()) == 1
 
 
@@ -43,3 +62,47 @@ def test_free_favorite_limit_two():
             assert client.post(f"/users/demo/favorites/{listing_id}").status_code == 200
         assert client.post(f"/users/demo/favorites/{ids[2]}").status_code == 409
         assert len(client.get("/users/demo/favorites").json()) == 2
+
+
+def test_eligibility_endpoint_uses_approved_listing_rules_and_does_not_store_profile():
+    rules = {
+        "age_max": 28,
+        "age_as_of": "2026-12-03",
+        "education_levels": ["Lisans"],
+        "kpss_score_types": ["P3"],
+        "kpss_exam_years": [2024],
+        "kpss_min_score": 80,
+    }
+    with TestClient(app) as client:
+        listing_id = approved_listing(client, rules)
+        profile = {
+            "birth_date": "1998-12-04",
+            "education_level": "Lisans",
+            "kpss_scores": [{"score_type": "P3", "exam_year": 2024, "score": 82.5}],
+        }
+        result = client.post(f"/listings/{listing_id}/eligibility", json=profile)
+        assert result.status_code == 200
+        assert result.json()["status"] == "eligible"
+        with connect() as db:
+            row = db.execute("SELECT eligibility_rules FROM listings WHERE id=?", (listing_id,)).fetchone()
+            assert "1998-12-04" not in row["eligibility_rules"]
+
+
+def test_eligibility_not_available_for_pending_listing():
+    with TestClient(app) as client:
+        response = client.post(
+            "/admin/listings",
+            json={
+                "title": "Uzman Yardımcısı Alımı",
+                "institution": "Örnek Bakanlık",
+                "source_url": "https://example.gov.tr/ilan",
+                "last_checked_at": "2026-12-03T10:00:00+03:00",
+                "eligibility_rules": {"age_max": 30, "age_as_of": "2026-12-03"},
+            },
+            headers={"X-Admin-Token": "test-secret"},
+        )
+        assert response.status_code == 201
+        assert client.post(
+            f"/listings/{response.json()['id']}/eligibility",
+            json={"birth_date": "2000-01-01"},
+        ).status_code == 404
