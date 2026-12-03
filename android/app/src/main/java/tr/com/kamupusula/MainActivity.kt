@@ -115,8 +115,17 @@ class NewListingsWorker(context: Context, params: WorkerParameters) : Worker(con
             val array = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
             val currentIds = buildSet { for (i in 0 until array.length()) add(array.getJSONObject(i).optInt("id").toString()) }
             val previousIds = prefs.getStringSet("known_listing_ids", emptySet())?.toSet().orEmpty()
-            val newCount = if (previousIds.isEmpty()) 0 else (currentIds - previousIds).size
-            if (newCount > 0) notifyNewListings(applicationContext, newCount)
+            val newIds = if (previousIds.isEmpty()) emptySet() else currentIds - previousIds
+            val keywords = prefs.getStringSet("saved_alerts", emptySet())?.toSet().orEmpty()
+            val matchingNewCount = (0 until array.length()).count { index ->
+                val item = array.getJSONObject(index)
+                item.optInt("id").toString() in newIds &&
+                    (keywords.isEmpty() || keywords.any { keyword ->
+                        item.optString("title").contains(keyword, true) ||
+                            item.optString("institution").contains(keyword, true)
+                    })
+            }
+            if (matchingNewCount > 0) notifyNewListings(applicationContext, matchingNewCount)
             if (currentIds.isNotEmpty()) prefs.edit().putStringSet("known_listing_ids", currentIds).apply()
             Result.success()
         } catch (_: Exception) {
@@ -275,6 +284,8 @@ private fun KamuPusulaApp() {
     var kpssScore by remember { mutableStateOf(prefs.getString("profile_kpss_score", "") ?: "") }
     var birthDate by remember { mutableStateOf(prefs.getString("profile_birth_date", "") ?: "") }
     var notifications by remember { mutableStateOf(prefs.getBoolean("new_listing_notifications", false)) }
+    var alertKeyword by remember { mutableStateOf("") }
+    var savedAlerts by remember { mutableStateOf(prefs.getStringSet("saved_alerts", emptySet())?.toSet().orEmpty()) }
     var refresh by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<JobListing?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
@@ -383,8 +394,69 @@ private fun KamuPusulaApp() {
                                 Switch(checked=notifications,onCheckedChange={enabled->if(enabled&&Build.VERSION.SDK_INT>=33&&context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)(context as? Activity)?.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS),7401);notifications=enabled;prefs.edit().putBoolean("new_listing_notifications",enabled).apply()})
                             }
                         }
+                        Spacer(Modifier.height(16.dp))
+                        Text("Anahtar kelime alarmları",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+                        Text("Örn. Büro personeli, mühendis, belediye. Yeni ilan başlığı veya kurum adı eşleşirse bildirim alırsınız.",style=MaterialTheme.typography.bodySmall,color=muted)
+                        OutlinedTextField(alertKeyword,{alertKeyword=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Takip edilecek kelime")},shape=RoundedCornerShape(14.dp))
+                        Button(onClick={
+                            val keyword=alertKeyword.trim()
+                            if(keyword.isNotBlank()){
+                                savedAlerts=savedAlerts+keyword
+                                prefs.edit().putStringSet("saved_alerts",savedAlerts).apply()
+                                alertKeyword=""
+                                Toast.makeText(context,"Alarm kaydedildi.",Toast.LENGTH_SHORT).show()
+                            }
+                        },modifier=Modifier.fillMaxWidth()){Text("＋ Alarmı kaydet")}
+                        savedAlerts.forEach { keyword ->
+                            Row(Modifier.fillMaxWidth().padding(vertical=3.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                                Text("🔔  $keyword",Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
+                                TextButton(onClick={
+                                    savedAlerts=savedAlerts-keyword
+                                    prefs.edit().putStringSet("saved_alerts",savedAlerts).apply()
+                                }){Text("Sil")}
+                            }
+                        }
                         Spacer(Modifier.height(14.dp));Text("Son eklenen ilanlar",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
                         listings.take(8).forEach{ListingPreviewCard(it,city,education,department,kpssType,kpssScore){selected=it}}
+                    } else if(tab=="Rehber") {
+                        ScreenHeader("Kamu Kariyer Rehberi","Kamu personel alımı ve KPSS süreçleri için kısa rehber")
+                        Card(shape=RoundedCornerShape(18.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                Text("4/A – Kadrolu personel",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+                                Text("657 sayılı Devlet Memurları Kanunu kapsamındaki memur kadrolarıdır. İlanın özel şartları, atama usulü ve statü bilgisi her kurumun resmî ilanında kontrol edilmelidir.")
+                            }
+                        }
+                        Card(shape=RoundedCornerShape(18.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                Text("4/B – Sözleşmeli personel",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+                                Text("Sözleşmeli personel alımları kendi mevzuatı ve ilan şartları çerçevesinde yürütülür. Sözleşme süresi, ücret, başvuru ve yerleştirme koşulları için resmî ilan esas alınmalıdır.")
+                            }
+                        }
+                        Card(shape=RoundedCornerShape(18.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                Text("KPSS puan türleri",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+                                Text("P1, P2, P3 gibi puan türleri lisans; P93 ön lisans ve P94 ortaöğretim alımlarında ilanlara göre kullanılabilir. Her ilanda istenen puan türü ve asgari puan ayrı ayrı kontrol edilmelidir.")
+                            }
+                        }
+                        Card(shape=RoundedCornerShape(18.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                Text("Nitelik kodları",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+                                Text("Nitelik kodları; mezuniyet alanı, sertifika, ehliyet ve benzeri özel koşulları tanımlar. Kodun güncel ve tam açıklamasını ilgili ÖSYM tercih kılavuzundan kontrol edin. Kod açıklamaları burada tahmin edilmez.")
+                            }
+                        }
+                        Card(shape=RoundedCornerShape(18.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                Text("Sınav takvimi",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+                                Text("KPSS, ALES, YDS ve diğer sınavların başvuru ve sınav tarihleri ÖSYM tarafından duyurulur. Tarihler değişebileceğinden güncel takvimi doğrudan resmî kaynaktan kontrol edin.")
+                                OutlinedButton(onClick={runCatching{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://www.osym.gov.tr/")))}}){Text("ÖSYM resmî sitesini aç")}
+                            }
+                        }
+                        Card(shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=pale)) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                                Text("Geçmiş taban puan analizi",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=brandDark)
+                                Text("Bu analiz için doğrulanmış geçmiş yerleştirme veri seti henüz KamuPusula sunucusuna eklenmedi. Veri aktarılmadan taban puan veya atanma olasılığı gösterilmeyecek.")
+                            }
+                        }
                     } else {
                         ScreenHeader("Profilim","Tercihlerinizi tamamlayın, size uygun ilanları bulun")
                         Card(shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=brand)){
@@ -399,6 +471,13 @@ private fun KamuPusulaApp() {
                         FilterField("KPSS Puanı",kpssScore,{kpssScore=it},"85,50")
                         FilterField("Doğum Tarihi",birthDate,{birthDate=it},"YYYY-AA-GG")
                         Button(onClick={prefs.edit().putString("profile_city",city).putString("profile_education",education).putString("profile_department",department).putString("profile_kpss_type",kpssType).putString("profile_kpss_year",kpssYear).putString("profile_kpss_score",kpssScore).putString("profile_birth_date",birthDate).putBoolean("profile_completed",true).apply();Toast.makeText(context,"Profiliniz kaydedildi.",Toast.LENGTH_SHORT).show()},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)){Text("Profilimi Kaydet")}
+                        Spacer(Modifier.height(12.dp))
+                        Card(Modifier.fillMaxWidth().clickable{tab="Rehber"},shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=pale)) {
+                            Column(Modifier.padding(16.dp)) {
+                                Text("📚  Kamu Kariyer Rehberi",fontWeight=FontWeight.Bold,color=brandDark)
+                                Text("4/A–4/B, KPSS puan türleri, nitelik kodları ve sınav takvimi",style=MaterialTheme.typography.bodySmall,color=muted)
+                            }
+                        }
                         OutlinedButton(onClick={confirmClear=true},modifier=Modifier.fillMaxWidth()){Text("Cihazımdaki verileri sil")}
                     }
                     Spacer(Modifier.height(20.dp))
