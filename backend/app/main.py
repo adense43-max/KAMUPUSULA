@@ -306,13 +306,13 @@ def _ingest_candidates(candidates, source_label):
     skipped = 0
     checked = source_checked_at()
     with connect() as db:
-        # API records arrive newest-first; reverse insertion so id DESC keeps the newest first.
-        for item in reversed(candidates):
-            duplicate = _find_duplicate(db, item)
-            if duplicate:
-                try:
-                    # Backfill newly extracted structured fields on previously scanned
-                    # records without overwriting values already reviewed or edited.
+        # Isolate each candidate: a bad row must not poison the whole PostgreSQL transaction.
+        for index, item in enumerate(reversed(candidates)):
+            savepoint = f"ingest_candidate_{index}"
+            db.execute(f"SAVEPOINT {savepoint}")
+            try:
+                duplicate = _find_duplicate(db, item)
+                if duplicate:
                     positions_value = item.get("positions") or []
                     if USE_POSTGRES:
                         from psycopg.types.json import Jsonb
@@ -340,38 +340,38 @@ def _ingest_candidates(candidates, source_label):
                         linked += 1
                     else:
                         skipped += 1
-                except Exception:
-                    skipped += 1
-                continue
-            try:
-                rules_value = item.get("eligibility_rules") or {}
-                positions_value = item.get("positions") or []
-                if USE_POSTGRES:
-                    from psycopg.types.json import Jsonb
-                    rules_value = Jsonb(rules_value)
-                    positions_value = Jsonb(positions_value)
                 else:
-                    rules_value = json.dumps(rules_value, ensure_ascii=False)
-                    positions_value = json.dumps(positions_value, ensure_ascii=False)
-                cur = db.execute("""INSERT INTO listings
-                    (title,institution,description,source_url,last_checked_at,status,source_name,pdf_url,eligibility_rules,city,deadline,recruitment_type,vacancy_count,application_method,announcement_start_date,application_start_date,application_end_date,positions)
-                    VALUES(?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?)""",
-                    (item["title"],item["institution"],item.get("description",""),item["source_url"],checked,
-                     item.get("source_name") or source_label,item.get("pdf_url"),rules_value,item.get("city"),
-                     item.get("deadline"),item.get("recruitment_type"),item.get("vacancy_count"),item.get("application_method"),
-                     item.get("announcement_start_date"),item.get("application_start_date"),
-                     item.get("application_end_date"),positions_value))
-                db.execute("""INSERT INTO listing_sources
-                    (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
-                    ON CONFLICT DO NOTHING""",
-                    (cur.lastrowid,item["source_url"],item.get("source_name") or source_label,checked))
-                inserted += 1
+                    rules_value = item.get("eligibility_rules") or {}
+                    positions_value = item.get("positions") or []
+                    if USE_POSTGRES:
+                        from psycopg.types.json import Jsonb
+                        rules_value = Jsonb(rules_value)
+                        positions_value = Jsonb(positions_value)
+                    else:
+                        rules_value = json.dumps(rules_value, ensure_ascii=False)
+                        positions_value = json.dumps(positions_value, ensure_ascii=False)
+                    cur = db.execute("""INSERT INTO listings
+                        (title,institution,description,source_url,last_checked_at,status,source_name,pdf_url,eligibility_rules,city,deadline,recruitment_type,vacancy_count,application_method,announcement_start_date,application_start_date,application_end_date,positions)
+                        VALUES(?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?)""",
+                        (item["title"],item["institution"],item.get("description",""),item["source_url"],checked,
+                         item.get("source_name") or source_label,item.get("pdf_url"),rules_value,item.get("city"),
+                         item.get("deadline"),item.get("recruitment_type"),item.get("vacancy_count"),item.get("application_method"),
+                         item.get("announcement_start_date"),item.get("application_start_date"),
+                         item.get("application_end_date"),positions_value))
+                    db.execute("""INSERT INTO listing_sources
+                        (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
+                        ON CONFLICT DO NOTHING""",
+                        (cur.lastrowid,item["source_url"],item.get("source_name") or source_label,checked))
+                    inserted += 1
+                db.execute(f"RELEASE SAVEPOINT {savepoint}")
             except Exception:
+                # PostgreSQL rejects all further statements after an error until rollback.
+                db.execute(f"ROLLBACK TO SAVEPOINT {savepoint}")
+                db.execute(f"RELEASE SAVEPOINT {savepoint}")
                 skipped += 1
     return {"found":len(candidates),"inserted_pending":inserted,
             "additional_sources_linked":linked,"duplicates_skipped":skipped,
             "approval_required":True}
-
 
 _MEMUROBOTU_JOB = {"status": "idle", "job_id": None, "started_at": None,
                      "finished_at": None, "result": None, "error": None}
