@@ -333,3 +333,40 @@ def test_user_data_routes_can_be_disabled_before_public_deployment(monkeypatch):
         response = client.get("/users/demo/profile")
         assert response.status_code == 503
         assert "kimlik doğrulaması" in response.json()["detail"]
+
+
+def test_admin_can_edit_listing_and_bulk_delete_pending():
+    os.environ["KAMUPUSULA_ADMIN_PASSWORD"] = "admin-test-password"
+    with TestClient(app) as client:
+        login = client.post("/admin/login", json={"password": "admin-test-password"})
+        assert login.status_code == 200
+        headers = {"X-Admin-Token": "test-secret"}
+        first = client.post("/admin/listings", json={
+            "title": "Düzenlenecek İlan",
+            "institution": "Örnek Kurum",
+            "description": "İlk ilan metni",
+            "source_url": "https://example.gov.tr/first",
+            "last_checked_at": "2026-12-03T10:00:00+03:00",
+        }, headers=headers)
+        second = client.post("/admin/listings", json={
+            "title": "Silinecek Bekleyen İlan",
+            "institution": "Örnek Kurum",
+            "description": "İkinci ilan metni",
+            "source_url": "https://example.gov.tr/second",
+            "last_checked_at": "2026-12-03T10:00:00+03:00",
+        }, headers=headers)
+        assert first.status_code == 201 and second.status_code == 201
+        updated = first.json()
+        updated.update({
+            "title": "Güncellenmiş İlan Başlığı",
+            "description": "İlan metninin tamamı güncellendi.",
+        })
+        response = client.put(f"/admin/listings/{first.json()['id']}", json=updated)
+        assert response.status_code == 200
+        assert response.json()["title"] == "Güncellenmiş İlan Başlığı"
+        assert response.json()["description"] == "İlan metninin tamamı güncellendi."
+        deleted = client.delete("/admin/listings/pending")
+        assert deleted.status_code == 200
+        assert deleted.json()["deleted"] == 2
+        assert client.get("/admin/listings/pending").json() == []
+        assert len(client.get("/admin/listings").json()) == 0
