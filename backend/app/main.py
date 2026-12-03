@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse
 from starlette.middleware.sessions import SessionMiddleware
 import hmac
 from pathlib import Path
-from .db import connect, init_db
+from .db import connect, init_db, USE_POSTGRES
 from .eligibility import evaluate_eligibility
 from .schemas import (EligibilityProfile, ListingCreate, ListingOut, FavoriteOut,
                       UserProfile, SavedSearchCreate, ApplicationCreate, ReminderCreate)
@@ -296,12 +296,17 @@ def _ingest_candidates(candidates, source_label):
                     skipped += 1
                 continue
             try:
+                rules_value = item.get("eligibility_rules") or {}
+                if USE_POSTGRES:
+                    from psycopg.types.json import Jsonb
+                    rules_value = Jsonb(rules_value)
+                else:
+                    rules_value = json.dumps(rules_value, ensure_ascii=False)
                 cur = db.execute("""INSERT INTO listings
                     (title,institution,description,source_url,last_checked_at,status,source_name,pdf_url,eligibility_rules)
                     VALUES(?,?,?,?,?,'pending',?,?,?)""",
                     (item["title"],item["institution"],item.get("description",""),item["source_url"],checked,
-                     item.get("source_name") or source_label,item.get("pdf_url"),
-                     json.dumps(item.get("eligibility_rules") or {}, ensure_ascii=False)))
+                     item.get("source_name") or source_label,item.get("pdf_url"),rules_value))
                 db.execute("""INSERT INTO listing_sources
                     (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
                     ON CONFLICT DO NOTHING""",
