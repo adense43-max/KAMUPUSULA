@@ -19,7 +19,11 @@ CREATE TABLE IF NOT EXISTS listings (
     recruitment_type TEXT,
     vacancy_count INTEGER,
     application_method TEXT,
-    pdf_url TEXT
+    pdf_url TEXT,
+    announcement_start_date TEXT,
+    application_start_date TEXT,
+    application_end_date TEXT,
+    positions JSONB NOT NULL DEFAULT '[]'::jsonb
 );
 CREATE INDEX IF NOT EXISTS idx_listings_status_deadline ON listings(status, deadline);
 CREATE INDEX IF NOT EXISTS idx_listings_source_url ON listings(source_url);
@@ -87,3 +91,9 @@ CREATE TABLE IF NOT EXISTS reminders (
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_reminders_user_date ON reminders(user_id, remind_at);
+
+-- Upgrade existing deployments safely.
+ALTER TABLE listings ADD COLUMN IF NOT EXISTS announcement_start_date TEXT;
+ALTER TABLE listings ADD COLUMN IF NOT EXISTS application_start_date TEXT;
+ALTER TABLE listings ADD COLUMN IF NOT EXISTS application_end_date TEXT;
+ALTER TABLE listings ADD COLUMN IF NOT EXISTS positions JSONB NOT NULL DEFAULT '[]'::jsonb;
