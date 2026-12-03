@@ -223,7 +223,7 @@ private fun KamuPusulaApp() {
         value = fetchListings(searchText)
     }
     val navy = androidx.compose.ui.graphics.Color(0xFF1B2333)
-    val muted = androidx.compose.ui.graphics.Color(0xFF5B6475)
+    val muted = if (darkMode) androidx.compose.ui.graphics.Color(0xFFD0D5DD) else androidx.compose.ui.graphics.Color(0xFF5B6475)
     val brand = androidx.compose.ui.graphics.Color(0xFF2456E5)
     val page = androidx.compose.ui.graphics.Color(0xFFF4F6FB)
     var selectedTab by remember { mutableStateOf(if (localPrefs.getBoolean("profile_completed", false)) "İlanlar" else "Profil") }
@@ -490,7 +490,7 @@ private fun buildProfileJson(birthDate: String, education: String, department: S
     if (birthDate.isNotBlank()) profile.put("birth_date", birthDate.trim())
     if (education.isNotBlank()) profile.put("education_level", education.trim())
     if (department.isNotBlank()) profile.put("department", department.trim())
-    if (kpssType.isNotBlank() || kpssYear.isNotBlank() || kpssScore.isNotBlank()) {
+    if (kpssType.isNotBlank() && kpssYear.isNotBlank() && kpssScore.isNotBlank()) {
         val score = JSONObject()
         if (kpssType.isNotBlank()) score.put("score_type", kpssType.trim())
         if (kpssYear.isNotBlank()) score.put("exam_year", kpssYear.trim().toIntOrNull() ?: -1)
