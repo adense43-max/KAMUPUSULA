@@ -1,6 +1,6 @@
 # İlan uygunluk değerlendirme motoru
 
-`backend/app/eligibility.py` içindeki saf Python fonksiyonu, yalnızca ilanda açıkça tanımlanmış şartları değerlendirir. Henüz API uç noktasına veya Android ekranına bağlanmamıştır.
+`backend/app/eligibility.py` içindeki saf Python fonksiyonu, yalnızca ilanda açıkça tanımlanmış şartları değerlendirir. Yönetici tarafından eklenen kurallar ilan kaydında saklanır; ilan onaylandıktan sonra `POST /listings/{listing_id}/eligibility` uç noktası ve Android ilan detay ekranı üzerinden ön değerlendirme yapılabilir.
 
 ## Desteklenen kural alanları
 
@@ -23,6 +23,6 @@
 - `ineligible`: En az bir tanımlı şart karşılanmadı.
 - `insufficient_data`: Profil veya ilan şartı eksik; uygunluk iddiasında bulunulmaz.
 
-Doğum tarihi değerlendirme sırasında fonksiyona verilen profil verisidir; motor bunu veritabanına yazmaz. API entegrasyonu yapılmadan önce kimlik doğrulama, veri minimizasyonu, KVKK bilgilendirmesi ve güvenli veri aktarımı ayrıca tamamlanmalıdır.
+Doğum tarihi ve diğer profil alanları Android uygulamasından değerlendirme isteğinin gövdesinde API'ye gönderilir; sunucu bu alanları veritabanına yazmaz. Ancak API henüz herkese açık bir sunucuya dağıtılmadı; kimlik doğrulama, HTTPS dağıtımı, KVKK bilgilendirmesi ve hesap/veri yönetimi üretim öncesinde tamamlanmalıdır. Mevcut uç nokta geliştirme aşamasındadır.
 
 Bu sonuç yalnızca ön değerlendirmedir. İlanın resmî metni ve kurumun değerlendirmesi esastır. Şartlar resmî ilandan güvenilir biçimde çıkarılmadıkça otomatik olarak doldurulmamalı ve ilan yönetici onayı olmadan yayımlanmamalıdır.
