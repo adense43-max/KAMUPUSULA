@@ -80,19 +80,27 @@ def health():
 
 
 @app.get("/listings", response_model=list[ListingOut])
-def list_listings(q: str | None = Query(default=None, max_length=120), institution: str | None = None):
+def list_listings(
+    q: str | None = Query(default=None, max_length=120),
+    institution: str | None = Query(default=None, max_length=180),
+    city: str | None = Query(default=None, max_length=100),
+    institution_type: str | None = Query(default=None, max_length=100),
+    recruitment_type: str | None = Query(default=None, max_length=80),
+):
+    """Filter approved notices by text, city, institution and recruitment type."""
     sql = "SELECT * FROM listings WHERE status='approved'"
     args: list[str] = []
+    for column, value in (("institution", institution), ("city", city),
+                          ("institution_type", institution_type), ("recruitment_type", recruitment_type)):
+        if value:
+            sql += f" AND {column} LIKE ?"
+            args.append(f"%{value}%")
     if q:
-        sql += " AND (title LIKE ? OR description LIKE ?)"
-        args.extend([f"%{q}%", f"%{q}%"])
-    if institution:
-        sql += " AND institution LIKE ?"
-        args.append(f"%{institution}%")
+        sql += " AND (title LIKE ? OR description LIKE ? OR institution LIKE ?)"
+        args.extend([f"%{q}%", f"%{q}%", f"%{q}%"])
     sql += " ORDER BY deadline IS NULL, deadline ASC, id DESC LIMIT 200"
     with connect() as db:
         return [listing_dict(row) for row in db.execute(sql, args).fetchall()]
-
 
 @app.post("/listings/{listing_id}/eligibility")
 def check_listing_eligibility(listing_id: int, profile: EligibilityProfile):
