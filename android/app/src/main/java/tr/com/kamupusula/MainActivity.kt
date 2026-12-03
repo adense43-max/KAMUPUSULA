@@ -47,7 +47,8 @@ private data class JobListing(
     val id: Int, val institution: String, val title: String, val description: String,
     val deadline: String?, val sourceUrl: String, val lastCheckedAt: String,
     val recruitmentType: String?, val vacancyCount: Int?, val applicationMethod: String?, val pdfUrl: String?,
-    val city: String?, val institutionType: String?
+    val city: String?, val institutionType: String?,
+    val allowedEducation: List<String>, val allowedDepartments: List<String>, val allowedKpssTypes: List<String>
 )
 private data class EligibilityResult(val status: String, val reasons: List<String>, val missing: List<String>, val disclaimer: String)
 private sealed interface ListingState {
@@ -104,6 +105,11 @@ private fun scheduleLocalReminder(context: Context, listingId: Int, title: Strin
 }
 private fun apiBase() = BuildConfig.API_BASE_URL.trim().trimEnd('/')
 
+private fun jsonStringList(json: JSONObject?, key: String): List<String> {
+    val array = json?.optJSONArray(key) ?: return emptyList()
+    return buildList { for (i in 0 until array.length()) add(array.optString(i)) }
+}
+
 private suspend fun fetchListings(query: String): ListingState = withContext(Dispatchers.IO) {
     val base = apiBase()
     if (base.isBlank()) return@withContext ListingState.NotConfigured
@@ -130,7 +136,10 @@ private suspend fun fetchListings(query: String): ListingState = withContext(Dis
                     item.optString("application_method").takeIf { it.isNotBlank() && it != "null" },
                     item.optString("pdf_url").takeIf { it.isNotBlank() && it != "null" },
                     item.optString("city").takeIf { it.isNotBlank() && it != "null" },
-                    item.optString("institution_type").takeIf { it.isNotBlank() && it != "null" }))
+                    item.optString("institution_type").takeIf { it.isNotBlank() && it != "null" },
+                    jsonStringList(item.optJSONObject("eligibility_rules"), "education_levels"),
+                    jsonStringList(item.optJSONObject("eligibility_rules"), "departments"),
+                    jsonStringList(item.optJSONObject("eligibility_rules"), "kpss_score_types")))
             }
         })
     } catch (e: Exception) {
@@ -239,7 +248,10 @@ private fun KamuPusulaApp() {
                     is ListingState.Loaded -> {
                         val filtered = current.listings.filter { item ->
                             (cityFilter.isBlank() || item.city.isNullOrBlank() || item.city.contains(cityFilter.trim(), ignoreCase = true)) &&
-                            (institutionFilter.isBlank() || item.institutionType.isNullOrBlank() || item.institutionType.contains(institutionFilter.trim(), ignoreCase = true))
+                            (institutionFilter.isBlank() || item.institutionType.isNullOrBlank() || item.institutionType.contains(institutionFilter.trim(), ignoreCase = true)) &&
+                            (profileEducation.isBlank() || item.allowedEducation.isEmpty() || item.allowedEducation.any { it.equals(profileEducation.trim(), ignoreCase = true) }) &&
+                            (profileDepartment.isBlank() || item.allowedDepartments.isEmpty() || item.allowedDepartments.any { it.equals(profileDepartment.trim(), ignoreCase = true) }) &&
+                            (profileKpssType.isBlank() || item.allowedKpssTypes.isEmpty() || item.allowedKpssTypes.any { it.equals(profileKpssType.trim(), ignoreCase = true) })
                         }
                         if (filtered.isEmpty()) {
                             InfoPanel("Bu filtrelerle ilan bulunamadı", "Şehir veya kurum türü filtresini değiştirebilir ya da daha sonra yenileyebilirsin.")
@@ -276,6 +288,19 @@ private fun KamuPusulaApp() {
                 title = { Text(listing.title) },
                 text = {
                     Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
+                        val favoriteIds = localPrefs.getStringSet("favorite_ids", emptySet()) ?: emptySet()
+                        val favoriteKey = listing.id.toString()
+                        val isFavorite = favoriteIds.contains(favoriteKey)
+                        OutlinedButton(onClick = {
+                            val current = (localPrefs.getStringSet("favorite_ids", emptySet()) ?: emptySet()).toMutableSet()
+                            if (current.contains(favoriteKey)) current.remove(favoriteKey)
+                            else if (current.size < 2) current.add(favoriteKey)
+                            else Toast.makeText(context, "Ücretsiz kullanımda en fazla 2 ilan favorilenebilir.", Toast.LENGTH_LONG).show()
+                            localPrefs.edit().putStringSet("favorite_ids", current).apply()
+                            refreshKey++
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (isFavorite) "Favorilerden çıkar" else "Favorilere ekle (${favoriteIds.size}/2)")
+                        }
                         Text(listing.institution, fontWeight = FontWeight.SemiBold)
                         if (!listing.city.isNullOrBlank()) Text("Şehir: ${listing.city}")
                         if (!listing.institutionType.isNullOrBlank()) Text("Kurum türü: ${listing.institutionType}")
