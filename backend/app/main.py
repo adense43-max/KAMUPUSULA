@@ -5,6 +5,7 @@ from fastapi import FastAPI, Header, HTTPException, Query
 from .db import connect, init_db
 from .eligibility import evaluate_eligibility
 from .schemas import EligibilityProfile, ListingCreate, ListingOut, FavoriteOut
+from .sources.osym import fetch_announcements, checked_at
 
 ADMIN_TOKEN = os.getenv("KAMUPUSULA_ADMIN_TOKEN")
 
@@ -103,6 +104,33 @@ def decide_listing(listing_id: int, decision: str = Query(pattern="^(approved|re
             raise HTTPException(404, "Bekleyen ilan bulunamadı")
         return listing_dict(db.execute("SELECT * FROM listings WHERE id=?", (listing_id,)).fetchone())
 
+
+@app.post("/admin/ingest/osym")
+def ingest_osym(x_admin_token: str | None = Header(default=None)):
+    """Collect candidate notices from the public ÖSYM index into the pending queue."""
+    require_admin(x_admin_token)
+    try:
+        candidates = fetch_announcements()
+    except Exception as exc:
+        raise HTTPException(502, f"ÖSYM kaynağı şu anda okunamadı: {type(exc).__name__}") from exc
+
+    inserted = 0
+    skipped = 0
+    checked = checked_at()
+    with connect() as db:
+        for item in candidates:
+            exists = db.execute("SELECT 1 FROM listings WHERE source_url=? LIMIT 1", (item["source_url"],)).fetchone()
+            if exists:
+                skipped += 1
+                continue
+            db.execute("""INSERT INTO listings
+                (title,institution,description,source_url,last_checked_at,status,source_name)
+                VALUES(?,?,?,?,?,'pending',?)""",
+                (item["title"], item["institution"], item["description"], item["source_url"], checked, item["source_name"]),
+            )
+            inserted += 1
+    return {"source": "ÖSYM", "found": len(candidates), "inserted_pending": inserted,
+            "duplicates_skipped": skipped, "approval_required": True}
 
 @app.get("/users/{user_id}/favorites")
 def get_favorites(user_id: str):
