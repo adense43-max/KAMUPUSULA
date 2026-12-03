@@ -25,6 +25,9 @@ def test_only_same_host_personnel_detail_links_are_accepted():
         if href and official._is_detail_url(official.urljoin(official.page_url(1), href))
     ]
     assert accepted == ["https://www.ilan.gov.tr/ilan/kurum-ilanlari?adv=M057236"]
+    assert official._is_detail_url("https://www.ilan.gov.tr/ilan/2290254/kamu-akademik-personel-personel-alimi")
+    assert official._is_detail_url("https://www.ilan.gov.tr/ilan/2290254")
+    assert not official._is_detail_url("https://evil.example/ilan/2290254")
 
 
 def _ad(i):
