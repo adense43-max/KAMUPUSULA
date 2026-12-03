@@ -7,14 +7,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -23,6 +27,7 @@ private data class JobListing(
     val id: Int, val institution: String, val title: String, val description: String,
     val deadline: String?, val sourceUrl: String, val lastCheckedAt: String
 )
+private data class EligibilityResult(val status: String, val reasons: List<String>, val missing: List<String>, val disclaimer: String)
 private sealed interface ListingState {
     data object Loading : ListingState
     data class Loaded(val listings: List<JobListing>) : ListingState
@@ -35,39 +40,77 @@ class MainActivity : ComponentActivity() {
         setContent { KamuPusulaApp() }
     }
 }
+private fun apiBase() = BuildConfig.API_BASE_URL.trim().trimEnd('/')
+
 private suspend fun fetchListings(query: String): ListingState = withContext(Dispatchers.IO) {
-    val baseUrl = BuildConfig.API_BASE_URL.trim().trimEnd('/')
-    if (baseUrl.isBlank()) return@withContext ListingState.NotConfigured
+    val base = apiBase()
+    if (base.isBlank()) return@withContext ListingState.NotConfigured
     var connection: HttpURLConnection? = null
     try {
-        val encodedQuery = URLEncoder.encode(query.trim(), "UTF-8")
-        val suffix = if (encodedQuery.isBlank()) "" else "?q=$encodedQuery"
-        connection = (URL("$baseUrl/listings$suffix").openConnection() as HttpURLConnection).apply {
+        val encoded = URLEncoder.encode(query.trim(), "UTF-8")
+        val suffix = if (encoded.isBlank()) "" else "?q=$encoded"
+        connection = (URL("$base/listings$suffix").openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"; connectTimeout = 10000; readTimeout = 15000
             setRequestProperty("Accept", "application/json")
         }
         val code = connection.responseCode
         if (code !in 200..299) return@withContext ListingState.Failed("Sunucu yanıtı: HTTP $code")
         val json = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
-        val results = buildList {
-            for (index in 0 until json.length()) {
-                val item = json.getJSONObject(index)
+        ListingState.Loaded(buildList {
+            for (i in 0 until json.length()) {
+                val item = json.getJSONObject(i)
                 add(JobListing(item.optInt("id"), item.optString("institution", "Kamu kurumu"),
                     item.optString("title", "Başlıksız ilan"), item.optString("description", ""),
                     item.optString("deadline").takeIf { it.isNotBlank() && it != "null" },
                     item.optString("source_url", ""), item.optString("last_checked_at", "")))
             }
-        }
-        ListingState.Loaded(results)
-    } catch (error: Exception) {
-        ListingState.Failed(error.localizedMessage ?: "Bağlantı kurulamadı.")
+        })
+    } catch (e: Exception) {
+        ListingState.Failed(e.localizedMessage ?: "Bağlantı kurulamadı.")
     } finally { connection?.disconnect() }
 }
+
+private suspend fun checkEligibility(id: Int, profile: JSONObject): Result<EligibilityResult> = withContext(Dispatchers.IO) {
+    val base = apiBase()
+    if (base.isBlank()) return@withContext Result.failure(IllegalStateException("Sunucu adresi henüz ayarlanmadı."))
+    var connection: HttpURLConnection? = null
+    try {
+        connection = (URL("$base/listings/$id/eligibility").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"; connectTimeout = 10000; readTimeout = 15000; doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("Accept", "application/json")
+        }
+        connection.outputStream.use { it.write(profile.toString().toByteArray(Charsets.UTF_8)) }
+        val code = connection.responseCode
+        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+        val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+        if (code !in 200..299) throw IllegalStateException("Sunucu yanıtı: HTTP $code")
+        val json = JSONObject(body)
+        fun array(name: String) = buildList {
+            val values = json.optJSONArray(name) ?: return@buildList
+            for (i in 0 until values.length()) add(values.optString(i))
+        }
+        Result.success(EligibilityResult(json.optString("status"), array("reasons"), array("missing_data"), json.optString("disclaimer")))
+    } catch (e: Exception) {
+        Result.failure(e)
+    } finally { connection?.disconnect() }
+}
+
 @Composable
 private fun KamuPusulaApp() {
     var searchText by remember { mutableStateOf("") }
     var refreshKey by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<JobListing?>(null) }
+    var birthDate by remember { mutableStateOf("") }
+    var education by remember { mutableStateOf("") }
+    var department by remember { mutableStateOf("") }
+    var kpssType by remember { mutableStateOf("") }
+    var kpssYear by remember { mutableStateOf("") }
+    var kpssScore by remember { mutableStateOf("") }
+    var result by remember { mutableStateOf<EligibilityResult?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var evaluating by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val state by produceState<ListingState>(ListingState.Loading, searchText, refreshKey) {
         value = ListingState.Loading
         value = fetchListings(searchText)
@@ -78,8 +121,8 @@ private fun KamuPusulaApp() {
                 Text("KamuPusula", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
                 Text("Kamu personeli ilanlarını tek yerde takip et")
                 Spacer(Modifier.height(16.dp))
-                OutlinedTextField(value = searchText, onValueChange = { searchText = it },
-                    modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("İlan veya kurum ara") })
+                OutlinedTextField(searchText, { searchText = it }, modifier = Modifier.fillMaxWidth(),
+                    singleLine = true, label = { Text("İlan veya kurum ara") })
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Yayımlanmış ilanlar", style = MaterialTheme.typography.titleLarge)
                     TextButton(onClick = { refreshKey++ }) { Text("Yenile") }
@@ -89,19 +132,20 @@ private fun KamuPusulaApp() {
                     ListingState.NotConfigured -> InfoPanel("Sunucu bağlantısı henüz ayarlanmadı",
                         "API adresi tanımlandığında onaylanmış gerçek ilanlar burada listelenecek. Örnek ilan gösterilmiyor.")
                     is ListingState.Failed -> InfoPanel("İlanlar alınamadı", current.message) { refreshKey++ }
-                    is ListingState.Loaded -> {
-                        if (current.listings.isEmpty()) InfoPanel("Henüz ilan bulunamadı", "Aramanı değiştir veya daha sonra yeniden dene.")
-                        else {
-                            Text("${current.listings.size} ilan bulundu", style = MaterialTheme.typography.labelMedium)
-                            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                items(current.listings, key = { it.id }) { listing ->
-                                    Card(Modifier.fillMaxWidth().clickable { selected = listing }) {
-                                        Column(Modifier.padding(16.dp)) {
-                                            Text(listing.institution, style = MaterialTheme.typography.labelLarge)
-                                            Text(listing.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                            listing.deadline?.let { Text("Son başvuru: $it", style = MaterialTheme.typography.bodySmall) }
-                                            if (listing.lastCheckedAt.isNotBlank()) Text("Son kontrol: ${listing.lastCheckedAt}", style = MaterialTheme.typography.bodySmall)
-                                        }
+                    is ListingState.Loaded -> if (current.listings.isEmpty()) {
+                        InfoPanel("Henüz ilan bulunamadı", "Aramanı değiştir veya daha sonra yeniden dene.")
+                    } else {
+                        Text("${current.listings.size} ilan bulundu", style = MaterialTheme.typography.labelMedium)
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(current.listings, key = { it.id }) { listing ->
+                                Card(Modifier.fillMaxWidth().clickable {
+                                    selected = listing; result = null; error = null
+                                }) {
+                                    Column(Modifier.padding(16.dp)) {
+                                        Text(listing.institution, style = MaterialTheme.typography.labelLarge)
+                                        Text(listing.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                        listing.deadline?.let { Text("Son başvuru: $it", style = MaterialTheme.typography.bodySmall) }
+                                        if (listing.lastCheckedAt.isNotBlank()) Text("Son kontrol: ${listing.lastCheckedAt}", style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                             }
@@ -111,17 +155,66 @@ private fun KamuPusulaApp() {
             }
         }
         selected?.let { listing ->
-            AlertDialog(onDismissRequest = { selected = null }, title = { Text(listing.title) },
-                text = { Column {
-                    Text(listing.institution, fontWeight = FontWeight.SemiBold)
-                    if (listing.description.isNotBlank()) Text(listing.description)
-                    if (listing.sourceUrl.isNotBlank()) Text("Resmî kaynak: ${listing.sourceUrl}", style = MaterialTheme.typography.bodySmall)
-                    if (listing.lastCheckedAt.isNotBlank()) Text("Son kontrol: ${listing.lastCheckedAt}", style = MaterialTheme.typography.bodySmall)
-                } },
-                confirmButton = { TextButton(onClick = { selected = null }) { Text("Kapat") } })
+            AlertDialog(
+                onDismissRequest = { selected = null },
+                title = { Text(listing.title) },
+                text = {
+                    Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
+                        Text(listing.institution, fontWeight = FontWeight.SemiBold)
+                        if (listing.description.isNotBlank()) Text(listing.description)
+                        listing.deadline?.let { Text("Son başvuru: $it") }
+                        if (listing.sourceUrl.isNotBlank()) Text("Resmî kaynak: ${listing.sourceUrl}", style = MaterialTheme.typography.bodySmall)
+                        if (listing.lastCheckedAt.isNotBlank()) Text("Son kontrol: ${listing.lastCheckedAt}", style = MaterialTheme.typography.bodySmall)
+                        Spacer(Modifier.height(16.dp))
+                        Text("Uygunluğunu ön değerlendir", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text("Bilgilerin yalnızca bu kontrol isteğinde sunucuya gönderilir; profil olarak kaydedilmez.")
+                        OutlinedTextField(birthDate, { birthDate = it }, label = { Text("Doğum tarihi (YYYY-AA-GG)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(education, { education = it }, label = { Text("Öğrenim düzeyi") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(department, { department = it }, label = { Text("Bölüm") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        Text("KPSS bilgisi (isteğe bağlı)", style = MaterialTheme.typography.labelLarge)
+                        OutlinedTextField(kpssType, { kpssType = it }, label = { Text("Puan türü (örn. P3)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(kpssYear, { kpssYear = it }, label = { Text("Sınav yılı") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(kpssScore, { kpssScore = it }, label = { Text("KPSS puanı") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(8.dp))
+                        Button(enabled = !evaluating, modifier = Modifier.fillMaxWidth(), onClick = {
+                            val profile = JSONObject()
+                            if (birthDate.isNotBlank()) profile.put("birth_date", birthDate.trim())
+                            if (education.isNotBlank()) profile.put("education_level", education.trim())
+                            if (department.isNotBlank()) profile.put("department", department.trim())
+                            if (kpssType.isNotBlank() || kpssYear.isNotBlank() || kpssScore.isNotBlank()) {
+                                val score = JSONObject()
+                                if (kpssType.isNotBlank()) score.put("score_type", kpssType.trim())
+                                if (kpssYear.isNotBlank()) score.put("exam_year", kpssYear.trim().toIntOrNull() ?: -1)
+                                if (kpssScore.isNotBlank()) score.put("score", kpssScore.trim().replace(',', '.').toDoubleOrNull() ?: -1.0)
+                                profile.put("kpss_scores", JSONArray().put(score))
+                            }
+                            evaluating = true; result = null; error = null
+                            scope.launch {
+                                val checked = checkEligibility(listing.id, profile)
+                                evaluating = false
+                                checked.onSuccess { result = it }.onFailure { error = it.localizedMessage ?: "Değerlendirme yapılamadı." }
+                            }
+                        }) { Text(if (evaluating) "Değerlendiriliyor…" else "Uygunluğumu kontrol et") }
+                        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        result?.let { checked ->
+                            val label = when (checked.status) {
+                                "eligible" -> "Tanımlı şartlara göre uygun görünüyorsun"
+                                "ineligible" -> "En az bir tanımlı şart karşılanmıyor"
+                                else -> "Kesin değerlendirme için bilgi eksik"
+                            }
+                            Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            checked.reasons.forEach { Text("• $it") }
+                            checked.missing.forEach { Text("Eksik bilgi: $it") }
+                            Text(checked.disclaimer, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { selected = null }) { Text("Kapat") } }
+            )
         }
     }
 }
+
 @Composable
 private fun InfoPanel(title: String, message: String, action: (() -> Unit)? = null) {
     Card(Modifier.fillMaxWidth()) {
