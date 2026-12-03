@@ -15,6 +15,11 @@
 
 Kaynakların mevcut durumu API'de `GET /sources` üzerinden görüntülenir.
 
+- Sunucu çalışırken otomatik tarama için `KAMUPUSULA_AUTO_SCAN_ENABLED=true` ayarlanır.
+- Varsayılan aralık 6 saattir; `KAMUPUSULA_SCAN_INTERVAL_SECONDS` ile değiştirilebilir (en az 1 saat).
+- Otomatik tarama yeni kayıtları yalnızca `pending` kuyruğuna ekler; yayımlamaz.
+- Bu ayar henüz bir sunucuya dağıtılmış değildir. Sunucu kurulup bu ortam değişkeni açılana kadar tarama yönetici panelindeki düğmeyle başlatılır.
+
 ## Tek ilan / çok kaynak mantığı
 
 - Aynı ilan önce kaynak URL'siyle eşleştirilir.
