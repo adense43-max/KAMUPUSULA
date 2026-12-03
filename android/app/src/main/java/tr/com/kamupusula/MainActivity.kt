@@ -31,7 +31,8 @@ import java.time.temporal.ChronoUnit
 private data class JobListing(
     val id: Int, val institution: String, val title: String, val description: String,
     val deadline: String?, val sourceUrl: String, val lastCheckedAt: String,
-    val recruitmentType: String?, val vacancyCount: Int?, val applicationMethod: String?, val pdfUrl: String?
+    val recruitmentType: String?, val vacancyCount: Int?, val applicationMethod: String?, val pdfUrl: String?,
+    val city: String?, val institutionType: String?
 )
 private data class EligibilityResult(val status: String, val reasons: List<String>, val missing: List<String>, val disclaimer: String)
 private sealed interface ListingState {
@@ -72,7 +73,9 @@ private suspend fun fetchListings(query: String): ListingState = withContext(Dis
                     item.optString("recruitment_type").takeIf { it.isNotBlank() && it != "null" },
                     item.optInt("vacancy_count").takeIf { it > 0 },
                     item.optString("application_method").takeIf { it.isNotBlank() && it != "null" },
-                    item.optString("pdf_url").takeIf { it.isNotBlank() && it != "null" }))
+                    item.optString("pdf_url").takeIf { it.isNotBlank() && it != "null" },
+                    item.optString("city").takeIf { it.isNotBlank() && it != "null" },
+                    item.optString("institution_type").takeIf { it.isNotBlank() && it != "null" }))
             }
         })
     } catch (e: Exception) {
@@ -111,6 +114,13 @@ private fun KamuPusulaApp() {
     val context = LocalContext.current
     var darkMode by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
+    val localPrefs = remember { context.getSharedPreferences("kamupusula_local", android.content.Context.MODE_PRIVATE) }
+    var profileCity by remember { mutableStateOf(localPrefs.getString("profile_city", "") ?: "") }
+    var cityFilter by remember { mutableStateOf(localPrefs.getString("profile_city", "") ?: "") }
+    var institutionFilter by remember { mutableStateOf(localPrefs.getString("institution_filter", "") ?: "") }
+    var profileEducation by remember { mutableStateOf(localPrefs.getString("profile_education", "") ?: "") }
+    var profileDepartment by remember { mutableStateOf(localPrefs.getString("profile_department", "") ?: "") }
+    var profileKpssType by remember { mutableStateOf(localPrefs.getString("profile_kpss_type", "") ?: "") }
     var refreshKey by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<JobListing?>(null) }
     var birthDate by remember { mutableStateOf("") }
@@ -140,6 +150,28 @@ private fun KamuPusulaApp() {
                 Spacer(Modifier.height(16.dp))
                 OutlinedTextField(searchText, { searchText = it }, modifier = Modifier.fillMaxWidth(),
                     singleLine = true, label = { Text("İlan veya kurum ara") })
+                Text("Kişisel filtre profilin", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(cityFilter, { cityFilter = it }, modifier = Modifier.fillMaxWidth(),
+                    singleLine = true, label = { Text("Şehir (örn. İstanbul)") })
+                OutlinedTextField(institutionFilter, { institutionFilter = it }, modifier = Modifier.fillMaxWidth(),
+                    singleLine = true, label = { Text("Kurum türü (Belediye, Üniversite…)") })
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(profileEducation, { profileEducation = it }, modifier = Modifier.weight(1f),
+                        singleLine = true, label = { Text("Eğitim") })
+                    OutlinedTextField(profileKpssType, { profileKpssType = it }, modifier = Modifier.weight(1f),
+                        singleLine = true, label = { Text("KPSS türü") })
+                }
+                OutlinedTextField(profileDepartment, { profileDepartment = it }, modifier = Modifier.fillMaxWidth(),
+                    singleLine = true, label = { Text("Bölüm") })
+                Button(onClick = {
+                    localPrefs.edit().putString("profile_city", cityFilter.trim())
+                        .putString("institution_filter", institutionFilter.trim())
+                        .putString("profile_education", profileEducation.trim())
+                        .putString("profile_department", profileDepartment.trim())
+                        .putString("profile_kpss_type", profileKpssType.trim()).apply()
+                    profileCity = cityFilter.trim()
+                    refreshKey++
+                }, modifier = Modifier.fillMaxWidth()) { Text("Profilimi kaydet ve filtrele") }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Yayımlanmış ilanlar", style = MaterialTheme.typography.titleLarge)
                     TextButton(onClick = { refreshKey++ }) { Text("Yenile") }
@@ -149,12 +181,17 @@ private fun KamuPusulaApp() {
                     ListingState.NotConfigured -> InfoPanel("Sunucu bağlantısı henüz ayarlanmadı",
                         "API adresi tanımlandığında onaylanmış gerçek ilanlar burada listelenecek. Örnek ilan gösterilmiyor.")
                     is ListingState.Failed -> InfoPanel("İlanlar alınamadı", current.message) { refreshKey++ }
-                    is ListingState.Loaded -> if (current.listings.isEmpty()) {
-                        InfoPanel("Henüz ilan bulunamadı", "Aramanı değiştir veya daha sonra yeniden dene.")
-                    } else {
-                        Text("${current.listings.size} ilan bulundu", style = MaterialTheme.typography.labelMedium)
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items(current.listings, key = { it.id }) { listing ->
+                    is ListingState.Loaded -> {
+                        val filtered = current.listings.filter { item ->
+                            (cityFilter.isBlank() || item.city.isNullOrBlank() || item.city.contains(cityFilter.trim(), ignoreCase = true)) &&
+                            (institutionFilter.isBlank() || item.institutionType.isNullOrBlank() || item.institutionType.contains(institutionFilter.trim(), ignoreCase = true))
+                        }
+                        if (filtered.isEmpty()) {
+                            InfoPanel("Bu filtrelerle ilan bulunamadı", "Şehir veya kurum türü filtresini değiştirebilir ya da daha sonra yenileyebilirsin.")
+                        } else {
+                            Text("${filtered.size} ilan bulundu", style = MaterialTheme.typography.labelMedium)
+                            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(filtered, key = { it.id }) { listing ->
                                 Card(Modifier.fillMaxWidth().clickable {
                                     selected = listing; result = null; error = null
                                 }) {
@@ -173,6 +210,7 @@ private fun KamuPusulaApp() {
                                 }
                             }
                         }
+                        }
                     }
                 }
             }
@@ -184,7 +222,24 @@ private fun KamuPusulaApp() {
                 text = {
                     Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
                         Text(listing.institution, fontWeight = FontWeight.SemiBold)
+                        if (!listing.city.isNullOrBlank()) Text("Şehir: ${listing.city}")
+                        if (!listing.institutionType.isNullOrBlank()) Text("Kurum türü: ${listing.institutionType}")
                         if (listing.description.isNotBlank()) Text(listing.description)
+                        val appliedKey = "applied_${listing.id}"
+                        val isApplied = localPrefs.getBoolean(appliedKey, false)
+                        var applicationNote by remember(listing.id) { mutableStateOf(localPrefs.getString("note_${listing.id}", "") ?: "") }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(if (isApplied) "Başvuru durumun: Başvurdum" else "Başvuru durumun: Başvurmadım",
+                                style = MaterialTheme.typography.labelLarge)
+                            TextButton(onClick = { localPrefs.edit().putBoolean(appliedKey, !isApplied).apply(); refreshKey++ }) {
+                                Text(if (isApplied) "İşareti kaldır" else "Başvurdum")
+                            }
+                        }
+                        OutlinedTextField(applicationNote, { applicationNote = it },
+                            modifier = Modifier.fillMaxWidth(), label = { Text("Bu ilan için kişisel notun") })
+                        TextButton(onClick = { localPrefs.edit().putString("note_${listing.id}", applicationNote).apply() }) {
+                            Text("Notu kaydet")
+                        }
                         listing.recruitmentType?.let { Text("Alım türü: $it") }
                         listing.vacancyCount?.let { Text("Kontenjan: $it kişi") }
                         listing.applicationMethod?.let { Text("Başvuru yöntemi: $it") }
