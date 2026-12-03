@@ -131,6 +131,43 @@ def _institution_from(blocks: list[tuple[str, str]]) -> str:
     return "İlan sahibi kurum incelemede doğrulanacak"
 
 
+
+def _read_public_pdf(url: str) -> str:
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or parsed.hostname not in {"www.ilan.gov.tr", "ilan.gov.tr"}:
+        return ""
+    request = Request(url, headers={"User-Agent": USER_AGENT})
+    with urlopen(request, timeout=25) as response:
+        final = urlparse(response.geturl())
+        if response.status != 200 or final.scheme != "https" or final.hostname != parsed.hostname:
+            return ""
+        data = response.read(12_000_000)
+        content_type = response.headers.get("Content-Type", "").lower()
+    if "pdf" not in content_type and not data.startswith(b"%PDF"):
+        return ""
+    from io import BytesIO
+    from pypdf import PdfReader
+    reader = PdfReader(BytesIO(data))
+    return "\n".join((page.extract_text() or "") for page in reader.pages[:80])[:120_000]
+
+
+def _extract_pdf_rules(text: str) -> dict:
+    rules = {}
+    types = sorted(set(re.findall(r"\bKPSS\s*(?:puan türü\s*)?[:：-]?\s*(P\d{1,3})\b", text, re.IGNORECASE)))
+    if types:
+        rules["kpss_score_types"] = [value.upper() for value in types]
+    values = re.findall(r"(?:en az|asgari|minimum|taban)\s*(?:KPSS\s*)?(?:puanı?\s*)?[:：-]?\s*(\d{2}(?:[.,]\d{1,2})?)", text, re.IGNORECASE)
+    valid = [float(value.replace(",", ".")) for value in values if 50 <= float(value.replace(",", ".")) <= 100]
+    if valid:
+        rules["kpss_min_score"] = max(valid)
+    levels = []
+    for label in ("Lise", "Ortaöğretim", "Ön lisans", "Önlisans", "Lisans"):
+        if label.casefold() in text.casefold():
+            levels.append(label)
+    if levels:
+        rules["education_levels"] = sorted(set(levels))
+    return rules
+
 def _detail_candidate(url: str, card_title: str) -> dict:
     title = card_title.strip() or "ilan.gov.tr personel alımı ilanı"
     institution = "İlan sahibi kurum incelemede doğrulanacak"
@@ -139,9 +176,21 @@ def _detail_candidate(url: str, card_title: str) -> dict:
         "İlan sahibi, pozisyon, kontenjan, başvuru tarihleri ve şartlar yönetici "
         "tarafından resmî ilan metninden doğrulanmalıdır."
     )
+    pdf_url = None
+    eligibility_rules = {}
     try:
+        html = _get(url)
         parser = _PageText()
-        parser.feed(_get(url))
+        parser.feed(html)
+        links = _Links()
+        links.feed(html)
+        for href, _ in links.links:
+            if href and ".pdf" in href.lower():
+                candidate = urljoin(url, href)
+                parsed_pdf = urlparse(candidate)
+                if parsed_pdf.scheme == "https" and parsed_pdf.hostname in {"www.ilan.gov.tr", "ilan.gov.tr"}:
+                    pdf_url = candidate
+                    break
         blocks = parser.blocks
         headings = [value for tag, value in blocks if tag in {"h1", "h2", "title"}]
         if headings:
@@ -152,6 +201,11 @@ def _detail_candidate(url: str, card_title: str) -> dict:
             description = (excerpt[:1800] + " ") + (
                 " | Otomatik önizleme; tüm bilgiler yönetici tarafından doğrulanmalıdır."
             )
+        if pdf_url:
+            try:
+                eligibility_rules = _extract_pdf_rules(_read_public_pdf(pdf_url))
+            except Exception:
+                eligibility_rules = {}
     except Exception as exc:
         description += f" Detay sayfası bu taramada okunamadı ({type(exc).__name__}); bağlantı inceleme için saklandı."
     return {
@@ -160,6 +214,8 @@ def _detail_candidate(url: str, card_title: str) -> dict:
         "description": description[:10000],
         "source_url": url,
         "source_name": SOURCES["ILAN_GOV"]["name"],
+        "pdf_url": pdf_url,
+        "eligibility_rules": eligibility_rules,
     }
 
 
