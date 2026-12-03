@@ -139,7 +139,7 @@ def _labeled_date(blocks, text, labels):
 
 
 def _extract_positions(blocks):
-    labels = ("Kadrolar", "Kadro dağılımı", "Pozisyonlar", "Unvanlar", "Alım yapılacak kadrolar")
+    labels = ("Kadrolar", "Kadro", "Kadro bilgileri", "Kadro dağılımı", "Alınacak kadrolar", "Pozisyonlar", "Unvanlar", "Alım yapılacak kadrolar")
     values, collecting = [], False
     for _, block in blocks:
         clean = block.strip()
@@ -187,7 +187,6 @@ def _detail(url, card_label=""):
     if not deadline:
         m = re.search(r"Son başvuru\s*(?:tarihi)?\s*(\d{1,2}\s+[A-Za-zÇĞİÖŞÜçğıöşü]+\s+20\d{2})", text, re.I)
         if m: deadline = _date(m.group(1))
-    if not deadline: deadline = _date(text)
     m = re.search(r"Kontenjan\s*[:：-]?\s*(\d[\d.]*)\s*(?:kişi|adet)?", text, re.I)
     count = int(m.group(1).replace(".", "")) if m else None
     positions = _extract_positions(p.blocks)
