@@ -8,7 +8,9 @@
 
 ## Henüz tamamlanmayanlar
 - Herkese açık, kalıcı ve ücretsiz API sunucusu yapılandırılmadı.
-- Gerçek resmî kaynaklardan ilan toplama ve yönetici inceleme paneli tamamlanmadı.
+- ÖSYM'nin herkese açık duyuru dizininden aday ilanları toplayan yönetici uç noktası eklendi; kayıtlar mükerrer kontrolünden sonra yalnızca `pending` kuyruğuna alınır. Otomatik yayın yapılmaz.
+- Kariyer Kapısı, İŞKUR, Resmî Gazete ve kurumların diğer ilan sayfaları için izinli/resmî veri erişimi doğrulaması ve adaptör geliştirmesi sürüyor; tam kaynak kapsamı henüz tamamlanmadı.
+- Yönetici incelemesi şu an API üzerinden yapılır; görsel yönetim paneli henüz yok.
 - Gerçek kullanıcı kimlik doğrulaması ve güvenli favori sahipliği tamamlanmadı. Uygunluk API'si şu an hesap kimliği gerektirmeyen geliştirme aşaması uç noktasıdır.
 - KPSS, öğrenim, bölüm ve ilan bazlı yaş şartı değerlendirmesi API'ye bağlandı; ilan kuralları veritabanında tutuluyor ve Android ilan detayından ön değerlendirme isteği gönderilebiliyor. Profil verisi değerlendirme isteği sırasında kullanılıyor, veritabanına kaydedilmiyor.
 - Bildirimler, Premium yetkilendirmesi, KVKK ve hesap silme akışı tamamlanmadı.
