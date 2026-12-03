@@ -3,6 +3,21 @@ package tr.com.kamupusula
 import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
+import android.app.Activity
+import android.app.AlarmManager
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import android.app.PendingIntent
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.pm.PackageManager
+import android.Manifest
+import android.os.Build
+import android.widget.Toast
+import java.util.Calendar
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
@@ -46,6 +61,46 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent { KamuPusulaApp() }
     }
+}
+
+private const val REMINDER_CHANNEL = "kamupusula_reminders"
+
+class ReminderReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(NotificationChannel(
+                REMINDER_CHANNEL, "KamuPusula hatırlatmaları", NotificationManager.IMPORTANCE_DEFAULT
+            ))
+        }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val title = intent.getStringExtra("title") ?: "KamuPusula hatırlatması"
+        val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(context, REMINDER_CHANNEL)
+        } else {
+            Notification.Builder(context)
+        }.setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("Başvuru hatırlatması")
+            .setContentText(title)
+            .setAutoCancel(true)
+            .build()
+        manager.notify(intent.getIntExtra("listing_id", 0), notification)
+    }
+}
+
+private fun scheduleLocalReminder(context: Context, listingId: Int, title: String, atMillis: Long) {
+    val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+    val intent = Intent(context, ReminderReceiver::class.java).apply {
+        putExtra("listing_id", listingId)
+        putExtra("title", title)
+    }
+    val pending = PendingIntent.getBroadcast(
+        context, listingId, intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+    alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
+    Toast.makeText(context, "Hatırlatıcı telefona kaydedildi.", Toast.LENGTH_LONG).show()
 }
 private fun apiBase() = BuildConfig.API_BASE_URL.trim().trimEnd('/')
 
@@ -249,6 +304,25 @@ private fun KamuPusulaApp() {
                         }
                         Text("Güvenlik uyarısı: Başvuruyu yalnızca resmî kurum bağlantısından yapın. Para veya kişisel ödeme isteyen ilanlara dikkat edin.",
                             color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(onClick = {
+                            val now = Calendar.getInstance()
+                            DatePickerDialog(context, { _, year, month, day ->
+                                val chosen = Calendar.getInstance().apply { set(year, month, day, 9, 0, 0); set(Calendar.MILLISECOND, 0) }
+                                TimePickerDialog(context, { _, hour, minute ->
+                                    chosen.set(Calendar.HOUR_OF_DAY, hour)
+                                    chosen.set(Calendar.MINUTE, minute)
+                                    if (chosen.timeInMillis <= System.currentTimeMillis()) {
+                                        Toast.makeText(context, "İleri bir tarih ve saat seç.", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        if (Build.VERSION.SDK_INT >= 33 &&
+                                            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                                            (context as? Activity)?.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
+                                        }
+                                        scheduleLocalReminder(context, listing.id, listing.title, chosen.timeInMillis)
+                                    }
+                                }, 9, 0, true).show()
+                            }, now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH)).show()
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Bu ilan için hatırlatıcı kur") }
                         if (listing.sourceUrl.isNotBlank()) {
                             TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(listing.sourceUrl))) } }) { Text("Resmî ilana git") }
                         }
