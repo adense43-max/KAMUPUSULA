@@ -26,3 +26,13 @@
 Doğum tarihi ve diğer profil alanları Android uygulamasından değerlendirme isteğinin gövdesinde API'ye gönderilir; sunucu bu alanları veritabanına yazmaz. Ancak API henüz herkese açık bir sunucuya dağıtılmadı; kimlik doğrulama, HTTPS dağıtımı, KVKK bilgilendirmesi ve hesap/veri yönetimi üretim öncesinde tamamlanmalıdır. Mevcut uç nokta geliştirme aşamasındadır.
 
 Bu sonuç yalnızca ön değerlendirmedir. İlanın resmî metni ve kurumun değerlendirmesi esastır. Şartlar resmî ilandan güvenilir biçimde çıkarılmadıkça otomatik olarak doldurulmamalı ve ilan yönetici onayı olmadan yayımlanmamalıdır.
+
+
+## PDF tabanlı ilan ön değerlendirmesi
+
+- ilan.gov.tr ilan detay sayfasında herkese açık PDF bağlantısı varsa PDF metni sunucu tarafında çıkarılır.
+- İlk sürümde KPSS puan türü, metinde açıkça yazılmış asgari KPSS puanı ve eğitim düzeyi için temkinli metin kuralları uygulanır.
+- PDF'de bulunmayan veya otomatik çıkarımı güvenilir olmayan şehir, bölüm, yaş, cinsiyet, belge ve özel şartlar tahmin edilmez.
+- PDF bağlantısı ve çıkarılan kurallar yönetici inceleme kuyruğunda tutulur. Yönetici onayı olmadan ilan yayımlanmaz.
+- Kullanıcı profili ilk kullanımda cihazda oluşturulur; uygunluk kontrolünde HTTPS üzerinden API'ye gönderilir ve API tarafından kalıcı olarak saklanmaz.
+- Uygunluk etiketleri: eligible = tanımlı şartlara göre uygun, ineligible = en az bir tanımlı şart karşılanmıyor, insufficient_data = kontrol için bilgi/ilan şartı eksik.
