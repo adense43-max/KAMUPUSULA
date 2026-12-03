@@ -79,7 +79,7 @@ def test_empty_api_result_is_partial_not_success(monkeypatch):
     assert status["total_count"] == 0
 
 
-def test_api_request_uses_personnel_category_and_publish_date_sort(monkeypatch):
+def test_api_request_uses_documented_endpoint_and_public_session(monkeypatch):
     class Response:
         status = 200
         def __enter__(self):
@@ -89,20 +89,20 @@ def test_api_request_uses_personnel_category_and_publish_date_sort(monkeypatch):
         def read(self, limit):
             return json.dumps({"result": {"totalCount": 0, "items": []}}).encode()
 
-    captured = {}
-    def fake_urlopen(request, timeout):
-        captured["url"] = request.full_url
-        captured["method"] = request.method
-        captured["body"] = json.loads(request.data.decode())
-        captured["headers"] = request.headers
+    captured = []
+    def fake_open(request, timeout):
+        captured.append(request)
         return Response()
 
-    monkeypatch.setattr(official, "urlopen", fake_urlopen)
+    monkeypatch.setattr(official._SESSION, "open", fake_open)
+    monkeypatch.setattr(official, "_SESSION_READY", False)
     result = official._api_post(2)
     assert result["totalCount"] == 0
-    assert captured["url"] == official.API_URL
-    assert captured["method"] == "POST"
-    assert captured["body"] == {
+    assert captured[0].full_url == official.page_url(1)  # cookie/session preflight
+    api_request = captured[1]
+    assert api_request.full_url == "https://www.ilan.gov.tr/api/api/services/app/Ad/AdsByFilter"
+    assert api_request.method == "POST"
+    assert json.loads(api_request.data.decode()) == {
         "keys": {"txv": [73], "currentPage": [2]},
         "sorting": "publish_time desc",
         "skipCount": 50,
@@ -125,7 +125,7 @@ def test_api_http_error_keeps_status_and_reason(monkeypatch):
     def denied(request, timeout):
         raise HTTPError(request.full_url, 403, "Forbidden", {}, io.BytesIO(b"Access denied"))
 
-    monkeypatch.setattr(official, "urlopen", denied)
+    monkeypatch.setattr(official._SESSION, "open", denied)
     try:
         official._api_post(1)
         assert False, "HTTP error expected"
