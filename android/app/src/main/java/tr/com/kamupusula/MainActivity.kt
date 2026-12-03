@@ -1,6 +1,8 @@
 package tr.com.kamupusula
 
 import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
@@ -12,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -22,10 +25,13 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 private data class JobListing(
     val id: Int, val institution: String, val title: String, val description: String,
-    val deadline: String?, val sourceUrl: String, val lastCheckedAt: String
+    val deadline: String?, val sourceUrl: String, val lastCheckedAt: String,
+    val recruitmentType: String?, val vacancyCount: Int?, val applicationMethod: String?, val pdfUrl: String?
 )
 private data class EligibilityResult(val status: String, val reasons: List<String>, val missing: List<String>, val disclaimer: String)
 private sealed interface ListingState {
@@ -62,7 +68,11 @@ private suspend fun fetchListings(query: String): ListingState = withContext(Dis
                 add(JobListing(item.optInt("id"), item.optString("institution", "Kamu kurumu"),
                     item.optString("title", "Başlıksız ilan"), item.optString("description", ""),
                     item.optString("deadline").takeIf { it.isNotBlank() && it != "null" },
-                    item.optString("source_url", ""), item.optString("last_checked_at", "")))
+                    item.optString("source_url", ""), item.optString("last_checked_at", ""),
+                    item.optString("recruitment_type").takeIf { it.isNotBlank() && it != "null" },
+                    item.optInt("vacancy_count").takeIf { it > 0 },
+                    item.optString("application_method").takeIf { it.isNotBlank() && it != "null" },
+                    item.optString("pdf_url").takeIf { it.isNotBlank() && it != "null" }))
             }
         })
     } catch (e: Exception) {
@@ -98,6 +108,8 @@ private suspend fun checkEligibility(id: Int, profile: JSONObject): Result<Eligi
 
 @Composable
 private fun KamuPusulaApp() {
+    val context = LocalContext.current
+    var darkMode by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
     var refreshKey by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<JobListing?>(null) }
@@ -115,11 +127,16 @@ private fun KamuPusulaApp() {
         value = ListingState.Loading
         value = fetchListings(searchText)
     }
-    MaterialTheme {
+    MaterialTheme(colorScheme = if (darkMode) darkColorScheme() else lightColorScheme()) {
         Scaffold { padding ->
             Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) {
-                Text("KamuPusula", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("KamuPusula", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { darkMode = !darkMode }) { Text(if (darkMode) "Açık tema" else "Koyu tema") }
+                }
                 Text("Kamu personeli ilanlarını tek yerde takip et")
+                Text("Güvenlik: Başvuru yalnızca kurumun resmî sitesinden yapılır. Para isteyen ilanlara dikkat edin.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 Spacer(Modifier.height(16.dp))
                 OutlinedTextField(searchText, { searchText = it }, modifier = Modifier.fillMaxWidth(),
                     singleLine = true, label = { Text("İlan veya kurum ara") })
@@ -144,7 +161,13 @@ private fun KamuPusulaApp() {
                                     Column(Modifier.padding(16.dp)) {
                                         Text(listing.institution, style = MaterialTheme.typography.labelLarge)
                                         Text(listing.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                        listing.deadline?.let { Text("Son başvuru: $it", style = MaterialTheme.typography.bodySmall) }
+                                        listing.deadline?.let {
+                                            Text("Son başvuru: $it", style = MaterialTheme.typography.bodySmall)
+                                            deadlineCountdown(it)?.let { remaining ->
+                                                Text(remaining, style = MaterialTheme.typography.labelMedium,
+                                                    color = if (remaining.contains("sona erdi")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                                            }
+                                        }
                                         if (listing.lastCheckedAt.isNotBlank()) Text("Son kontrol: ${listing.lastCheckedAt}", style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
@@ -162,7 +185,26 @@ private fun KamuPusulaApp() {
                     Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
                         Text(listing.institution, fontWeight = FontWeight.SemiBold)
                         if (listing.description.isNotBlank()) Text(listing.description)
-                        listing.deadline?.let { Text("Son başvuru: $it") }
+                        listing.recruitmentType?.let { Text("Alım türü: $it") }
+                        listing.vacancyCount?.let { Text("Kontenjan: $it kişi") }
+                        listing.applicationMethod?.let { Text("Başvuru yöntemi: $it") }
+                        listing.deadline?.let {
+                            Text("Son başvuru: $it")
+                            deadlineCountdown(it)?.let { remaining -> Text(remaining, fontWeight = FontWeight.Bold) }
+                        }
+                        Text("Güvenlik uyarısı: Başvuruyu yalnızca resmî kurum bağlantısından yapın. Para veya kişisel ödeme isteyen ilanlara dikkat edin.",
+                            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        if (listing.sourceUrl.isNotBlank()) {
+                            TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(listing.sourceUrl))) } }) { Text("Resmî ilana git") }
+                        }
+                        listing.pdfUrl?.let { pdf ->
+                            TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pdf))) } }) { Text("PDF ilanını aç") }
+                        }
+                        TextButton(onClick = {
+                            val message = "${listing.institution} - ${listing.title}\n${listing.sourceUrl}"
+                            val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, message) }
+                            runCatching { context.startActivity(Intent.createChooser(send, "İlanı paylaş")) }
+                        }) { Text("WhatsApp / paylaş") }
                         if (listing.sourceUrl.isNotBlank()) Text("Resmî kaynak: ${listing.sourceUrl}", style = MaterialTheme.typography.bodySmall)
                         if (listing.lastCheckedAt.isNotBlank()) Text("Son kontrol: ${listing.lastCheckedAt}", style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.height(16.dp))
@@ -224,4 +266,18 @@ private fun InfoPanel(title: String, message: String, action: (() -> Unit)? = nu
             action?.let { TextButton(onClick = it) { Text("Tekrar dene") } }
         }
     }
+}
+
+
+private fun deadlineCountdown(value: String): String? {
+    return try {
+        val date = LocalDate.parse(value.take(10))
+        val days = ChronoUnit.DAYS.between(LocalDate.now(), date)
+        when {
+            days < 0 -> "Başvuru süresi ${-days} gün önce sona erdi"
+            days == 0L -> "Son başvuru bugün"
+            days == 1L -> "Son başvuruya 1 gün kaldı"
+            else -> "Son başvuruya $days gün kaldı"
+        }
+    } catch (_: Exception) { null }
 }
