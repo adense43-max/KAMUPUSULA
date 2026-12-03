@@ -408,8 +408,15 @@ private fun KamuPusulaApp() {
                                         ) {
                                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                                    Text(listing.institution, style = MaterialTheme.typography.labelMedium, color = muted,
-                                                        modifier = Modifier.weight(1f))
+                                                    Surface(color = MaterialTheme.colorScheme.primaryContainer,
+                                                        shape = RoundedCornerShape(9.dp), modifier = Modifier.size(38.dp)) {
+                                                        Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                                            Text(institutionInitials(listing.institution), fontWeight = FontWeight.Bold,
+                                                                color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                                        }
+                                                    }
+                                                    Text(listing.institution, style = MaterialTheme.typography.labelMedium,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), maxLines = 1)
                                                     listing.deadline?.let { deadline ->
                                                         val days = runCatching { ChronoUnit.DAYS.between(LocalDate.now(), LocalDate.parse(deadline.take(10))) }.getOrNull()
                                                         val bg = when { days == null -> androidx.compose.ui.graphics.Color(0xFFE6E9F0)
