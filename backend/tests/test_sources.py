@@ -53,7 +53,8 @@ def test_official_source_status_reports_unimplemented_and_scan_results(monkeypat
     assert status["OSYM"]["last_result"] == "success"
     assert status["OSYM"]["candidates_found"] == 1
     assert status["RESMI_GAZETE"]["last_result"] == "success"
-    assert status["KARIYER_KAPISI"]["last_result"] == "success"
+    assert status["KARIYER_KAPISI"]["last_result"] == "partial"
+    assert "dinamik ilan verisi" in status["KARIYER_KAPISI"]["error"]
     assert status["SBB_KAMU_ILAN"]["last_result"] == "success"
     assert status["ILAN_GOV"]["last_result"] == "success"
     assert status["ISKUR"]["last_result"] == "not_implemented"
