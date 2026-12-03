@@ -99,12 +99,16 @@ def test_api_request_uses_documented_endpoint_and_public_session(monkeypatch):
 
     monkeypatch.setattr(official._SESSION, "open", fake_open)
     monkeypatch.setattr(official, "_SESSION_READY", False)
+    monkeypatch.setattr(official, "_xsrf_token", lambda: "test-xsrf-token")
     result = official._api_post(2)
     assert result["totalCount"] == 0
     assert captured[0].full_url == official.page_url(1)  # cookie/session preflight
     api_request = captured[1]
     assert api_request.full_url == "https://www.ilan.gov.tr/api/api/services/app/Ad/AdsByFilter"
     assert api_request.method == "POST"
+    assert api_request.get_header("Content-type") == "application/json-patch+json"
+    assert api_request.get_header("Accept") == "text/plain"
+    assert api_request.get_header("X-xsrf-token") == "test-xsrf-token"
     assert json.loads(api_request.data.decode()) == {
         "keys": {"txv": [73], "currentPage": [2]},
         "sorting": "publish_time desc",
