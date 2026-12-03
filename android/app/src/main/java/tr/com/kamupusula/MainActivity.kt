@@ -111,22 +111,22 @@ private fun explicitKpssTypes(item: JobListing): Set<String> {
 }
 
 private fun explicitMinimumKpss(item: JobListing, kpssType: String = ""): Double? {
-    item.minKpssScore?.let { return it }
     val texts = listOfNotNull(item.scoreRequirement, item.description)
+        .map { it.replace(Regex("""\s+"""), " ").trim() }
     val type = normalizeKpssType(kpssType)
     val typeSpecificPatterns = if (type.isNotBlank()) listOf(
-        Regex("""(?i)KPSS\s*${type}[^.!?;\n]{0,100}?(?:en\s+az|asgari|minimum)\s*[:：]?\s*(\d{2,3}(?:[.,]\d+)?)"""),
-        Regex("""(?i)(?:en\s+az|asgari|minimum)\s*[:：]?\s*(\d{2,3}(?:[.,]\d+)?)[^.!?;\n]{0,100}?KPSS\s*${type}""")
+        Regex("""(?i)KPSS\s*\${type}[^.!?;]{0,180}?(?:en\s+az|asgari|minimum)\s*[:：]?\s*(\d{2,3}(?:[.,]\d+)?)"""),
+        Regex("""(?i)(?:en\s+az|asgari|minimum)\s*[:：]?\s*(\d{2,3}(?:[.,]\d+)?)[^.!?;]{0,180}?KPSS\s*\${type}""")
     ) else emptyList()
     val generalPatterns = listOf(
-        Regex("""(?i)KPSS\s*P\d{1,3}[^.!?;\n]{0,100}?(?:en\s+az|asgari|minimum)\s*[:：]?\s*(\d{2,3}(?:[.,]\d+)?)"""),
-        Regex("""(?i)(?:en\s+az|asgari|minimum)\s*[:：]?\s*(\d{2,3}(?:[.,]\d+)?)[^.!?;\n]{0,100}?KPSS\s*P\d{1,3}""")
+        Regex("""(?i)KPSS\s*P\d{1,3}[^.!?;]{0,180}?(?:en\s+az|asgari|minimum)\s*[:：]?\s*(\d{2,3}(?:[.,]\d+)?)"""),
+        Regex("""(?i)(?:en\s+az|asgari|minimum)\s*[:：]?\s*(\d{2,3}(?:[.,]\d+)?)[^.!?;]{0,180}?KPSS\s*P\d{1,3}""")
     )
     for (text in texts) for (pattern in typeSpecificPatterns + generalPatterns) {
         val value = pattern.find(text)?.groupValues?.getOrNull(1)?.replace(',', '.')?.toDoubleOrNull()
         if (value != null && value in 0.0..100.0) return value
     }
-    return null
+    return item.minKpssScore?.takeIf { it in 0.0..100.0 }
 }
 
 private fun profileCompatible(
