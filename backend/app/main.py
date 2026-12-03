@@ -11,8 +11,7 @@ from .db import connect, init_db
 from .eligibility import evaluate_eligibility
 from .schemas import (EligibilityProfile, ListingCreate, ListingOut, FavoriteOut,
                       UserProfile, SavedSearchCreate, ApplicationCreate, ReminderCreate)
-from .sources.osym import fetch_announcements, checked_at as osym_checked_at
-from .sources.official import fetch_all_announcements, source_status
+from .sources.official import fetch_ilan_gov_announcements, fetch_all_announcements, source_status, checked_at as osym_checked_at
 
 ADMIN_TOKEN = os.getenv("KAMUPUSULA_ADMIN_TOKEN")
 ADMIN_PASSWORD = os.getenv("KAMUPUSULA_ADMIN_PASSWORD")
@@ -34,7 +33,7 @@ async def _scheduled_source_scan():
     interval = max(3600, int(os.getenv("KAMUPUSULA_SCAN_INTERVAL_SECONDS", "21600")))
     while True:
         try:
-            candidates = await asyncio.to_thread(fetch_all_announcements)
+            candidates = await asyncio.to_thread(fetch_ilan_gov_announcements)
             await asyncio.to_thread(_ingest_candidates, candidates, "Resmî kaynak")
         except Exception:
             # Source failures must never crash the API service.
@@ -307,22 +306,26 @@ def _ingest_candidates(candidates, source_label):
             "approval_required":True}
 
 
-@app.post("/admin/ingest/osym")
-def ingest_osym(request: Request, x_admin_token: str | None = Header(default=None)):
+@app.post("/admin/ingest/ilan-gov")
+def ingest_ilan_gov(request: Request, x_admin_token: str | None = Header(default=None)):
+    """Scan only ilan.gov.tr Personel Alımı, newest publication first."""
     require_admin(request, x_admin_token)
     try:
-        candidates = fetch_announcements()
+        candidates = fetch_ilan_gov_announcements()
     except Exception as exc:
-        raise HTTPException(502, f"ÖSYM kaynağı şu anda okunamadı: {type(exc).__name__}") from exc
-    return {"source":"ÖSYM",**_ingest_candidates(candidates,"ÖSYM")}
+        raise HTTPException(502, f"ilan.gov.tr şu anda okunamadı: {type(exc).__name__}") from exc
+    return {"source":"ilan.gov.tr – Personel Alımı",**_ingest_candidates(candidates,"ilan.gov.tr")}
 
 
 @app.post("/admin/ingest/all")
 def ingest_all(request: Request, x_admin_token: str | None = Header(default=None)):
-    """Scan supported official public sources and merge duplicates into one listing."""
+    """Backward-compatible route; it now scans only ilan.gov.tr Personel Alımı."""
     require_admin(request, x_admin_token)
-    candidates = fetch_all_announcements()
-    return {"source":"Resmî kaynaklar",**_ingest_candidates(candidates,"Resmî kaynak")}
+    try:
+        candidates = fetch_ilan_gov_announcements()
+    except Exception as exc:
+        raise HTTPException(502, f"ilan.gov.tr şu anda okunamadı: {type(exc).__name__}") from exc
+    return {"source":"ilan.gov.tr – Personel Alımı",**_ingest_candidates(candidates,"ilan.gov.tr")}
 
 
 
