@@ -120,6 +120,8 @@ def test_ilan_gov_ingestion_creates_pending_only_and_skips_duplicates(monkeypatc
         "description": "ilan.gov.tr Personel Alımı kategorisinden tespit edildi.",
         "source_url": "https://www.ilan.gov.tr/ilan/kurum-ilanlari?adv=TEST001",
         "source_name": "ilan.gov.tr – Personel Alımı",
+        "pdf_url": "https://www.ilan.gov.tr/dosya/test.pdf",
+        "eligibility_rules": {"kpss_score_types": ["P3"], "kpss_min_score": 70},
     }])
     headers = {"X-Admin-Token": "test-secret"}
     with TestClient(app) as client:
@@ -131,6 +133,8 @@ def test_ilan_gov_ingestion_creates_pending_only_and_skips_duplicates(monkeypatc
         pending = client.get("/admin/listings/pending", headers=headers).json()
         assert len(pending) == 1
         assert pending[0]["source_name"] == "ilan.gov.tr – Personel Alımı"
+        assert pending[0]["pdf_url"] == "https://www.ilan.gov.tr/dosya/test.pdf"
+        assert pending[0]["eligibility_rules"]["kpss_min_score"] == 70
         second = client.post("/admin/ingest/ilan-gov", headers=headers)
         assert second.status_code == 200
         assert second.json()["inserted_pending"] == 0
