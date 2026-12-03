@@ -8,13 +8,13 @@ val apiBaseUrl = providers.gradleProperty("KAMUPUSULA_API_BASE_URL")
     .get()
 android {
     namespace = "tr.com.kamupusula"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "tr.com.kamupusula"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        targetSdk = 36
+        versionCode = 4
+        versionName = "0.4.0"
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
     }
     buildFeatures { compose = true; buildConfig = true }
