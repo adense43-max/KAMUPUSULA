@@ -60,3 +60,12 @@ def test_empty_dynamic_category_is_not_reported_as_zero_confirmed_listings(monke
     status = official.source_status()[0]
     assert status["last_result"] == "partial"
     assert "JavaScript/iframe" in status["error"]
+
+
+
+def test_pdf_rules_extract_kpss_score_and_education():
+    text = "Adayların KPSS P3 puan türünden en az 70,00 puan almış olması gerekir. Lisans mezunu olmak."
+    rules = official._extract_pdf_rules(text)
+    assert rules["kpss_score_types"] == ["P3"]
+    assert rules["kpss_min_score"] == 70.0
+    assert "Lisans" in rules["education_levels"]
