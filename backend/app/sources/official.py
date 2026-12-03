@@ -150,7 +150,17 @@ def fetch_all_announcements():
                     "source_name": "Kariyer Kapısı",
                 })
         rows.extend(found)
-        _record_status("KARIYER_KAPISI", True, len(found))
+        if found:
+            _record_status("KARIYER_KAPISI", True, len(found))
+        else:
+            # A successful HTML response with no matching anchor does not prove
+            # that the dynamically rendered portal has no active announcements.
+            _LAST_STATUS["KARIYER_KAPISI"] = {
+                "last_checked_at": checked_at(),
+                "last_result": "partial",
+                "candidates_found": 0,
+                "error": "Sayfaya erişildi ancak ilan listesi herkese açık HTML bağlantılarında bulunamadı; dinamik ilan verisi bu taramada doğrulanamadı.",
+            }
     except Exception as exc:
         _record_status("KARIYER_KAPISI", False, error=exc)
 
@@ -198,7 +208,7 @@ def source_status():
         if key == "ISKUR":
             mode = "Oturum/güvenlik kontrolü nedeniyle otomatik aktarım kapalı"
         elif key == "KARIYER_KAPISI":
-            mode = "Yalnızca herkese açık HTML bağlantıları kontrol edilir"
+            mode = "HTML bağlantıları kontrol edilir; aktif ilan listesi dinamik yüklendiği için kapsam sınırlı olabilir"
         elif key in {"SBB_KAMU_ILAN", "ILAN_GOV"}:
             mode = "Herkese açık HTML bağlantıları taranır; dinamik içerik görünmeyebilir"
         else:
