@@ -127,6 +127,39 @@ def test_api_403_falls_back_to_public_category_html_without_claiming_full_succes
     assert "Kaynak toplamı doğrulanamadı" in status["error"]
 
 
+def test_sitemap_xml_extracts_only_official_personnel_detail_urls(monkeypatch):
+    xml = b"""<?xml version="1.0" encoding="UTF-8"?>
+    <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+      <url><loc>https://www.ilan.gov.tr/ilan/kurum-ilanlari?adv=ABC</loc></url>
+      <url><loc>https://www.ilan.gov.tr/ilan/tum-ilanlar/ihale?ats=1</loc></url>
+      <url><loc>https://evil.example/ilan/kurum-ilanlari?adv=BAD</loc></url>
+    </urlset>"""
+    monkeypatch.setattr(official, "_get_sitemap_xml", lambda url: xml)
+    assert official._sitemap_locations("https://www.ilan.gov.tr/sitemap/ads.xml") == [
+        "https://www.ilan.gov.tr/ilan/kurum-ilanlari?adv=ABC"
+    ]
+
+
+def test_api_403_uses_official_sitemap_fallback_when_category_html_has_no_links(monkeypatch):
+    monkeypatch.setattr(
+        official, "_api_post",
+        lambda page: (_ for _ in ()).throw(RuntimeError("HTTP 403 Forbidden")),
+    )
+    monkeypatch.setattr(official, "_category_html_candidates", lambda page: [])
+    fallback = [{
+        "source_url": "https://www.ilan.gov.tr/ilan/kurum-ilanlari?adv=SITEMAP1",
+        "title": "Resmî personel ilanı",
+    }]
+    monkeypatch.setattr(official, "_sitemap_personnel_candidates", lambda: fallback)
+    rows = official.fetch_ilan_gov_announcements()
+    assert rows == fallback
+    status = official.source_status()[0]
+    assert status["last_result"] == "partial"
+    assert status["candidates_found"] == 1
+    assert status["total_count"] is None
+    assert status["http_status"] == 403
+
+
 def test_pdf_rules_extract_kpss_score_and_education():
     text = "Adayların KPSS P3 puan türünden en az 70,00 puan almış olması gerekir. Lisans mezunu olmak."
     rules = official._extract_pdf_rules(text)
