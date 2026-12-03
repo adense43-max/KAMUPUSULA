@@ -83,6 +83,29 @@ def test_fetch_scans_every_page_and_reports_complete(monkeypatch):
     assert status["pages_checked"] == 2
 
 
+def test_detail_parser_extracts_separate_dates_positions_and_pdf(monkeypatch):
+    html = """
+    <h1>Personel Alımı</h1>
+    <p>İlan başlangıç tarihi: 1 Aralık 2026</p>
+    <p>Başvuru başlangıç tarihi: 2 Aralık 2026</p>
+    <p>Başvuru bitiş tarihi: 10 Aralık 2026</p>
+    <h2>Kadro dağılımı</h2>
+    <p>2 Mühendis</p>
+    <p>3 Büro Personeli</p>
+    <h2>Başvuru şartları</h2>
+    <p>KPSS P3 en az 70</p>
+    <a href="https://example.gov.tr/ilan.pdf">İlan PDF</a>
+    """
+    monkeypatch.setattr(official, "_get", lambda url: html)
+    row = official._detail("https://memurobotu.com/ilan/personel-alimi")
+    assert row["announcement_start_date"] == "2026-12-01"
+    assert row["application_start_date"] == "2026-12-02"
+    assert row["application_end_date"] == "2026-12-10"
+    assert row["deadline"] == "2026-12-10"
+    assert row["positions"] == ["2 Mühendis", "3 Büro Personeli"]
+    assert row["pdf_url"] == "https://example.gov.tr/ilan.pdf"
+
+
 def test_empty_source_is_not_reported_as_success(monkeypatch):
     monkeypatch.setattr(official, "_get", lambda url: "<p>0 açık ilan</p>")
     try:
