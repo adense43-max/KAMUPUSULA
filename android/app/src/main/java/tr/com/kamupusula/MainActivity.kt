@@ -65,7 +65,7 @@ private data class JobListing(
     val recruitmentType: String?, val vacancyCount: Int?, val applicationMethod: String?, val pdfUrl: String?,
     val city: String?, val institutionType: String?,
     val allowedEducation: List<String>, val allowedDepartments: List<String>, val allowedKpssTypes: List<String>, val minKpssScore: Double?,
-    val ageMin: Int?, val ageMax: Int?, val ageAsOf: String?, val scoreRequirement: String?
+    val ageMin: Int?, val ageMax: Int?, val ageAsOf: String?, val scoreRequirement: String?, val examType: String?, val applicationPlace: String?
 )
 private data class ListingFlag(val icon: String, val label: String)
 
@@ -235,7 +235,9 @@ private suspend fun fetchListings(query: String): ListingState = withContext(Dis
                     rules?.let { if (it.has("age_min")) it.optInt("age_min") else null },
                     rules?.let { if (it.has("age_max")) it.optInt("age_max") else null },
                     rules?.optString("age_as_of")?.takeIf { it.isNotBlank() && it != "null" },
-                    rules?.optString("score_requirement")?.takeIf { it.isNotBlank() && it != "null" }
+                    rules?.optString("score_requirement")?.takeIf { it.isNotBlank() && it != "null" },
+                    rules?.optString("exam_type")?.takeIf { it.isNotBlank() && it != "null" },
+                    rules?.optString("application_place")?.takeIf { it.isNotBlank() && it != "null" }
                 ))
             }
         }
@@ -567,7 +569,7 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
     BackHandler(onBack = onBack)
     val sourceText = listing.description
     val deadline = listing.applicationEndDate ?: listing.deadline
-    val exam = when {
+    val exam = listing.examType ?: when {
         sourceText.contains("sözlü sınav", true) -> "Sözlü sınav"
         sourceText.contains("yazılı sınav", true) -> "Yazılı sınav"
         sourceText.contains("uygulamalı sınav", true) -> "Uygulamalı sınav"
@@ -581,7 +583,7 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
         else -> "Resmî ilanda"
     }
 
-    val applicationPlace = extractListingField(sourceText, listOf("başvuru yeri", "başvurunun yapılacağı yer", "başvuruların yapılacağı yer"))
+    val applicationPlace = listing.applicationPlace ?: extractListingField(sourceText, listOf("başvuru yeri", "başvurunun yapılacağı yer", "başvuruların yapılacağı yer"))
         ?: "Resmî ilanda"
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
