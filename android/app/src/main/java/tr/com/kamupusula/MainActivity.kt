@@ -196,6 +196,7 @@ private fun KamuPusulaApp() {
     var result by remember { mutableStateOf<EligibilityResult?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var evaluating by remember { mutableStateOf(false) }
+    var showClearConfirm by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val state by produceState<ListingState>(ListingState.Loading, searchText, refreshKey) {
         value = ListingState.Loading
@@ -206,7 +207,10 @@ private fun KamuPusulaApp() {
             Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("KamuPusula", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-                    TextButton(onClick = { darkMode = !darkMode }) { Text(if (darkMode) "Açık tema" else "Koyu tema") }
+                    Row {
+                        TextButton(onClick = { showClearConfirm = true }) { Text("Verilerimi sil") }
+                        TextButton(onClick = { darkMode = !darkMode }) { Text(if (darkMode) "Açık tema" else "Koyu tema") }
+                    }
                 }
                 Text("Kamu personeli ilanlarını tek yerde takip et")
                 Text("Güvenlik: Başvuru yalnızca kurumun resmî sitesinden yapılır. Para isteyen ilanlara dikkat edin.",
@@ -281,6 +285,24 @@ private fun KamuPusulaApp() {
                     }
                 }
             }
+        }
+        if (showClearConfirm) {
+            AlertDialog(
+                onDismissRequest = { showClearConfirm = false },
+                title = { Text("Telefondaki veriler silinsin mi?") },
+                text = { Text("Kaydedilmiş filtre profilin, favorilerin, başvuru işaretlerin ve notların bu cihazdan silinir. Bu işlem geri alınamaz.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        localPrefs.edit().clear().apply()
+                        cityFilter = ""; institutionFilter = ""; profileEducation = ""
+                        profileDepartment = ""; profileKpssType = ""; profileCity = ""
+                        showClearConfirm = false
+                        refreshKey++
+                        Toast.makeText(context, "Bu cihazdaki KamuPusula verileri silindi.", Toast.LENGTH_LONG).show()
+                    }) { Text("Sil") }
+                },
+                dismissButton = { TextButton(onClick = { showClearConfirm = false }) { Text("Vazgeç") } }
+            )
         }
         selected?.let { listing ->
             AlertDialog(
