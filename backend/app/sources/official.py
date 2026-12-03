@@ -222,7 +222,7 @@ def _detail(url, card_label=""):
             official = target; break
 
     announcement_start = _labeled_date(p.blocks, text, ("İlan başlangıç tarihi", "İlan başlangıç", "İlan başlangıcı", "Yayın tarihi", "Yayımlanma tarihi"))
-    application_start = _labeled_date(p.blocks, text, ("Başvuru başlangıç tarihi", "Başlangıç tarihi", "Başvuruların başlangıç tarihi"))
+    application_start = _labeled_date(p.blocks, text, ("Başvuru başlangıç tarihi", "Başvuru başlangıcı", "Başvuruların başlangıç tarihi", "Başvuruların başlangıcı", "Başlangıç tarihi"))
     application_end = _labeled_date(p.blocks, text, ("Başvuru bitiş tarihi", "Başvuru bitiş", "İlan bitiş tarihi", "İlan bitiş", "Son başvuru tarihi", "Son başvuru"))
     deadline = application_end
     if not deadline:
@@ -235,7 +235,7 @@ def _detail(url, card_label=""):
     for href, label in p.links:
         if href:
             target = urljoin(url, href)
-            if urlparse(target).scheme == "https" and ("pdf" in label.casefold() or urlparse(target).path.casefold().endswith(".pdf")):
+            if urlparse(target).scheme == "https" and ("pdf" in label.casefold() or urlparse(target).path.casefold().endswith(".pdf") or ("ilan belgeleri" in html[max(0,html.find(href)-900):html.find(href)+len(href)+500].casefold() and "pdf" in html[max(0,html.find(href)-900):html.find(href)+len(href)+500].casefold())):
                 pdf_url = target
                 break
 
@@ -257,8 +257,25 @@ def _detail(url, card_label=""):
         if value: rules[key] = value[:500]
     scores = sorted(set(x.upper() for x in re.findall(r"\bKPSS\s*(P\d{1,3})\b", text, re.I)))
     if scores: rules["kpss_score_types"] = scores
-    city_names = ["Adana","Ankara","Antalya","Bursa","İstanbul","İzmir","Kayseri","Konya","Samsun","Trabzon","Van","Eskişehir","Gaziantep","Mersin","Muğla","Rize","Sivas","Yozgat","Ardahan","Bilecik","Çanakkale","Denizli","Diyarbakır","Erzurum","Malatya","Manisa","Mardin","Ordu","Şanlıurfa","Tekirdağ","Tokat","Uşak","Yalova","Zonguldak"]
-    cities = [c for c in city_names if re.search(r"(?<!\w)"+re.escape(c)+r"(?!\w)", text, re.I)]
+    year_match = re.search(r"KPSS.{0,100}?(20\d{2})\s*yılı", text, re.I)
+    if year_match: rules["kpss_year"] = int(year_match.group(1))
+    minimum = re.search(r"(?:KPSS\s*P\d{1,3}.{0,60}?en az|en az)\s*(\d{2,3})(?:\s*puan)?", text, re.I)
+    if minimum: rules["minimum_kpss_score"] = int(minimum.group(1))
+    # Province comes from explicit location syntax, not every city name mentioned in the notice.
+    city_match = re.search(r"\b([A-ZÇĞİÖŞÜ][a-zçğıöşü]+)\s+ili\s+[A-ZÇĞİÖŞÜ]", text)
+    if not city_match:
+        city_match = re.search(r"\b(Samsun|Ankara|İstanbul|İzmir|Bursa|Antalya|Konya|Kayseri|Trabzon|Adana|Eskişehir|Gaziantep|Mersin|Ordu|Tokat|Yozgat|Sivas|Van|Rize|Muğla|Manisa|Denizli|Erzurum|Malatya|Mardin|Tekirdağ|Yalova|Zonguldak|Çanakkale|Bilecik|Ardahan|Şanlıurfa|Diyarbakır)\s*(?:—|/|-)", text, re.I)
+    city = city_match.group(1) if city_match else None
+    # Some source versions flatten the position table into one text row.
+    if not position_details:
+        row_match = re.search(r"\b(Mimar|Mühendis|Avukat|Memur|Tekniker|Teknisyen|Şoför|Zabıta|İtfaiye eri)\b.{0,240}?(\d+)\s*(?:kişi)?\s*.{0,120}?(Lisans|Ön lisans|Önlisans|Lise|Ortaöğretim)", text, re.I)
+        if row_match:
+            position_details = [{"title":row_match.group(1),"vacancy":row_match.group(2),
+                "education":row_match.group(3),"exam_type":None,"duty":"","preferences":"","other_conditions":""}]
+    if position_details: rules["position_details"] = position_details
+    if institution.startswith("Kurum bilgisi"):
+        institution_match = re.search(r"([A-ZÇĞİÖŞÜ][^|.]{2,100}(?:Belediye Başkanlığı|Belediyesi|Üniversitesi|Genel Müdürlüğü|Bakanlığı))", text)
+        if institution_match: institution = institution_match.group(1).strip()[:180]
     # Keep the scraped text as readable paragraphs instead of a single pipe-delimited blob.
     desc = []
     if category: desc.append("İlan türü: "+category)
@@ -277,7 +294,7 @@ def _detail(url, card_label=""):
             break
     return {"title":title[:240], "institution":institution, "description":"\\n\\n".join(desc)[:10000],
       "source_url":url, "source_name":SOURCE_NAME, "pdf_url":pdf_url, "eligibility_rules":rules,
-      "city":cities[0] if len(set(cities)) == 1 else None, "deadline":deadline,
+      "city":city, "deadline":deadline,
       "announcement_start_date":announcement_start, "application_start_date":application_start,
       "application_end_date":application_end, "positions":positions,
       "recruitment_type":category, "vacancy_count":count, "application_method":official}
