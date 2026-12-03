@@ -214,13 +214,28 @@ def check_listing_eligibility(listing_id: int, profile: EligibilityProfile):
 @app.post("/admin/listings", response_model=ListingOut, status_code=201)
 def submit_listing(payload: ListingCreate, request: Request, x_admin_token: str | None = Header(default=None)):
     require_admin(request, x_admin_token)
+    rules_value = payload.eligibility_rules
+    positions_value = payload.positions
+    if USE_POSTGRES:
+        from psycopg.types.json import Jsonb
+        rules_value = Jsonb(rules_value)
+        positions_value = Jsonb(positions_value)
+    else:
+        rules_value = json.dumps(rules_value, ensure_ascii=False)
+        positions_value = json.dumps(positions_value, ensure_ascii=False)
     with connect() as db:
         cur = db.execute(
-            "INSERT INTO listings(title,institution,description,source_url,last_checked_at,deadline,status,eligibility_rules,city,institution_type,recruitment_type,vacancy_count,application_method,pdf_url) VALUES(?,?,?,?,?,?,'pending',?,?,?,?,?,?,?)",
+            """INSERT INTO listings
+            (title,institution,description,source_url,last_checked_at,deadline,status,eligibility_rules,
+             city,institution_type,recruitment_type,vacancy_count,application_method,pdf_url,
+             announcement_start_date,application_start_date,application_end_date,positions)
+            VALUES(?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?)""",
             (payload.title, payload.institution, payload.description, str(payload.source_url),
-             payload.last_checked_at, payload.deadline, json.dumps(payload.eligibility_rules, ensure_ascii=False),
+             payload.last_checked_at, payload.deadline, rules_value,
              payload.city, payload.institution_type, payload.recruitment_type, payload.vacancy_count,
-             payload.application_method, str(payload.pdf_url) if payload.pdf_url else None),
+             payload.application_method, str(payload.pdf_url) if payload.pdf_url else None,
+             payload.announcement_start_date, payload.application_start_date,
+             payload.application_end_date, positions_value),
         )
         row = db.execute("SELECT * FROM listings WHERE id=?", (cur.lastrowid,)).fetchone()
         return listing_dict(row)
