@@ -154,3 +154,16 @@ def test_detail_parser_copies_source_summary_and_position_cards(monkeypatch):
     assert rules["position_details"][0]["education"] == "Lisans"
     assert rules["position_details"][0]["duty"] == "Planlama ve araştırma yapmak."
     assert rules["position_details"][0]["preferences"] == "Yüksek lisans mezunu olmak."
+
+
+def test_detail_parser_uses_listing_card_metadata_when_detail_is_sparse(monkeypatch):
+    html = "<h1>7 Uzman ve Destek Personel Alımı</h1><p>Başvuru şartları detay sayfasında.</p>"
+    monkeypatch.setattr(official, "_get", lambda url: html)
+    label = ("Songün Orta Anadolu Kalkınma Ajansı 7 Uzman ve Destek Personel Alımı "
+             "Sözleşmeli personel Lisans KPSS P3 3 il Son gün 3 Aralık")
+    row = official._detail("https://memurobotu.com/ilan/oran-7-uzman", label)
+    assert row["recruitment_type"] == "Sözleşmeli personel"
+    assert row["vacancy_count"] == 7
+    assert row["deadline"] == "2026-12-03"
+    assert row["eligibility_rules"]["education_levels"] == ["Lisans"]
+    assert row["eligibility_rules"]["kpss_score_types"] == ["P3"]
