@@ -282,7 +282,7 @@ def _detail(url, card_label=""):
             if count_match: count = int(count_match.group())
         if first_position.get("education"):
             rules["education_levels"] = [first_position["education"]]
-    department = re.search(r"(?:mezun olmak|mezunu olmak)[^.]{0,120}?(?:programından|bölümünden|alanından)", text, re.I)
+    department = re.search(r"((?:mimarlık|mühendislik|hukuk|iktisat|işletme|bilgisayar|elektrik|makine|inşaat|hemşirelik|öğretmenlik)[^.]{0,140}?(?:programından|bölümünden|alanından)[^.]{0,40}?mezun olmak)", text, re.I)
     if department:
         rules["department_requirement"] = department.group(0).strip()[:300]
     grade = re.search(r"\b(?:kadro\s+derecesi|derecesi)\s*[:：-]?\s*(\d{1,2})\b", text, re.I)
