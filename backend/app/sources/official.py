@@ -196,6 +196,53 @@ def _extract_position_details(html):
             details.append(item)
     return details[:50]
 
+def _card_metadata(card_label):
+    """Extract the compact fields visible on MemuRobotu's listing cards."""
+    label = re.sub(r"\\s+", " ", card_label or "").strip()
+    if not label:
+        return {}
+    result = {}
+    categories = ("Akademik personel", "Askeri personel", "İşçi", "Memur", "Sözleşmeli personel")
+    category = next((x for x in categories if re.search(rf"\\b{re.escape(x)}\\b", label, re.I)), None)
+    if category:
+        result["recruitment_type"] = category
+    education = [x for x in ("Ortaöğretim", "İlköğretim", "Ön lisans", "Önlisans", "Lisans")
+                 if re.search(rf"\\b{re.escape(x)}\\b", label, re.I)]
+    rules = {}
+    if education:
+        rules["education_levels"] = education
+    scores = sorted(set(x.upper() for x in re.findall(r"\\bKPSS\\s*(P\\d{1,3})\\b", label, re.I)))
+    if scores:
+        rules["kpss_score_types"] = scores
+    if rules:
+        result["eligibility_rules"] = rules
+
+    cities = ("Adana","Afyonkarahisar","Ağrı","Aksaray","Amasya","Ankara","Antalya","Ardahan","Artvin","Aydın",
+        "Balıkesir","Bartın","Batman","Bayburt","Bilecik","Bingöl","Bitlis","Bolu","Burdur","Bursa","Çanakkale",
+        "Çankırı","Çorum","Denizli","Diyarbakır","Edirne","Elazığ","Erzincan","Erzurum","Eskişehir","Gaziantep",
+        "Giresun","Gümüşhane","Hakkâri","Hatay","Iğdır","Isparta","İstanbul","İzmir","Kahramanmaraş","Karabük",
+        "Karaman","Kars","Kastamonu","Kayseri","Kırıkkale","Kırklareli","Kırşehir","Kilis","Kocaeli","Konya",
+        "Kütahya","Malatya","Manisa","Mardin","Mersin","Muğla","Muş","Nevşehir","Niğde","Ordu","Osmaniye",
+        "Rize","Sakarya","Samsun","Siirt","Sinop","Sivas","Şanlıurfa","Şırnak","Tekirdağ","Tokat","Trabzon",
+        "Tunceli","Uşak","Van","Yalova","Yozgat","Zonguldak")
+    city_match = re.search(r"\\b(" + "|".join(map(re.escape, cities)) + r")\\s+Son gün\\b", label, re.I)
+    if city_match:
+        result["city"] = city_match.group(1)
+
+    deadline_match = re.search(r"Son gün\\s+(\\d{1,2})\\s+([A-Za-zÇĞİÖŞÜçğıöşü]+)", label, re.I)
+    if deadline_match:
+        months = {"ocak":"01","şubat":"02","mart":"03","nisan":"04","mayıs":"05","haziran":"06",
+            "temmuz":"07","ağustos":"08","eylül":"09","ekim":"10","kasım":"11","aralık":"12"}
+        month = months.get(deadline_match.group(2).casefold())
+        if month:
+            year = datetime.now(timezone.utc).year
+            result["deadline"] = f"{year:04d}-{month}-{int(deadline_match.group(1)):02d}"
+    vacancy = re.search(r"\\b(\\d{1,3})\\s+(?=(?:Uzman|Destek|Memur|Mühendis|İşçi|Personel|Araştırma|Öğretim|Temizlik|Beden|Tekniker|Teknisyen|Şoför|Avukat|Veteriner|Telesiyej)\\b)", label, re.I)
+    if vacancy:
+        result["vacancy_count"] = int(vacancy.group(1))
+    return result
+
+
 def _detail(url, card_label=""):
     html = _get(url)
     p = _HTML(); p.feed(html); p.close()
@@ -224,12 +271,12 @@ def _detail(url, card_label=""):
     announcement_start = _labeled_date(p.blocks, text, ("İlan başlangıç tarihi", "İlan başlangıç", "İlan başlangıcı", "Yayın tarihi", "Yayımlanma tarihi"))
     application_start = _labeled_date(p.blocks, text, ("Başvuru başlangıç tarihi", "Başvuru başlangıcı", "Başvuruların başlangıç tarihi", "Başvuruların başlangıcı", "Başlangıç tarihi"))
     application_end = _labeled_date(p.blocks, text, ("Başvuru bitiş tarihi", "Başvuru bitiş", "İlan bitiş tarihi", "İlan bitiş", "Son başvuru tarihi", "Son başvuru"))
-    deadline = application_end
+    deadline = application_end or card.get("deadline")
     if not deadline:
         m = re.search(r"Son başvuru\s*(?:tarihi)?\s*(\d{1,2}\s+[A-Za-zÇĞİÖŞÜçğıöşü]+\s+20\d{2})", text, re.I)
         if m: deadline = _date(m.group(1))
     m = re.search(r"Kontenjan\s*[:：-]?\s*(\d[\d.]*)\s*(?:kişi|adet)?", text, re.I)
-    count = int(m.group(1).replace(".", "")) if m else None
+    count = int(m.group(1).replace(".", "")) if m else card.get("vacancy_count")
     positions = _extract_positions(p.blocks)
     pdf_url = None
     for href, label in p.links:
@@ -241,9 +288,12 @@ def _detail(url, card_label=""):
 
     category = next((x for x in ("Akademik personel","Askeri personel","İşçi","Memur","Sözleşmeli personel")
         if x.casefold() in text.casefold()), None)
+    # Merge fields visible on the source listing card; detail-page values take priority.
+    card = _card_metadata(card_label)
+    category = category or card.get("recruitment_type")
     education = [x for x in ("Ortaöğretim","Lise","Ön lisans","Önlisans","Lisans","Yüksek lisans","Doktora")
         if x.casefold() in text.casefold()]
-    rules = {}
+    rules = dict(card.get("eligibility_rules") or {})
     if education: rules["education_levels"] = sorted(set(education))
     position_details = _extract_position_details(html)
     if position_details: rules["position_details"] = position_details
@@ -265,7 +315,7 @@ def _detail(url, card_label=""):
     city_match = re.search(r"\b([A-ZÇĞİÖŞÜ][a-zçğıöşü]+)\s+ili\s+[A-ZÇĞİÖŞÜ]", text)
     if not city_match:
         city_match = re.search(r"\b(Samsun|Ankara|İstanbul|İzmir|Bursa|Antalya|Konya|Kayseri|Trabzon|Adana|Eskişehir|Gaziantep|Mersin|Ordu|Tokat|Yozgat|Sivas|Van|Rize|Muğla|Manisa|Denizli|Erzurum|Malatya|Mardin|Tekirdağ|Yalova|Zonguldak|Çanakkale|Bilecik|Ardahan|Şanlıurfa|Diyarbakır)\s*(?:—|/|-)", text, re.I)
-    city = city_match.group(1) if city_match else None
+    city = city_match.group(1) if city_match else card.get("city")
     # Some source versions flatten the position table into one text row.
     if not position_details:
         row_match = re.search(r"\b(Mimar|Mühendis|Avukat|Memur|Tekniker|Teknisyen|Şoför|Zabıta|İtfaiye eri)\b.{0,240}?(\d+)\s*(?:kişi)?\s*.{0,120}?(Lisans|Ön lisans|Önlisans|Lise|Ortaöğretim)", text, re.I)
