@@ -233,7 +233,10 @@ def test_admin_dashboard_is_served():
     with TestClient(app) as client:
         response = client.get("/admin")
         assert response.status_code == 200
-        assert "KamuPusula Yönetici Paneli" in response.text
+        assert "KamuPusula Yönetim Merkezi" in response.text
+        assert "Genel Bakış" in response.text
+        assert "Onay bekleyen ilanlar" in response.text
+        assert "dashboard-stats" in response.text
         assert "Yönetici parolası" in response.text
         assert "type=\"password\"" in response.text
         assert "X-Admin-Token" not in response.text
@@ -370,3 +373,29 @@ def test_admin_can_edit_listing_and_bulk_delete_pending():
         assert deleted.json()["deleted"] == 2
         assert client.get("/admin/listings/pending").json() == []
         assert len(client.get("/admin/listings").json()) == 0
+
+
+
+def test_admin_dashboard_stats_counts_profiles_and_listing_statuses():
+    with TestClient(app) as client:
+        pending = client.post("/admin/listings", json={
+            "title": "Bekleyen İlan", "institution": "Örnek Kurum",
+            "description": "", "source_url": "https://example.gov.tr/pending",
+            "last_checked_at": "2026-12-03T10:00:00+03:00",
+        }, headers={"X-Admin-Token": "test-secret"})
+        assert pending.status_code == 201
+        approved_listing(client)
+        client.put("/users/dashboard-user/profile", json={
+            "city": "Bursa", "education_level": "Lisans",
+            "department": "İşletme", "kpss_score_type": "P3",
+        })
+        assert client.get("/admin/dashboard/stats").status_code == 401
+        client.post("/admin/login", json={"password": "admin-test-password"})
+        stats = client.get("/admin/dashboard/stats")
+        assert stats.status_code == 200
+        assert stats.json()["total_listings"] == 2
+        assert stats.json()["pending_listings"] == 1
+        assert stats.json()["approved_listings"] == 1
+        assert stats.json()["rejected_listings"] == 0
+        assert stats.json()["user_profiles"] == 1
+        assert stats.json()["account_registration_available"] is False
