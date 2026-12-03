@@ -28,3 +28,23 @@ Bu sürüm geliştirme/test sürümüdür; üretim yayınına hazır değildir.
 - Bir ilanın tüm doğrulanmış resmî kaynak bağlantıları: `GET /listings/{listing_id}/sources`
 - İlan şeması; şehir, kurum türü, alım türü, kontenjan, başvuru yöntemi ve PDF URL alanlarını destekler.
 - Bu API'ler backend tarafında eklendi ve otomatik test kapsamına alındı. Android ekranlarına entegrasyon, gerçek kimlik doğrulaması ve bildirim teslimatı henüz tamamlanmadı.
+
+
+## 3 Aralık 2026 — yeni istemci geliştirmeleri
+- Android uygulamasına cihaz üzerinde saklanan kişisel filtre alanları eklendi: şehir, kurum türü, öğrenim, bölüm ve KPSS puan türü. İlan metadata/şartları mevcutsa bilinen koşullara göre yerel kısa liste oluşturulur; eksik ilan metadata'sı kesin uygunluk gibi sunulmaz.
+- Android istemcisinde ücretsiz kullanıcı için cihazda en fazla iki favori, başvurdum işareti ve ilana özel not eklendi.
+- İlan detayından cihaz içi tarih/saat hatırlatıcısı kurulabilir. Android 13 ve üzeri bildirim izni gereklidir; cihaz üreticisinin pil optimizasyonu teslim zamanını etkileyebilir.
+- Uygulama içinde karanlık/açık tema, ilan arama, resmî ilana/PDF'ye gitme, paylaşım ve sahte başvuru/ödeme uyarısı mevcut.
+- Yerel filtreler, favoriler, başvuru işaretleri ve notlar için cihazdan silme kontrolü eklendi.
+- API ilan listeleme uç noktası şehir, kurum türü ve alım türü filtrelerini destekleyecek şekilde genişletildi; test eklendi.
+- Kullanıcı verisi taşıyan geliştirme API rotaları, kimlik doğrulaması kurulana kadar varsayılan olarak kapalı. Testlerde yalnızca test ortamında açılır.
+- Gizlilik politikası taslağı docs/PRIVACY_POLICY_DRAFT.md dosyasına eklendi; gerçek veri sorumlusu/iletişim/sunucu bilgileri ve hukuki inceleme tamamlanmadan yayımlanamaz.
+
+## Hâlâ üretim yayınına engel olan kritik işler
+- Kalıcı HTTPS API adresi ve veritabanı barındırma seçimi yapılmadı; Android KAMUPUSULA_API_BASE_URL henüz boş.
+- Gerçek kimlik doğrulaması, kullanıcı hesabı, bulut senkronizasyonu ve güvenli hesap silme akışı yok. Yerel veriler cihazda tutulur.
+- Uzaktan yeni ilan takibi ve kişisel filtre bildirimleri kurulmadı. Cihaz içi hatırlatıcı yalnızca kullanıcının elle kurduğu tekil alarmı bildirir.
+- Otomatik kaynak tarama kodu var ancak sunucuya dağıtılmadı; İŞKUR için doğrulanmış ilan adaptörü bulunmuyor, Kariyer Kapısı ve Resmî Gazete taraması sınırlı.
+- İlanların kontenjan, başvuru tarihleri, başvuru yöntemi, PDF ve uygunluk kuralları her kaynakta otomatik ve güvenilir biçimde çıkarılmıyor; yönetici doğrulaması gereklidir.
+- Favori/başvuru notları şu an cihaz bazlıdır; Premium yetkisi ve ödeme entegrasyonu yoktur.
+- Google Play imzalı AAB, mağaza görselleri/açıklaması, içerik derecelendirmesi, Veri Güvenliği beyanı ve politika URL'si tamamlanmadı.
