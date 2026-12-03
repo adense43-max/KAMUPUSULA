@@ -7,7 +7,8 @@ from fastapi.responses import FileResponse
 from pathlib import Path
 from .db import connect, init_db
 from .eligibility import evaluate_eligibility
-from .schemas import EligibilityProfile, ListingCreate, ListingOut, FavoriteOut
+from .schemas import (EligibilityProfile, ListingCreate, ListingOut, FavoriteOut,
+                      UserProfile, SavedSearchCreate, ApplicationCreate, ReminderCreate)
 from .sources.osym import fetch_announcements, checked_at as osym_checked_at
 from .sources.official import fetch_all_announcements, source_status
 
@@ -115,9 +116,11 @@ def submit_listing(payload: ListingCreate, x_admin_token: str | None = Header(de
     require_admin(x_admin_token)
     with connect() as db:
         cur = db.execute(
-            "INSERT INTO listings(title,institution,description,source_url,last_checked_at,deadline,status,eligibility_rules) VALUES(?,?,?,?,?,?,'pending',?)",
+            "INSERT INTO listings(title,institution,description,source_url,last_checked_at,deadline,status,eligibility_rules,city,institution_type,recruitment_type,vacancy_count,application_method,pdf_url) VALUES(?,?,?,?,?,?,'pending',?,?,?,?,?,?,?)",
             (payload.title, payload.institution, payload.description, str(payload.source_url),
-             payload.last_checked_at, payload.deadline, json.dumps(payload.eligibility_rules, ensure_ascii=False)),
+             payload.last_checked_at, payload.deadline, json.dumps(payload.eligibility_rules, ensure_ascii=False),
+             payload.city, payload.institution_type, payload.recruitment_type, payload.vacancy_count,
+             payload.application_method, str(payload.pdf_url) if payload.pdf_url else None),
         )
         row = db.execute("SELECT * FROM listings WHERE id=?", (cur.lastrowid,)).fetchone()
         return listing_dict(row)
@@ -228,6 +231,124 @@ def ingest_all(x_admin_token: str | None = Header(default=None)):
     require_admin(x_admin_token)
     candidates = fetch_all_announcements()
     return {"source":"Resmî kaynaklar",**_ingest_candidates(candidates,"Resmî kaynak")}
+
+
+
+# Personalization, saved searches, application tracking and reminders.
+# These user_id routes remain development-only until verified authentication is deployed.
+@app.put("/users/{user_id}/profile")
+def save_user_profile(user_id: str, profile: UserProfile):
+    if not user_id or len(user_id) > 120:
+        raise HTTPException(400, "Geçersiz kullanıcı")
+    values = profile.model_dump()
+    with connect() as db:
+        db.execute("""INSERT INTO user_profiles(user_id,city,education_level,department,kpss_score_type)
+            VALUES(?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET
+            city=excluded.city, education_level=excluded.education_level,
+            department=excluded.department, kpss_score_type=excluded.kpss_score_type,
+            updated_at=CURRENT_TIMESTAMP""",
+            (user_id, values["city"], values["education_level"], values["department"], values["kpss_score_type"]))
+    return {"saved": True, "profile": values}
+
+
+@app.get("/users/{user_id}/profile")
+def get_user_profile(user_id: str):
+    with connect() as db:
+        row = db.execute("SELECT city,education_level,department,kpss_score_type FROM user_profiles WHERE user_id=?", (user_id,)).fetchone()
+    return dict(row) if row else None
+
+
+@app.get("/users/{user_id}/feed")
+def personalized_feed(user_id: str):
+    with connect() as db:
+        profile = db.execute("SELECT * FROM user_profiles WHERE user_id=?", (user_id,)).fetchone()
+        rows = db.execute("SELECT * FROM listings WHERE status='approved' ORDER BY deadline IS NULL,deadline ASC,id DESC LIMIT 300").fetchall()
+    if not profile:
+        return {"profile_required": True, "listings": []}
+    result = []
+    for row in rows:
+        item = listing_dict(row)
+        # Missing listing metadata is not treated as a match. This is a relevance
+        # shortlist, not a legally binding eligibility decision.
+        if profile["city"] and item.get("city") and _identity_text(profile["city"]) != _identity_text(item["city"]):
+            continue
+        rules = item.get("eligibility_rules") or {}
+        allowed_education = rules.get("education_levels") or []
+        if profile["education_level"] and allowed_education and profile["education_level"] not in allowed_education:
+            continue
+        allowed_departments = rules.get("departments") or []
+        if profile["department"] and allowed_departments and not any(_identity_text(profile["department"]) == _identity_text(x) for x in allowed_departments):
+            continue
+        score_types = rules.get("kpss_score_types") or []
+        if profile["kpss_score_type"] and score_types and profile["kpss_score_type"] not in score_types:
+            continue
+        result.append(item)
+    return {"profile_required": False, "listings": result}
+
+
+@app.post("/users/{user_id}/saved-searches", status_code=201)
+def create_saved_search(user_id: str, item: SavedSearchCreate):
+    with connect() as db:
+        cur = db.execute("""INSERT INTO saved_searches(user_id,name,city,institution_type,education_level,department,kpss_score_type)
+            VALUES(?,?,?,?,?,?,?)""", (user_id,item.name,item.city,item.institution_type,item.education_level,item.department,item.kpss_score_type))
+        row = db.execute("SELECT * FROM saved_searches WHERE id=?", (cur.lastrowid,)).fetchone()
+    return dict(row)
+
+
+@app.get("/users/{user_id}/saved-searches")
+def list_saved_searches(user_id: str):
+    with connect() as db:
+        return [dict(r) for r in db.execute("SELECT * FROM saved_searches WHERE user_id=? ORDER BY id DESC", (user_id,)).fetchall()]
+
+
+@app.post("/users/{user_id}/applications", status_code=201)
+def upsert_application(user_id: str, item: ApplicationCreate):
+    with connect() as db:
+        listing = db.execute("SELECT id FROM listings WHERE id=? AND status='approved'", (item.listing_id,)).fetchone()
+        if not listing:
+            raise HTTPException(404, "Yayımlanmış ilan bulunamadı")
+        db.execute("""INSERT INTO applications(user_id,listing_id,status,note,result_date,exam_date,interview_date)
+            VALUES(?,?,?,?,?,?,?) ON CONFLICT(user_id,listing_id) DO UPDATE SET
+            status=excluded.status,note=excluded.note,result_date=excluded.result_date,
+            exam_date=excluded.exam_date,interview_date=excluded.interview_date,updated_at=CURRENT_TIMESTAMP""",
+            (user_id,item.listing_id,item.status,item.note,item.result_date,item.exam_date,item.interview_date))
+        row = db.execute("SELECT * FROM applications WHERE user_id=? AND listing_id=?", (user_id,item.listing_id)).fetchone()
+    return dict(row)
+
+
+@app.get("/users/{user_id}/applications")
+def list_applications(user_id: str):
+    with connect() as db:
+        return [dict(r) for r in db.execute("""SELECT a.*,l.title,l.institution,l.deadline,l.source_url
+            FROM applications a JOIN listings l ON l.id=a.listing_id
+            WHERE a.user_id=? ORDER BY a.updated_at DESC""", (user_id,)).fetchall()]
+
+
+@app.post("/users/{user_id}/reminders", status_code=201)
+def create_reminder(user_id: str, item: ReminderCreate):
+    with connect() as db:
+        if item.listing_id is not None:
+            listing = db.execute("SELECT id FROM listings WHERE id=? AND status='approved'", (item.listing_id,)).fetchone()
+            if not listing:
+                raise HTTPException(404, "Yayımlanmış ilan bulunamadı")
+        cur = db.execute("""INSERT INTO reminders(user_id,listing_id,kind,remind_at,note)
+            VALUES(?,?,?,?,?)""", (user_id,item.listing_id,item.kind,item.remind_at,item.note))
+        return dict(db.execute("SELECT * FROM reminders WHERE id=?", (cur.lastrowid,)).fetchone())
+
+
+@app.get("/users/{user_id}/reminders")
+def list_reminders(user_id: str):
+    with connect() as db:
+        return [dict(r) for r in db.execute("SELECT * FROM reminders WHERE user_id=? ORDER BY remind_at", (user_id,)).fetchall()]
+
+
+@app.get("/listings/{listing_id}/sources")
+def listing_source_links(listing_id: int):
+    with connect() as db:
+        listing = db.execute("SELECT id FROM listings WHERE id=? AND status='approved'", (listing_id,)).fetchone()
+        if not listing:
+            raise HTTPException(404, "Yayımlanmış ilan bulunamadı")
+        return [dict(r) for r in db.execute("SELECT source_name,source_url,last_checked_at FROM listing_sources WHERE listing_id=? ORDER BY id", (listing_id,)).fetchall()]
 
 @app.get("/users/{user_id}/favorites")
 def get_favorites(user_id: str):
