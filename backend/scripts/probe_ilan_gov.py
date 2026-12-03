@@ -10,7 +10,8 @@ CATEGORY = BASE + "/ilan/tum-ilanlar/personel-alimi?currentPage=1&order=desc&fie
 SITEMAPS = [BASE + "/sitemap/ads.xml", BASE + "/sitemap/daily-ads.xml"]
 API = BASE + "/api/api/services/app/Ad/AdsByFilter"
 UA = "KamuPusula/0.4 (+public ilan.gov.tr personnel notice monitoring)"
-cookie_jar = CookieJar()\nopener = build_opener(HTTPCookieProcessor(cookie_jar))
+cookie_jar = CookieJar()
+opener = build_opener(HTTPCookieProcessor(cookie_jar))
 
 
 def probe(label, request, xml=False):
