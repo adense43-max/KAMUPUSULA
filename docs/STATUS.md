@@ -17,3 +17,14 @@
 - Google Play imzalı release paketi ve mağaza gereklilikleri tamamlanmadı.
 
 Bu sürüm geliştirme/test sürümüdür; üretim yayınına hazır değildir.
+
+
+## Yeni kişiselleştirme ve takip API'leri
+- Profil kaydetme/okuma: `PUT/GET /users/{user_id}/profile`
+- Profil eşleşmeli ilan akışı: `GET /users/{user_id}/feed`
+- Kayıtlı filtre aramaları: `POST/GET /users/{user_id}/saved-searches`
+- Başvuru ve sonuç/sınav/mülakat tarihleri: `POST/GET /users/{user_id}/applications`
+- Hatırlatıcılar: `POST/GET /users/{user_id}/reminders`
+- Bir ilanın tüm doğrulanmış resmî kaynak bağlantıları: `GET /listings/{listing_id}/sources`
+- İlan şeması; şehir, kurum türü, alım türü, kontenjan, başvuru yöntemi ve PDF URL alanlarını destekler.
+- Bu API'ler backend tarafında eklendi ve otomatik test kapsamına alındı. Android ekranlarına entegrasyon, gerçek kimlik doğrulaması ve bildirim teslimatı henüz tamamlanmadı.
