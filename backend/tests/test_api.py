@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 
 os.environ["KAMUPUSULA_DB"] = "/tmp/kamupusula-test.db"
 os.environ["KAMUPUSULA_ADMIN_TOKEN"] = "test-secret"
+os.environ["KAMUPUSULA_ADMIN_PASSWORD"] = "admin-test-password"
 os.environ["KAMUPUSULA_ENABLE_UNAUTHENTICATED_USER_ROUTES"] = "true"
 
 from app.main import app
@@ -336,7 +337,6 @@ def test_user_data_routes_can_be_disabled_before_public_deployment(monkeypatch):
 
 
 def test_admin_can_edit_listing_and_bulk_delete_pending():
-    os.environ["KAMUPUSULA_ADMIN_PASSWORD"] = "admin-test-password"
     with TestClient(app) as client:
         login = client.post("/admin/login", json={"password": "admin-test-password"})
         assert login.status_code == 200
