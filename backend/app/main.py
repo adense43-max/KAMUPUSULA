@@ -2,10 +2,11 @@ import asyncio
 import json
 import os
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Header, HTTPException, Query, Request
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from starlette.middleware.sessions import SessionMiddleware
 import hmac
+import uuid
 from pathlib import Path
 from .db import connect, init_db, USE_POSTGRES
 from .eligibility import evaluate_eligibility
@@ -33,7 +34,7 @@ async def _scheduled_source_scan():
     interval = max(3600, int(os.getenv("KAMUPUSULA_SCAN_INTERVAL_SECONDS", "21600")))
     while True:
         try:
-            candidates = await asyncio.to_thread(fetch_ilan_gov_announcements)
+            candidates = await asyncio.to_thread(fetch_memurobotu_announcements)
             await asyncio.to_thread(_ingest_candidates, candidates, "MemuRobotu")
         except Exception:
             # Source failures must never crash the API service.
@@ -321,15 +322,42 @@ def _ingest_candidates(candidates, source_label):
             "approval_required":True}
 
 
-@app.post("/admin/ingest/memurobotu")
-def ingest_memurobotu(request: Request, x_admin_token: str | None = Header(default=None)):
-    """Scan only MemuRobotu Personel Alımı, newest publication first."""
-    require_admin(request, x_admin_token)
+_MEMUROBOTU_JOB = {"status": "idle", "job_id": None, "started_at": None,
+                     "finished_at": None, "result": None, "error": None}
+
+
+def _run_memurobotu_scan(job_id: str):
+    if _MEMUROBOTU_JOB.get("job_id") != job_id:
+        return
     try:
         candidates = fetch_memurobotu_announcements()
+        result = _ingest_candidates(candidates, "MemuRobotu")
+        _MEMUROBOTU_JOB.update({"status": "completed", "finished_at": source_checked_at(),
+                                "result": result, "error": None})
     except Exception as exc:
-        raise HTTPException(502, f"MemuRobotu şu anda okunamadı: {str(exc)[:1200]}") from exc
-    return {"source":"MemuRobotu – Tüm kamu personel ilanları",**_ingest_candidates(candidates,"MemuRobotu")}
+        _MEMUROBOTU_JOB.update({"status": "failed", "finished_at": source_checked_at(),
+                                "result": None, "error": f"{type(exc).__name__}: {str(exc)[:1200]}"})
+
+
+@app.post("/admin/ingest/memurobotu", status_code=202)
+def ingest_memurobotu(background_tasks: BackgroundTasks, request: Request,
+                       x_admin_token: str | None = Header(default=None)):
+    """Start a background scan of the only configured source."""
+    require_admin(request, x_admin_token)
+    if _MEMUROBOTU_JOB.get("status") == "running":
+        return {"status": "running", "job_id": _MEMUROBOTU_JOB.get("job_id")}
+    job_id = uuid.uuid4().hex
+    _MEMUROBOTU_JOB.update({"status": "running", "job_id": job_id,
+                            "started_at": source_checked_at(), "finished_at": None,
+                            "result": None, "error": None})
+    background_tasks.add_task(_run_memurobotu_scan, job_id)
+    return {"status": "started", "job_id": job_id}
+
+
+@app.get("/admin/ingest/memurobotu/status")
+def memurobotu_scan_status(request: Request):
+    require_admin(request, None)
+    return dict(_MEMUROBOTU_JOB)
 
 
 @app.post("/admin/ingest/all")
