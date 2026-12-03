@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: kamupusula-api
+    runtime: python
+    plan: free
+    region: frankfurt
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: KAMUPUSULA_ADMIN_TOKEN
+        sync: false
+      - key: KAMUPUSULA_ENABLE_UNAUTHENTICATED_USER_ROUTES
+        value: "false"
+      - key: KAMUPUSULA_AUTO_SCAN_ENABLED
+        value: "false"
