@@ -376,12 +376,12 @@ private fun KamuPusulaApp() {
                             val favoriteIds = localPrefs.getStringSet("favorite_ids", emptySet()) ?: emptySet()
                             val filtered = current.listings.filter { item ->
                                 (selectedTab != "Kayıtlı" || favoriteIds.contains(item.id.toString())) &&
-                                (cityFilter.isBlank() || item.city.isNullOrBlank() || item.city.contains(cityFilter.trim(), ignoreCase = true)) &&
+                                (cityFilter.isBlank() || (!item.city.isNullOrBlank() && item.city.contains(cityFilter.trim(), ignoreCase = true))) &&
                                 (institutionFilter.isBlank() || item.institution.contains(institutionFilter.trim(), ignoreCase = true)) &&
-                                (profileEducation.isBlank() || item.allowedEducation.isEmpty() || item.allowedEducation.any { it.equals(profileEducation.trim(), ignoreCase = true) }) &&
-                                (profileDepartment.isBlank() || item.allowedDepartments.isEmpty() || item.allowedDepartments.any { it.equals(profileDepartment.trim(), ignoreCase = true) }) &&
-                                (profileKpssType.isBlank() || item.allowedKpssTypes.isEmpty() || item.allowedKpssTypes.any { it.equals(profileKpssType.trim(), ignoreCase = true) }) &&
-                                (profileKpssScore.isBlank() || item.minKpssScore == null || (profileKpssScore.replace(',', '.').toDoubleOrNull() ?: 0.0) >= item.minKpssScore)
+                                (profileEducation.isBlank() || item.allowedEducation.any { it.equals(profileEducation.trim(), ignoreCase = true) }) &&
+                                (profileDepartment.isBlank() || item.allowedDepartments.any { it.equals(profileDepartment.trim(), ignoreCase = true) }) &&
+                                (profileKpssType.isBlank() || item.allowedKpssTypes.any { it.equals(profileKpssType.trim(), ignoreCase = true) }) &&
+                                (profileKpssScore.isBlank() || (item.minKpssScore != null && (profileKpssScore.replace(',', '.').toDoubleOrNull() ?: 0.0) >= item.minKpssScore))
                             }
                             if (filtered.isEmpty()) {
                                 InfoPanel(
