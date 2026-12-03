@@ -2,9 +2,11 @@
 
 ## İlk etkin kaynak: ÖSYM duyuruları
 
-- Kaynak: https://www.osym.gov.tr/Duyurular/Index
+- Kaynaklar:
+- https://www.osym.gov.tr/Duyurular/Index
+- https://www.osym.gov.tr/BasinDuyuru/Index
 - Yalnızca herkese açık duyuru dizini okunur.
-- Toplayıcı, personel alımıyla ilişkili anahtar ifadeleri içeren bağlantıları aday kayıt olarak ayıklar.
+- Toplayıcı, personel alımı, sözleşmeli bilişim personeli giriş sınavı ve uzman yardımcılığı gibi ifadeleri içeren bağlantıları aday kayıt olarak ayıklar.
 - Dış alan adlarına, HTTP bağlantılarına veya başka sitelere yönlenen bağlantılar kabul edilmez.
 - Kaynağa giriş yapılmaz; CAPTCHA, erişim kontrolü veya oturum mekanizması aşılmaz.
 - İlan metni, başvuru tarihi ve uygunluk şartları otomatik olarak kesinleştirilmez.
