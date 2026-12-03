@@ -328,7 +328,7 @@ private fun KamuPusulaApp() {
                         Card(shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=brand)){
                             Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                                 Text("SİZE ÖZEL EŞLEŞME ORANI",color=white.copy(alpha=.85f),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
-                                Text(if(listings.isEmpty())"Profilinizi tamamlayın" else "\${filtered.size} Uygun İlan",color=white,style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.ExtraBold)
+                                Text(if(listings.isEmpty())"Profilinizi tamamlayın" else "${filtered.size} Uygun İlan",color=white,style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.ExtraBold)
                                 Text("Profilinize uygun kamu ilanlarını keşfedin",color=white)
                                 Button(onClick={tab="Profil"},colors=ButtonDefaults.buttonColors(containerColor=white,contentColor=brand)){Text("Profilimi Tamamla")}
                             }
@@ -353,12 +353,12 @@ private fun KamuPusulaApp() {
                             ListingState.Loading->LinearProgressIndicator(Modifier.fillMaxWidth())
                             ListingState.NotConfigured->InfoPanel("Sunucu bağlantısı kurulamadı","Onaylanmış gerçek ilanlar API bağlantısı kurulduğunda gösterilecek.")
                             is ListingState.Failed->InfoPanel("İlanlar alınamadı",current.message){refresh++}
-                            is ListingState.Loaded->{Text("\${current.listings.size} ilan bulundu",color=muted,style=MaterialTheme.typography.labelSmall);current.listings.take(5).forEach{ListingPreviewCard(it,city,education,department,kpssType,kpssScore){selected=it}}}
+                            is ListingState.Loaded->{Text("${current.listings.size} ilan bulundu",color=muted,style=MaterialTheme.typography.labelSmall);current.listings.take(5).forEach{ListingPreviewCard(it,city,education,department,kpssType,kpssScore){selected=it}}}
                         }
                     } else if(tab=="İlanlar") {
                         ScreenHeader("İlanlar","Kamu kurumlarının yayımladığı fırsatları keşfet")
                         OutlinedTextField(search,{search=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Kurum veya pozisyon ara")},shape=RoundedCornerShape(16.dp))
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("\${filtered.size} ilan bulundu",color=muted);TextButton(onClick={tab="Filtreler"}){Text("☷ Filtreler")}}
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("${filtered.size} ilan bulundu",color=muted);TextButton(onClick={tab="Filtreler"}){Text("☷ Filtreler")}}
                         when(val current=state){ListingState.Loading->LinearProgressIndicator(Modifier.fillMaxWidth());ListingState.NotConfigured->InfoPanel("Bağlantı kurulamadı","İlanlar sunucudan yüklenecek.");is ListingState.Failed->InfoPanel("İlanlar alınamadı",current.message){refresh++};is ListingState.Loaded->filtered.forEach{ListingPreviewCard(it,city,education,department,kpssType,kpssScore){selected=it}}}
                     } else if(tab=="Filtreler") {
                         ScreenHeader("Gelişmiş Filtreler","Aradığınız ilanları hassas şekilde filtreleyin")
@@ -432,8 +432,8 @@ private fun ListingPreviewCard(listing:JobListing,city:String,education:String,d
                 profileMatchPercent(listing,city,education,department,kpssType,kpssScore)?.let{Surface(color=androidx.compose.ui.graphics.Color(0xFFDDF8E8),shape=RoundedCornerShape(50.dp)){Text("%$it Eşleşme",Modifier.padding(horizontal=9.dp,vertical=5.dp),color=androidx.compose.ui.graphics.Color(0xFF176B3A),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)}}
             }
             Text(listing.title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
-            Text("▣  Başvuru: \${(listing.applicationStartDate?:listing.announcementStartDate?:"Belirtilmedi").take(10)} – \${(listing.applicationEndDate?:listing.deadline?:"Belirtilmedi").take(10)}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("⌖  \${listing.city?:"Şehir belirtilmedi"}  ·  \${listing.vacancyCount?.let{"$it kişi"}?:listing.recruitmentType?:"Kamu ilanı"}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("▣  Başvuru: ${(listing.applicationStartDate?:listing.announcementStartDate?:"Belirtilmedi").take(10)} – ${(listing.applicationEndDate?:listing.deadline?:"Belirtilmedi").take(10)}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("⌖  ${listing.city?:"Şehir belirtilmedi"}  ·  ${listing.vacancyCount?.let{"$it kişi"}?:listing.recruitmentType?:"Kamu ilanı"}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){Text("Detayları Gör  ›",color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium)}
         }
     }
