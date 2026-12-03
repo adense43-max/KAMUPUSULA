@@ -323,11 +323,13 @@ def fetch_ilan_gov_announcements() -> list[dict]:
         page += 1
     _LAST_STATUS["ILAN_GOV"] = {
         "last_checked_at": checked_at(),
-        "last_result": "success" if found else "partial",
+        "last_result": "success" if found and len(found) >= min(total_count or len(found), MAX_TOTAL) else "partial",
         "candidates_found": len(found),
         "total_count": total_count,
-        "error": None if found else (
-            "ilan.gov.tr API yanıt verdi ancak Personel Alımı filtresinde ilan kaydı döndürmedi."
+        "error": None if found and len(found) >= min(total_count or len(found), MAX_TOTAL) else (
+            f"Kaynak toplamı {total_count or 0}; doğrulanıp alınan kayıt {len(found)}. "
+            "Eksik kayıtlar için API yanıtı ve sayfalama kontrol edilmeli."
+            if found else "ilan.gov.tr API yanıt verdi ancak Personel Alımı filtresinde ilan kaydı döndürmedi."
         ),
         "pages_checked": pages_checked,
         "sort": "publish_time_desc",
@@ -346,7 +348,7 @@ def source_status() -> list[dict]:
         "last_checked_at": last.get("last_checked_at"),
         "last_result": last.get("last_result", "not_checked"),
         "candidates_found": last.get("candidates_found", 0),
-        "total_count": last.get("total_count", 0),
+        "total_count": last.get("total_count"),
         "error": last.get("error"),
         "pages_checked": last.get("pages_checked", 0),
         "sort": last.get("sort", "publish_time_desc"),
