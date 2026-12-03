@@ -1,48 +1,46 @@
-from app.sources.osym import parse_announcements
+from app.sources.osym import is_kpss_central_placement, parse_announcements
 
 
-def test_osym_parser_keeps_only_recruitment_links_on_official_host():
+def test_osym_parser_keeps_only_kpss_central_placement_links():
     html = """
-    <a href="/Duyuru/1">Sözleşmeli Personel Alımı Başvuruları</a>
-    <a href="https://evil.example/steal">Personel Alımı</a>
-    <a href="/Duyuru/2">KPSS başvuru tarihleri</a>
-    <a href="/Duyuru/1">Sözleşmeli Personel Alımı Başvuruları</a>
+    <a href="/Duyuru/1">KPSS-2026/2 Tercih Kılavuzu ve Tercih İşlemleri</a>
+    <a href="/Duyuru/2">KPSS-2026/2 Yerleştirme Sonuçlarının Açıklanması</a>
+    <a href="/Duyuru/3">KPSS Lisans Başvuru Tarihleri</a>
+    <a href="/Duyuru/4">Sözleşmeli Personel Alımı Başvuruları</a>
+    <a href="https://evil.example/steal">KPSS-2026/2 Tercih Kılavuzu</a>
+    <a href="/Duyuru/1">KPSS-2026/2 Tercih Kılavuzu ve Tercih İşlemleri</a>
     """
     rows = parse_announcements(html)
-    assert len(rows) == 1
-    assert rows[0]["title"] == "Sözleşmeli Personel Alımı Başvuruları"
+    assert len(rows) == 2
+    assert rows[0]["title"] == "KPSS-2026/2 Tercih Kılavuzu ve Tercih İşlemleri"
     assert rows[0]["source_url"] == "https://www.osym.gov.tr/Duyuru/1"
-    assert rows[0]["source_name"] == "ÖSYM"
+    assert rows[0]["source_name"] == "ÖSYM – KPSS Merkezi Yerleştirme"
+    assert rows[1]["source_url"] == "https://www.osym.gov.tr/Duyuru/2"
 
 
-def test_osym_parser_rejects_non_https_and_external_redirect_targets():
+def test_osym_parser_rejects_non_https_and_external_links():
     html = """
-    <a href="http://www.osym.gov.tr/Duyuru/1">Memur Alımı</a>
-    <a href="//evil.example/ilan">Memur Alımı</a>
+    <a href="http://www.osym.gov.tr/Duyuru/1">KPSS-2026/2 Tercih Kılavuzu</a>
+    <a href="//evil.example/ilan">KPSS-2026/2 Tercih Kılavuzu</a>
     """
     assert parse_announcements(html) == []
 
 
-def test_osym_parser_detects_personnel_entry_exam_announcements():
-    html = '<a href="/Duyuru/personel">Sözleşmeli Bilişim Personeli Giriş Sınavı: Başvuruların Alınması</a>'
-    rows = parse_announcements(html)
-    assert len(rows) == 1
-    assert rows[0]["source_url"] == "https://www.osym.gov.tr/Duyuru/personel"
-
-
-def test_osym_parser_detects_expert_assistant_recruitment_announcements():
-    html = '<a href="/Duyuru/uzman">2026 ÖSYM Uzman Yardımcılığı Sınavı</a>'
-    assert len(parse_announcements(html)) == 1
-
+def test_osym_filter_rejects_unrelated_exam_and_recruitment_notices():
+    assert not is_kpss_central_placement("KPSS Lisans başvuru tarihleri")
+    assert not is_kpss_central_placement("ÖSYM uzman yardımcılığı alım ilanı")
+    assert not is_kpss_central_placement("Sözleşmeli personel alımı")
+    assert is_kpss_central_placement("KPSS-2026/2 Merkezi Yerleştirme Tercih Kılavuzu")
+    assert is_kpss_central_placement("KPSS-2026/2 Yerleştirme Sonuçlarının Açıklanması")
 
 
 def test_official_source_status_reports_unimplemented_and_scan_results(monkeypatch):
     from app.sources import official
 
     monkeypatch.setattr(official, "fetch_osym", lambda: [{
-        "title": "Sözleşmeli Personel Alımı", "institution": "ÖSYM",
+        "title": "KPSS-2026/2 Tercih Kılavuzu", "institution": "ÖSYM",
         "description": "test", "source_url": "https://www.osym.gov.tr/Duyuru/test",
-        "source_name": "ÖSYM",
+        "source_name": "ÖSYM – KPSS Merkezi Yerleştirme",
     }])
     monkeypatch.setattr(official, "_resmi_gazete", lambda: [])
     monkeypatch.setattr(official, "_get", lambda url: "<html><body></body></html>")
