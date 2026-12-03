@@ -10,6 +10,12 @@ class ListingCreate(BaseModel):
     last_checked_at: str = Field(min_length=10, max_length=40)
     deadline: str | None = None
     eligibility_rules: dict[str, Any] = Field(default_factory=dict)
+    city: str | None = Field(default=None, max_length=100)
+    institution_type: str | None = Field(default=None, max_length=100)
+    recruitment_type: str | None = Field(default=None, max_length=80)
+    vacancy_count: int | None = Field(default=None, ge=1, le=100000)
+    application_method: str | None = Field(default=None, max_length=2000)
+    pdf_url: HttpUrl | None = None
 
 
 class ListingOut(BaseModel):
@@ -23,6 +29,12 @@ class ListingOut(BaseModel):
     status: Literal["pending", "approved", "rejected"]
     source_name: str | None = None
     eligibility_rules: dict[str, Any] = Field(default_factory=dict)
+    city: str | None = None
+    institution_type: str | None = None
+    recruitment_type: str | None = None
+    vacancy_count: int | None = None
+    application_method: str | None = None
+    pdf_url: str | None = None
 
 
 class EligibilityProfile(BaseModel):
