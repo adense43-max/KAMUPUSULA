@@ -106,3 +106,33 @@ def test_eligibility_not_available_for_pending_listing():
             f"/listings/{response.json()['id']}/eligibility",
             json={"birth_date": "2000-01-01"},
         ).status_code == 404
+
+
+def test_osym_ingestion_creates_pending_only_and_skips_duplicates(monkeypatch):
+    from app import main
+    monkeypatch.setattr(main, "fetch_announcements", lambda: [{
+        "title": "Sözleşmeli Personel Alımı",
+        "institution": "ÖSYM",
+        "description": "Resmî kaynakta doğrulanacak.",
+        "source_url": "https://www.osym.gov.tr/Duyuru/test-personel",
+        "source_name": "ÖSYM",
+    }])
+    headers = {"X-Admin-Token": "test-secret"}
+    with TestClient(app) as client:
+        first = client.post("/admin/ingest/osym", headers=headers)
+        assert first.status_code == 200
+        assert first.json()["inserted_pending"] == 1
+        assert first.json()["approval_required"] is True
+        assert client.get("/listings").json() == []
+        pending = client.get("/admin/listings/pending", headers=headers).json()
+        assert len(pending) == 1
+        assert pending[0]["source_name"] == "ÖSYM"
+        second = client.post("/admin/ingest/osym", headers=headers)
+        assert second.status_code == 200
+        assert second.json()["inserted_pending"] == 0
+        assert second.json()["duplicates_skipped"] == 1
+
+
+def test_osym_ingestion_requires_admin_token():
+    with TestClient(app) as client:
+        assert client.post("/admin/ingest/osym").status_code == 401
