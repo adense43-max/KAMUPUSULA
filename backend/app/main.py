@@ -105,8 +105,8 @@ def admin_all_listings(request: Request):
 
 
 @app.put("/admin/listings/{listing_id}", response_model=ListingOut)
-def update_listing(listing_id: int, payload: ListingCreate, request: Request):
-    require_admin(request, None)
+def update_listing(listing_id: int, payload: ListingCreate, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
     rules_value = payload.eligibility_rules
     positions_value = payload.positions
     if USE_POSTGRES:
@@ -135,16 +135,16 @@ def update_listing(listing_id: int, payload: ListingCreate, request: Request):
 
 
 @app.delete("/admin/listings/pending")
-def delete_all_pending_listings(request: Request):
-    require_admin(request, None)
+def delete_all_pending_listings(request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
     with connect() as db:
         cur = db.execute("DELETE FROM listings WHERE status='pending'")
         return {"deleted": cur.rowcount}
 
 
 @app.delete("/admin/listings/{listing_id}")
-def delete_listing(listing_id: int, request: Request):
-    require_admin(request, None)
+def delete_listing(listing_id: int, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
     with connect() as db:
         cur = db.execute("DELETE FROM listings WHERE id=?", (listing_id,))
         if cur.rowcount == 0:
@@ -153,9 +153,9 @@ def delete_listing(listing_id: int, request: Request):
 
 
 @app.get("/admin/dashboard/stats")
-def admin_dashboard_stats(request: Request):
+def admin_dashboard_stats(request: Request, x_admin_token: str | None = Header(default=None)):
     """Return exact dashboard counts; profiles are not authenticated accounts."""
-    require_admin(request, None)
+    require_admin(request, x_admin_token)
     with connect() as db:
         row = db.execute("""SELECT
             (SELECT COUNT(*) FROM listings) AS total_listings,
