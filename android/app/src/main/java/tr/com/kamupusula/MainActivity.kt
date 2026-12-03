@@ -561,9 +561,9 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
 private fun ListingDescription(rawDescription: String) {
     val paragraphs = remember(rawDescription) {
         rawDescription
-            .replace(Regex("""\\s*\\|\\s*"""), "\\n")
-            .split(Regex("""\\n+"""))
-            .map { it.replace(Regex("""\\s+"""), " ").trim().trim('•', '-', ' ') }
+            .replace(Regex("""\s*\|\s*"""), "\n")
+            .split(Regex("""\n+"""))
+            .map { it.replace(Regex("""\s+"""), " ").trim().trim('•', '-', ' ') }
             .filter { it.length > 2 }
             .filterNot {
                 val normalized = it.lowercase()
