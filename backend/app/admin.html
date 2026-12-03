@@ -51,11 +51,78 @@ input{border:1px solid #cbd3df;width:min(100%,520px)}button{border:0;background:
  function openEditor(card,row){
  const old=card.querySelector('.editor');if(old){old.remove();return}
  const form=document.createElement('div');form.className='editor panel';form.style.marginTop='14px';
- form.innerHTML='<h3>İlanı düzenle</h3><label>Başlık</label><input name="title" maxlength="240" required style="display:block;width:100%;margin:5px 0 10px"><label>Kurum</label><input name="institution" maxlength="180" required style="display:block;width:100%;margin:5px 0 10px"><label>Kaynak bağlantısı</label><input name="source_url" type="url" required style="display:block;width:100%;margin:5px 0 10px"><label>Son başvuru tarihi</label><input name="deadline" type="date" style="display:block;margin:5px 0 10px"><label>İlan metninin tamamı</label><textarea name="description" rows="9" maxlength="10000" style="width:100%;font:inherit;padding:10px;border:1px solid #cbd3df;border-radius:9px;margin:5px 0 10px"></textarea><div class="row"><button type="button" class="save">Değişiklikleri kaydet</button><button type="button" class="secondary cancel">Vazgeç</button></div>';
+ form.innerHTML=`
+ <h3>İlan ve uygulama kartlarını düzenle</h3>
+ <p class="muted">Buradaki alanlar uygulamadaki ilan detay kartlarına yansır. Kaynakta bulunmayan şartları tahmin ederek doldurmayın; boş bırakın.</p>
+ <h4>Temel ilan bilgileri</h4>
+ <label>İlan başlığı</label><input name="title" maxlength="240" required>
+ <label>Kurum adı</label><input name="institution" maxlength="180" required>
+ <label>Şehir / görev yeri</label><input name="city" maxlength="100" placeholder="Örn. Ankara">
+ <label>Kurum türü</label><input name="institution_type" maxlength="100" placeholder="Örn. Üniversite, Bakanlık, Belediye">
+ <label>Alım türü / sınav türü</label><input name="recruitment_type" maxlength="80" placeholder="Örn. KPSS, sözlü sınav, mülakat">
+ <label>Toplam kontenjan</label><input name="vacancy_count" type="number" min="1" max="100000" placeholder="Örn. 25">
+ <h4>Tarih kartları</h4>
+ <div class="grid">
+  <div><label>İlan yayın / duyuru tarihi</label><input name="announcement_start_date" type="date"></div>
+  <div><label>Başvuru başlangıç tarihi</label><input name="application_start_date" type="date"></div>
+  <div><label>Başvuru bitiş tarihi</label><input name="application_end_date" type="date"></div>
+  <div><label>Son başvuru tarihi</label><input name="deadline" type="date"></div>
+ </div>
+ <h4>Kadro kartları</h4>
+ <label>Kadro / pozisyon listesi (her satıra bir kadro yazın)</label><textarea name="positions" rows="6" placeholder="Örn.&#10;Büro Personeli&#10;Mühendis&#10;Tekniker"></textarea>
+ <h4>Başvuru ve belge kartları</h4>
+ <label>Başvuru yöntemi / adres / açıklama</label><textarea name="application_method" rows="3" maxlength="2000" placeholder="Örn. Başvurular e-Devlet üzerinden alınacaktır."></textarea>
+ <label>Resmî ilan PDF bağlantısı</label><input name="pdf_url" type="url" placeholder="https://...">
+ <label>Resmî kaynak bağlantısı</label><input name="source_url" type="url" required>
+ <h4>Uygunluk ve KPSS kartları</h4>
+ <div class="grid">
+  <div><label>Öğrenim düzeyleri (virgülle ayırın)</label><input name="education_levels" placeholder="Lise, Ön lisans, Lisans"></div>
+  <div><label>Mezuniyet bölümleri (virgülle ayırın)</label><input name="departments" placeholder="Bilgisayar Mühendisliği, İşletme"></div>
+  <div><label>KPSS puan türleri (virgülle ayırın)</label><input name="kpss_score_types" placeholder="P3, P93, P94"></div>
+  <div><label>KPSS sınav yılları (virgülle ayırın)</label><input name="kpss_exam_years" placeholder="2024, 2026"></div>
+  <div><label>En düşük KPSS puanı</label><input name="kpss_min_score" type="number" min="0" max="100" step="0.01" placeholder="Örn. 70"></div>
+  <div><label>En az yaş</label><input name="age_min" type="number" min="0" max="100"></div>
+  <div><label>En fazla yaş</label><input name="age_max" type="number" min="0" max="100"></div>
+  <div><label>Yaşın hesaplanacağı tarih</label><input name="age_as_of" type="date"></div>
+ </div>
+ <h4>İlan metni</h4>
+ <label>İlan açıklamasının tamamı</label><textarea name="description" rows="12" maxlength="10000" placeholder="İlanın tam metni"></textarea>
+ <div class="row"><button type="button" class="save">Değişiklikleri kaydet</button><button type="button" class="secondary cancel">Vazgeç</button></div>`;
  const field=n=>form.querySelector('[name="'+n+'"]');
- field('title').value=row.title||'';field('institution').value=row.institution||'';field('source_url').value=row.source_url||'';field('deadline').value=row.deadline||'';field('description').value=row.description||'';
+ const set=(n,v)=>{if(field(n))field(n).value=v??''};
+ set('title',row.title);set('institution',row.institution);set('city',row.city);set('institution_type',row.institution_type);
+ set('recruitment_type',row.recruitment_type);set('vacancy_count',row.vacancy_count);
+ set('announcement_start_date',row.announcement_start_date);set('application_start_date',row.application_start_date);
+ set('application_end_date',row.application_end_date);set('deadline',row.deadline);
+ set('positions',(row.positions||[]).join('\n'));set('application_method',row.application_method);
+ set('pdf_url',row.pdf_url);set('source_url',row.source_url);set('description',row.description);
+ const rules=row.eligibility_rules||{};
+ set('education_levels',(rules.education_levels||[]).join(', '));set('departments',(rules.departments||[]).join(', '));
+ set('kpss_score_types',(rules.kpss_score_types||[]).join(', '));set('kpss_exam_years',(rules.kpss_exam_years||[]).join(', '));
+ set('kpss_min_score',rules.kpss_min_score);set('age_min',rules.age_min);set('age_max',rules.age_max);set('age_as_of',rules.age_as_of);
  form.querySelector('.cancel').onclick=()=>form.remove();
- form.querySelector('.save').onclick=async()=>{const payload={...row,title:field('title').value.trim(),institution:field('institution').value.trim(),source_url:field('source_url').value.trim(),deadline:field('deadline').value||null,description:field('description').value,last_checked_at:row.last_checked_at||new Date().toISOString()};if(payload.title.length<3||payload.institution.length<2||!payload.source_url){say('Başlık, kurum ve kaynak bağlantısı zorunludur.',true);return}try{await api('/admin/listings/'+row.id,{method:'PUT',body:JSON.stringify(payload)});say('İlan bilgileri güncellendi.');loadPending();loadApproved();loadAll()}catch(e){say(e.message,true)}};
+ const list=n=>field(n).value.split(',').map(x=>x.trim()).filter(Boolean);
+ form.querySelector('.save').onclick=async()=>{
+  const num=n=>field(n).value.trim()===''?null:Number(field(n).value);
+  const eligibility_rules={...rules,education_levels:list('education_levels'),departments:list('departments'),
+   kpss_score_types:list('kpss_score_types'),kpss_exam_years:list('kpss_exam_years').map(Number).filter(Number.isFinite),
+   kpss_min_score:num('kpss_min_score'),age_min:num('age_min'),age_max:num('age_max'),age_as_of:field('age_as_of').value||null};
+  Object.keys(eligibility_rules).forEach(k=>{if(eligibility_rules[k]===null||(Array.isArray(eligibility_rules[k])&&!eligibility_rules[k].length))delete eligibility_rules[k]});
+  const payload={...row,title:field('title').value.trim(),institution:field('institution').value.trim(),
+   city:field('city').value.trim()||null,institution_type:field('institution_type').value.trim()||null,
+   recruitment_type:field('recruitment_type').value.trim()||null,vacancy_count:num('vacancy_count'),
+   announcement_start_date:field('announcement_start_date').value||null,application_start_date:field('application_start_date').value||null,
+   application_end_date:field('application_end_date').value||null,deadline:field('deadline').value||null,
+   positions:field('positions').value.split('\n').map(x=>x.trim()).filter(Boolean),
+   application_method:field('application_method').value.trim()||null,pdf_url:field('pdf_url').value.trim()||null,
+   source_url:field('source_url').value.trim(),description:field('description').value,eligibility_rules,
+   last_checked_at:row.last_checked_at||new Date().toISOString()};
+  if(payload.title.length<3||payload.institution.length<2||!payload.source_url){say('Başlık, kurum ve kaynak bağlantısı zorunludur.',true);return}
+  if(payload.vacancy_count!==null&&(!Number.isInteger(payload.vacancy_count)||payload.vacancy_count<1)){say('Kontenjan tam sayı ve 1 veya daha büyük olmalıdır.',true);return}
+  if(eligibility_rules.age_min!==undefined&&eligibility_rules.age_max!==undefined&&eligibility_rules.age_min>eligibility_rules.age_max){say('En az yaş, en fazla yaştan büyük olamaz.',true);return}
+  try{await api('/admin/listings/'+row.id,{method:'PUT',body:JSON.stringify(payload)});say('İlan kartları ve bilgileri güncellendi.');loadPending();loadApproved();loadAll()}
+  catch(e){say(e.message,true)}
+ };
  card.append(form);
  }
  async function loadPending(){try{const rows=await api('/admin/listings/pending');$('pending').replaceChildren();if(!rows.length){$('pending').textContent='Bekleyen ilan yok.';return}rows.forEach(r=>$('pending').append(makeCard(r,true)))}catch(e){say(e.message,true)}}
