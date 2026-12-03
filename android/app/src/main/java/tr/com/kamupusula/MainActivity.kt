@@ -3,6 +3,7 @@ package tr.com.kamupusula
 import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
+import android.text.Html
 import android.app.Activity
 import android.app.AlarmManager
 import android.app.DatePickerDialog
@@ -897,10 +898,25 @@ private fun formatDateTurkish(value: String): String {
 @Composable
 private fun ListingDescription(rawDescription: String) {
     val paragraphs = remember(rawDescription) {
-        rawDescription
-            .replace(Regex("""\s*\|\s*"""), "\n")
-            .split(Regex("""\n+"""))
-            .map { it.replace(Regex("""\s+"""), " ").trim().trim('•', '-', ' ') }
+        // API metnindeki kaçışlı satır sonlarını ve HTML biçimlendirmesini gerçek metne dönüştür.
+        val decoded = runCatching {
+            Html.fromHtml(
+                rawDescription
+                    .replace("\\r\\n", "\\n")
+                    .replace("\\n", "\n")
+                    .replace("\\r", "\n")
+                    .replace(Regex("(?i)<br\\s*/?>|</p>|</div>|</li>|</tr>|</h[1-6]>"), "\n")
+                    .replace(Regex("(?i)<li[^>]*>"), "• "),
+                Html.FROM_HTML_MODE_LEGACY
+            ).toString()
+        }.getOrDefault(rawDescription)
+        decoded
+            .replace('\\u00A0', ' ')
+            .replace(Regex("[\\t ]+"), " ")
+            .replace(Regex(" *\\n *"), "\n")
+            .replace(Regex("\\n{3,}"), "\n\n")
+            .split(Regex("\\n\\s*\\n|\\n"))
+            .map { it.trim().trim('•', ' ', '\\u2022') }
             .filter { it.length > 2 }
             .filterNot {
                 val normalized = it.lowercase()
@@ -909,28 +925,77 @@ private fun ListingDescription(rawDescription: String) {
                     normalized.startsWith("kontenjan:")
             }
             .distinct()
-            .take(100)
+            .take(160)
     }
     if (paragraphs.isEmpty()) {
-        Text("İlanın ayrıntılı metni henüz çıkarılamadı. Resmî ilanı ve PDF belgesini inceleyin.")
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F8FC))
+        ) {
+            Text(
+                "İlanın ayrıntılı metni henüz çıkarılamadı. Resmî ilanı ve PDF belgesini inceleyin.",
+                modifier = Modifier.padding(16.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         paragraphs.forEach { paragraph ->
             val separator = paragraph.indexOf(':')
-            if (separator in 2..48 && separator < paragraph.length - 1) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(paragraph.substring(0, separator).trim(), fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
-                    Text(paragraph.substring(separator + 1).trim(), style = MaterialTheme.typography.bodyMedium)
+            val isLabel = separator in 2..48 && separator < paragraph.length - 1
+            val isBullet = paragraph.startsWith("•") || paragraph.startsWith("▪") || paragraph.startsWith("–")
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (isLabel) Color(0xFFF5F8FC) else Color.White
+                ),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE6ECF4)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            ) {
+                if (isLabel) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text(
+                            paragraph.substring(0, separator).trim(),
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF245FAE),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        Text(
+                            paragraph.substring(separator + 1).trim(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color(0xFF26364B),
+                            lineHeight = MaterialTheme.typography.bodyMedium.lineHeight
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(9.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.Top
+                    ) {
+                        if (isBullet) {
+                            Text("•", color = Color(0xFF245FAE), fontWeight = FontWeight.Bold)
+                        }
+                        Text(
+                            paragraph.removePrefix("•").removePrefix("▪").removePrefix("–").trim(),
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color(0xFF26364B),
+                            lineHeight = MaterialTheme.typography.bodyMedium.lineHeight
+                        )
+                    }
                 }
-            } else {
-                Text(paragraph, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
 }
-
 
 
 @Composable
