@@ -208,10 +208,11 @@ def _ingest_candidates(candidates, source_label):
             duplicate = _find_duplicate(db, item)
             if duplicate:
                 try:
-                    db.execute("""INSERT OR IGNORE INTO listing_sources
-                        (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)""",
+                    cur_source = db.execute("""INSERT INTO listing_sources
+                        (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
+                        ON CONFLICT DO NOTHING""",
                         (duplicate["id"],item["source_url"],item.get("source_name") or source_label,checked))
-                    if db.execute("SELECT changes()").fetchone()[0]:
+                    if cur_source.rowcount:
                         linked += 1
                     else:
                         skipped += 1
@@ -223,8 +224,9 @@ def _ingest_candidates(candidates, source_label):
                     (title,institution,description,source_url,last_checked_at,status,source_name)
                     VALUES(?,?,?,?,?,'pending',?)""",
                     (item["title"],item["institution"],item.get("description",""),item["source_url"],checked,item.get("source_name") or source_label))
-                db.execute("""INSERT OR IGNORE INTO listing_sources
-                    (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)""",
+                db.execute("""INSERT INTO listing_sources
+                    (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
+                    ON CONFLICT DO NOTHING""",
                     (cur.lastrowid,item["source_url"],item.get("source_name") or source_label,checked))
                 inserted += 1
             except Exception:
@@ -401,7 +403,7 @@ def add_favorite(user_id: str, listing_id: int):
         exists = db.execute("SELECT 1 FROM favorites WHERE user_id=? AND listing_id=?", (user_id, listing_id)).fetchone()
         if not exists and count >= 2:
             raise HTTPException(409, "Ücretsiz hesap en fazla 2 ilanı favorileyebilir")
-        db.execute("INSERT OR IGNORE INTO favorites(user_id,listing_id) VALUES(?,?)", (user_id, listing_id))
+        db.execute("INSERT INTO favorites(user_id,listing_id) VALUES(?,?) ON CONFLICT DO NOTHING", (user_id, listing_id))
         count = db.execute("SELECT COUNT(*) AS n FROM favorites WHERE user_id=?", (user_id,)).fetchone()["n"]
         return {"user_id": user_id, "listing_id": listing_id, "favorite_count": count}
 
