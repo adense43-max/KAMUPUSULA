@@ -311,6 +311,27 @@ def _ingest_candidates(candidates, source_label):
             duplicate = _find_duplicate(db, item)
             if duplicate:
                 try:
+                    # Backfill newly extracted structured fields on previously scanned
+                    # records without overwriting values already reviewed or edited.
+                    positions_value = item.get("positions") or []
+                    if USE_POSTGRES:
+                        from psycopg.types.json import Jsonb
+                        positions_value = Jsonb(positions_value)
+                    else:
+                        positions_value = json.dumps(positions_value, ensure_ascii=False)
+                    db.execute("""UPDATE listings SET
+                        announcement_start_date=COALESCE(announcement_start_date,?),
+                        application_start_date=COALESCE(application_start_date,?),
+                        application_end_date=COALESCE(application_end_date,?),
+                        deadline=COALESCE(deadline,?),
+                        pdf_url=COALESCE(pdf_url,?),
+                        application_method=COALESCE(application_method,?),
+                        vacancy_count=COALESCE(vacancy_count,?),
+                        positions=CASE WHEN positions IS NULL OR positions='[]' THEN ? ELSE positions END
+                        WHERE id=?""",
+                        (item.get("announcement_start_date"),item.get("application_start_date"),
+                         item.get("application_end_date"),item.get("deadline"),item.get("pdf_url"),
+                         item.get("application_method"),item.get("vacancy_count"),positions_value,duplicate["id"]))
                     cur_source = db.execute("""INSERT INTO listing_sources
                         (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
                         ON CONFLICT DO NOTHING""",
