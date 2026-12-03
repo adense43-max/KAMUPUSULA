@@ -270,19 +270,29 @@ def _api_item_candidate(item: dict) -> dict | None:
         f"{x.get('key')}: {x.get('value')}" for x in filters
         if isinstance(x, dict) and x.get("key") and x.get("value")
     )
-    candidate = _detail_candidate(url, title)
-    candidate["title"] = title[:240]
-    candidate["institution"] = institution[:180]
-    candidate["city"] = city
-    details = [f"İlan No: {ad_no}" if ad_no else "", f"Yayın tarihi: {publish_date}" if publish_date else "",
-               f"İlan bilgileri: {filter_text}" if filter_text else ""]
-    candidate["description"] = " | ".join(x for x in details if x) + (
-        " | " + candidate["description"] if candidate.get("description") else ""
+    details = [
+        f"İlan No: {ad_no}" if ad_no else "",
+        f"Yayın tarihi: {publish_date}" if publish_date else "",
+        f"İlan bilgileri: {filter_text}" if filter_text else "",
+    ]
+    description = " | ".join(x for x in details if x)
+    description += (
+        " | İlan.gov.tr API liste kaydı. Tam şartlar ve PDF, resmî ilan bağlantısından "
+        "yönetici tarafından kontrol edilmelidir."
     )
-    candidate["published_at"] = publish_date or None
-    candidate["ad_no"] = ad_no or None
-    candidate["ad_source_name"] = source_name or None
-    return candidate
+    return {
+        "title": title[:240],
+        "institution": institution[:180],
+        "city": city,
+        "description": description[:10000],
+        "source_url": url,
+        "source_name": SOURCES["ILAN_GOV"]["name"],
+        "pdf_url": None,
+        "eligibility_rules": {},
+        "published_at": publish_date or None,
+        "ad_no": ad_no or None,
+        "ad_source_name": source_name or None,
+    }
 
 
 def fetch_ilan_gov_announcements() -> list[dict]:
