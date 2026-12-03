@@ -17,9 +17,9 @@
 2. Yeni bulunan kayıtlar `pending` durumunda veritabanına eklenir.
 3. Aynı kaynak URL'si daha önce kaydedilmişse atlanır.
 4. Yönetici `/admin` panelinden resmî kaynak bağlantısı, başlık, kurum, özet ve son başvuru tarihini girerek manuel aday ekleyebilir; bu kayıt da onay kuyruğuna düşer.
-4. Yönetici `GET /admin/listings/pending` ile kuyruğu inceler.
-5. Her kayıt için `POST /admin/listings/{id}/decision?decision=approved` veya `rejected` kullanılır.
-6. Yalnızca onaylanan ilanlar `GET /listings` üzerinden kullanıcılara görünür.
+5. Yönetici `GET /admin/listings/pending` ile kuyruğu inceler.
+6. Her kayıt için `POST /admin/listings/{id}/decision?decision=approved` veya `rejected` kullanılır.
+7. Yalnızca onaylanan ilanlar `GET /listings` üzerinden kullanıcılara görünür.
 
 Böylece hiçbir kaynak kaydı yönetici kararı olmadan yayımlanmaz.
 
