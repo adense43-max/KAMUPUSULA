@@ -434,7 +434,7 @@ def _ingest_candidates(candidates, source_label):
                     else:
                         positions_value = json.dumps(positions_value, ensure_ascii=False)
                     db.execute("""UPDATE listings SET
-                        institution=CASE WHEN ? IS NOT NULL AND ? NOT LIKE 'Kurum bilgisi%%' THEN ? ELSE institution END,
+                        institution=CASE WHEN CAST(? AS TEXT) NOT LIKE 'Kurum bilgisi%%' THEN ? ELSE institution END,
                         city=COALESCE(?,city),
                         recruitment_type=COALESCE(?,recruitment_type),
                         announcement_start_date=COALESCE(?,announcement_start_date),
@@ -446,7 +446,7 @@ def _ingest_candidates(candidates, source_label):
                         vacancy_count=COALESCE(?,vacancy_count),
                         positions=CASE WHEN positions IS NULL OR positions='[]' THEN ? ELSE positions END
                         WHERE id=?""",
-                        (item.get("institution"),item.get("institution"),item.get("institution"),
+                        (item.get("institution"),item.get("institution"),
                          item.get("city"),item.get("recruitment_type"),
                          item.get("announcement_start_date"),item.get("application_start_date"),
                          item.get("application_end_date"),item.get("deadline"),item.get("pdf_url"),
