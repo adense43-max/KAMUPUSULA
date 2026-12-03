@@ -64,7 +64,8 @@ private data class JobListing(
     val positions: List<String>, val sourceUrl: String, val lastCheckedAt: String,
     val recruitmentType: String?, val vacancyCount: Int?, val applicationMethod: String?, val pdfUrl: String?,
     val city: String?, val institutionType: String?,
-    val allowedEducation: List<String>, val allowedDepartments: List<String>, val allowedKpssTypes: List<String>, val minKpssScore: Double?
+    val allowedEducation: List<String>, val allowedDepartments: List<String>, val allowedKpssTypes: List<String>, val minKpssScore: Double?,
+    val ageMin: Int?, val ageMax: Int?, val ageAsOf: String?, val scoreRequirement: String?
 )
 private data class ListingFlag(val icon: String, val label: String)
 
@@ -230,7 +231,11 @@ private suspend fun fetchListings(query: String): ListingState = withContext(Dis
                     jsonStringList(rules, "education_levels"),
                     jsonStringList(rules, "departments"),
                     jsonStringList(rules, "kpss_score_types"),
-                    rules?.let { if (it.has("kpss_min_score")) it.optDouble("kpss_min_score") else null }
+                    rules?.let { if (it.has("kpss_min_score")) it.optDouble("kpss_min_score") else null },
+                    rules?.let { if (it.has("age_min")) it.optInt("age_min") else null },
+                    rules?.let { if (it.has("age_max")) it.optInt("age_max") else null },
+                    rules?.optString("age_as_of")?.takeIf { it.isNotBlank() && it != "null" },
+                    rules?.optString("score_requirement")?.takeIf { it.isNotBlank() && it != "null" }
                 ))
             }
         }
@@ -569,12 +574,13 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
         sourceText.contains("mülakat", true) || sourceText.contains("görüşme", true) -> "Görüşme / mülakat"
         else -> "Resmî ilanda"
     }
-    val score = when {
-        listing.minKpssScore != null -> "KPSS ${listing.minKpssScore}"
+    val score = listing.scoreRequirement ?: extractListingField(sourceText, listOf("puan şartı", "kpss puan şartı", "kpss şartı")) ?: when {
+        listing.minKpssScore != null -> "KPSS en az ${listing.minKpssScore}"
         listOf("puan şartı yok", "kpss şartı aranmayacaktır", "kpss puanı şartı aranmaz", "kpss puan şartı bulunmamaktadır")
             .any { sourceText.contains(it, true) } -> "Puan şartı yok"
         else -> "Resmî ilanda"
     }
+
     val applicationPlace = extractListingField(sourceText, listOf("başvuru yeri", "başvurunun yapılacağı yer", "başvuruların yapılacağı yer"))
         ?: "Resmî ilanda"
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
@@ -599,6 +605,18 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
                 DetailInfoCard("▤", "Sınav türü", exam)
                 DetailInfoCard("★", "Puan şartı", score)
                 DetailInfoCard("⌖", "Başvuru yeri", applicationPlace)
+                listing.city?.let { DetailInfoCard("⌖", "Görev yapılacak yer", it) }
+                listing.institutionType?.let { DetailInfoCard("▣", "Kurum türü", it) }
+                listing.allowedEducation.takeIf { it.isNotEmpty() }?.let { DetailInfoCard("▤", "Eğitim şartı", it.joinToString(", ")) }
+                listing.allowedDepartments.takeIf { it.isNotEmpty() }?.let { DetailInfoCard("▤", "Mezuniyet bölümleri", it.joinToString(", ")) }
+                listing.allowedKpssTypes.takeIf { it.isNotEmpty() }?.let { DetailInfoCard("★", "KPSS puan türleri", it.joinToString(", ")) }
+                listing.minKpssScore?.let { DetailInfoCard("★", "Asgari KPSS puanı", it.toString()) }
+                if (listing.ageMin != null || listing.ageMax != null) DetailInfoCard("♙", "Yaş şartı", listOfNotNull(listing.ageMin?.let { "En az $it" }, listing.ageMax?.let { "En fazla $it" }, listing.ageAsOf?.let { "Hesaplama tarihi: $it" }).joinToString(" · "))
+                val criteria = extractEvaluationCriteria(sourceText)
+                if (criteria.isNotEmpty()) {
+                    Text("Değerlendirme puanlaması", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    criteria.forEach { DetailInfoCard("★", it.substringBefore("："), it.substringAfter("：")) }
+                }
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
@@ -675,6 +693,20 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
             localPrefs.edit().putStringSet("favorite_ids", updated).apply()
         }, modifier = Modifier.fillMaxWidth()) { Text(if (favorite) "Kaydedilenlerden çıkar" else "İlanı kaydet") }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+
+private fun extractEvaluationCriteria(text: String): List<String> {
+    val labels = listOf(
+        "KPSS Puanı" to Regex("(?i)KPSS\\s*Puanı\\s*[*]*\\s*(\\d{1,3})"),
+        "YDS Puanı" to Regex("(?i)YDS\\s*Puanı\\s*[*]*\\s*(\\d{1,3})"),
+        "Yüksek lisans" to Regex("(?i)Yüksek\\s*Lisans\\s*[*]*\\s*(\\d{1,3})"),
+        "Doktora" to Regex("(?i)Doktora\\s*[*]*\\s*(\\d{1,3})"),
+        "İkinci yabancı dil" to Regex("(?i)İkinci\\s*Yabancı\\s*Dil\\s*Bilgisi\\s*[*]*\\s*(\\d{1,3})")
+    )
+    return labels.mapNotNull { (label, pattern) ->
+        pattern.find(text)?.groupValues?.getOrNull(1)?.let { "$label：%$it" }
     }
 }
 
