@@ -71,6 +71,17 @@ import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.viewinterop.AndroidView
+import com.google.android.gms.ads.AdListener
+import com.google.android.gms.ads.AdLoader
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.LoadAdError
+import com.google.android.gms.ads.MobileAds
+import com.google.android.gms.ads.nativead.NativeAd
+import com.google.android.gms.ads.nativead.NativeAdView
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -99,6 +110,129 @@ private data class JobListing(
     val ageMin: Int?, val ageMax: Int?, val ageAsOf: String?, val scoreRequirement: String?, val examType: String?, val applicationPlace: String?, val positionDetails: List<String>
 )
 private data class ListingFlag(val icon: String, val label: String)
+
+private const val TEST_BANNER_AD_UNIT_ID = "ca-app-pub-3940256099942544/9214589741"
+private const val TEST_NATIVE_AD_UNIT_ID = "ca-app-pub-3940256099942544/2247696110"
+
+@Composable
+private fun AdMobBanner() {
+    AndroidView(
+        modifier = Modifier.fillMaxWidth().height(60.dp),
+        factory = { ctx ->
+            com.google.android.gms.ads.AdView(ctx).apply {
+                adUnitId = TEST_BANNER_AD_UNIT_ID
+                setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(
+                    ctx, (ctx.resources.displayMetrics.widthPixels / ctx.resources.displayMetrics.density).toInt()
+                ))
+                loadAd(AdRequest.Builder().build())
+            }
+        }
+    )
+}
+
+@Composable
+private fun NativeAdCard() {
+    val context = LocalContext.current
+    var loadedAd by remember { mutableStateOf<NativeAd?>(null) }
+    DisposableEffect(context) {
+        val loader = AdLoader.Builder(context, TEST_NATIVE_AD_UNIT_ID)
+            .forNativeAd { ad ->
+                loadedAd?.destroy()
+                loadedAd = ad
+            }
+            .withAdListener(object : AdListener() {
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                    loadedAd = null
+                }
+            })
+            .build()
+        loader.loadAd(AdRequest.Builder().build())
+        onDispose {
+            loadedAd?.destroy()
+            loadedAd = null
+        }
+    }
+    val ad = loadedAd
+    if (ad != null) {
+        Card(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp),
+            shape = RoundedCornerShape(17.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(1.dp)
+        ) {
+            AndroidView(
+                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                factory = { ctx -> createKamuPusulaNativeAdView(ctx) },
+                update = { view ->
+                    val nativeView = view as NativeAdView
+                    (nativeView.headlineView as TextView).text = ad.headline
+                    (nativeView.bodyView as TextView).apply {
+                        text = ad.body.orEmpty()
+                        visibility = if (ad.body.isNullOrBlank()) android.view.View.GONE else android.view.View.VISIBLE
+                    }
+                    (nativeView.callToActionView as android.widget.Button).apply {
+                        text = ad.callToAction ?: "İncele"
+                        visibility = if (ad.callToAction.isNullOrBlank()) android.view.View.GONE else android.view.View.VISIBLE
+                    }
+                    nativeView.setNativeAd(ad)
+                }
+            )
+        }
+    }
+}
+
+private fun createKamuPusulaNativeAdView(context: Context): NativeAdView {
+    val adView = NativeAdView(context)
+    val content = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(2, 2, 2, 2)
+    }
+    val label = TextView(context).apply {
+        text = "REKLAM"
+        textSize = 10f
+        setTextColor(android.graphics.Color.rgb(90, 105, 125))
+    }
+    val headline = TextView(context).apply {
+        textSize = 16f
+        setTypeface(typeface, android.graphics.Typeface.BOLD)
+        setTextColor(android.graphics.Color.rgb(23, 26, 46))
+        setPadding(0, 6, 0, 5)
+    }
+    val body = TextView(context).apply {
+        textSize = 13f
+        setTextColor(android.graphics.Color.rgb(85, 98, 118))
+        setPadding(0, 0, 0, 8)
+    }
+    val cta = android.widget.Button(context).apply { isAllCaps = false }
+    content.addView(label)
+    content.addView(headline)
+    content.addView(body)
+    content.addView(cta)
+    adView.addView(content, android.widget.FrameLayout.LayoutParams(
+        android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+        android.widget.FrameLayout.LayoutParams.WRAP_CONTENT
+    ))
+    adView.headlineView = headline
+    adView.bodyView = body
+    adView.callToActionView = cta
+    return adView
+}
+
+@Composable
+private fun ListingFeedWithAds(
+    items: List<JobListing>,
+    city: String,
+    education: String,
+    department: String,
+    kpssType: String,
+    kpssScore: String,
+    onSelect: (JobListing) -> Unit
+) {
+    items.forEachIndexed { index, item ->
+        ListingPreviewCard(item, city, education, department, kpssType, kpssScore) { onSelect(item) }
+        if ((index + 1) % 6 == 0) NativeAdCard()
+    }
+}
 
 private fun normalizeKpssType(value: String): String =
     value.uppercase().replace(Regex("""(?i)KPSS"""), "").replace(Regex("""[^A-Z0-9]"""), "")
@@ -171,6 +305,7 @@ private sealed interface ListingState {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        MobileAds.initialize(this) {}
         setContent { KamuPusulaApp() }
         val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
         val request = PeriodicWorkRequestBuilder<NewListingsWorker>(15, TimeUnit.MINUTES)
@@ -425,11 +560,14 @@ private fun KamuPusulaApp() {
         surfaceVariant=androidx.compose.ui.graphics.Color(0xFFF4F4FB),onBackground=ink,onSurface=ink,onSurfaceVariant=muted,
         outline=androidx.compose.ui.graphics.Color(0xFFECECF6),outlineVariant=androidx.compose.ui.graphics.Color(0xFFECECF6))) {
         Scaffold(containerColor=page,bottomBar={
-            if (selected == null) NavigationBar(containerColor=white) {
-                listOf("Ana Sayfa" to "⌂","İlanlar" to "⌕","Favoriler" to "♡","Bildirimler" to "♧","Profil" to "♙").forEach { (name,glyph) ->
-                    NavigationBarItem(selected=tab==name,onClick={tab=name},icon={UiGlyph(glyph,Modifier.size(22.dp),if(tab==name) brand else muted)},
-                        label={Text(name,style=MaterialTheme.typography.labelSmall,maxLines=1)})
+            if (selected == null) Column {
+                NavigationBar(containerColor=white) {
+                    listOf("Ana Sayfa" to "⌂","İlanlar" to "⌕","Favoriler" to "♡","Bildirimler" to "♧","Profil" to "♙").forEach { (name,glyph) ->
+                        NavigationBarItem(selected=tab==name,onClick={tab=name},icon={UiGlyph(glyph,Modifier.size(22.dp),if(tab==name) brand else muted)},
+                            label={Text(name,style=MaterialTheme.typography.labelSmall,maxLines=1)})
+                    }
                 }
+                AdMobBanner()
             }
         }) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
@@ -525,7 +663,7 @@ private fun KamuPusulaApp() {
                         ScreenHeader("İlanlar","Kamu kurumlarının yayımladığı fırsatları keşfet")
                         OutlinedTextField(search,{search=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Kurum veya pozisyon ara")},shape=RoundedCornerShape(16.dp))
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("${allListings.size} ilan bulundu",color=muted);TextButton(onClick={tab="Filtreler"}){Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Icon(Icons.Filled.Tune,null,tint=brand);Spacer(Modifier.width(4.dp));Text("Profil filtreleri")}}}
-                        when(val current=state){ListingState.Loading->LinearProgressIndicator(Modifier.fillMaxWidth());ListingState.NotConfigured->InfoPanel("Bağlantı kurulamadı","İlanlar sunucudan yüklenecek.");is ListingState.Failed->InfoPanel("İlanlar alınamadı",current.message){refresh++};is ListingState.Loaded->allListings.forEach{ListingPreviewCard(it,city,education,department,kpssType,kpssScore){selected=it}}}
+                        when(val current=state){ListingState.Loading->LinearProgressIndicator(Modifier.fillMaxWidth());ListingState.NotConfigured->InfoPanel("Bağlantı kurulamadı","İlanlar sunucudan yüklenecek.");is ListingState.Failed->InfoPanel("İlanlar alınamadı",current.message){refresh++};is ListingState.Loaded->ListingFeedWithAds(allListings,city,education,department,kpssType,kpssScore){selected=it}}
                     } else if(tab=="Filtreler") {
                         ScreenHeader("Gelişmiş Filtreler","Aradığınız ilanları hassas şekilde filtreleyin")
                         FilterField("Şehir Seçin",city,{city=it},"Tüm Şehirler")
@@ -539,7 +677,7 @@ private fun KamuPusulaApp() {
                     } else if(tab=="Favoriler") {
                         ScreenHeader("Favorilerim","Kaydettiğiniz ilanları takip edin")
                         val favorites=filtered.filter{favoriteIds.contains(it.id.toString())}
-                        when(val current=state){ListingState.Loading->LinearProgressIndicator(Modifier.fillMaxWidth());ListingState.NotConfigured->InfoPanel("Bağlantı kurulamadı","Favori ilanlar sunucudan yüklenecek.");is ListingState.Failed->InfoPanel("Favoriler yüklenemedi",current.message);is ListingState.Loaded->if(favorites.isEmpty())InfoPanel("Henüz favori ilanınız yok","İlan detayındaki kalp simgesiyle ilanları kaydedebilirsiniz.")else favorites.forEach{ListingPreviewCard(it,city,education,department,kpssType,kpssScore){selected=it}}}
+                        when(val current=state){ListingState.Loading->LinearProgressIndicator(Modifier.fillMaxWidth());ListingState.NotConfigured->InfoPanel("Bağlantı kurulamadı","Favori ilanlar sunucudan yüklenecek.");is ListingState.Failed->InfoPanel("Favoriler yüklenemedi",current.message);is ListingState.Loaded->if(favorites.isEmpty())InfoPanel("Henüz favori ilanınız yok","İlan detayındaki kalp simgesiyle ilanları kaydedebilirsiniz.")else ListingFeedWithAds(favorites,city,education,department,kpssType,kpssScore){selected=it}}
                     } else if(tab=="Bildirimler") {
                         ScreenHeader("Bildirimler","Size uygun yeni ilanlardan haberdar olun")
                         Card(shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=pale)){
@@ -571,7 +709,7 @@ private fun KamuPusulaApp() {
                             }
                         }
                         Spacer(Modifier.height(14.dp));Text("Son eklenen ilanlar",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
-                        listings.take(8).forEach{ListingPreviewCard(it,city,education,department,kpssType,kpssScore){selected=it}}
+                        ListingFeedWithAds(listings.take(8),city,education,department,kpssType,kpssScore){selected=it}
                     } else if(tab=="Rehber") {
                         ScreenHeader("Kamu Kariyer Rehberi","Kamu personel alımı ve KPSS süreçleri için kısa rehber")
                         Card(shape=RoundedCornerShape(18.dp)) {
