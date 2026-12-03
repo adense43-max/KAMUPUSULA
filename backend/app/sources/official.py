@@ -82,12 +82,16 @@ def _listing_url(url):
 
 
 def _date(text):
+    numeric = re.search(r"\b(\d{1,2})[./-](\d{1,2})[./-](20\d{2})\b", text)
+    if numeric:
+        day, month, year = map(int, numeric.groups())
+        if 1 <= day <= 31 and 1 <= month <= 12:
+            return f"{year:04d}-{month:02d}-{day:02d}"
     months = {"ocak":"01","şubat":"02","mart":"03","nisan":"04","mayıs":"05","haziran":"06",
       "temmuz":"07","ağustos":"08","eylül":"09","ekim":"10","kasım":"11","aralık":"12"}
     m = re.search(r"\b(\d{1,2})\s+([a-zçğıöşü]+)\s+(20\d{2})\b", text, re.I)
     if not m or m.group(2).casefold() not in months: return None
     return f"{m.group(3)}-{months[m.group(2).casefold()]}-{int(m.group(1)):02d}"
-
 
 def _listing_links(html):
     p = _HTML(); p.feed(html); p.close()
@@ -176,9 +180,9 @@ def _detail(url, card_label=""):
             w in label.casefold() for w in ("resmî ilan", "resmi ilan", "başvuru", "kariyer kapısı")):
             official = target; break
 
-    announcement_start = _labeled_date(p.blocks, text, ("İlan başlangıç tarihi", "İlan başlangıcı", "Yayın tarihi", "Yayımlanma tarihi"))
+    announcement_start = _labeled_date(p.blocks, text, ("İlan başlangıç tarihi", "İlan başlangıç", "İlan başlangıcı", "Yayın tarihi", "Yayımlanma tarihi"))
     application_start = _labeled_date(p.blocks, text, ("Başvuru başlangıç tarihi", "Başlangıç tarihi", "Başvuruların başlangıç tarihi"))
-    application_end = _labeled_date(p.blocks, text, ("Başvuru bitiş tarihi", "İlan bitiş tarihi", "Son başvuru tarihi", "Son başvuru"))
+    application_end = _labeled_date(p.blocks, text, ("Başvuru bitiş tarihi", "Başvuru bitiş", "İlan bitiş tarihi", "İlan bitiş", "Son başvuru tarihi", "Son başvuru"))
     deadline = application_end
     if not deadline:
         m = re.search(r"Son başvuru\s*(?:tarihi)?\s*(\d{1,2}\s+[A-Za-zÇĞİÖŞÜçğıöşü]+\s+20\d{2})", text, re.I)
