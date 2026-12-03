@@ -1,5 +1,6 @@
 from pydantic import BaseModel, Field, HttpUrl
-from typing import Literal
+from typing import Any, Literal
+
 
 class ListingCreate(BaseModel):
     title: str = Field(min_length=3, max_length=240)
@@ -8,6 +9,8 @@ class ListingCreate(BaseModel):
     source_url: HttpUrl
     last_checked_at: str = Field(min_length=10, max_length=40)
     deadline: str | None = None
+    eligibility_rules: dict[str, Any] = Field(default_factory=dict)
+
 
 class ListingOut(BaseModel):
     id: int
@@ -18,6 +21,15 @@ class ListingOut(BaseModel):
     last_checked_at: str
     deadline: str | None
     status: Literal["pending", "approved", "rejected"]
+    eligibility_rules: dict[str, Any] = Field(default_factory=dict)
+
+
+class EligibilityProfile(BaseModel):
+    birth_date: str | None = Field(default=None, max_length=10)
+    education_level: str | None = Field(default=None, max_length=80)
+    department: str | None = Field(default=None, max_length=160)
+    kpss_scores: list[dict[str, Any]] = Field(default_factory=list, max_length=10)
+
 
 class FavoriteOut(BaseModel):
     user_id: str
