@@ -146,3 +146,40 @@ def test_admin_dashboard_is_served():
         assert "X-Admin-Token" in response.text
         assert "add-manual" in response.text
         assert "new-url" in response.text
+
+
+def test_multi_source_ingestion_merges_same_notice_and_keeps_second_source(monkeypatch):
+    from app import main
+    monkeypatch.setattr(main, "fetch_all_announcements", lambda: [
+        {
+            "title": "2026 Sözleşmeli Personel Alımı Başvuru İlanı",
+            "institution": "Örnek Bakanlık",
+            "description": "İlk resmî kaynak",
+            "source_url": "https://www.osym.gov.tr/Duyuru/ortak-ilan",
+            "source_name": "ÖSYM",
+        },
+        {
+            "title": "2026 Sözleşmeli Personel Alımı Başvuru İlanı",
+            "institution": "Örnek Bakanlık",
+            "description": "İkinci resmî kaynak",
+            "source_url": "https://www.resmigazete.gov.tr/ilanlar/ortak-ilan.htm",
+            "source_name": "Resmî Gazete",
+        },
+    ])
+    headers = {"X-Admin-Token": "test-secret"}
+    with TestClient(app) as client:
+        response = client.post("/admin/ingest/all", headers=headers)
+        assert response.status_code == 200
+        data = response.json()
+        assert data["inserted_pending"] == 1
+        assert data["additional_sources_linked"] == 1
+        assert client.get("/admin/listings/pending", headers=headers).json().__len__() == 1
+        with connect() as db:
+            sources = db.execute("SELECT source_url FROM listing_sources ORDER BY source_url").fetchall()
+            assert len(sources) == 2
+
+
+def test_source_catalog_is_visible():
+    with TestClient(app) as client:
+        rows = client.get("/sources").json()
+        assert {row["name"] for row in rows} >= {"ÖSYM", "Resmî Gazete", "Kariyer Kapısı", "İŞKUR"}
