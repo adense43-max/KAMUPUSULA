@@ -8,7 +8,7 @@
 
 ## Henüz tamamlanmayanlar
 - Herkese açık, kalıcı ve ücretsiz API sunucusu yapılandırılmadı.
-- ÖSYM'nin herkese açık duyuru dizininden aday ilanları toplayan yönetici uç noktası eklendi; kayıtlar mükerrer kontrolünden sonra yalnızca `pending` kuyruğuna alınır. Otomatik yayın yapılmaz.
+- ÖSYM'nin herkese açık duyuru ve basın duyuru dizinlerinden aday ilanları toplayan yönetici uç noktası eklendi; personel alımı, sözleşmeli bilişim personeli ve uzman yardımcılığı başlıkları taranır. Kayıtlar mükerrer kontrolünden sonra yalnızca `pending` kuyruğuna alınır. Otomatik yayın yapılmaz.
 - Kariyer Kapısı, İŞKUR, Resmî Gazete ve kurumların diğer ilan sayfaları için izinli/resmî veri erişimi doğrulaması ve adaptör geliştirmesi sürüyor; tam kaynak kapsamı henüz tamamlanmadı.
 - Yönetici incelemesi için API ile birlikte `/admin` adresinde hafif bir web paneli eklendi; panel yönetici anahtarını tarayıcı depolamasına kaydetmez.
 - Gerçek kullanıcı kimlik doğrulaması ve güvenli favori sahipliği tamamlanmadı. Uygunluk API'si şu an hesap kimliği gerektirmeyen geliştirme aşaması uç noktasıdır.
