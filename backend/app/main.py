@@ -134,6 +134,25 @@ def update_listing(listing_id: int, payload: ListingCreate, request: Request, x_
         return listing_dict(db.execute("SELECT * FROM listings WHERE id=?", (listing_id,)).fetchone())
 
 
+@app.delete("/admin/data")
+def delete_all_internal_data(request: Request, x_admin_token: str | None = Header(default=None)):
+    """Reset collected listing data while preserving admin access and user profiles/preferences."""
+    require_admin(request, x_admin_token)
+    if _MEMUROBOTU_JOB.get("status") == "running" or _MEMUROBOTU_REFRESH_JOB.get("status") == "running":
+        raise HTTPException(status_code=409, detail="Tarama veya güncelleme devam ederken veriler silinemez.")
+    with connect() as db:
+        listing_count = db.execute("SELECT COUNT(*) AS n FROM listings").fetchone()["n"]
+        source_count = db.execute("SELECT COUNT(*) AS n FROM listing_sources").fetchone()["n"]
+        # Remove listing-dependent user records first for databases whose FKs do not cascade.
+        db.execute("DELETE FROM favorites")
+        db.execute("DELETE FROM applications")
+        db.execute("DELETE FROM reminders WHERE listing_id IS NOT NULL")
+        db.execute("DELETE FROM listing_sources")
+        db.execute("DELETE FROM listings")
+    return {"status":"ok","deleted_listings":listing_count,"deleted_source_links":source_count,
+            "message":"İlan verileri temizlendi; kullanıcı profilleri ve kayıtlı aramalar korundu."}
+
+
 @app.delete("/admin/listings/pending")
 def delete_all_pending_listings(request: Request, x_admin_token: str | None = Header(default=None)):
     require_admin(request, x_admin_token)
