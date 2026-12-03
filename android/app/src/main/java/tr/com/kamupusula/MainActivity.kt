@@ -481,19 +481,30 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
         loading = false
     }
     BackHandler(onBack = onBack)
+    val sourceText = listing.description
     val deadline = listing.applicationEndDate ?: listing.deadline
-    val countdown = deadline?.let { deadlineCountdown(it) }
+    val exam = when {
+        sourceText.contains("sözlü sınav", true) -> "Sözlü sınav"
+        sourceText.contains("yazılı sınav", true) -> "Yazılı sınav"
+        sourceText.contains("uygulamalı sınav", true) -> "Uygulamalı sınav"
+        sourceText.contains("mülakat", true) || sourceText.contains("görüşme", true) -> "Görüşme / mülakat"
+        else -> "Resmî ilanda"
+    }
+    val score = when {
+        listing.minKpssScore != null -> "KPSS ${listing.minKpssScore}"
+        listOf("puan şartı yok", "kpss şartı aranmayacaktır", "kpss puanı şartı aranmaz", "kpss puan şartı bulunmamaktadır")
+            .any { sourceText.contains(it, true) } -> "Puan şartı yok"
+        else -> "Resmî ilanda"
+    }
+    val applicationPlace = extractListingField(sourceText, listOf("başvuru yeri", "başvurunun yapılacağı yer", "başvuruların yapılacağı yer"))
+        ?: "Resmî ilanda"
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = onBack) { Text("← İlanlara dön") }
             Text("İlan detayı", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(listing.institution, style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
@@ -501,13 +512,14 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
                     fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     listing.recruitmentType?.let { DetailTag(it, false) }
-                    countdown?.let { DetailTag(if (it.contains("bugün")) "Son gün bugün" else it, true) }
+                    deadlineCountdown(deadline ?: "")?.let { DetailTag(if (it.contains("bugün")) "Son gün bugün" else it, true) }
                 }
                 DetailInfoCard("▣", "Son başvuru", deadline?.let { formatDateTurkish(it) } ?: "Resmî ilanda")
-                DetailInfoCard("◷", "Başvuru başlangıcı",
-                    listing.applicationStartDate?.let { formatDateTurkish(it) } ?: "Resmî ilanda")
+                DetailInfoCard("◷", "Başvuru başlangıcı", listing.applicationStartDate?.let { formatDateTurkish(it) } ?: "Resmî ilanda")
                 DetailInfoCard("♟", "Kontenjan", listing.vacancyCount?.let { "$it kişi" } ?: "Resmî ilanda")
-                listing.city?.let { DetailInfoCard("⌖", "Görev yeri", it) }
+                DetailInfoCard("▤", "Sınav türü", exam)
+                DetailInfoCard("★", "Puan şartı", score)
+                DetailInfoCard("⌖", "Başvuru yeri", applicationPlace)
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
@@ -527,32 +539,53 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
                     style = MaterialTheme.typography.bodySmall)
             }
         }
-        Card {
-            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                listing.city?.let { Text("Şehir: $it") }
-                listing.recruitmentType?.let { Text("Alım türü: $it") }
-                listing.announcementStartDate?.let { Text("İlan başlangıç tarihi: ${formatDateTurkish(it)}") }
-                listing.minKpssScore?.let { Text("En düşük KPSS puanı: $it") }
-                if (listing.positions.isNotEmpty()) {
-                    HorizontalDivider()
-                    Text("Kadro dağılımı", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    listing.positions.forEach { position -> Text("• $position", style = MaterialTheme.typography.bodyMedium) }
+        Text("İlan belgeleri", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        if (listing.pdfUrl != null) {
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                Row(Modifier.fillMaxWidth().clickable {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(listing.pdfUrl))) }
+                }.padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("PDF", color = Color(0xFF5B46D9), fontWeight = FontWeight.ExtraBold)
+                    Column(Modifier.weight(1f)) {
+                        Text("Resmî ilan metni (PDF)", fontWeight = FontWeight.Bold)
+                        Text("Kaynak: İlan belgesi", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text("Aç  ↗", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                }
+            }
+        } else {
+            Text("İlan belgesi bağlantısı kaynakta bulunmuyor.")
+        }
+        Text("Kadrolar", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        if (listing.positions.isEmpty()) {
+            DetailInfoCard("♟", "Kadro ayrıntısı", "İlan geneli")
+        } else {
+            listing.positions.forEach { position ->
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(position, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                        Text("Yer: ${listing.city ?: "İlan geneli"}", style = MaterialTheme.typography.bodyMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            DetailTag(listing.vacancyCount?.let { "$it kişi" } ?: "Kontenjan: ilanda belirtilmemiş", false)
+                            DetailTag(exam, false)
+                        }
+                        Text("Bu kadro için ilanda ayrıca okunmuş bir ayrıntı yoksa resmî ilan metnini inceleyin.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }
-        Text("İlan özeti", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        ListingDescription(listing.description)
-        Text("Başvuru bilgileri", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        listing.applicationMethod?.let { Text(it) }
-        Text("Güvenlik uyarısı: Başvuruyu yalnızca resmî kurum bağlantısından yapın. Ödeme isteyen şüpheli ilanlara dikkat edin.",
-            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        listing.pdfUrl?.let { pdf ->
-            Button(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pdf))) } }, modifier = Modifier.fillMaxWidth()) {
-                Text("İlan PDF'sini aç")
-            }
+        listing.applicationMethod?.let {
+            Text("Başvuru yöntemi", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            DetailInfoCard("✎", "Başvuru yöntemi", it)
         }
+        Text("İlan metni", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        ListingDescription(sourceText)
+        Text("Başvuruyu yalnızca resmî kurum bağlantısından yapın. Ödeme isteyen şüpheli ilanlara dikkat edin.",
+            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(listing.sourceUrl))) } }, modifier = Modifier.fillMaxWidth()) {
-            Text("MemuRobotu ilan detayını aç")
+            Text("Kaynak ilanı aç")
         }
         val key = listing.id.toString()
         val favorites = localPrefs.getStringSet("favorite_ids", emptySet()) ?: emptySet()
@@ -564,6 +597,17 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
         }, modifier = Modifier.fillMaxWidth()) { Text(if (favorite) "Kaydedilenlerden çıkar" else "İlanı kaydet") }
         Spacer(Modifier.height(24.dp))
     }
+}
+
+private fun extractListingField(text: String, labels: List<String>): String? {
+    val lines = text.split(Regex("""[\n|]+""")).map { it.trim() }.filter { it.isNotBlank() }
+    for (line in lines) {
+        val normalized = line.lowercase()
+        val label = labels.firstOrNull { normalized.startsWith(it) } ?: continue
+        val value = line.substringAfter(':', "").trim().ifBlank { line.removePrefix(label).trim(' ', ':', '-') }
+        if (value.isNotBlank()) return value
+    }
+    return null
 }
 
 @Composable
