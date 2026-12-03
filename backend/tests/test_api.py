@@ -144,7 +144,9 @@ def test_admin_dashboard_is_served():
         response = client.get("/admin")
         assert response.status_code == 200
         assert "KamuPusula Yönetici Paneli" in response.text
-        assert "X-Admin-Token" in response.text
+        assert "Yönetici parolası" in response.text
+        assert "type=\"password\"" in response.text
+        assert "X-Admin-Token" not in response.text
         assert "add-manual" in response.text
         assert "new-url" in response.text
 
