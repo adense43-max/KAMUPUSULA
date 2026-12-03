@@ -19,7 +19,7 @@ _SESSION = build_opener()
 
 
 class _HTML(HTMLParser):
-    BLOCKS = {"h1", "h2", "h3", "p", "li", "td", "th", "dt", "dd", "strong", "b"}
+    BLOCKS = {"h1", "h2", "h3", "h4", "h5", "h6", "p", "li", "td", "th", "dt", "dd"}
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.links, self.blocks = [], []
@@ -310,7 +310,7 @@ def _detail(url, card_label=""):
     seen_blocks = set()
     ignored = {"ana sayfa", "ilanlar", "ilan ara", "giriş yap", "üye ol", "devamını oku"}
     for value in blocks:
-        clean = re.sub(r"\\s+", " ", value).strip()
+        clean = re.sub(r"\s+", " ", value).strip()
         key = clean.casefold()
         if len(clean) < 3 or key == title.casefold() or key in ignored or key in seen_blocks:
             continue
@@ -318,7 +318,7 @@ def _detail(url, card_label=""):
         desc.append(clean)
         if len(desc) >= 100:
             break
-    return {"title":title[:240], "institution":institution, "description":"\\n\\n".join(desc)[:10000],
+    return {"title":title[:240], "institution":institution, "description":"\n\n".join(desc)[:10000],
       "source_url":url, "source_name":SOURCE_NAME, "pdf_url":pdf_url, "eligibility_rules":rules,
       "city":city, "deadline":deadline,
       "announcement_start_date":announcement_start, "application_start_date":application_start,
