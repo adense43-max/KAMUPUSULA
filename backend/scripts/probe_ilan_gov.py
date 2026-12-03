@@ -55,6 +55,28 @@ try:
         "contains_personnel_text": "Personel Alımı" in html or "Kamu-Akademik Personel" in html,
         "html_sample": html[:1800],
     }, ensure_ascii=False))
+    # Inspect the public Angular bundles for the actual frontend API routes.
+    from urllib.parse import urljoin
+    for script_url in scripts:
+        try:
+            full_url = urljoin(BASE + "/", script_url)
+            with opener.open(Request(full_url, headers={"User-Agent": UA}), timeout=30) as response:
+                bundle = response.read(12_000_000).decode("utf-8", "replace")
+            matches = []
+            for pattern in (r"AdsByFilter", r"adsByFilter", r"/api/api/", r"services/app/Ad", r"apiUrl", r"baseUrl"):
+                for match in list(re.finditer(pattern, bundle, re.I))[:8]:
+                    matches.append(bundle[max(0, match.start()-180):min(len(bundle), match.end()+260)])
+            if matches:
+                print(json.dumps({
+                    "target": "frontend_bundle",
+                    "script": script_url,
+                    "bytes": len(bundle),
+                    "matches": matches[:20],
+                }, ensure_ascii=False))
+        except Exception as exc:
+            print(json.dumps({"target": "frontend_bundle", "script": script_url,
+                              "error": f"{type(exc).__name__}: {exc}"}))
+
 except Exception as exc:
     print(json.dumps({"target": "category_html_inspection", "error": f"{type(exc).__name__}: {exc}"}))
 
