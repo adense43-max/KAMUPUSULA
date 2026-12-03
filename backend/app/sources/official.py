@@ -144,9 +144,9 @@ def _extract_positions(blocks):
     values, collecting = [], False
     for _, block in blocks:
         clean = block.strip()
-        if any(re.match(rf"^{re.escape(label)}\s*[:：-]?", clean, re.I) for label in labels):
+        if re.match(rf"^(?:{label_pattern})\s*[:：-]?", clean, re.I):
             collecting = True
-            tail = re.sub(rf"^(?:{'|'.join(map(re.escape, labels))})\s*[:：-]?\s*", "", clean, flags=re.I).strip()
+            tail = re.sub(rf"^(?:{label_pattern})\s*[:：-]?\s*", "", clean, flags=re.I).strip()
             if tail: values.append(tail)
             continue
         if collecting:
@@ -154,7 +154,6 @@ def _extract_positions(blocks):
                 break
             if clean: values.append(clean)
     return list(dict.fromkeys(v[:500] for v in values if v))[:100]
-
 
 def _detail(url, card_label=""):
     html = _get(url)
