@@ -221,6 +221,19 @@ private fun jsonStringList(json: JSONObject?, key: String): List<String> {
     return buildList { for (i in 0 until array.length()) add(array.optString(i)) }
 }
 
+private fun parseMinimumKpssScore(rules: JSONObject?): Double? {
+    if (rules == null) return null
+    for (key in listOf("kpss_min_score", "minimum_kpss_score")) {
+        if (rules.has(key) && !rules.isNull(key)) {
+            val value = rules.optDouble(key, Double.NaN)
+            if (value.isFinite() && value in 0.0..100.0) return value
+        }
+    }
+    val requirement = rules.optString("score_requirement", "")
+    val match = Regex("""(?i)(?:en\s+az|asgari|minimum)\s*[:：]?\s*(\d{2,3}(?:[.,]\d+)?)""").find(requirement)
+    return match?.groupValues?.getOrNull(1)?.replace(',', '.')?.toDoubleOrNull()
+}
+
 private suspend fun fetchListings(query: String): ListingState = withContext(Dispatchers.IO) {
     val base = apiBase()
     if (base.isBlank()) return@withContext ListingState.Failed("KamuPusula sunucu adresi ayarlanmamış.")
@@ -262,7 +275,7 @@ private suspend fun fetchListings(query: String): ListingState = withContext(Dis
                     jsonStringList(rules, "education_levels"),
                     jsonStringList(rules, "departments"),
                     jsonStringList(rules, "kpss_score_types"),
-                    rules?.let { if (it.has("kpss_min_score")) it.optDouble("kpss_min_score") else null },
+                    parseMinimumKpssScore(rules),
                     rules?.let { if (it.has("age_min")) it.optInt("age_min") else null },
                     rules?.let { if (it.has("age_max")) it.optInt("age_max") else null },
                     rules?.optString("age_as_of")?.takeIf { it.isNotBlank() && it != "null" },
@@ -344,14 +357,16 @@ private fun KamuPusulaApp() {
     }
     val listings = (state as? ListingState.Loaded)?.listings.orEmpty()
     val favoriteIds = prefs.getStringSet("favorite_ids", emptySet())?.toSet().orEmpty()
+    val profileKpssScore = Regex("""\d{1,3}(?:[.,]\d+)?""").find(kpssScore)?.value
+        ?.replace(',', '.')?.toDoubleOrNull()
     val filtered = listings.filter { item ->
         (search.isBlank() || item.title.contains(search, true) || item.institution.contains(search, true)) &&
         (city.isBlank() || (!item.city.isNullOrBlank() && item.city.contains(city, true))) &&
         (institution.isBlank() || item.institution.contains(institution, true)) &&
         (education.isBlank() || item.allowedEducation.any { it.equals(education, true) }) &&
         (department.isBlank() || item.allowedDepartments.any { it.equals(department, true) }) &&
-        (kpssType.isBlank() || item.allowedKpssTypes.any { it.equals(kpssType, true) }) &&
-        (kpssScore.isBlank() || (item.minKpssScore != null && (kpssScore.replace(',', '.').toDoubleOrNull() ?: 0.0) >= item.minKpssScore))
+        (kpssType.isBlank() || item.allowedKpssTypes.isEmpty() || item.allowedKpssTypes.any { it.equals(kpssType, true) }) &&
+        (profileKpssScore == null || item.minKpssScore == null || profileKpssScore >= item.minKpssScore)
     }
     val brand = androidx.compose.ui.graphics.Color(0xFF1557D6)
     val brandDark = androidx.compose.ui.graphics.Color(0xFF082F70)
