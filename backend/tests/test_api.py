@@ -215,7 +215,9 @@ def test_ingestion_rolls_back_failed_candidate_and_continues(monkeypatch):
     ]
     result = main._ingest_candidates(candidates, "MemuRobotu")
     assert result["inserted_pending"] == 1
-    assert result["duplicates_skipped"] == 1
+    assert result["duplicates_skipped"] == 0
+    assert result["failed_candidates"] == 1
+    assert "simulated candidate failure" in result["failure_samples"][0]["error"]
     with connect() as db:
         row = db.execute("SELECT title FROM listings WHERE source_url=?", (
             "https://memurobotu.com/ilan/good",
