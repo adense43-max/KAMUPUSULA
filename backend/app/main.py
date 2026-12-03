@@ -379,7 +379,6 @@ def _ingest_candidates(candidates, source_label):
             try:
                 duplicate = _find_duplicate(db, item)
                 if duplicate:
-                    duplicates += 1
                     # Merge newly extracted source-card fields into existing records.
                     existing_row = db.execute("SELECT eligibility_rules FROM listings WHERE id=?", (duplicate["id"],)).fetchone()
                     old_rules = existing_row["eligibility_rules"] or {}
@@ -423,6 +422,7 @@ def _ingest_candidates(candidates, source_label):
                         linked += 1
                     else:
                         skipped += 1
+                    duplicates += 1
                 else:
                     rules_value = item.get("eligibility_rules") or {}
                     positions_value = item.get("positions") or []
