@@ -8,11 +8,14 @@ import json
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlparse, urlencode
-from urllib.request import Request, urlopen
+from urllib.request import Request, build_opener, HTTPCookieProcessor
+from http.cookiejar import CookieJar
 
 BASE_URL = "https://www.ilan.gov.tr/ilan/tum-ilanlar/personel-alimi"
 API_URL = "https://www.ilan.gov.tr/api/services/app/Ad/AdsByFilter"
-API_FALLBACK_URLS = (API_URL, "https://www.ilan.gov.tr/api/api/services/app/Ad/AdsByFilter")
+API_ENDPOINT = "https://www.ilan.gov.tr/api/api/services/app/Ad/AdsByFilter"
+_SESSION = build_opener(HTTPCookieProcessor(CookieJar()))
+_SESSION_READY = False
 PAGE_SIZE = 50
 MAX_TOTAL = 500
 USER_AGENT = "KamuPusula/0.4 (+public ilan.gov.tr personnel notice monitoring)"
@@ -96,7 +99,7 @@ def _get(url: str, timeout: int = 18, limit: int = 2_500_000) -> str:
     if parsed.scheme != "https" or parsed.hostname != "www.ilan.gov.tr":
         raise ValueError("Yalnızca ilan.gov.tr HTTPS sayfaları okunabilir")
     request = Request(url, headers={"User-Agent": USER_AGENT})
-    with urlopen(request, timeout=timeout) as response:
+    with _SESSION.open(request, timeout=timeout) as response:
         final = urlparse(response.geturl())
         if response.status != 200 or final.scheme != "https" or final.hostname != parsed.hostname:
             raise RuntimeError("ilan.gov.tr yanıtı veya yönlendirmesi doğrulanamadı")
@@ -222,6 +225,8 @@ def _detail_candidate(url: str, card_title: str) -> dict:
 
 
 def _api_post(page: int) -> dict:
+    """Use the documented API route with a normal public-page cookie session."""
+    global _SESSION_READY
     body = {
         "keys": {"txv": [73], "currentPage": [page]},
         "sorting": "publish_time desc",
@@ -229,54 +234,74 @@ def _api_post(page: int) -> dict:
         "maxResultCount": PAGE_SIZE,
     }
     errors = []
-    for endpoint in API_FALLBACK_URLS:
-        request = Request(
-            endpoint,
-            data=json.dumps(body).encode("utf-8"),
-            headers={
-                "User-Agent": "Mozilla/5.0 (compatible; KamuPusula/0.5)",
-                "Content-Type": "application/json",
-                "Accept": "application/json, text/plain, */*",
-                "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8",
-                "Origin": "https://www.ilan.gov.tr",
-                "Referer": page_url(page),
-            },
-            method="POST",
-        )
+    headers = {
+        "User-Agent": USER_AGENT,
+        "Accept": "application/json, text/plain, */*",
+        "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8",
+        "Origin": "https://www.ilan.gov.tr",
+        "Referer": page_url(page),
+    }
+    # Visit the public category page first to receive ordinary session cookies.
+    # This does not attempt to bypass CAPTCHA or any access-control measure.
+    if not _SESSION_READY:
         try:
-            with urlopen(request, timeout=30) as response:
-                status = getattr(response, "status", 200)
-                if status != 200:
-                    raise RuntimeError(f"HTTP {status}")
-                raw = response.read(5_000_000)
-            payload = json.loads(raw.decode("utf-8", errors="replace"))
-            if not isinstance(payload, dict) or not isinstance(payload.get("result"), dict):
-                raise RuntimeError("API yanıtında result nesnesi yok")
-            result = payload["result"]
-            rows = result.get("ads")
-            if rows is None:
-                rows = result.get("items")
-            if rows is None:
-                rows = result.get("data")
-            if not isinstance(rows, list):
-                raise RuntimeError("API ilan listesi alanı bulunamadı; result alanları: " + ", ".join(sorted(str(key) for key in result.keys())[:20]))
-            result["ads"] = rows
-            return result
+            landing = Request(page_url(1), headers={
+                "User-Agent": USER_AGENT,
+                "Accept": "text/html,application/xhtml+xml",
+                "Accept-Language": headers["Accept-Language"],
+            })
+            with _SESSION.open(landing, timeout=25) as response:
+                if response.status == 200:
+                    _SESSION_READY = True
+                else:
+                    errors.append(f"Kategori sayfası: HTTP {response.status}")
         except Exception as exc:
             from urllib.error import HTTPError
             if isinstance(exc, HTTPError):
-                detail = f"HTTP {exc.code} {exc.reason}"
-                try:
-                    body_text = exc.read(500).decode("utf-8", errors="replace").strip()
-                    if body_text:
-                        detail += f" — {body_text[:300]}"
-                except Exception:
-                    pass
+                errors.append(f"Kategori sayfası: HTTP {exc.code} {exc.reason}")
             else:
-                detail = f"{type(exc).__name__}: {exc}"
-            errors.append(f"{endpoint}: {detail}")
-            if isinstance(exc, HTTPError) and exc.code in (403, 429):
-                break
+                errors.append(f"Kategori sayfası: {type(exc).__name__}: {exc}")
+    request = Request(
+        API_ENDPOINT,
+        data=json.dumps(body).encode("utf-8"),
+        headers={**headers, "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with _SESSION.open(request, timeout=30) as response:
+            status = getattr(response, "status", 200)
+            if status != 200:
+                raise RuntimeError(f"HTTP {status}")
+            raw = response.read(5_000_000)
+        payload = json.loads(raw.decode("utf-8", errors="replace"))
+        if not isinstance(payload, dict) or not isinstance(payload.get("result"), dict):
+            raise RuntimeError("API yanıtında result nesnesi yok")
+        result = payload["result"]
+        rows = result.get("ads")
+        if rows is None:
+            rows = result.get("items")
+        if rows is None:
+            rows = result.get("data")
+        if not isinstance(rows, list):
+            raise RuntimeError(
+                "API ilan listesi alanı bulunamadı; result alanları: "
+                + ", ".join(sorted(str(key) for key in result.keys())[:20])
+            )
+        result["ads"] = rows
+        return result
+    except Exception as exc:
+        from urllib.error import HTTPError
+        if isinstance(exc, HTTPError):
+            detail = f"HTTP {exc.code} {exc.reason}"
+            try:
+                body_text = exc.read(500).decode("utf-8", errors="replace").strip()
+                if body_text:
+                    detail += f" — {body_text[:300]}"
+            except Exception:
+                pass
+        else:
+            detail = f"{type(exc).__name__}: {exc}"
+        errors.append(f"{API_ENDPOINT}: {detail}")
     raise RuntimeError("ilan.gov.tr API isteği başarısız. " + " | ".join(errors)[:1200])
 
 
