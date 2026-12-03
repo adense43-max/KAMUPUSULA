@@ -38,6 +38,7 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 import java.util.concurrent.TimeUnit
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -480,21 +481,33 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
         loading = false
     }
     BackHandler(onBack = onBack)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    val deadline = listing.applicationEndDate ?: listing.deadline
+    val countdown = deadline?.let { deadlineCountdown(it) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = onBack) { Text("← İlanlara dön") }
             Text("İlan detayı", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
-        Text(listing.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp), modifier = Modifier.size(48.dp)) {
-                Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
-                    Text(institutionInitials(listing.institution), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(listing.institution, style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                Text(listing.title, style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    listing.recruitmentType?.let { DetailTag(it, false) }
+                    countdown?.let { DetailTag(if (it.contains("bugün")) "Son gün bugün" else it, true) }
                 }
-            }
-            Column {
-                Text(listing.institution, fontWeight = FontWeight.SemiBold)
-                Text("İlan sahibi kurum", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                DetailInfoCard("▣", "Son başvuru", deadline?.let { formatDateTurkish(it) } ?: "Resmî ilanda")
+                DetailInfoCard("◷", "Başvuru başlangıcı",
+                    listing.applicationStartDate?.let { formatDateTurkish(it) } ?: "Resmî ilanda")
+                DetailInfoCard("♟", "Kontenjan", listing.vacancyCount?.let { "$it kişi" } ?: "Resmî ilanda")
+                listing.city?.let { DetailInfoCard("⌖", "Görev yeri", it) }
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
@@ -518,10 +531,7 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listing.city?.let { Text("Şehir: $it") }
                 listing.recruitmentType?.let { Text("Alım türü: $it") }
-                listing.announcementStartDate?.let { Text("İlan başlangıç tarihi: $it") }
-                listing.applicationStartDate?.let { Text("Başvuru başlangıç tarihi: $it") }
-                (listing.applicationEndDate ?: listing.deadline)?.let { Text("Başvuru bitiş tarihi: $it") }
-                listing.vacancyCount?.let { Text("Toplam kontenjan: $it kişi") }
+                listing.announcementStartDate?.let { Text("İlan başlangıç tarihi: ${formatDateTurkish(it)}") }
                 listing.minKpssScore?.let { Text("En düşük KPSS puanı: $it") }
                 if (listing.positions.isNotEmpty()) {
                     HorizontalDivider()
@@ -556,6 +566,45 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
     }
 }
 
+@Composable
+private fun DetailTag(text: String, warning: Boolean) {
+    Surface(
+        color = if (warning) Color(0xFFFFF1EF) else Color(0xFFF1EEFD),
+        shape = RoundedCornerShape(50),
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (warning) Color(0xFFF2D2CD) else Color(0xFFDED8FA))
+    ) {
+        Text(text, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            color = if (warning) Color(0xFFAD413B) else Color(0xFF5B46D9),
+            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun DetailInfoCard(icon: String, label: String, value: String) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(17.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFF8F7FC)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFECEAF2)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(icon, color = Color(0xFF5B46D9), style = MaterialTheme.typography.headlineSmall)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(label, color = Color(0xFF686779), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
+                Text(value, color = Color(0xFF171A2E), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+private fun formatDateTurkish(value: String): String {
+    val date = runCatching { LocalDate.parse(value.take(10)) }.getOrNull() ?: return value
+    val months = listOf("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")
+    return "${date.dayOfMonth} ${months[date.monthValue - 1]} ${date.year}"
+}
 
 @Composable
 private fun ListingDescription(rawDescription: String) {
