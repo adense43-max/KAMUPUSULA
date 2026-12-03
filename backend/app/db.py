@@ -78,10 +78,16 @@ def connect():
 
 def init_db():
     if USE_POSTGRES:
-        # PostgreSQL schema is installed once using backend/migrations/001_postgres.sql.
-        # Never attempt to mutate a production schema implicitly at application startup.
+        # Additive, backwards-compatible metadata migration for existing production databases.
         with connect() as db:
             db.execute("SELECT 1")
+            for column, declaration in {
+                "announcement_start_date": "TEXT",
+                "application_start_date": "TEXT",
+                "application_end_date": "TEXT",
+                "positions": "JSONB NOT NULL DEFAULT '[]'::jsonb",
+            }.items():
+                db.execute(f"ALTER TABLE listings ADD COLUMN IF NOT EXISTS {column} {declaration}")
         return
 
     with connect() as db:
@@ -172,6 +178,10 @@ def init_db():
             "vacancy_count": "INTEGER",
             "application_method": "TEXT",
             "pdf_url": "TEXT",
+            "announcement_start_date": "TEXT",
+            "application_start_date": "TEXT",
+            "application_end_date": "TEXT",
+            "positions": "TEXT NOT NULL DEFAULT '[]'",
         }.items():
             if column not in columns:
                 db.execute(f"ALTER TABLE listings ADD COLUMN {column} {declaration}")
