@@ -149,7 +149,12 @@ def public_sources():
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "kamupusula-api"}
+    return {
+        "status": "ok",
+        "service": "kamupusula-api",
+        "automatic_source_scan_enabled": os.getenv("KAMUPUSULA_AUTO_SCAN_ENABLED", "false").lower() == "true",
+        "scan_interval_seconds": max(3600, int(os.getenv("KAMUPUSULA_SCAN_INTERVAL_SECONDS", "21600"))),
+    }
 
 
 @app.get("/listings", response_model=list[ListingOut])
