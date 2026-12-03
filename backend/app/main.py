@@ -303,10 +303,10 @@ def _ingest_candidates(candidates, source_label):
                 else:
                     rules_value = json.dumps(rules_value, ensure_ascii=False)
                 cur = db.execute("""INSERT INTO listings
-                    (title,institution,description,source_url,last_checked_at,status,source_name,pdf_url,eligibility_rules)
-                    VALUES(?,?,?,?,?,'pending',?,?,?)""",
+                    (title,institution,description,source_url,last_checked_at,status,source_name,pdf_url,eligibility_rules,city)
+                    VALUES(?,?,?,?,?,'pending',?,?,?,?)""",
                     (item["title"],item["institution"],item.get("description",""),item["source_url"],checked,
-                     item.get("source_name") or source_label,item.get("pdf_url"),rules_value))
+                     item.get("source_name") or source_label,item.get("pdf_url"),rules_value,item.get("city")))
                 db.execute("""INSERT INTO listing_sources
                     (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
                     ON CONFLICT DO NOTHING""",
