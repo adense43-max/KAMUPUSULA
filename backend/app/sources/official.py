@@ -7,13 +7,14 @@ import re
 import json
 from datetime import datetime, timezone
 from html.parser import HTMLParser
-from urllib.parse import urljoin, urlparse, urlencode
+from urllib.parse import urljoin, urlparse, urlencode, unquote
 from urllib.request import Request, build_opener, HTTPCookieProcessor
 from http.cookiejar import CookieJar
 
 BASE_URL = "https://www.ilan.gov.tr/ilan/tum-ilanlar/personel-alimi"
 API_URL = "https://www.ilan.gov.tr/api/api/services/app/Ad/AdsByFilter"
-_SESSION = build_opener(HTTPCookieProcessor(CookieJar()))
+_COOKIE_JAR = CookieJar()
+_SESSION = build_opener(HTTPCookieProcessor(_COOKIE_JAR))
 _SESSION_READY = False
 PAGE_SIZE = 50
 MAX_TOTAL = 500
@@ -224,6 +225,11 @@ def _detail_candidate(url: str, card_title: str) -> dict:
     }
 
 
+def _xsrf_token() -> str | None:
+    cookie = next((item for item in _COOKIE_JAR if item.name.lower() == "xsrf-token"), None)
+    return unquote(cookie.value) if cookie else None
+
+
 def _api_post(page: int) -> dict:
     """Use the documented API route with a normal public-page cookie session."""
     global _SESSION_READY
@@ -236,7 +242,7 @@ def _api_post(page: int) -> dict:
     errors = []
     headers = {
         "User-Agent": USER_AGENT,
-        "Accept": "application/json, text/plain, */*",
+        "Accept": "text/plain",
         "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8",
         "Origin": "https://www.ilan.gov.tr",
         "Referer": page_url(page),
@@ -261,10 +267,13 @@ def _api_post(page: int) -> dict:
                 errors.append(f"Kategori sayfası: HTTP {exc.code} {exc.reason}")
             else:
                 errors.append(f"Kategori sayfası: {type(exc).__name__}: {exc}")
+    xsrf = _xsrf_token()
+    if xsrf:
+        headers["X-XSRF-TOKEN"] = xsrf
     request = Request(
         API_URL,
         data=json.dumps(body).encode("utf-8"),
-        headers={**headers, "Content-Type": "application/json"},
+        headers={**headers, "Content-Type": "application/json-patch+json"},
         method="POST",
     )
     try:
