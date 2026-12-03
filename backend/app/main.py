@@ -129,6 +129,12 @@ def _identity_text(value: str) -> str:
 
 def _find_duplicate(db, item):
     from difflib import SequenceMatcher
+    exact = db.execute("""SELECT l.id,l.title,l.institution,l.source_url,l.source_name
+        FROM listings l LEFT JOIN listing_sources s ON s.listing_id=l.id
+        WHERE l.source_url=? OR s.source_url=? LIMIT 1""",
+        (item["source_url"],item["source_url"])).fetchone()
+    if exact:
+        return exact
     title = _identity_text(item["title"])
     institution = _identity_text(item["institution"])
     rows = db.execute("SELECT id,title,institution,source_url,source_name FROM listings WHERE status!='rejected'").fetchall()
