@@ -226,3 +226,33 @@ def test_profile_personalized_feed_saved_search_application_and_reminder():
         })
         assert reminder.status_code == 201
         assert client.get("/users/demo/reminders").json()[0]["kind"] == "result"
+
+
+
+def test_public_listing_filters_by_city_institution_and_recruitment_type():
+    with TestClient(app) as client:
+        headers = {"X-Admin-Token": "test-secret"}
+        payloads = [
+            {"title": "Lise Memur Alımı", "institution": "İstanbul Belediyesi",
+             "source_url": "https://example.gov.tr/istanbul", "last_checked_at": "2026-12-03T10:00:00+03:00",
+             "city": "İstanbul", "institution_type": "Belediye", "recruitment_type": "KPSS"},
+            {"title": "Teknisyen Alımı", "institution": "Ankara Üniversitesi",
+             "source_url": "https://example.gov.tr/ankara", "last_checked_at": "2026-12-03T10:00:00+03:00",
+             "city": "Ankara", "institution_type": "Üniversite", "recruitment_type": "Sözleşmeli"},
+        ]
+        for payload in payloads:
+            created = client.post("/admin/listings", json=payload, headers=headers)
+            assert created.status_code == 201
+            assert client.post(
+                f"/admin/listings/{created.json()['id']}/decision?decision=approved",
+                headers=headers,
+            ).status_code == 200
+        istanbul = client.get("/listings", params={"city": "İstanbul"}).json()
+        assert len(istanbul) == 1
+        assert istanbul[0]["institution"] == "İstanbul Belediyesi"
+        belediye = client.get("/listings", params={"institution_type": "Belediye"}).json()
+        assert len(belediye) == 1
+        kpss = client.get("/listings", params={"recruitment_type": "KPSS"}).json()
+        assert len(kpss) == 1
+        search = client.get("/listings", params={"q": "Ankara"}).json()
+        assert len(search) == 1
