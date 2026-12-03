@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 
 os.environ["KAMUPUSULA_DB"] = "/tmp/kamupusula-test.db"
 os.environ["KAMUPUSULA_ADMIN_TOKEN"] = "test-secret"
+os.environ["KAMUPUSULA_ENABLE_UNAUTHENTICATED_USER_ROUTES"] = "true"
 
 from app.main import app
 from app.db import init_db, connect
@@ -256,3 +257,13 @@ def test_public_listing_filters_by_city_institution_and_recruitment_type():
         assert len(kpss) == 1
         search = client.get("/listings", params={"q": "Ankara"}).json()
         assert len(search) == 1
+
+
+
+def test_user_data_routes_can_be_disabled_before_public_deployment(monkeypatch):
+    from app import main
+    monkeypatch.setattr(main, "DEV_USER_ROUTES_ENABLED", False)
+    with TestClient(app) as client:
+        response = client.get("/users/demo/profile")
+        assert response.status_code == 503
+        assert "kimlik doğrulaması" in response.json()["detail"]
