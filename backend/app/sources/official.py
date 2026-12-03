@@ -246,6 +246,7 @@ def _card_metadata(card_label):
 def _detail(url, card_label=""):
     html = _get(url)
     p = _HTML(); p.feed(html); p.close()
+    card = _card_metadata(card_label)
     blocks = [v for _, v in p.blocks]
     text = " ".join(blocks)
     h1 = next((v for tag, v in p.blocks if tag == "h1"), None)
@@ -289,7 +290,6 @@ def _detail(url, card_label=""):
     category = next((x for x in ("Akademik personel","Askeri personel","İşçi","Memur","Sözleşmeli personel")
         if x.casefold() in text.casefold()), None)
     # Merge fields visible on the source listing card; detail-page values take priority.
-    card = _card_metadata(card_label)
     category = category or card.get("recruitment_type")
     education = [x for x in ("Ortaöğretim","Lise","Ön lisans","Önlisans","Lisans","Yüksek lisans","Doktora")
         if x.casefold() in text.casefold()]
