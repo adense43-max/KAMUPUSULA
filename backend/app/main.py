@@ -351,6 +351,22 @@ def _ingest_candidates(candidates, source_label):
             try:
                 duplicate = _find_duplicate(db, item)
                 if duplicate:
+                    # Merge newly extracted source-card fields into existing records.
+                    existing_row = db.execute("SELECT eligibility_rules FROM listings WHERE id=?", (duplicate["id"],)).fetchone()
+                    old_rules = existing_row["eligibility_rules"] or {}
+                    if isinstance(old_rules, str):
+                        try: old_rules = json.loads(old_rules)
+                        except (TypeError, ValueError): old_rules = {}
+                    merged_rules = dict(old_rules) if isinstance(old_rules, dict) else {}
+                    merged_rules.update({k: v for k, v in (item.get("eligibility_rules") or {}).items()
+                                         if v not in (None, "", [], {})})
+                    rules_value = merged_rules
+                    if USE_POSTGRES:
+                        from psycopg.types.json import Jsonb
+                        rules_value = Jsonb(rules_value)
+                    else:
+                        rules_value = json.dumps(rules_value, ensure_ascii=False)
+                    db.execute("UPDATE listings SET eligibility_rules=? WHERE id=?", (rules_value, duplicate["id"]))
                     positions_value = item.get("positions") or []
                     if USE_POSTGRES:
                         from psycopg.types.json import Jsonb
