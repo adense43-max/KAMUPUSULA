@@ -155,6 +155,47 @@ def _extract_positions(blocks):
             if clean: values.append(clean)
     return list(dict.fromkeys(v[:500] for v in values if v))[:100]
 
+
+def _plain_fragment(fragment):
+    parser = _HTML()
+    parser.feed(fragment)
+    parser.close()
+    return " ".join(value for _, value in parser.blocks).strip()
+
+
+def _extract_position_details(html):
+    details = []
+    for row in re.findall(r"<tr\b[^>]*>(.*?)</tr>", html, re.I | re.S):
+        title_match = re.search(r"<th\b[^>]*scope=['\"]row['\"][^>]*>(.*?)(?:<details\b|</th>)", row, re.I | re.S)
+        if not title_match:
+            continue
+        title = _plain_fragment(title_match.group(1))
+        cells = {}
+        for label, value in re.findall(r"<td\b[^>]*data-label=['\"]([^'\"]+)['\"][^>]*>(.*?)</td>", row, re.I | re.S):
+            cells[label.strip().casefold()] = _plain_fragment(value)
+        parser = _HTML()
+        parser.feed(row)
+        parser.close()
+        fields = parser.blocks
+        extra = {}
+        for index, (tag, value) in enumerate(fields):
+            if tag == "dt" and index + 1 < len(fields) and fields[index + 1][0] == "dd":
+                key = value.strip().casefold()
+                if key in ("görev tanımı", "tercih sebepleri", "diğer şartlar"):
+                    extra[key] = fields[index + 1][1]
+        item = {
+            "title": title[:180],
+            "vacancy": cells.get("kontenjan", ""),
+            "education": cells.get("eğitim", ""),
+            "exam_type": cells.get("sınav türü", ""),
+            "duty": extra.get("görev tanımı", "")[:1800],
+            "preferences": extra.get("tercih sebepleri", "")[:1800],
+            "other_conditions": extra.get("diğer şartlar", "")[:1800],
+        }
+        if item["title"]:
+            details.append(item)
+    return details[:50]
+
 def _detail(url, card_label=""):
     html = _get(url)
     p = _HTML(); p.feed(html); p.close()
@@ -204,6 +245,8 @@ def _detail(url, card_label=""):
         if x.casefold() in text.casefold()]
     rules = {}
     if education: rules["education_levels"] = sorted(set(education))
+    position_details = _extract_position_details(html)
+    if position_details: rules["position_details"] = position_details
     # Copy the same summary-card values shown on the source listing page.
     for key, labels in (
         ("score_requirement", ("Puan şartı", "KPSS puan şartı")),
