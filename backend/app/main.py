@@ -220,7 +220,7 @@ def pending_listings(request: Request, x_admin_token: str | None = Header(defaul
     require_admin(request, x_admin_token)
     with connect() as db:
         return [listing_dict(row) for row in db.execute(
-            "SELECT * FROM listings WHERE status='pending' ORDER BY id"
+            "SELECT * FROM listings WHERE status='pending' ORDER BY id DESC"
         ).fetchall()]
 
 
@@ -253,6 +253,12 @@ def _find_duplicate(db, item):
         return exact
     title = _identity_text(item["title"])
     institution = _identity_text(item["institution"])
+    unknown_institution = " ".join(institution.split()) in {
+        _identity_text("İlan sahibi kurum incelemede doğrulanacak"),
+        _identity_text("ilan.gov.tr – Personel Alımı"),
+    }
+    if unknown_institution:
+        return None
     rows = db.execute("SELECT id,title,institution,source_url,source_name FROM listings WHERE status!='rejected'").fetchall()
     for row in rows:
         old_title = _identity_text(row["title"])
