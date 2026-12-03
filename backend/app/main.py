@@ -96,8 +96,8 @@ def admin_logout(request: Request):
 
 
 @app.get("/admin/listings", response_model=list[ListingOut])
-def admin_all_listings(request: Request):
-    require_admin(request, None)
+def admin_all_listings(request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
     with connect() as db:
         return [listing_dict(row) for row in db.execute(
             "SELECT * FROM listings ORDER BY id DESC LIMIT 500"
@@ -333,7 +333,7 @@ def _find_duplicate(db, item):
     from difflib import SequenceMatcher
     exact = db.execute("""SELECT l.id,l.title,l.institution,l.source_url,l.source_name
         FROM listings l LEFT JOIN listing_sources s ON s.listing_id=l.id
-        WHERE l.source_url=? OR s.source_url=? LIMIT 1""",
+        WHERE l.id IS NOT NULL AND (l.source_url=? OR s.source_url=?) LIMIT 1""",
         (item["source_url"],item["source_url"])).fetchone()
     if exact:
         return exact
@@ -366,6 +366,9 @@ def _ingest_candidates(candidates, source_label):
     skipped = 0
     checked = source_checked_at()
     with connect() as db:
+        # Remove source-link rows left behind by older databases where the FK did not cascade.
+        # Otherwise an empty listings table can still look fully duplicated during a rescan.
+        db.execute("DELETE FROM listing_sources WHERE listing_id NOT IN (SELECT id FROM listings)")
         # Isolate each candidate: a bad row must not poison the whole PostgreSQL transaction.
         for index, item in enumerate(reversed(candidates)):
             savepoint = f"ingest_candidate_{index}"
