@@ -130,197 +130,53 @@ private fun jsonStringList(json: JSONObject?, key: String): List<String> {
     return buildList { for (i in 0 until array.length()) add(array.optString(i)) }
 }
 
-private const val OFFICIAL_CATEGORY_URL =
-    "https://www.ilan.gov.tr/ilan/tum-ilanlar/personel-alimi?currentPage=1&order=desc&field=publish_time&ats=5"
-private const val OFFICIAL_ADS_API =
-    "https://www.ilan.gov.tr/api/api/services/app/Ad/AdsByFilter"
-
-private fun fetchOfficialDirectListings(query: String): List<JobListing> {
-    val cookieManager = CookieManager(null, CookiePolicy.ACCEPT_ALL)
-    val previousCookieHandler = CookieHandler.getDefault()
-    try {
-        // This fallback runs on the user's device, not from the blocked cloud server.
-        CookieHandler.setDefault(cookieManager)
-        val landing = (URL(OFFICIAL_CATEGORY_URL).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 12000
-            readTimeout = 15000
-            setRequestProperty("Accept", "text/html,application/xhtml+xml")
-            setRequestProperty("Accept-Language", "tr-TR,tr;q=0.9,en;q=0.8")
-        }
-        val landingCode = landing.responseCode
-        if (landingCode !in 200..299) throw IllegalStateException("Resmî kategori sayfası HTTP $landingCode")
-        landing.inputStream.use { it.readBytes() }
-        landing.disconnect()
-
-        val xsrfToken = cookieManager.cookieStore.get(URI("https://www.ilan.gov.tr"))
-            .firstOrNull { it.name.equals("XSRF-TOKEN", ignoreCase = true) }
-            ?.value?.let { Uri.decode(it) }
-
-        val listings = mutableListOf<JobListing>()
-        var pageNumber = 1
-        var totalCount = 500
-        while (pageNumber <= 10 && listings.size < minOf(totalCount, 500)) {
-            val requestBody = JSONObject()
-                .put("keys", JSONObject()
-                    .put("txv", JSONArray().put(73))
-                    .put("currentPage", JSONArray().put(pageNumber)))
-                .put("sorting", "publish_time desc")
-                .put("skipCount", (pageNumber - 1) * 50)
-                .put("maxResultCount", 50)
-
-            val connection = (URL(OFFICIAL_ADS_API).openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                connectTimeout = 15000
-                readTimeout = 20000
-                doOutput = true
-                setRequestProperty("Accept", "text/plain")
-                setRequestProperty("Accept-Language", "tr-TR,tr;q=0.9,en;q=0.8")
-                setRequestProperty("Content-Type", "application/json-patch+json")
-                setRequestProperty("Origin", "https://www.ilan.gov.tr")
-                setRequestProperty("Referer", OFFICIAL_CATEGORY_URL)
-                if (!xsrfToken.isNullOrBlank()) setRequestProperty("X-XSRF-TOKEN", xsrfToken)
-            }
-            connection.outputStream.use { it.write(requestBody.toString().toByteArray(Charsets.UTF_8)) }
-            val code = connection.responseCode
-            val responseText = (if (code in 200..299) connection.inputStream else connection.errorStream)
-                ?.bufferedReader()?.use { it.readText() }.orEmpty()
-            connection.disconnect()
-            if (code !in 200..299) throw IllegalStateException("ilan.gov.tr doğrudan API HTTP $code")
-
-            val payload = JSONObject(responseText)
-            val result = payload.optJSONObject("result")
-                ?: throw IllegalStateException("Resmî API yanıtında result alanı bulunamadı")
-            totalCount = result.optInt("totalCount", totalCount)
-            val ads = result.optJSONArray("ads")
-                ?: result.optJSONArray("items")
-                ?: result.optJSONArray("data")
-                ?: throw IllegalStateException("Resmî API yanıtında ilan listesi bulunamadı")
-            if (ads.length() == 0) break
-
-            for (index in 0 until ads.length()) {
-                val item = ads.optJSONObject(index) ?: continue
-                val rawUrl = item.optString("urlStr").trim()
-                if (rawUrl.isBlank()) continue
-                val sourceUrl = try {
-                    if (rawUrl.startsWith("https://")) rawUrl
-                    else URL(URL("https://www.ilan.gov.tr"), rawUrl).toString()
-                } catch (_: Exception) { continue }
-                if (!sourceUrl.startsWith("https://www.ilan.gov.tr/ilan/")) continue
-
-                val title = item.optString("title", "ilan.gov.tr personel alımı ilanı")
-                val institution = item.optString("advertiserName", "İlan sahibi kurum incelemede doğrulanacak")
-                val city = item.optString("addressCityName").takeIf { it.isNotBlank() && it != "null" }
-                val adNo = item.optString("adNo").takeIf { it.isNotBlank() && it != "null" }
-                val published = item.optString("publishStartDate").takeIf { it.isNotBlank() && it != "null" }
-                val sourceName = item.optString("adSourceName").takeIf { it.isNotBlank() && it != "null" }
-                val education = mutableListOf<String>()
-                val kpssTypes = mutableListOf<String>()
-                val filterDescriptions = mutableListOf<String>()
-                val filters = item.optJSONArray("adTypeFilters")
-                if (filters != null) for (filterIndex in 0 until filters.length()) {
-                    val filter = filters.optJSONObject(filterIndex) ?: continue
-                    val key = filter.optString("key")
-                    val value = filter.optString("value")
-                    if (key.isNotBlank() && value.isNotBlank()) {
-                        filterDescriptions.add("$key: $value")
-                        if (key.contains("eğitim", true) || key.contains("öğrenim", true)) education.add(value)
-                        if (key.contains("KPSS", true)) {
-                            Regex("P\\d{1,3}", RegexOption.IGNORE_CASE).findAll(value)
-                                .forEach { kpssTypes.add(it.value.uppercase()) }
-                        }
-                    }
-                }
-                val details = listOfNotNull(
-                    adNo?.let { "İlan No: $it" },
-                    published?.let { "Yayın tarihi: $it" },
-                    filterDescriptions.takeIf { it.isNotEmpty() }?.joinToString(" | ")
-                )
-                val description = (details + "Resmî ilan bağlantısı; başvuru şartlarını orijinal metinden kontrol edin.")
-                    .joinToString(" | ")
-                val fallbackId = (adNo ?: sourceUrl).hashCode() and Int.MAX_VALUE
-                val id = item.optInt("id", item.optInt("adId", fallbackId)).takeIf { it > 0 } ?: fallbackId
-                if (query.isBlank() || title.contains(query, true) || institution.contains(query, true) ||
-                    description.contains(query, true)) {
-                    listings.add(JobListing(
-                        id, institution, title, description, null, sourceUrl,
-                        java.time.Instant.now().toString(), sourceName, null, null, null, city, null,
-                        education.distinct(), emptyList(), kpssTypes.distinct(), null
-                    ))
-                }
-            }
-            if (ads.length() < 50) break
-            pageNumber++
-        }
-        if (listings.isEmpty()) {
-            throw IllegalStateException("Resmî API yanıt verdi ancak Personel Alımı için ilan kaydı döndürmedi.")
-        }
-        return listings
-    } finally {
-        CookieHandler.setDefault(previousCookieHandler)
-    }
-}
-
 private suspend fun fetchListings(query: String): ListingState = withContext(Dispatchers.IO) {
     val base = apiBase()
-    var backendMessage: String? = null
-    if (base.isNotBlank()) {
-        var connection: HttpURLConnection? = null
-        try {
-            val encoded = URLEncoder.encode(query.trim(), "UTF-8")
-            val suffix = if (encoded.isBlank()) "" else "?q=$encoded"
-            connection = (URL("$base/listings$suffix").openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"; connectTimeout = 10000; readTimeout = 15000
-                setRequestProperty("Accept", "application/json")
-            }
-            val code = connection.responseCode
-            if (code !in 200..299) {
-                backendMessage = "KamuPusula sunucusu HTTP $code döndürdü."
-            } else {
-                val json = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
-                val serverListings = buildList {
-                    for (i in 0 until json.length()) {
-                        val item = json.getJSONObject(i)
-                        add(JobListing(item.optInt("id"), item.optString("institution", "Kamu kurumu"),
-                            item.optString("title", "Başlıksız ilan"), item.optString("description", ""),
-                            item.optString("deadline").takeIf { it.isNotBlank() && it != "null" },
-                            item.optString("source_url", ""), item.optString("last_checked_at", ""),
-                            item.optString("recruitment_type").takeIf { it.isNotBlank() && it != "null" },
-                            item.optInt("vacancy_count").takeIf { it > 0 },
-                            item.optString("application_method").takeIf { it.isNotBlank() && it != "null" },
-                            item.optString("pdf_url").takeIf { it.isNotBlank() && it != "null" },
-                            item.optString("city").takeIf { it.isNotBlank() && it != "null" },
-                            item.optString("institution_type").takeIf { it.isNotBlank() && it != "null" },
-                            jsonStringList(item.optJSONObject("eligibility_rules"), "education_levels"),
-                            jsonStringList(item.optJSONObject("eligibility_rules"), "departments"),
-                            jsonStringList(item.optJSONObject("eligibility_rules"), "kpss_score_types"),
-                            item.optJSONObject("eligibility_rules")?.let { rules ->
-                                if (rules.has("kpss_min_score")) rules.optDouble("kpss_min_score") else null
-                            }))
-                    }
-                }
-                if (serverListings.isNotEmpty()) return@withContext ListingState.Loaded(serverListings)
-                backendMessage = "KamuPusula sunucusunda henüz onaylı ilan yok."
-            }
-        } catch (e: Exception) {
-            backendMessage = e.localizedMessage ?: "KamuPusula sunucusuna bağlanılamadı."
-        } finally {
-            connection?.disconnect()
-        }
-    }
-
+    if (base.isBlank()) return@withContext ListingState.Failed("KamuPusula sunucu adresi ayarlanmamış.")
+    var connection: HttpURLConnection? = null
     try {
-        val directListings = fetchOfficialDirectListings(query)
-        ListingState.Loaded(
-            directListings,
-            "İlanlar telefonunun internet bağlantısıyla ilan.gov.tr resmî kaynağından doğrudan alındı."
-        )
+        val encoded = URLEncoder.encode(query.trim(), "UTF-8")
+        val suffix = if (encoded.isBlank()) "" else "?q=$encoded"
+        connection = (URL("$base/listings$suffix").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 10000
+            readTimeout = 20000
+            setRequestProperty("Accept", "application/json")
+        }
+        val code = connection.responseCode
+        if (code !in 200..299) return@withContext ListingState.Failed("KamuPusula sunucusu HTTP $code döndürdü.")
+        val json = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+        val listings = buildList {
+            for (i in 0 until json.length()) {
+                val item = json.getJSONObject(i)
+                val rules = item.optJSONObject("eligibility_rules")
+                add(JobListing(
+                    item.optInt("id"),
+                    item.optString("institution", "Kamu kurumu"),
+                    item.optString("title", "Başlıksız ilan"),
+                    item.optString("description", ""),
+                    item.optString("deadline").takeIf { it.isNotBlank() && it != "null" },
+                    item.optString("source_url", ""),
+                    item.optString("last_checked_at", ""),
+                    item.optString("recruitment_type").takeIf { it.isNotBlank() && it != "null" },
+                    item.optInt("vacancy_count").takeIf { it > 0 },
+                    item.optString("application_method").takeIf { it.isNotBlank() && it != "null" },
+                    item.optString("pdf_url").takeIf { it.isNotBlank() && it != "null" },
+                    item.optString("city").takeIf { it.isNotBlank() && it != "null" },
+                    item.optString("institution_type").takeIf { it.isNotBlank() && it != "null" },
+                    jsonStringList(rules, "education_levels"),
+                    jsonStringList(rules, "departments"),
+                    jsonStringList(rules, "kpss_score_types"),
+                    rules?.let { if (it.has("kpss_min_score")) it.optDouble("kpss_min_score") else null }
+                ))
+            }
+        }
+        if (listings.isEmpty()) ListingState.Failed("KamuPusula'da henüz yönetici tarafından onaylanmış ilan yok.")
+        else ListingState.Loaded(listings)
     } catch (e: Exception) {
-        val directMessage = e.localizedMessage ?: "ilan.gov.tr doğrudan erişimi başarısız."
-        ListingState.Failed(
-            listOfNotNull(backendMessage, directMessage).joinToString(" ")
-                .ifBlank { "KamuPusula ilan kaynağına şu anda erişilemiyor." }
-        )
+        ListingState.Failed(e.localizedMessage ?: "KamuPusula sunucusuna bağlanılamadı.")
+    } finally {
+        connection?.disconnect()
     }
 }
 
@@ -739,7 +595,7 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
             }
         }
         OutlinedButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(listing.sourceUrl))) } }, modifier = Modifier.fillMaxWidth()) {
-            Text("ilan.gov.tr üzerinde aç")
+            Text("MemuRobotu ilan detayını aç")
         }
         val key = listing.id.toString()
         val favorites = localPrefs.getStringSet("favorite_ids", emptySet()) ?: emptySet()
