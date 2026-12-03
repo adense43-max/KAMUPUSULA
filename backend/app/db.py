@@ -34,3 +34,6 @@ def init_db():
         );
         CREATE INDEX IF NOT EXISTS idx_listings_status_deadline ON listings(status, deadline);
         """)
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(listings)")}
+        if "eligibility_rules" not in columns:
+            db.execute("ALTER TABLE listings ADD COLUMN eligibility_rules TEXT NOT NULL DEFAULT '{}'")
