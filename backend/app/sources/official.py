@@ -141,7 +141,7 @@ def _read_public_pdf(url: str) -> str:
     if parsed.scheme != "https" or parsed.hostname not in {"www.ilan.gov.tr", "ilan.gov.tr"}:
         return ""
     request = Request(url, headers={"User-Agent": USER_AGENT})
-    with urlopen(request, timeout=25) as response:
+    with _SESSION.open(request, timeout=25) as response:
         final = urlparse(response.geturl())
         if response.status != 200 or final.scheme != "https" or final.hostname != parsed.hostname:
             return ""
@@ -347,6 +347,29 @@ def _api_item_candidate(item: dict) -> dict | None:
     }
 
 
+def _category_html_candidates(page: int) -> list[dict]:
+    """Fallback to links exposed in the official public category HTML."""
+    html = _get(page_url(page), timeout=25, limit=5_000_000)
+    parser = _Links()
+    parser.feed(html)
+    links = []
+    seen = set()
+    for href, label in parser.links:
+        if not href:
+            continue
+        url = urljoin(page_url(page), href)
+        if _is_detail_url(url) and url not in seen:
+            seen.add(url)
+            links.append((url, label))
+    # Some versions serialize listing URLs in script data rather than anchors.
+    for match in re.finditer(r"""(?:urlStr|url|href)\?["']?\s*[:=]\s*\?["']([^"']*/ilan/kurum-ilanlari\?[^"']+)""", html, re.IGNORECASE):
+        url = urljoin("https://www.ilan.gov.tr", match.group(1).replace("\\/", "/"))
+        if _is_detail_url(url) and url not in seen:
+            seen.add(url)
+            links.append((url, ""))
+    return [_detail_candidate(url, label) for url, label in links]
+
+
 def fetch_ilan_gov_announcements() -> list[dict]:
     """Read the official ilan.gov.tr Personel Alımı API, newest-first, page by page."""
     found = []
@@ -358,18 +381,47 @@ def fetch_ilan_gov_announcements() -> list[dict]:
         try:
             result = _api_post(page)
         except Exception as exc:
-            status_match = re.search(r"\bHTTP\s+(\d{3})\b", str(exc))
+            api_error = str(exc)
+            try:
+                html_rows = _category_html_candidates(page)
+            except Exception as html_exc:
+                status_match = re.search(r"\bHTTP\s+(\d{3})\b", api_error)
+                _LAST_STATUS["ILAN_GOV"] = {
+                    "last_checked_at": checked_at(),
+                    "last_result": "error",
+                    "candidates_found": len(found),
+                    "total_count": total_count,
+                    "error": (api_error + " | Kategori HTML yedeği: " + str(html_exc))[:1200],
+                    "http_status": int(status_match.group(1)) if status_match else None,
+                    "pages_checked": pages_checked,
+                    "sort": "publish_time_desc",
+                }
+                raise RuntimeError(_LAST_STATUS["ILAN_GOV"]["error"]) from exc
+            new_rows = []
+            for row in html_rows:
+                if row["source_url"] not in seen:
+                    seen.add(row["source_url"])
+                    new_rows.append(row)
+            found.extend(new_rows)
+            pages_checked += 1
             _LAST_STATUS["ILAN_GOV"] = {
                 "last_checked_at": checked_at(),
-                "last_result": "error",
+                "last_result": "partial" if found else "error",
                 "candidates_found": len(found),
                 "total_count": total_count,
-                "error": str(exc)[:1200],
-                "http_status": int(status_match.group(1)) if status_match else None,
+                "error": (
+                    f"API erişimi engellendi ({api_error}); resmî kategori HTML yedeği "
+                    f"{len(new_rows)} bağlantı buldu. Kaynak toplamı doğrulanamadı."
+                    if new_rows else
+                    f"API erişimi engellendi ({api_error}); resmî kategori HTML yedeğinde ilan bağlantısı bulunamadı."
+                ),
+                "http_status": 403 if "HTTP 403" in api_error else None,
                 "pages_checked": pages_checked,
                 "sort": "publish_time_desc",
             }
-            raise
+            if found:
+                return found
+            raise RuntimeError(_LAST_STATUS["ILAN_GOV"]["error"]) from exc
         pages_checked += 1
         ads = result["ads"]
         if total_count is None:
