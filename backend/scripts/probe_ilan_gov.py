@@ -10,7 +10,7 @@ CATEGORY = BASE + "/ilan/tum-ilanlar/personel-alimi?currentPage=1&order=desc&fie
 SITEMAPS = [BASE + "/sitemap/ads.xml", BASE + "/sitemap/daily-ads.xml"]
 API = BASE + "/api/api/services/app/Ad/AdsByFilter"
 UA = "KamuPusula/0.4 (+public ilan.gov.tr personnel notice monitoring)"
-opener = build_opener(HTTPCookieProcessor(CookieJar()))
+cookie_jar = CookieJar()\nopener = build_opener(HTTPCookieProcessor(cookie_jar))
 
 
 def probe(label, request, xml=False):
@@ -34,7 +34,7 @@ def probe(label, request, xml=False):
 
 probe("robots", Request(BASE + "/robots.txt", headers={"User-Agent": UA, "Accept": "text/plain"}))
 probe("personnel_category", Request(CATEGORY, headers={"User-Agent": UA, "Accept": "text/html"}))
-cookies = list(opener.handlers[0].cookiejar)
+cookies = list(cookie_jar)
 print(json.dumps({"target": "category_cookies", "cookie_names": [cookie.name for cookie in cookies]}, ensure_ascii=False))
 
 
