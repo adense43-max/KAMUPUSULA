@@ -1,11 +1,75 @@
 import os
+import re
 import sqlite3
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 
 DB_PATH = Path(os.getenv("KAMUPUSULA_DB", "kamupusula.db"))
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+USE_POSTGRES = DATABASE_URL.startswith(("postgres://", "postgresql://"))
+
+
+class _PostgresCursor:
+    def __init__(self, cursor, inserted_id=None):
+        self._cursor = cursor
+        self.lastrowid = inserted_id
+        self.rowcount = cursor.rowcount
+
+    def fetchone(self):
+        return self._cursor.fetchone()
+
+    def fetchall(self):
+        return self._cursor.fetchall()
+
+
+class _PostgresConnection:
+    def __init__(self, connection):
+        self._connection = connection
+
+    def execute(self, sql, params=()):
+        # Keep the API's existing qmark SQL portable across SQLite and PostgreSQL.
+        statement = sql.replace("?", "%s")
+        insert_table = re.match(r"\s*INSERT\s+INTO\s+(listings|saved_searches|reminders)\b", statement, re.I)
+        if insert_table and "RETURNING" not in statement.upper():
+            statement = statement.rstrip().rstrip(";") + " RETURNING id"
+        cursor = self._connection.execute(statement, params)
+        inserted_id = None
+        if insert_table:
+            row = cursor.fetchone()
+            if row:
+                inserted_id = row["id"]
+            # The insert statements above need lastrowid, not a result row.
+            return _PostgresInsertCursor(cursor, inserted_id)
+        return _PostgresCursor(cursor)
+
+    def __enter__(self):
+        self._connection.__enter__()
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        try:
+            return self._connection.__exit__(exc_type, exc, tb)
+        finally:
+            self._connection.close()
+
+
+class _PostgresInsertCursor(_PostgresCursor):
+    def __init__(self, cursor, inserted_id):
+        super().__init__(cursor, inserted_id)
+
+
+def _postgres_url():
+    parts = urlsplit(DATABASE_URL)
+    query = dict(parse_qsl(parts.query, keep_blank_values=True))
+    query.setdefault("sslmode", "require")
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
 
 
 def connect():
+    if USE_POSTGRES:
+        import psycopg
+        from psycopg.rows import dict_row
+        return _PostgresConnection(psycopg.connect(_postgres_url(), row_factory=dict_row))
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
@@ -13,6 +77,13 @@ def connect():
 
 
 def init_db():
+    if USE_POSTGRES:
+        # PostgreSQL schema is installed once using backend/migrations/001_postgres.sql.
+        # Never attempt to mutate a production schema implicitly at application startup.
+        with connect() as db:
+            db.execute("SELECT 1")
+        return
+
     with connect() as db:
         db.executescript("""
         CREATE TABLE IF NOT EXISTS listings (
@@ -105,6 +176,6 @@ def init_db():
             if column not in columns:
                 db.execute(f"ALTER TABLE listings ADD COLUMN {column} {declaration}")
         db.execute("CREATE INDEX IF NOT EXISTS idx_listings_source_url ON listings(source_url)")
-        # Preserve the original source and all newly discovered alternate links.
-        db.execute("""INSERT OR IGNORE INTO listing_sources(listing_id,source_url,source_name,last_checked_at)
-            SELECT id,source_url,COALESCE(source_name,'Manuel'),last_checked_at FROM listings""")
+        db.execute("""INSERT INTO listing_sources(listing_id,source_url,source_name,last_checked_at)
+            SELECT id,source_url,COALESCE(source_name,'Manuel'),last_checked_at FROM listings
+            ON CONFLICT DO NOTHING""")
