@@ -138,11 +138,12 @@ def listing_dict(row):
             ""
         ).strip(" |")
         item["description"] = description
-    raw_rules = item.get("eligibility_rules") or "{}"
-    try:
-        item["eligibility_rules"] = json.loads(raw_rules) if isinstance(raw_rules, str) else raw_rules
-    except (TypeError, ValueError):
-        item["eligibility_rules"] = {}
+    for json_field, fallback in (("eligibility_rules", {}), ("positions", [])):
+        raw_value = item.get(json_field) or fallback
+        try:
+            item[json_field] = json.loads(raw_value) if isinstance(raw_value, str) else raw_value
+        except (TypeError, ValueError):
+            item[json_field] = fallback
     return item
 
 
@@ -308,17 +309,22 @@ def _ingest_candidates(candidates, source_label):
                 continue
             try:
                 rules_value = item.get("eligibility_rules") or {}
+                positions_value = item.get("positions") or []
                 if USE_POSTGRES:
                     from psycopg.types.json import Jsonb
                     rules_value = Jsonb(rules_value)
+                    positions_value = Jsonb(positions_value)
                 else:
                     rules_value = json.dumps(rules_value, ensure_ascii=False)
+                    positions_value = json.dumps(positions_value, ensure_ascii=False)
                 cur = db.execute("""INSERT INTO listings
-                    (title,institution,description,source_url,last_checked_at,status,source_name,pdf_url,eligibility_rules,city,deadline,recruitment_type,vacancy_count,application_method)
-                    VALUES(?,?,?,?,?,'pending',?,?,?,?,?,?,?,?)""",
+                    (title,institution,description,source_url,last_checked_at,status,source_name,pdf_url,eligibility_rules,city,deadline,recruitment_type,vacancy_count,application_method,announcement_start_date,application_start_date,application_end_date,positions)
+                    VALUES(?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?)""",
                     (item["title"],item["institution"],item.get("description",""),item["source_url"],checked,
                      item.get("source_name") or source_label,item.get("pdf_url"),rules_value,item.get("city"),
-                     item.get("deadline"),item.get("recruitment_type"),item.get("vacancy_count"),item.get("application_method")))
+                     item.get("deadline"),item.get("recruitment_type"),item.get("vacancy_count"),item.get("application_method"),
+                     item.get("announcement_start_date"),item.get("application_start_date"),
+                     item.get("application_end_date"),positions_value))
                 db.execute("""INSERT INTO listing_sources
                     (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
                     ON CONFLICT DO NOTHING""",
