@@ -129,6 +129,15 @@ def admin_users(request: Request):
 
 def listing_dict(row):
     item = dict(row)
+    # Older MemuRobotu records included a source attribution sentence in the
+    # description. Keep source metadata in its dedicated fields, not in prose.
+    description = item.get("description")
+    if isinstance(description, str):
+        description = description.replace(
+            "Kaynak: MemuRobotu. Başvuru şartları ve tarihler için resmî ilan metni esastır.",
+            ""
+        ).strip(" |")
+        item["description"] = description
     raw_rules = item.get("eligibility_rules") or "{}"
     try:
         item["eligibility_rules"] = json.loads(raw_rules) if isinstance(raw_rules, str) else raw_rules
