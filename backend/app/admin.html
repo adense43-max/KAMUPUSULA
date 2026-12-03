@@ -21,7 +21,55 @@ input,textarea,select{border:1px solid #cbd3df;border-radius:9px;padding:10px 12
 .tabs button.active{background:#fff;color:#172033;box-shadow:0 2px 7px rgba(20,35,70,.1)}
 .section-title{margin-top:24px}
 @media(max-width:600px){body{padding:12px}.stat-card{min-height:112px;padding:16px}.stat-card .stat-value{font-size:29px}}
-</style></head>
+<style>
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#15233b;background:#f3f6fc;font-synthesis:none}
+*{box-sizing:border-box}
+body{max-width:1440px;padding:24px 28px;margin:0 auto;background:linear-gradient(180deg,#edf3ff 0,#f6f8fc 280px,#f6f8fc 100%);min-height:100vh}
+header{background:linear-gradient(115deg,#071e49 0%,#123e83 58%,#1765d1 100%);color:#fff;border:0;border-radius:24px;padding:25px 26px 18px;box-shadow:0 16px 38px rgba(10,39,91,.18)}
+header p{color:#d5e5ff;margin:5px 0 0}
+header h1{font-size:26px;letter-spacing:-.5px}
+header .status{color:#e9f2ff}
+header .tabs{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.12);padding:7px;border-radius:15px;margin:22px 0 0}
+header .tabs button{background:transparent;color:#e7efff;border-radius:10px;padding:10px 13px;font-weight:650}
+header .tabs button.active{background:#fff;color:#10346e;box-shadow:0 4px 12px rgba(0,0,0,.12)}
+header button.secondary{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.22)}
+main{padding:8px 2px 30px}
+.panel,.item,.stat-card{background:#fff;border:1px solid #e4eaf4;border-radius:19px;box-shadow:0 8px 26px rgba(24,48,86,.055)}
+.panel{padding:22px;margin-bottom:18px}
+.item{padding:20px;margin:12px 0}
+.item h3{font-size:16px;line-height:1.45;color:#14294b}
+h2{font-size:21px;letter-spacing:-.3px;color:#102b54}
+h3{color:#102b54}
+p{color:#596a83;line-height:1.55}
+button,input,textarea,select{font:inherit;border-radius:11px}
+button{background:linear-gradient(120deg,#1456bd,#2879ed);color:white;padding:10px 15px;font-weight:700;box-shadow:0 3px 9px rgba(21,86,189,.13);transition:transform .15s,box-shadow .15s}
+button:hover{transform:translateY(-1px);box-shadow:0 7px 15px rgba(21,86,189,.18)}
+button.secondary{background:#edf3fc;color:#24466f;box-shadow:none;border:1px solid #dce6f5}
+button.danger{background:#fff0f0;color:#b42318;border:1px solid #ffd4d4;box-shadow:none}
+input,textarea,select{border:1px solid #d5deeb;padding:11px 13px;background:#fbfcff;color:#172b49;outline:none}
+input:focus,textarea:focus,select:focus{border-color:#4388e8;box-shadow:0 0 0 3px rgba(43,119,222,.12)}
+label{color:#405572}
+.muted{color:#78879d}
+.stat-grid{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:18px 0 22px}
+.stat-card{min-height:145px;padding:21px;position:relative;overflow:hidden}
+.stat-card:after{content:"";position:absolute;right:-28px;top:-35px;width:110px;height:110px;border-radius:50%;background:#edf4ff}
+.stat-card .stat-label{position:relative;z-index:1;color:#657791;font-weight:700}
+.stat-card .stat-value{position:relative;z-index:1;color:#123b7b;font-size:37px;font-weight:850;letter-spacing:-1.4px}
+.stat-card .stat-note{position:relative;z-index:1;color:#8794a8}
+.quick-actions{gap:9px;margin:16px 0}
+.dashboard-head{align-items:center}
+.grid{gap:14px}
+.tabs{gap:6px}
+.section-title{margin-top:25px}
+.hidden{display:none!important}
+.login{max-width:440px;margin:10vh auto;padding:30px;border-radius:24px;box-shadow:0 18px 50px rgba(18,47,91,.12)}
+.login h1{color:#102e61}
+.login input{width:100%;margin:10px 0}
+.status{font-weight:650}
+.search-tools{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 18px}
+.search-tools input{flex:1;min-width:220px;max-width:560px}
+@media(max-width:700px){body{padding:12px}header{padding:19px 15px;border-radius:18px}header h1{font-size:21px}.tabs{overflow-x:auto;flex-wrap:nowrap;white-space:nowrap}.tabs button{flex:0 0 auto}.panel{padding:16px}.stat-card{min-height:120px;padding:16px}.stat-card .stat-value{font-size:30px}}
+</style></style></head>
 <body>
 <section id="login" class="panel login">
 <h1>KamuPusula Yönetici Girişi</h1><p>Yönetim paneline erişmek için yönetici parolanızı girin.</p>
@@ -38,10 +86,10 @@ input,textarea,select{border:1px solid #cbd3df;border-radius:9px;padding:10px 12
  <div class="panel"><h3>Hızlı işlemler</h3><div class="quick-actions"><button data-tab="pending">Bekleyen ilanları incele</button><button data-tab="approved" class="secondary">Onaylı ilanları gör</button><button data-tab="users" class="secondary">Kullanıcı profillerini gör</button><button id="dashboard-scan" class="secondary">Kaynakları tara</button></div><p class="muted">Kullanıcı sayısı profil kaydı üzerinden hesaplanır. Gerçek hesap kayıt/giriş altyapısı henüz bulunmadığından bu değer kayıtlı hesap sayısı değildir.</p></div>
  <section class="panel"><div class="row" style="justify-content:space-between"><div><h2>Kaynak durumu</h2><p class="muted">Son kontrol ve bulunan aday ilan sayısı. Başarılı kontrol, tüm ilanların yakalandığını garanti etmez.</p></div><button id="refresh-sources" class="secondary">Durumu yenile</button></div><div id="source-status" class="grid">Kaynak durumu yükleniyor…</div></section>
 </section>
-<section id="tab-pending" class="hidden"><div class="row" style="justify-content:space-between"><h2>Onay bekleyen ilanlar</h2><button id="delete-all-pending" class="danger">Bekleyen tüm ilanları sil</button></div><p class="muted">Kartlarda yalnızca ilan başlığı gösterilir. Düzenle ile ilan metninin tamamını ve diğer alanları güncelleyebilirsiniz.</p><div id="pending"></div></section>
-<section id="tab-approved" class="hidden"><h2>Onaylanan ilanlar</h2><p class="muted">Yayımlanmış ilanlar burada listelenir. İstersen düzenleyebilir veya silebilirsin.</p><div id="approved-listings"></div></section>
-<section id="tab-all" class="hidden"><h2>Tüm ilanlar</h2><div id="all-listings"></div></section>
-<section id="tab-users" class="hidden"><h2>Kullanıcı profilleri</h2><p class="muted">Bu ekran, uygulamada profil kaydı oluştuğunda kullanıcı profil kayıtlarını gösterir. Henüz e-posta/şifre ile gerçek hesap kayıt sistemi kurulmadığı için kayıtlı hesap listesi değildir.</p><div id="users"></div></section>
+<section id="tab-pending" class="hidden"><div class="row" style="justify-content:space-between"><h2>Onay bekleyen ilanlar</h2><button id="delete-all-pending" class="danger">Bekleyen tüm ilanları sil</button></div><p class="muted">İlanı doğrulayın, kart alanlarını düzenleyin ve ardından onaylayın.</p><div class="search-tools"><input id="pending-search" type="search" placeholder="Başlık veya kurum ara…"></div><div id="pending"></div></section>
+<section id="tab-approved" class="hidden"><h2>Onaylanan ilanlar</h2><p class="muted">Uygulamada yayımlanan ilanları güncelleyin veya yayından kaldırın.</p><div class="search-tools"><input id="approved-search" type="search" placeholder="Başlık veya kurum ara…"></div><div id="approved-listings"></div></section>
+<section id="tab-all" class="hidden"><h2>Tüm ilanlar</h2><div class="search-tools"><input id="all-search" type="search" placeholder="Başlık, kurum veya kaynak ara…"></div><div id="all-listings"></div></section>
+<section id="tab-users" class="hidden"><h2>Kullanıcı profilleri</h2><p class="muted">Bu ekran, uygulamada profil kaydı oluştuğunda kullanıcı profil kayıtlarını gösterir. Henüz e-posta/şifre ile gerçek hesap kayıt sistemi kurulmadığı için kayıtlı hesap listesi değildir.</p><div class="search-tools"><input id="users-search" type="search" placeholder="Kullanıcı profili ara…"></div><div id="users"></div></section>
 <section id="tab-add" class="panel hidden"><h2>Manuel ilan ekle</h2><p>Yalnızca kurumun resmî sayfasından doğruladığınız ilanları ekleyin. Yeni kayıt inceleme kuyruğuna düşer.</p>
 <div class="row"><input id="new-title" placeholder="İlan başlığı" maxlength="240"></div><div class="row"><input id="new-institution" placeholder="Kurum adı" maxlength="180"></div><div class="row"><input id="new-url" type="url" placeholder="Resmî ilan bağlantısı"></div><div class="row"><input id="new-deadline" type="date" aria-label="Son başvuru tarihi"></div>
 <div class="row"><textarea id="new-description" placeholder="İlan özeti ve önemli şartlar" maxlength="10000" rows="4" style="width:min(100%,620px);font:inherit;padding:10px;border:1px solid #cbd3df;border-radius:9px"></textarea></div><button id="add-manual">İlanı inceleme kuyruğuna ekle</button></section>
@@ -52,6 +100,7 @@ input,textarea,select{border:1px solid #cbd3df;border-radius:9px;padding:10px 12
  const say=(msg,error=false)=>{const el=$('status');el.textContent=msg;el.style.color=error?'#a12622':'#185c37'};
  const loginSay=(msg,error=false)=>{$('login-status').textContent=msg;$('login-status').style.color=error?'#a12622':'#185c37'};
  async function api(path,options={}){let r;try{r=await fetch(path,{...options,credentials:'same-origin',headers:{'Content-Type':'application/json',...(options.headers||{})}})}catch(e){throw new Error('Sunucuya ulaşılamadı: '+e.message)}const raw=await r.text();let b={};if(raw){try{b=JSON.parse(raw)}catch{b={detail:raw}}}if(!r.ok){const d=b?.detail??b;throw new Error(typeof d==='string'?d:JSON.stringify(d))}return b}
+ function bindSearch(inputId,containerId){const input=$(inputId),container=$(containerId);if(!input||!container)return;input.addEventListener('input',()=>{const q=input.value.trim().toLocaleLowerCase('tr-TR');[...container.children].forEach(card=>{card.classList.toggle('hidden',!!q&&!card.textContent.toLocaleLowerCase('tr-TR').includes(q))})})}
  function showApp(){login.classList.add('hidden');app.classList.remove('hidden');loadDashboard();loadPending();loadApproved();loadAll();loadUsers();loadSources()}
  async function checkSession(){try{const s=await api('/admin/session');if(s.authenticated)showApp()}catch{}}
  $('login-form').addEventListener('submit',async e=>{e.preventDefault();try{await api('/admin/login',{method:'POST',body:JSON.stringify({password:$('password').value})});$('password').value='';loginSay('');showApp()}catch(err){loginSay(err.message,true)}});
@@ -150,6 +199,7 @@ input,textarea,select{border:1px solid #cbd3df;border-radius:9px;padding:10px 12
     ['Toplam ilan',s.total_listings,'Sistemdeki tüm ilan kayıtları'],
     ['Onay bekleyen',s.pending_listings,'İnceleme kuyruğundaki ilanlar'],
     ['Onaylanan ilan',s.approved_listings,'Uygulamada yayımlanan ilanlar'],
+    ['Reddedilen ilan',s.rejected_listings,'Yayına alınmayan kayıtlar'],
     ['Kullanıcı profili',s.user_profiles,'Profil bilgisi kaydedilmiş farklı kullanıcılar']
    ];
    const wrap=$('dashboard-stats');wrap.replaceChildren();
@@ -198,6 +248,7 @@ input,textarea,select{border:1px solid #cbd3df;border-radius:9px;padding:10px 12
      button.disabled=false;button.textContent='MemuRobotu ilanlarını tara';say('Tarama başlatılamadı: '+e.message,true);
    }
  });
+ bindSearch('pending-search','pending');bindSearch('approved-search','approved-listings');bindSearch('all-search','all-listings');bindSearch('users-search','users');
  checkSession();
 })();
 </script></body></html>
