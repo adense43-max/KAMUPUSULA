@@ -21,6 +21,7 @@ class ListingOut(BaseModel):
     last_checked_at: str
     deadline: str | None
     status: Literal["pending", "approved", "rejected"]
+    source_name: str | None = None
     eligibility_rules: dict[str, Any] = Field(default_factory=dict)
 
 
