@@ -222,7 +222,7 @@ def pending_listings(request: Request, x_admin_token: str | None = Header(defaul
 
 @app.post("/admin/listings/{listing_id}/decision", response_model=ListingOut)
 def decide_listing(listing_id: int, request: Request, decision: str = Query(pattern="^(approved|rejected)$"), x_admin_token: str | None = Header(default=None)):
-    require_admin(x_admin_token)
+    require_admin(request, x_admin_token)
     with connect() as db:
         cur = db.execute("UPDATE listings SET status=? WHERE id=? AND status='pending'", (decision, listing_id))
         if cur.rowcount == 0:
@@ -304,7 +304,7 @@ def _ingest_candidates(candidates, source_label):
 
 @app.post("/admin/ingest/osym")
 def ingest_osym(request: Request, x_admin_token: str | None = Header(default=None)):
-    require_admin(x_admin_token)
+    require_admin(request, x_admin_token)
     try:
         candidates = fetch_announcements()
     except Exception as exc:
@@ -315,7 +315,7 @@ def ingest_osym(request: Request, x_admin_token: str | None = Header(default=Non
 @app.post("/admin/ingest/all")
 def ingest_all(request: Request, x_admin_token: str | None = Header(default=None)):
     """Scan supported official public sources and merge duplicates into one listing."""
-    require_admin(x_admin_token)
+    require_admin(request, x_admin_token)
     candidates = fetch_all_announcements()
     return {"source":"Resmî kaynaklar",**_ingest_candidates(candidates,"Resmî kaynak")}
 
