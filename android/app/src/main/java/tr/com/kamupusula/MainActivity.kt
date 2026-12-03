@@ -202,85 +202,198 @@ private fun KamuPusulaApp() {
         value = ListingState.Loading
         value = fetchListings(searchText)
     }
-    MaterialTheme(colorScheme = if (darkMode) darkColorScheme() else lightColorScheme()) {
-        Scaffold { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("KamuPusula", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-                    Row {
-                        TextButton(onClick = { showClearConfirm = true }) { Text("Verilerimi sil") }
-                        TextButton(onClick = { darkMode = !darkMode }) { Text(if (darkMode) "Açık tema" else "Koyu tema") }
+    val navy = androidx.compose.ui.graphics.Color(0xFF1B2333)
+    val muted = androidx.compose.ui.graphics.Color(0xFF5B6475)
+    val brand = androidx.compose.ui.graphics.Color(0xFF2456E5)
+    val page = androidx.compose.ui.graphics.Color(0xFFF4F6FB)
+    var selectedTab by remember { mutableStateOf("İlanlar") }
+    MaterialTheme(
+        colorScheme = if (darkMode) darkColorScheme(primary = androidx.compose.ui.graphics.Color(0xFF8EA9FF))
+        else lightColorScheme(primary = brand, background = page, surface = androidx.compose.ui.graphics.Color.White,
+            onBackground = navy, onSurface = navy)
+    ) {
+        Scaffold(
+            containerColor = if (darkMode) MaterialTheme.colorScheme.background else page,
+            bottomBar = {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                    listOf("İlanlar", "Kayıtlı", "Profil").forEach { tab ->
+                        NavigationBarItem(
+                            selected = selectedTab == tab,
+                            onClick = { selectedTab = tab },
+                            icon = { Text(when(tab) { "İlanlar" -> "⌂"; "Kayıtlı" -> "♡"; else -> "◉" }) },
+                            label = { Text(tab) }
+                        )
                     }
                 }
-                Text("Kamu personeli ilanlarını tek yerde takip et")
-                Text("Güvenlik: Başvuru yalnızca kurumun resmî sitesinden yapılır. Para isteyen ilanlara dikkat edin.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                Spacer(Modifier.height(16.dp))
-                OutlinedTextField(searchText, { searchText = it }, modifier = Modifier.fillMaxWidth(),
-                    singleLine = true, label = { Text("İlan veya kurum ara") })
-                Text("Kişisel filtre profilin", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                OutlinedTextField(cityFilter, { cityFilter = it }, modifier = Modifier.fillMaxWidth(),
-                    singleLine = true, label = { Text("Şehir (örn. İstanbul)") })
-                OutlinedTextField(institutionFilter, { institutionFilter = it }, modifier = Modifier.fillMaxWidth(),
-                    singleLine = true, label = { Text("Kurum türü (Belediye, Üniversite…)") })
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(profileEducation, { profileEducation = it }, modifier = Modifier.weight(1f),
-                        singleLine = true, label = { Text("Eğitim") })
-                    OutlinedTextField(profileKpssType, { profileKpssType = it }, modifier = Modifier.weight(1f),
-                        singleLine = true, label = { Text("KPSS türü") })
-                }
-                OutlinedTextField(profileDepartment, { profileDepartment = it }, modifier = Modifier.fillMaxWidth(),
-                    singleLine = true, label = { Text("Bölüm") })
-                Button(onClick = {
-                    localPrefs.edit().putString("profile_city", cityFilter.trim())
-                        .putString("institution_filter", institutionFilter.trim())
-                        .putString("profile_education", profileEducation.trim())
-                        .putString("profile_department", profileDepartment.trim())
-                        .putString("profile_kpss_type", profileKpssType.trim()).apply()
-                    profileCity = cityFilter.trim()
-                    refreshKey++
-                }, modifier = Modifier.fillMaxWidth()) { Text("Profilimi kaydet ve filtrele") }
+            }
+        ) { padding ->
+            Column(
+                Modifier.fillMaxSize().padding(padding)
+                    .padding(horizontal = 20.dp)
+            ) {
+                Spacer(Modifier.height(28.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Yayımlanmış ilanlar", style = MaterialTheme.typography.titleLarge)
-                    TextButton(onClick = { refreshKey++ }) { Text("Yenile") }
+                    Column {
+                        Text(
+                            when (selectedTab) {
+                                "Kayıtlı" -> "Kayıtlı ilanlar"
+                                "Profil" -> "Kişisel profil"
+                                else -> "Merhaba"
+                            },
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            when (selectedTab) {
+                                "Kayıtlı" -> "Kaydettiğin fırsatları takip et"
+                                "Profil" -> "Sana uygun ilanları bulalım"
+                                else -> "Sana uygun yeni ilanlar"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = muted
+                        )
+                    }
+                    TextButton(onClick = { darkMode = !darkMode }) {
+                        Text(if (darkMode) "Açık mod" else "Koyu mod")
+                    }
                 }
-                when (val current = state) {
-                    ListingState.Loading -> { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("İlanlar yükleniyor…") }
-                    ListingState.NotConfigured -> InfoPanel("Sunucu bağlantısı henüz ayarlanmadı",
-                        "API adresi tanımlandığında onaylanmış gerçek ilanlar burada listelenecek. Örnek ilan gösterilmiyor.")
-                    is ListingState.Failed -> InfoPanel("İlanlar alınamadı", current.message) { refreshKey++ }
-                    is ListingState.Loaded -> {
-                        val filtered = current.listings.filter { item ->
-                            (cityFilter.isBlank() || item.city.isNullOrBlank() || item.city.contains(cityFilter.trim(), ignoreCase = true)) &&
-                            (institutionFilter.isBlank() || item.institutionType.isNullOrBlank() || item.institutionType.contains(institutionFilter.trim(), ignoreCase = true)) &&
-                            (profileEducation.isBlank() || item.allowedEducation.isEmpty() || item.allowedEducation.any { it.equals(profileEducation.trim(), ignoreCase = true) }) &&
-                            (profileDepartment.isBlank() || item.allowedDepartments.isEmpty() || item.allowedDepartments.any { it.equals(profileDepartment.trim(), ignoreCase = true) }) &&
-                            (profileKpssType.isBlank() || item.allowedKpssTypes.isEmpty() || item.allowedKpssTypes.any { it.equals(profileKpssType.trim(), ignoreCase = true) })
+                Spacer(Modifier.height(18.dp))
+                if (selectedTab == "Profil") {
+                    Column(
+                        Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text("İlan tercihlerin", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text("Bu bilgiler cihazında saklanır. İlan şartları eksikse uygulama uygunluğu kesin kabul etmez.",
+                            style = MaterialTheme.typography.bodySmall, color = muted)
+                        OutlinedTextField(cityFilter, { cityFilter = it }, modifier = Modifier.fillMaxWidth(),
+                            singleLine = true, label = { Text("Şehir") }, placeholder = { Text("İstanbul") })
+                        OutlinedTextField(institutionFilter, { institutionFilter = it }, modifier = Modifier.fillMaxWidth(),
+                            singleLine = true, label = { Text("Kurum türü") }, placeholder = { Text("Belediye, üniversite…") })
+                        OutlinedTextField(profileEducation, { profileEducation = it }, modifier = Modifier.fillMaxWidth(),
+                            singleLine = true, label = { Text("Eğitim düzeyi") }, placeholder = { Text("Lise / Ön lisans / Lisans") })
+                        OutlinedTextField(profileDepartment, { profileDepartment = it }, modifier = Modifier.fillMaxWidth(),
+                            singleLine = true, label = { Text("Bölüm") })
+                        OutlinedTextField(profileKpssType, { profileKpssType = it }, modifier = Modifier.fillMaxWidth(),
+                            singleLine = true, label = { Text("KPSS puan türü") }, placeholder = { Text("P3, P93, P94…") })
+                        Button(onClick = {
+                            localPrefs.edit().putString("profile_city", cityFilter.trim())
+                                .putString("institution_filter", institutionFilter.trim())
+                                .putString("profile_education", profileEducation.trim())
+                                .putString("profile_department", profileDepartment.trim())
+                                .putString("profile_kpss_type", profileKpssType.trim()).apply()
+                            profileCity = cityFilter.trim()
+                            Toast.makeText(context, "Kişisel filtrelerin kaydedildi.", Toast.LENGTH_SHORT).show()
+                            selectedTab = "İlanlar"
+                            refreshKey++
+                        }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                            Text("Profilimi kaydet ve ilanları filtrele")
                         }
-                        if (filtered.isEmpty()) {
-                            InfoPanel("Bu filtrelerle ilan bulunamadı", "Şehir veya kurum türü filtresini değiştirebilir ya da daha sonra yenileyebilirsin.")
-                        } else {
-                            Text("${filtered.size} ilan bulundu", style = MaterialTheme.typography.labelMedium)
-                            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items(filtered, key = { it.id }) { listing ->
-                                Card(Modifier.fillMaxWidth().clickable {
-                                    selected = listing; result = null; error = null
-                                }) {
-                                    Column(Modifier.padding(16.dp)) {
-                                        Text(listing.institution, style = MaterialTheme.typography.labelLarge)
-                                        Text(listing.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                        listing.deadline?.let {
-                                            Text("Son başvuru: $it", style = MaterialTheme.typography.bodySmall)
-                                            deadlineCountdown(it)?.let { remaining ->
-                                                Text(remaining, style = MaterialTheme.typography.labelMedium,
-                                                    color = if (remaining.contains("sona erdi")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                        OutlinedButton(onClick = { showClearConfirm = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Cihazımdaki verileri sil")
+                        }
+                    }
+                } else {
+                    OutlinedTextField(
+                        searchText, { searchText = it }, modifier = Modifier.fillMaxWidth(),
+                        singleLine = true, label = { Text("Kurum veya pozisyon ara") },
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(cityFilter, institutionFilter, profileEducation).filter { it.isNotBlank() }.take(3).forEach { chip ->
+                            Surface(color = brand, shape = RoundedCornerShape(50)) {
+                                Text(chip, Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    color = androidx.compose.ui.graphics.Color.White,
+                                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        if (cityFilter.isBlank() && institutionFilter.isBlank() && profileEducation.isBlank()) {
+                            TextButton(onClick = { selectedTab = "Profil" }) { Text("Filtre ekle +") }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(if (selectedTab == "Kayıtlı") "Kaydedilen ilanlar" else "Yayımlanmış ilanlar",
+                            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        TextButton(onClick = { refreshKey++ }) { Text("Yenile") }
+                    }
+                    when (val current = state) {
+                        ListingState.Loading -> {
+                            LinearProgressIndicator(Modifier.fillMaxWidth())
+                            Text("İlanlar yükleniyor…", color = muted)
+                        }
+                        ListingState.NotConfigured -> InfoPanel("Sunucu bağlantısı henüz ayarlanmadı",
+                            "API adresi tanımlandığında onaylanmış gerçek ilanlar burada listelenecek. Örnek ilan gösterilmiyor.")
+                        is ListingState.Failed -> InfoPanel("İlanlar alınamadı", current.message) { refreshKey++ }
+                        is ListingState.Loaded -> {
+                            val favoriteIds = localPrefs.getStringSet("favorite_ids", emptySet()) ?: emptySet()
+                            val filtered = current.listings.filter { item ->
+                                (selectedTab != "Kayıtlı" || favoriteIds.contains(item.id.toString())) &&
+                                (cityFilter.isBlank() || item.city.isNullOrBlank() || item.city.contains(cityFilter.trim(), ignoreCase = true)) &&
+                                (institutionFilter.isBlank() || item.institutionType.isNullOrBlank() || item.institutionType.contains(institutionFilter.trim(), ignoreCase = true)) &&
+                                (profileEducation.isBlank() || item.allowedEducation.isEmpty() || item.allowedEducation.any { it.equals(profileEducation.trim(), ignoreCase = true) }) &&
+                                (profileDepartment.isBlank() || item.allowedDepartments.isEmpty() || item.allowedDepartments.any { it.equals(profileDepartment.trim(), ignoreCase = true) }) &&
+                                (profileKpssType.isBlank() || item.allowedKpssTypes.isEmpty() || item.allowedKpssTypes.any { it.equals(profileKpssType.trim(), ignoreCase = true) })
+                            }
+                            if (filtered.isEmpty()) {
+                                InfoPanel(
+                                    if (selectedTab == "Kayıtlı") "Henüz kayıtlı ilan yok" else "Bu filtrelerle ilan bulunamadı",
+                                    if (selectedTab == "Kayıtlı") "Beğendiğin ilanları detay sayfasından kaydedebilirsin."
+                                    else "Profilindeki şehir veya kurum tercihlerini değiştirebilir ya da filtreleri temizleyebilirsin.",
+                                    if (selectedTab == "Kayıtlı") ({ selectedTab = "İlanlar" }) else ({ selectedTab = "Profil" })
+                                )
+                            } else {
+                                Text("${filtered.size} ilan bulundu", style = MaterialTheme.typography.labelMedium, color = muted)
+                                LazyColumn(
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    items(filtered, key = { it.id }) { listing ->
+                                        Card(
+                                            modifier = Modifier.fillMaxWidth().clickable {
+                                                selected = listing; result = null; error = null
+                                            },
+                                            shape = RoundedCornerShape(18.dp),
+                                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                                        ) {
+                                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                    Text(listing.institution, style = MaterialTheme.typography.labelMedium, color = muted,
+                                                        modifier = Modifier.weight(1f))
+                                                    listing.deadline?.let { deadline ->
+                                                        val days = runCatching { ChronoUnit.DAYS.between(LocalDate.now(), LocalDate.parse(deadline.take(10))) }.getOrNull()
+                                                        val bg = when { days == null -> androidx.compose.ui.graphics.Color(0xFFE6E9F0)
+                                                            days <= 3 -> androidx.compose.ui.graphics.Color(0xFFFEE4E2)
+                                                            days <= 14 -> androidx.compose.ui.graphics.Color(0xFFFEF0C7)
+                                                            else -> androidx.compose.ui.graphics.Color(0xFFD1FADF) }
+                                                        val fg = when { days == null -> muted; days <= 3 -> androidx.compose.ui.graphics.Color(0xFFB42318)
+                                                            days <= 14 -> androidx.compose.ui.graphics.Color(0xFF9A5B00)
+                                                            else -> androidx.compose.ui.graphics.Color(0xFF05603A) }
+                                                        Surface(color = bg, shape = RoundedCornerShape(50)) {
+                                                            Text(deadlineCountdown(deadline)?.replace("Son başvuruya ", "")?.replace("Son başvuru ", "") ?: deadline,
+                                                                Modifier.padding(horizontal = 9.dp, vertical = 5.dp), color = fg,
+                                                                style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                                                        }
+                                                    }
+                                                }
+                                                Text(listing.title, style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                                                Text(
+                                                    listOfNotNull(listing.city, listing.recruitmentType).joinToString(" · ").ifBlank { "Resmî ilan" },
+                                                    style = MaterialTheme.typography.bodySmall, color = muted
+                                                )
+                                                listing.vacancyCount?.let {
+                                                    Text("Kontenjan: $it kişi", style = MaterialTheme.typography.labelSmall, color = muted)
+                                                }
                                             }
                                         }
-                                        if (listing.lastCheckedAt.isNotBlank()) Text("Son kontrol: ${listing.lastCheckedAt}", style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                             }
-                        }
                         }
                     }
                 }
