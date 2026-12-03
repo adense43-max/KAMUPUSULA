@@ -1,118 +1,48 @@
 <!doctype html>
 <html lang="tr">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>KamuPusula Yönetici</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KamuPusula Yönetim</title>
 <style>
-:root{font-family:system-ui,sans-serif;color:#172033;background:#f4f6fa}body{margin:0;padding:24px;max-width:960px;margin:auto}
+:root{font-family:system-ui,sans-serif;color:#172033;background:#f4f6fa}*{box-sizing:border-box}body{margin:0;padding:22px;max-width:1100px;margin:auto}
 header,.panel,.item{background:#fff;border:1px solid #e1e6ef;border-radius:14px;padding:18px;margin-bottom:16px}
 h1{margin:0 0 6px;font-size:24px}p{color:#58657a}input,button{font:inherit;border-radius:9px;padding:10px 12px}
-input{border:1px solid #cbd3df;width:min(100%,420px);box-sizing:border-box}button{border:0;background:#1c4b91;color:white;cursor:pointer;margin:4px 6px 4px 0}
-button.secondary{background:#e8edf5;color:#172033}.muted{font-size:13px;color:#667085}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.status{margin:10px 0;color:#185c37;min-height:1.4em}.item h3{margin:0 0 8px}.item a{overflow-wrap:anywhere}.item .actions{margin-top:12px}
-</style>
-</head>
+input{border:1px solid #cbd3df;width:min(100%,520px)}button{border:0;background:#2456e5;color:white;cursor:pointer;margin:4px 6px 4px 0}button.secondary{background:#e8edf5;color:#172033}button.danger{background:#b42318}.muted{font-size:13px;color:#667085}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.status{margin:10px 0;min-height:1.4em}.item h3{margin:0 0 8px}.item a{overflow-wrap:anywhere}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.tabs button.active{background:#172033}.hidden{display:none!important}.login{max-width:460px;margin:9vh auto}.login input{width:100%;margin:8px 0}.pill{display:inline-block;background:#eef2ff;border-radius:30px;padding:3px 9px;font-size:12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+</style></head>
 <body>
-<header>
-<h1>KamuPusula Yönetici Paneli</h1>
-<p>Resmî kaynaklardan gelen aday ilanları burada incelenir. Onaylanmayan ilanlar kullanıcılara gösterilmez.</p>
-<div class="row"><label for="token">Yönetici anahtarı</label><input id="token" type="password" autocomplete="off" placeholder="KAMUPUSULA_ADMIN_TOKEN"></div>
-<div class="muted">Anahtar yalnızca bu sayfanın açık oturumu boyunca bellekte kullanılır; tarayıcı depolamasına kaydedilmez.</div>
-<div id="status" class="status" role="status"></div>
-<div class="row">
-<button id="collect">Tüm resmî kaynakları tara</button>
-<button id="refresh" class="secondary">Bekleyen ilanları yenile</button>
-</div>
-</header>
-<main>
-<section class="panel">
-<h2>Resmî kaynaktan manuel ilan ekle</h2>
-<p>İlanı yalnızca kurumun resmî sayfasından doğruladıktan sonra ekleyin. Kayıt yine onay kuyruğuna düşer.</p>
-<div class="row"><input id="new-title" placeholder="İlan başlığı" maxlength="240"></div>
-<div class="row"><input id="new-institution" placeholder="Kurum adı" maxlength="180"></div>
-<div class="row"><input id="new-url" type="url" placeholder="Resmî ilan bağlantısı"></div>
-<div class="row"><input id="new-deadline" type="date" aria-label="Son başvuru tarihi (isteğe bağlı)"></div>
-<div class="row"><textarea id="new-description" placeholder="İlan özeti ve önemli şartlar" maxlength="10000" rows="4" style="width:min(100%,620px);font:inherit;padding:10px;border:1px solid #cbd3df;border-radius:9px"></textarea></div>
-<button id="add-manual">İlanı inceleme kuyruğuna ekle</button>
+<section id="login" class="panel login">
+<h1>KamuPusula Yönetici Girişi</h1><p>Yönetim paneline erişmek için yönetici parolanızı girin.</p>
+<form id="login-form"><input id="password" type="password" autocomplete="current-password" placeholder="Yönetici parolası" required><button type="submit">Giriş yap</button></form>
+<div id="login-status" class="status" role="status"></div>
 </section>
-<h2>Onay bekleyen ilanlar</h2><div id="pending"><p>Listeyi görmek için yönetici anahtarını girip yenileyin.</p></div></main>
+<div id="app" class="hidden">
+<header><div class="row" style="justify-content:space-between"><div><h1>KamuPusula Yönetim Paneli</h1><p>İlanları inceleyin, yayınlayın veya kaldırın.</p></div><button id="logout" class="secondary">Güvenli çıkış</button></div><div id="status" class="status" role="status"></div>
+<div class="tabs"><button data-tab="pending" class="active">Bekleyen ilanlar</button><button data-tab="all" class="secondary">Tüm ilanlar</button><button data-tab="users" class="secondary">Kullanıcı profilleri</button><button data-tab="add" class="secondary">İlan ekle</button><button id="collect" class="secondary">Resmî kaynakları tara</button></div></header>
+<main>
+<section id="tab-pending"><h2>Onay bekleyen ilanlar</h2><div id="pending"></div></section>
+<section id="tab-all" class="hidden"><h2>Tüm ilanlar</h2><div id="all-listings"></div></section>
+<section id="tab-users" class="hidden"><h2>Kullanıcı profilleri</h2><p class="muted">Bu ekran, uygulamada profil kaydı oluştuğunda kullanıcı profil kayıtlarını gösterir. Henüz e-posta/şifre ile gerçek hesap kayıt sistemi kurulmadığı için kayıtlı hesap listesi değildir.</p><div id="users"></div></section>
+<section id="tab-add" class="panel hidden"><h2>Manuel ilan ekle</h2><p>Yalnızca kurumun resmî sayfasından doğruladığınız ilanları ekleyin. Yeni kayıt inceleme kuyruğuna düşer.</p>
+<div class="row"><input id="new-title" placeholder="İlan başlığı" maxlength="240"></div><div class="row"><input id="new-institution" placeholder="Kurum adı" maxlength="180"></div><div class="row"><input id="new-url" type="url" placeholder="Resmî ilan bağlantısı"></div><div class="row"><input id="new-deadline" type="date" aria-label="Son başvuru tarihi"></div>
+<div class="row"><textarea id="new-description" placeholder="İlan özeti ve önemli şartlar" maxlength="10000" rows="4" style="width:min(100%,620px);font:inherit;padding:10px;border:1px solid #cbd3df;border-radius:9px"></textarea></div><button id="add-manual">İlanı inceleme kuyruğuna ekle</button></section>
+</main></div>
 <script>
-(() => {
- const tokenInput=document.getElementById('token');
- const status=document.getElementById('status');
- const pending=document.getElementById('pending');
- const headers=()=>({'X-Admin-Token':tokenInput.value.trim()});
- async function api(path,options={}) {
-   if(!tokenInput.value.trim()) throw new Error('Önce yönetici anahtarını girin.');
-   let response;
-   try {
-     response=await fetch(path,{...options,headers:{...headers(),...(options.headers||{})}});
-   } catch(networkError) {
-     throw new Error('Sunucuya ulaşılamadı. İnternet bağlantısını ve API adresini kontrol edin. Ayrıntı: '+(networkError?.message||String(networkError)));
-   }
-   const raw=await response.text();
-   let body={};
-   if(raw){
-     try { body=JSON.parse(raw); }
-     catch { body={detail:raw}; }
-   }
-   if(!response.ok){
-     const detail=body?.detail ?? body?.message ?? body;
-     const message=typeof detail==='string' ? detail : JSON.stringify(detail,null,2);
-     throw new Error(message || ('HTTP '+response.status));
-   }
-   return body;
- }
- function say(message,isError=false){status.textContent=message;status.style.color=isError?'#a12622':'#185c37';}
- async function load(){
-   try{
-     const rows=await api('/admin/listings/pending');
-     pending.replaceChildren();
-     if(!rows.length){const p=document.createElement('p');p.textContent='Onay bekleyen ilan yok.';pending.append(p);return;}
-     for(const row of rows){
-       const card=document.createElement('section');card.className='item';
-       const title=document.createElement('h3');title.textContent=row.title;card.append(title);
-       const institution=document.createElement('p');institution.textContent=row.institution;card.append(institution);
-       if(row.description){const description=document.createElement('p');description.textContent=row.description;card.append(description);}
-       const link=document.createElement('a');link.href=row.source_url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Resmî kaynak bağlantısını aç';card.append(link);
-       const meta=document.createElement('p');meta.className='muted';meta.textContent='Kaynak: '+(row.source_name||'Manuel')+' · Son kontrol: '+row.last_checked_at;card.append(meta);
-       const actions=document.createElement('div');actions.className='actions';
-       for(const decision of ['approved','rejected']){
-         const button=document.createElement('button');button.textContent=decision==='approved'?'Onayla':'Reddet';
-         if(decision==='rejected')button.className='secondary';
-         button.addEventListener('click',async()=>{
-           button.disabled=true;
-           try{await api('/admin/listings/'+row.id+'/decision?decision='+decision,{method:'POST'});say(decision==='approved'?'İlan onaylandı.':'İlan reddedildi.');await load();}
-           catch(error){say(error.message,true);button.disabled=false;}
-         });
-         actions.append(button);
-       }
-       card.append(actions);pending.append(card);
-     }
-     say(rows.length+' bekleyen ilan listelendi.');
-   }catch(error){say(error.message,true);}
- }
- document.getElementById('add-manual').addEventListener('click',async()=>{
-   const title=document.getElementById('new-title').value.trim();
-   const institution=document.getElementById('new-institution').value.trim();
-   const source_url=document.getElementById('new-url').value.trim();
-   const deadline=document.getElementById('new-deadline').value||null;
-   const description=document.getElementById('new-description').value.trim();
-   if(!title||!institution||!source_url){say('Başlık, kurum ve resmî kaynak bağlantısı zorunludur.',true);return;}
-   try{
-     await api('/admin/listings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,institution,source_url,description,deadline,last_checked_at:new Date().toISOString()})});
-     say('İlan inceleme kuyruğuna eklendi.'); 
-     ['new-title','new-institution','new-url','new-deadline','new-description'].forEach(id=>document.getElementById(id).value='');
-     await load();
-   }catch(error){say(error.message,true);}
- });
- document.getElementById('refresh').addEventListener('click',load);
- document.getElementById('collect').addEventListener('click',async()=>{
-   try{const result=await api('/admin/ingest/all',{method:'POST'});say('Tarama tamamlandı. Yeni ilan: '+result.inserted_pending+', mevcut ilana bağlanan kaynak: '+result.additional_sources_linked+', yinelenen bağlantı: '+result.duplicates_skipped+'.');await load();}
-   catch(error){say(error.message,true);}
- });
+(()=> {
+ const $=id=>document.getElementById(id), login=$('login'), app=$('app');
+ const say=(msg,error=false)=>{const el=$('status');el.textContent=msg;el.style.color=error?'#a12622':'#185c37'};
+ const loginSay=(msg,error=false)=>{$('login-status').textContent=msg;$('login-status').style.color=error?'#a12622':'#185c37'};
+ async function api(path,options={}){let r;try{r=await fetch(path,{...options,credentials:'same-origin',headers:{'Content-Type':'application/json',...(options.headers||{})}})}catch(e){throw new Error('Sunucuya ulaşılamadı: '+e.message)}const raw=await r.text();let b={};if(raw){try{b=JSON.parse(raw)}catch{b={detail:raw}}}if(!r.ok){const d=b?.detail??b;throw new Error(typeof d==='string'?d:JSON.stringify(d))}return b}
+ function showApp(){login.classList.add('hidden');app.classList.remove('hidden');loadPending();loadAll();loadUsers()}
+ async function checkSession(){try{const s=await api('/admin/session');if(s.authenticated)showApp()}catch{}}
+ $('login-form').addEventListener('submit',async e=>{e.preventDefault();try{await api('/admin/login',{method:'POST',body:JSON.stringify({password:$('password').value})});$('password').value='';loginSay('');showApp()}catch(err){loginSay(err.message,true)}});
+ $('logout').addEventListener('click',async()=>{try{await api('/admin/logout',{method:'POST'})}finally{app.classList.add('hidden');login.classList.remove('hidden');loginSay('Oturum kapatıldı.')}});
+ document.querySelectorAll('[data-tab]').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(x=>{x.classList.remove('active');x.classList.add('secondary')});btn.classList.add('active');btn.classList.remove('secondary');['pending','all','users','add'].forEach(k=>$('tab-'+k).classList.toggle('hidden',k!==btn.dataset.tab))}));
+ function makeCard(row,withActions){const card=document.createElement('section');card.className='item';const h=document.createElement('h3');h.textContent=row.title;card.append(h);const p=document.createElement('p');p.textContent=row.institution+' · #'+row.id+' · '+row.status;card.append(p);if(row.description){const d=document.createElement('p');d.textContent=row.description;card.append(d)}const a=document.createElement('a');a.href=row.source_url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Kaynak bağlantısını aç';card.append(a);if(withActions){const actions=document.createElement('div');actions.className='row';if(row.status==='pending'){for(const decision of ['approved','rejected']){const b=document.createElement('button');b.textContent=decision==='approved'?'Onayla':'Reddet';if(decision==='rejected')b.className='secondary';b.onclick=async()=>{try{await api('/admin/listings/'+row.id+'/decision?decision='+decision,{method:'POST'});say('İlan durumu güncellendi.');loadPending();loadAll()}catch(e){say(e.message,true)}};actions.append(b)}}const del=document.createElement('button');del.className='danger';del.textContent='Sil';del.onclick=async()=>{if(!confirm('"'+row.title+'" ilanı kalıcı olarak silinsin mi?'))return;try{await api('/admin/listings/'+row.id,{method:'DELETE'});say('İlan silindi.');loadPending();loadAll()}catch(e){say(e.message,true)}};actions.append(del);card.append(actions)}return card}
+ async function loadPending(){try{const rows=await api('/admin/listings/pending');$('pending').replaceChildren();if(!rows.length){$('pending').textContent='Bekleyen ilan yok.';return}rows.forEach(r=>$('pending').append(makeCard(r,true)))}catch(e){say(e.message,true)}}
+ async function loadAll(){try{const rows=await api('/admin/listings');$('all-listings').replaceChildren();if(!rows.length){$('all-listings').textContent='Henüz ilan yok.';return}rows.forEach(r=>$('all-listings').append(makeCard(r,true)))}catch(e){say(e.message,true)}}
+ async function loadUsers(){try{const rows=await api('/admin/users');$('users').replaceChildren();if(!rows.length){$('users').textContent='Henüz profil kaydı bulunmuyor.';return}rows.forEach(u=>{const c=document.createElement('section');c.className='item';const h=document.createElement('h3');h.textContent=u.user_id;c.append(h);const p=document.createElement('p');p.textContent=[u.city,u.education_level,u.department,u.kpss_score_type].filter(Boolean).join(' · ')||'Profil bilgisi girilmemiş';c.append(p);const m=document.createElement('p');m.className='muted';m.textContent='Favori: '+u.favorites_count+' · Başvuru: '+u.applications_count+' · Hatırlatma: '+u.reminders_count;c.append(m);$('users').append(c)})}catch(e){say(e.message,true)}}
+ $('add-manual').addEventListener('click',async()=>{const title=$('new-title').value.trim(),institution=$('new-institution').value.trim(),source_url=$('new-url').value.trim(),deadline=$('new-deadline').value||null,description=$('new-description').value.trim();if(!title||!institution||!source_url){say('Başlık, kurum ve resmî bağlantı zorunludur.',true);return}try{await api('/admin/listings',{method:'POST',body:JSON.stringify({title,institution,source_url,description,deadline,last_checked_at:new Date().toISOString()})});say('İlan inceleme kuyruğuna eklendi.');['new-title','new-institution','new-url','new-deadline','new-description'].forEach(id=>$(id).value='');loadPending()}catch(e){say(e.message,true)}});
+ $('collect').addEventListener('click',async()=>{try{const r=await api('/admin/ingest/all',{method:'POST'});say('Tarama tamamlandı. Yeni: '+r.inserted_pending+', ek kaynak: '+r.additional_sources_linked+', yinelenen: '+r.duplicates_skipped);loadPending()}catch(e){say(e.message,true)}});
+ checkSession();
 })();
-</script>
-</body>
-</html>
+</script></body></html>
