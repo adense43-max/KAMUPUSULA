@@ -110,6 +110,23 @@ def test_api_request_uses_documented_endpoint_and_public_session(monkeypatch):
     }
 
 
+def test_api_403_falls_back_to_public_category_html_without_claiming_full_success(monkeypatch):
+    def denied(page):
+        raise RuntimeError("ilan.gov.tr API isteği başarısız. HTTP 403 Forbidden")
+
+    fallback = [_ad(1), _ad(2)]
+    monkeypatch.setattr(official, "_api_post", denied)
+    monkeypatch.setattr(official, "_category_html_candidates", lambda page: fallback)
+    rows = official.fetch_ilan_gov_announcements()
+    assert len(rows) == 2
+    status = official.source_status()[0]
+    assert status["last_result"] == "partial"
+    assert status["candidates_found"] == 2
+    assert status["total_count"] is None
+    assert status["http_status"] == 403
+    assert "Kaynak toplamı doğrulanamadı" in status["error"]
+
+
 def test_pdf_rules_extract_kpss_score_and_education():
     text = "Adayların KPSS P3 puan türünden en az 70,00 puan almış olması gerekir. Lisans mezunu olmak."
     rules = official._extract_pdf_rules(text)
