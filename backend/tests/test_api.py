@@ -136,3 +136,11 @@ def test_osym_ingestion_creates_pending_only_and_skips_duplicates(monkeypatch):
 def test_osym_ingestion_requires_admin_token():
     with TestClient(app) as client:
         assert client.post("/admin/ingest/osym").status_code == 401
+
+
+def test_admin_dashboard_is_served():
+    with TestClient(app) as client:
+        response = client.get("/admin")
+        assert response.status_code == 200
+        assert "KamuPusula Yönetici Paneli" in response.text
+        assert "X-Admin-Token" in response.text
