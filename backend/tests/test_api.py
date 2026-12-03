@@ -38,7 +38,10 @@ def approved_listing(client, eligibility_rules=None):
 
 def test_health_and_approval_gate():
     with TestClient(app) as client:
-        assert client.get("/health").json()["status"] == "ok"
+        health = client.get("/health").json()
+        assert health["status"] == "ok"
+        assert isinstance(health["automatic_source_scan_enabled"], bool)
+        assert health["scan_interval_seconds"] >= 3600
         payload = {
             "title": "Uzman Yardımcısı Alımı",
             "institution": "Örnek Bakanlık",
