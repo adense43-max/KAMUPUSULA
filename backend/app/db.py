@@ -24,6 +24,7 @@ def init_db():
             last_checked_at TEXT NOT NULL,
             deadline TEXT,
             status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
+            source_name TEXT,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
         CREATE TABLE IF NOT EXISTS favorites (
@@ -37,3 +38,6 @@ def init_db():
         columns = {row["name"] for row in db.execute("PRAGMA table_info(listings)")}
         if "eligibility_rules" not in columns:
             db.execute("ALTER TABLE listings ADD COLUMN eligibility_rules TEXT NOT NULL DEFAULT '{}'")
+        if "source_name" not in columns:
+            db.execute("ALTER TABLE listings ADD COLUMN source_name TEXT")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_listings_source_url ON listings(source_url)")
