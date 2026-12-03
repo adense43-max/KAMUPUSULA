@@ -111,8 +111,8 @@ private data class JobListing(
 )
 private data class ListingFlag(val icon: String, val label: String)
 
-private const val TEST_BANNER_AD_UNIT_ID = "ca-app-pub-3940256099942544/9214589741"
-private const val TEST_NATIVE_AD_UNIT_ID = "ca-app-pub-3940256099942544/2247696110"
+private val BANNER_AD_UNIT_ID get() = BuildConfig.BANNER_AD_UNIT_ID
+private val NATIVE_AD_UNIT_ID get() = BuildConfig.NATIVE_AD_UNIT_ID
 
 @Composable
 private fun AdMobBanner() {
@@ -120,7 +120,7 @@ private fun AdMobBanner() {
         modifier = Modifier.fillMaxWidth().height(60.dp),
         factory = { ctx ->
             com.google.android.gms.ads.AdView(ctx).apply {
-                adUnitId = TEST_BANNER_AD_UNIT_ID
+                adUnitId = BANNER_AD_UNIT_ID
                 setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(
                     ctx, (ctx.resources.displayMetrics.widthPixels / ctx.resources.displayMetrics.density).toInt()
                 ))
@@ -133,9 +133,10 @@ private fun AdMobBanner() {
 @Composable
 private fun NativeAdCard() {
     val context = LocalContext.current
+    if (NATIVE_AD_UNIT_ID.isBlank()) return
     var loadedAd by remember { mutableStateOf<NativeAd?>(null) }
     DisposableEffect(context) {
-        val loader = AdLoader.Builder(context, TEST_NATIVE_AD_UNIT_ID)
+        val loader = AdLoader.Builder(context, NATIVE_AD_UNIT_ID)
             .forNativeAd { ad ->
                 loadedAd?.destroy()
                 loadedAd = ad
