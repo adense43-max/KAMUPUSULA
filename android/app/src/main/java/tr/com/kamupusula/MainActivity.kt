@@ -416,7 +416,7 @@ private fun KamuPusulaApp() {
                     } else if(tab=="İlanlar") {
                         ScreenHeader("İlanlar","Kamu kurumlarının yayımladığı fırsatları keşfet")
                         OutlinedTextField(search,{search=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Kurum veya pozisyon ara")},shape=RoundedCornerShape(16.dp))
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("${filtered.size} ilan bulundu",color=muted);TextButton(onClick={tab="Filtreler"}){Text("☷ Filtreler")}}
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("${filtered.size} ilan bulundu",color=muted);TextButton(onClick={tab="Filtreler"}){Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Icon(Icons.Filled.Tune,null,tint=brand);Spacer(Modifier.width(4.dp));Text("Filtreler")}}}
                         when(val current=state){ListingState.Loading->LinearProgressIndicator(Modifier.fillMaxWidth());ListingState.NotConfigured->InfoPanel("Bağlantı kurulamadı","İlanlar sunucudan yüklenecek.");is ListingState.Failed->InfoPanel("İlanlar alınamadı",current.message){refresh++};is ListingState.Loaded->filtered.forEach{ListingPreviewCard(it,city,education,department,kpssType,kpssScore){selected=it}}}
                     } else if(tab=="Filtreler") {
                         ScreenHeader("Gelişmiş Filtreler","Aradığınız ilanları hassas şekilde filtreleyin")
@@ -520,7 +520,7 @@ private fun KamuPusulaApp() {
                         Spacer(Modifier.height(12.dp))
                         Card(Modifier.fillMaxWidth().clickable{tab="Rehber"},shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=pale)) {
                             Column(Modifier.padding(16.dp)) {
-                                Text("📚  Kamu Kariyer Rehberi",fontWeight=FontWeight.Bold,color=brandDark)
+                                Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Icon(Icons.Filled.MenuBook,null,tint=brandDark);Spacer(Modifier.width(8.dp));Text("Kamu Kariyer Rehberi",fontWeight=FontWeight.Bold,color=brandDark)}
                                 Text("4/A–4/B, KPSS puan türleri, nitelik kodları ve sınav takvimi",style=MaterialTheme.typography.bodySmall,color=muted)
                             }
                         }
@@ -550,6 +550,7 @@ private fun UiGlyph(glyph: String, modifier: Modifier = Modifier, tint: Color = 
         "★" -> Icons.Filled.Star
         "⌖" -> Icons.Filled.LocationOn
         "＋" -> Icons.Filled.Assignment
+        "📚" -> Icons.Filled.MenuBook
         "↻" -> Icons.Filled.Refresh
         "→", "›" -> Icons.Filled.ArrowForward
         "⚖️" -> Icons.Filled.Business
@@ -560,8 +561,26 @@ private fun UiGlyph(glyph: String, modifier: Modifier = Modifier, tint: Color = 
 
 @Composable
 private fun ScreenHeader(title:String,subtitle:String){
-    Spacer(Modifier.height(8.dp));Text(title,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.ExtraBold)
-    Text(subtitle,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant);Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(8.dp))
+    val glyph = when {
+        title.contains("ilan",true) -> "▤"
+        title.contains("favori",true) -> "♡"
+        title.contains("bildirim",true) -> "♧"
+        title.contains("profil",true) -> "♙"
+        title.contains("filtre",true) -> "☷"
+        title.contains("rehber",true) -> "📚"
+        else -> "⌂"
+    }
+    Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+        Surface(color=MaterialTheme.colorScheme.primaryContainer,shape=RoundedCornerShape(15.dp),modifier=Modifier.size(44.dp)){
+            Box(contentAlignment=androidx.compose.ui.Alignment.Center){UiGlyph(glyph,Modifier.size(23.dp),MaterialTheme.colorScheme.primary)}
+        }
+        Column(Modifier.weight(1f)){
+            Text(title,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.ExtraBold,color=Color(0xFF102B54))
+            Text(subtitle,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    Spacer(Modifier.height(16.dp))
 }
 @Composable
 private fun FilterField(label:String,value:String,onChange:(String)->Unit,hint:String){
