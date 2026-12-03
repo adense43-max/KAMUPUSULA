@@ -626,17 +626,23 @@ private fun FilterField(label:String,value:String,onChange:(String)->Unit,hint:S
 }
 @Composable
 private fun ListingPreviewCard(listing:JobListing,city:String,education:String,department:String,kpssType:String,kpssScore:String,onClick:()->Unit){
-    Card(Modifier.fillMaxWidth().padding(bottom=10.dp).clickable(onClick=onClick),shape=RoundedCornerShape(18.dp),elevation=CardDefaults.cardElevation(defaultElevation=1.dp)){
-        Column(Modifier.fillMaxWidth().padding(15.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+    val deadline = (listing.applicationEndDate ?: listing.deadline)?.take(10)
+    val daysLeft = remember(deadline) { runCatching { deadline?.let { ChronoUnit.DAYS.between(LocalDate.now(), LocalDate.parse(it)).toInt() } }.getOrNull() }
+    val urgencyColor = when { daysLeft == null -> Color(0xFF64748B); daysLeft < 0 -> Color(0xFF64748B); daysLeft <= 3 -> Color(0xFFB42318); daysLeft <= 7 -> Color(0xFFB66A08); else -> Color(0xFF18794E) }
+    Card(Modifier.fillMaxWidth().padding(bottom=12.dp).clickable(onClick=onClick),shape=RoundedCornerShape(21.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFE5ECF6)),elevation=CardDefaults.cardElevation(defaultElevation=2.dp)){
+        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
             Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-                Surface(color=MaterialTheme.colorScheme.primaryContainer,shape=RoundedCornerShape(12.dp),modifier=Modifier.size(40.dp)){Box(contentAlignment=androidx.compose.ui.Alignment.Center){Text(institutionInitials(listing.institution),fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onPrimaryContainer)}}
-                Spacer(Modifier.width(9.dp));Text(listing.institution,modifier=Modifier.weight(1f),style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.SemiBold,maxLines=2)
-                profileMatchPercent(listing,city,education,department,kpssType,kpssScore)?.let{Surface(color=androidx.compose.ui.graphics.Color(0xFFDDF8E8),shape=RoundedCornerShape(50.dp)){Text("%$it Eşleşme",Modifier.padding(horizontal=9.dp,vertical=5.dp),color=androidx.compose.ui.graphics.Color(0xFF176B3A),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)}}
+                Surface(color=MaterialTheme.colorScheme.primaryContainer,shape=RoundedCornerShape(13.dp),modifier=Modifier.size(42.dp)){Box(contentAlignment=androidx.compose.ui.Alignment.Center){Text(institutionInitials(listing.institution),fontWeight=FontWeight.ExtraBold,color=MaterialTheme.colorScheme.onPrimaryContainer)}}
+                Spacer(Modifier.width(10.dp));Text(listing.institution,modifier=Modifier.weight(1f),style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.SemiBold,maxLines=2,color=Color(0xFF53647D))
+                profileMatchPercent(listing,city,education,department,kpssType,kpssScore)?.let{Surface(color=Color(0xFFE6F7EE),shape=RoundedCornerShape(50.dp)){Text("%$it Eşleşme",Modifier.padding(horizontal=9.dp,vertical=6.dp),color=Color(0xFF176B3A),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)}}
             }
-            Text(listing.title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
-            Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Icon(Icons.Filled.CalendarToday,null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(16.dp));Spacer(Modifier.width(6.dp));Text("Başvuru: ${(listing.applicationStartDate?:listing.announcementStartDate?:"Belirtilmedi").take(10)} – ${(listing.applicationEndDate?:listing.deadline?:"Belirtilmedi").take(10)}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+            Text(listing.title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=Color(0xFF132B50))
+            Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                Surface(color=Color(0xFFF0F5FC),shape=RoundedCornerShape(8.dp)){Row(Modifier.padding(horizontal=9.dp,vertical=6.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Icon(Icons.Filled.CalendarToday,null,tint=Color(0xFF245FAE),modifier=Modifier.size(14.dp));Spacer(Modifier.width(5.dp));Text("Son başvuru: ${deadline ?: "Belirtilmedi"}",style=MaterialTheme.typography.labelSmall,color=Color(0xFF385577))}}
+                if(daysLeft!=null&&daysLeft>=0) Surface(color=urgencyColor.copy(alpha=.10f),shape=RoundedCornerShape(8.dp)){Text(if(daysLeft==0)"Bugün bitiyor" else "${daysLeft} gün kaldı",Modifier.padding(horizontal=8.dp,vertical=6.dp),style=MaterialTheme.typography.labelSmall,color=urgencyColor,fontWeight=FontWeight.Bold)}
+            }
             Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Icon(Icons.Filled.LocationOn,null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(16.dp));Spacer(Modifier.width(6.dp));Text("${listing.city?:"Şehir belirtilmedi"}  ·  ${listing.vacancyCount?.let{"$it kişi"}?:listing.recruitmentType?:"Kamu ilanı"}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text("Detayları Gör",color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium);Icon(Icons.Filled.ArrowForward,null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(16.dp))}}
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text("İlanı incele",color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium);Icon(Icons.Filled.ArrowForward,null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(16.dp))}}
         }
     }
 }
