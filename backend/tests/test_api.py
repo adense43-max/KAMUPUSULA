@@ -112,34 +112,34 @@ def test_eligibility_not_available_for_pending_listing():
         ).status_code == 404
 
 
-def test_osym_ingestion_creates_pending_only_and_skips_duplicates(monkeypatch):
+def test_ilan_gov_ingestion_creates_pending_only_and_skips_duplicates(monkeypatch):
     from app import main
-    monkeypatch.setattr(main, "fetch_announcements", lambda: [{
-        "title": "Sözleşmeli Personel Alımı",
-        "institution": "ÖSYM",
-        "description": "Resmî kaynakta doğrulanacak.",
-        "source_url": "https://www.osym.gov.tr/Duyuru/test-personel",
-        "source_name": "ÖSYM",
+    monkeypatch.setattr(main, "fetch_ilan_gov_announcements", lambda: [{
+        "title": "Kamu-Akademik Personel Alımı",
+        "institution": "İlan sahibi kurum incelemede doğrulanacak",
+        "description": "ilan.gov.tr Personel Alımı kategorisinden tespit edildi.",
+        "source_url": "https://www.ilan.gov.tr/ilan/kurum-ilanlari?adv=TEST001",
+        "source_name": "ilan.gov.tr – Personel Alımı",
     }])
     headers = {"X-Admin-Token": "test-secret"}
     with TestClient(app) as client:
-        first = client.post("/admin/ingest/osym", headers=headers)
+        first = client.post("/admin/ingest/ilan-gov", headers=headers)
         assert first.status_code == 200
         assert first.json()["inserted_pending"] == 1
         assert first.json()["approval_required"] is True
         assert client.get("/listings").json() == []
         pending = client.get("/admin/listings/pending", headers=headers).json()
         assert len(pending) == 1
-        assert pending[0]["source_name"] == "ÖSYM"
-        second = client.post("/admin/ingest/osym", headers=headers)
+        assert pending[0]["source_name"] == "ilan.gov.tr – Personel Alımı"
+        second = client.post("/admin/ingest/ilan-gov", headers=headers)
         assert second.status_code == 200
         assert second.json()["inserted_pending"] == 0
         assert second.json()["duplicates_skipped"] == 1
 
 
-def test_osym_ingestion_requires_admin_token():
+def test_ilan_gov_ingestion_requires_admin_token():
     with TestClient(app) as client:
-        assert client.post("/admin/ingest/osym").status_code == 401
+        assert client.post("/admin/ingest/ilan-gov").status_code == 401
 
 
 def test_admin_dashboard_is_served():
@@ -154,41 +154,16 @@ def test_admin_dashboard_is_served():
         assert "new-url" in response.text
 
 
-def test_multi_source_ingestion_merges_same_notice_and_keeps_second_source(monkeypatch):
-    from app import main
-    monkeypatch.setattr(main, "fetch_all_announcements", lambda: [
-        {
-            "title": "2026 Sözleşmeli Personel Alımı Başvuru İlanı",
-            "institution": "Örnek Bakanlık",
-            "description": "İlk resmî kaynak",
-            "source_url": "https://www.osym.gov.tr/Duyuru/ortak-ilan",
-            "source_name": "ÖSYM",
-        },
-        {
-            "title": "2026 Sözleşmeli Personel Alımı Başvuru İlanı",
-            "institution": "Örnek Bakanlık",
-            "description": "İkinci resmî kaynak",
-            "source_url": "https://www.resmigazete.gov.tr/ilanlar/ortak-ilan.htm",
-            "source_name": "Resmî Gazete",
-        },
-    ])
-    headers = {"X-Admin-Token": "test-secret"}
-    with TestClient(app) as client:
-        response = client.post("/admin/ingest/all", headers=headers)
-        assert response.status_code == 200
-        data = response.json()
-        assert data["inserted_pending"] == 1
-        assert data["additional_sources_linked"] == 1
-        assert client.get("/admin/listings/pending", headers=headers).json().__len__() == 1
-        with connect() as db:
-            sources = db.execute("SELECT source_url FROM listing_sources ORDER BY source_url").fetchall()
-            assert len(sources) == 2
 
 
 def test_source_catalog_is_visible():
     with TestClient(app) as client:
         rows = client.get("/sources").json()
-        assert {row["name"] for row in rows} >= {"ÖSYM", "Resmî Gazete", "Kariyer Kapısı", "İŞKUR"}
+        assert len(rows) == 1
+        assert rows[0]["key"] == "ILAN_GOV"
+        assert rows[0]["name"] == "ilan.gov.tr – Personel Alımı"
+        assert "currentPage=1" in rows[0]["url"]
+        assert "order=desc" in rows[0]["url"]
 
 
 def test_profile_personalized_feed_saved_search_application_and_reminder():
