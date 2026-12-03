@@ -329,6 +329,16 @@ def pending_listings(request: Request, x_admin_token: str | None = Header(defaul
         ).fetchall()]
 
 
+@app.post("/admin/listings/publish-all")
+def publish_all_pending_listings(request: Request, x_admin_token: str | None = Header(default=None)):
+    """Publish every pending listing; rejected listings remain rejected."""
+    require_admin(request, x_admin_token)
+    with connect() as db:
+        cur = db.execute("UPDATE listings SET status='approved' WHERE status='pending'")
+        return {"published": cur.rowcount,
+                "message": "Bekleyen ilanlar yayına alındı; reddedilen ilanlar değiştirilmedi."}
+
+
 @app.post("/admin/listings/{listing_id}/decision", response_model=ListingOut)
 def decide_listing(listing_id: int, request: Request, decision: str = Query(pattern="^(approved|rejected)$"), x_admin_token: str | None = Header(default=None)):
     require_admin(request, x_admin_token)
