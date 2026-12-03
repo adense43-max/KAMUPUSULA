@@ -48,3 +48,13 @@ Bu sürüm geliştirme/test sürümüdür; üretim yayınına hazır değildir.
 - İlanların kontenjan, başvuru tarihleri, başvuru yöntemi, PDF ve uygunluk kuralları her kaynakta otomatik ve güvenilir biçimde çıkarılmıyor; yönetici doğrulaması gereklidir.
 - Favori/başvuru notları şu an cihaz bazlıdır; Premium yetkisi ve ödeme entegrasyonu yoktur.
 - Google Play imzalı AAB, mağaza görselleri/açıklaması, içerik derecelendirmesi, Veri Güvenliği beyanı ve politika URL'si tamamlanmadı.
+
+
+## Tasarım uygulaması — 3 Aralık 2026
+- Kullanıcının gönderdiği Kamu İlan Uygulaması Tasarımı ZIP'i incelendi. Referans ekranlar: Main.dc.html (ilan listesi), Detay.dc.html (ilan detayı), Kayitli.dc.html (kayıtlı ilanlar). Görsel sistem: 390×844 mobil artboard, Inter, #2456E5 mavi, #1B2333 koyu metin, #F4F6FB arka plan, yuvarlatılmış beyaz kartlar.
+- Android Compose ana ekranı bu görsel dile yaklaştırıldı: kişisel karşılama, arama alanı, filtre etiketleri, son başvuru renkli rozetleri, kurum/pozisyon/kontenjan kartları.
+- Alt gezinme eklendi: İlanlar, Kayıtlı, Profil. Kayıtlı sekmesi cihazdaki favori kayıtlarını listeler.
+- Profil sekmesi şehir, kurum türü, eğitim, bölüm ve KPSS puan türü tercihlerini düzenler ve cihaza kaydeder.
+- İlan detayındaki tarih rozeti ve yapılandırılmış bilgi kartı tasarım referansına yaklaştırıldı; resmî ilan/PDF, alarm, kaydet, başvuru/not, paylaşım ve uygunluk kontrolleri korunmuştur.
+- ZIP'teki örnek ilanlar yalnızca tasarım verisidir; gerçek ilan kaynağı olarak kullanılmaz.
+- Android Actions derlemesi son tasarım commit'i için çalıştırılıyor; başarılı sonuç alınmadan bu görünümün derlendiği doğrulanmış sayılmaz.
