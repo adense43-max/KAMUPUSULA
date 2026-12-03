@@ -51,7 +51,8 @@ import java.time.temporal.ChronoUnit
 
 private data class JobListing(
     val id: Int, val institution: String, val title: String, val description: String,
-    val deadline: String?, val sourceUrl: String, val lastCheckedAt: String,
+    val deadline: String?, val announcementStartDate: String?, val applicationStartDate: String?, val applicationEndDate: String?,
+    val positions: List<String>, val sourceUrl: String, val lastCheckedAt: String,
     val recruitmentType: String?, val vacancyCount: Int?, val applicationMethod: String?, val pdfUrl: String?,
     val city: String?, val institutionType: String?,
     val allowedEducation: List<String>, val allowedDepartments: List<String>, val allowedKpssTypes: List<String>, val minKpssScore: Double?
@@ -156,6 +157,10 @@ private suspend fun fetchListings(query: String): ListingState = withContext(Dis
                     item.optString("title", "Başlıksız ilan"),
                     item.optString("description", ""),
                     item.optString("deadline").takeIf { it.isNotBlank() && it != "null" },
+                    item.optString("announcement_start_date").takeIf { it.isNotBlank() && it != "null" },
+                    item.optString("application_start_date").takeIf { it.isNotBlank() && it != "null" },
+                    item.optString("application_end_date").takeIf { it.isNotBlank() && it != "null" },
+                    item.optJSONArray("positions")?.let { array -> buildList { for (index in 0 until array.length()) add(array.optString(index)) } } ?: emptyList(),
                     item.optString("source_url", ""),
                     item.optString("last_checked_at", ""),
                     item.optString("recruitment_type").takeIf { it.isNotBlank() && it != "null" },
@@ -578,9 +583,16 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listing.city?.let { Text("Şehir: $it") }
                 listing.recruitmentType?.let { Text("Alım türü: $it") }
-                listing.vacancyCount?.let { Text("Kontenjan: $it kişi") }
+                listing.announcementStartDate?.let { Text("İlan başlangıç tarihi: $it") }
+                listing.applicationStartDate?.let { Text("Başvuru başlangıç tarihi: $it") }
+                (listing.applicationEndDate ?: listing.deadline)?.let { Text("Başvuru bitiş tarihi: $it") }
+                listing.vacancyCount?.let { Text("Toplam kontenjan: $it kişi") }
                 listing.minKpssScore?.let { Text("En düşük KPSS puanı: $it") }
-                listing.deadline?.let { Text("Son başvuru: $it") }
+                if (listing.positions.isNotEmpty()) {
+                    HorizontalDivider()
+                    Text("Kadro dağılımı", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    listing.positions.forEach { position -> Text("• $position", style = MaterialTheme.typography.bodyMedium) }
+                }
             }
         }
         Text("İlan özeti", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -591,7 +603,7 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
             color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         listing.pdfUrl?.let { pdf ->
             Button(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pdf))) } }, modifier = Modifier.fillMaxWidth()) {
-                Text("Resmî ilan PDF'sini aç")
+                Text("İlan PDF'sini aç")
             }
         }
         OutlinedButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(listing.sourceUrl))) } }, modifier = Modifier.fillMaxWidth()) {
