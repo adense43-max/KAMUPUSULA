@@ -21,6 +21,8 @@ import java.util.Calendar
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -320,7 +322,7 @@ private fun KamuPusulaApp() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("kamupusula_local", android.content.Context.MODE_PRIVATE) }
     var search by remember { mutableStateOf("") }
-    var tab by remember { mutableStateOf(if (prefs.getBoolean("profile_completed", false)) "Ana Sayfa" else "Profil") }
+    var tab by remember { mutableStateOf("Ana Sayfa") }
     var city by remember { mutableStateOf(prefs.getString("profile_city", "") ?: "") }
     var institution by remember { mutableStateOf(prefs.getString("institution_filter", "") ?: "") }
     var education by remember { mutableStateOf(prefs.getString("profile_education", "") ?: "") }
@@ -378,40 +380,71 @@ private fun KamuPusulaApp() {
                         Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                             Surface(color=brandDark,shape=RoundedCornerShape(16.dp),modifier=Modifier.size(48.dp)){Box(contentAlignment=androidx.compose.ui.Alignment.Center){Icon(Icons.Filled.Explore,null,tint=white,modifier=Modifier.size(30.dp))}}
                             Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)){Text("KamuPusula",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.ExtraBold,color=brandDark);Text("Kamu İlanlarını Takip Edin",style=MaterialTheme.typography.labelSmall,color=muted)}
+                            Column(Modifier.weight(1f)){Text("KamuPusula",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.ExtraBold,color=brandDark);Text("Kariyerinin pusulası",style=MaterialTheme.typography.labelSmall,color=muted)}
                             IconButton(onClick={tab="Bildirimler"}){Icon(Icons.Filled.Notifications,null,tint=brand)}
                             IconButton(onClick={refresh++}){Icon(Icons.Filled.Refresh,null,tint=brand)}
                         }
-                        Spacer(Modifier.height(14.dp))
-                        Card(shape=RoundedCornerShape(24.dp),modifier=Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF0B2D68),Color(0xFF1768E8))),RoundedCornerShape(24.dp)),colors=CardDefaults.cardColors(containerColor=Color.Transparent)){
-                            Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                                Text("SİZE ÖZEL EŞLEŞME ORANI",color=white.copy(alpha=.85f),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
-                                Text(if(listings.isEmpty())"Profilinizi tamamlayın" else "${filtered.size} Uygun İlan",color=white,style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.ExtraBold)
-                                Text("Profilinize uygun kamu ilanlarını keşfedin",color=white.copy(alpha=.92f))
-                                Button(onClick={tab="Profil"},colors=ButtonDefaults.buttonColors(containerColor=white,contentColor=brand)){Text("Profilimi Tamamla")}
+                        Spacer(Modifier.height(16.dp))
+                        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(Color(0xFF071E49),Color(0xFF124FAE),Color(0xFF2585F5))))) {
+                            Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                                Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                                    Surface(color=white.copy(alpha=.16f),shape=RoundedCornerShape(50.dp)){Text("  KAMU KARİYER REHBERİN  ",Modifier.padding(vertical=6.dp),color=white,style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)}
+                                    Spacer(Modifier.weight(1f));Icon(Icons.Filled.Explore,null,tint=white,modifier=Modifier.size(38.dp))
+                                }
+                                Text(if(prefs.getBoolean("profile_completed",false)) "Sana uygun fırsatları keşfet" else "Kariyerindeki yeni fırsatları kaçırma",color=white,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.ExtraBold)
+                                Text("Kamu ilanlarını tek yerde takip et. Şartlarını kontrol et, son başvuru tarihini kaçırma.",color=white.copy(alpha=.88f),style=MaterialTheme.typography.bodyMedium)
+                                Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                                    Button(onClick={tab="Profil"},colors=ButtonDefaults.buttonColors(containerColor=white,contentColor=brandDark),shape=RoundedCornerShape(13.dp)){Text(if(prefs.getBoolean("profile_completed",false)) "Profilimi Güncelle" else "Profilini Oluştur")}
+                                    TextButton(onClick={tab="İlanlar"}){Text("İlanları keşfet  →",color=white,fontWeight=FontWeight.Bold)}
+                                }
                             }
                         }
                         Spacer(Modifier.height(14.dp))
-                        OutlinedTextField(search,{search=it},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Icon(Icons.Filled.Search,null,tint=muted);Spacer(Modifier.width(8.dp));Text("İlan ara...")}},shape=RoundedCornerShape(18.dp))
+                        OutlinedTextField(search,{search=it},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Icon(Icons.Filled.Search,null,tint=muted);Spacer(Modifier.width(8.dp));Text("Kurum, unvan veya meslek ara")}},shape=RoundedCornerShape(17.dp))
                         Spacer(Modifier.height(12.dp))
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-                            listOf("Filtrele" to "☷","Favorilerim" to "♡","Profilim" to "♙","Bildirimler" to "♧").forEach{(label,glyph)->
-                                Column(horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally,modifier=Modifier.clickable{tab=when(label){"Filtrele"->"Filtreler";"Favorilerim"->"Favoriler";"Profilim"->"Profil";else->"Bildirimler"}}){
-                                    Surface(color=pale,shape=RoundedCornerShape(17.dp),modifier=Modifier.size(50.dp)){Box(contentAlignment=androidx.compose.ui.Alignment.Center){UiGlyph(glyph,Modifier.size(24.dp),brand)}}
-                                    Text(label,style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.SemiBold)
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                            listOf(Triple(Icons.Filled.Description,"${listings.size}","Yayındaki ilan"),Triple(Icons.Filled.Favorite,"${favoriteIds.size}","Favorim"),Triple(Icons.Filled.Notifications,"${savedAlerts.size}","Kayıtlı alarm")).forEach { item ->
+                                Card(Modifier.weight(1f),shape=RoundedCornerShape(17.dp),colors=CardDefaults.cardColors(containerColor=white),elevation=CardDefaults.cardElevation(1.dp)) {
+                                    Column(Modifier.fillMaxWidth().padding(vertical=13.dp,horizontal=10.dp),horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                        Icon(item.first,null,tint=brand,modifier=Modifier.size(20.dp))
+                                        Text(item.second,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.ExtraBold,color=brandDark)
+                                        Text(item.third,style=MaterialTheme.typography.labelSmall,color=muted,maxLines=1)
+                                    }
                                 }
                             }
                         }
                         Spacer(Modifier.height(18.dp))
+                        Text("Hızlı erişim",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=brandDark)
+                        Spacer(Modifier.height(9.dp))
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                            listOf("Filtreler" to "☷","Favoriler" to "♡","Bildirimler" to "♧","Rehber" to "📚").forEach{(label,glyph)->
+                                Column(horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally,modifier=Modifier.clickable{tab=label}) {
+                                    Surface(color=pale,shape=RoundedCornerShape(16.dp),modifier=Modifier.size(52.dp)){Box(contentAlignment=androidx.compose.ui.Alignment.Center){UiGlyph(glyph,Modifier.size(24.dp),brand)}}
+                                    Spacer(Modifier.height(5.dp));Text(label,style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.SemiBold,color=ink)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(20.dp))
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-                            Text("Son Eklenen İlanlar",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
-                            TextButton(onClick={tab="İlanlar"}){Text("Tümünü Gör →")}
+                            Column { Text("Sana uygun ilanlar",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=brandDark);Text("Yeni fırsatları gözden geçir",style=MaterialTheme.typography.labelSmall,color=muted) }
+                            TextButton(onClick={tab="İlanlar"}){Text("Tümünü gör  →")}
                         }
                         when(val current=state){
                             ListingState.Loading->LinearProgressIndicator(Modifier.fillMaxWidth())
                             ListingState.NotConfigured->InfoPanel("Sunucu bağlantısı kurulamadı","Onaylanmış gerçek ilanlar API bağlantısı kurulduğunda gösterilecek.")
                             is ListingState.Failed->InfoPanel("İlanlar alınamadı",current.message){refresh++}
-                            is ListingState.Loaded->{Text("${current.listings.size} ilan bulundu",color=muted,style=MaterialTheme.typography.labelSmall);current.listings.take(5).forEach{ListingPreviewCard(it,city,education,department,kpssType,kpssScore){selected=it}}}
+                            is ListingState.Loaded->{
+                                if(filtered.isEmpty()) InfoPanel("Henüz eşleşen ilan yok","Profil tercihlerini veya arama kelimeni değiştirerek diğer ilanları da inceleyebilirsin.") { tab="Filtreler" }
+                                else filtered.take(6).forEach{ListingPreviewCard(it,city,education,department,kpssType,kpssScore){selected=it}}
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Card(Modifier.fillMaxWidth().clickable{tab="Rehber"},shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFFEAF2FF))) {
+                            Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                                Icon(Icons.Filled.MenuBook,null,tint=brandDark,modifier=Modifier.size(28.dp));Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)){Text("Kamu Kariyer Rehberi",fontWeight=FontWeight.Bold,color=brandDark);Text("KPSS, kadro türleri ve başvuru ipuçları",style=MaterialTheme.typography.bodySmall,color=muted)}
+                                Icon(Icons.Filled.ArrowForward,null,tint=brandDark)
+                            }
                         }
                     } else if(tab=="İlanlar") {
                         ScreenHeader("İlanlar","Kamu kurumlarının yayımladığı fırsatları keşfet")
