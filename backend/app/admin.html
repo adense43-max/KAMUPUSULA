@@ -25,7 +25,18 @@ button.secondary{background:#e8edf5;color:#172033}.muted{font-size:13px;color:#6
 <button id="refresh" class="secondary">Bekleyen ilanları yenile</button>
 </div>
 </header>
-<main><h2>Onay bekleyen ilanlar</h2><div id="pending"><p>Listeyi görmek için yönetici anahtarını girip yenileyin.</p></div></main>
+<main>
+<section class="panel">
+<h2>Resmî kaynaktan manuel ilan ekle</h2>
+<p>İlanı yalnızca kurumun resmî sayfasından doğruladıktan sonra ekleyin. Kayıt yine onay kuyruğuna düşer.</p>
+<div class="row"><input id="new-title" placeholder="İlan başlığı" maxlength="240"></div>
+<div class="row"><input id="new-institution" placeholder="Kurum adı" maxlength="180"></div>
+<div class="row"><input id="new-url" type="url" placeholder="Resmî ilan bağlantısı"></div>
+<div class="row"><input id="new-deadline" type="date" aria-label="Son başvuru tarihi (isteğe bağlı)"></div>
+<div class="row"><textarea id="new-description" placeholder="İlan özeti ve önemli şartlar" maxlength="10000" rows="4" style="width:min(100%,620px);font:inherit;padding:10px;border:1px solid #cbd3df;border-radius:9px"></textarea></div>
+<button id="add-manual">İlanı inceleme kuyruğuna ekle</button>
+</section>
+<h2>Onay bekleyen ilanlar</h2><div id="pending"><p>Listeyi görmek için yönetici anahtarını girip yenileyin.</p></div></main>
 <script>
 (() => {
  const tokenInput=document.getElementById('token');
@@ -48,7 +59,7 @@ button.secondary{background:#e8edf5;color:#172033}.muted{font-size:13px;color:#6
      for(const row of rows){
        const card=document.createElement('section');card.className='item';
        const title=document.createElement('h3');title.textContent=row.title;card.append(title);
-       const institution=document.createElement('p');institution.textContent=row.institution;card.append(institution);
+       const institution=document.createElement('p');institution.textContent=row.institution;card.append(institution);\n       if(row.description){const description=document.createElement('p');description.textContent=row.description;card.append(description);}
        const link=document.createElement('a');link.href=row.source_url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Resmî kaynak bağlantısını aç';card.append(link);
        const meta=document.createElement('p');meta.className='muted';meta.textContent='Kaynak: '+(row.source_name||'Manuel')+' · Son kontrol: '+row.last_checked_at;card.append(meta);
        const actions=document.createElement('div');actions.className='actions';
@@ -67,6 +78,20 @@ button.secondary{background:#e8edf5;color:#172033}.muted{font-size:13px;color:#6
      say(rows.length+' bekleyen ilan listelendi.');
    }catch(error){say(error.message,true);}
  }
+ document.getElementById('add-manual').addEventListener('click',async()=>{
+   const title=document.getElementById('new-title').value.trim();
+   const institution=document.getElementById('new-institution').value.trim();
+   const source_url=document.getElementById('new-url').value.trim();
+   const deadline=document.getElementById('new-deadline').value||null;
+   const description=document.getElementById('new-description').value.trim();
+   if(!title||!institution||!source_url){say('Başlık, kurum ve resmî kaynak bağlantısı zorunludur.',true);return;}
+   try{
+     await api('/admin/listings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,institution,source_url,description,deadline,last_checked_at:new Date().toISOString()})});
+     say('İlan inceleme kuyruğuna eklendi.'); 
+     ['new-title','new-institution','new-url','new-deadline','new-description'].forEach(id=>document.getElementById(id).value='');
+     await load();
+   }catch(error){say(error.message,true);}
+ });
  document.getElementById('refresh').addEventListener('click',load);
  document.getElementById('collect').addEventListener('click',async()=>{
    try{const result=await api('/admin/ingest/osym',{method:'POST'});say('Tarama tamamlandı. Yeni aday: '+result.inserted_pending+', yinelenen: '+result.duplicates_skipped+'.');await load();}
