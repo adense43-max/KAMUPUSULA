@@ -1,37 +1,28 @@
-# Resmî kaynak toplama, tekilleştirme ve yönetici incelemesi
+# ilan.gov.tr Personel Alımı kaynağı ve yönetici incelemesi
 
-## ÖSYM kapsamı: yalnızca KPSS merkezi yerleştirme
+## Tek kaynak
 
-ÖSYM'de yalnızca KPSS merkezi yerleştirme tercih süreci izlenir:
-- KPSS merkezi yerleştirme tercih kılavuzunun yayımlanması,
-- Tercih işlemlerinin başlaması ve tercih tarihleri/son günü,
-- KPSS merkezi yerleştirme sonuçlarının açıklanması.
+KamuPusula otomatik ilan toplama işlemi yalnızca Basın İlan Kurumu'nun ilan.gov.tr sitesindeki **Personel Alımı** kategorisini kullanır:
 
-KPSS sınav başvuruları, sınav takvimi ve sınav sonuçları; ÖSYM personel alımları, uzman yardımcılığı ve diğer duyurular kapsam dışıdır. Duyuru başlığında hem KPSS ibaresi hem de tercih/merkezi yerleştirme/yerleştirme sonucu ifadesi aranır. Yalnızca ÖSYM'nin herkese açık duyuru dizini okunur:
-- https://www.osym.gov.tr/Duyurular/Index
+- https://www.ilan.gov.tr/ilan/tum-ilanlar/personel-alimi?currentPage=1&order=desc&field=publish_time&ats=5
 
-## Diğer kaynaklar
+Sıralama yayın tarihine göre azalan düzendedir; en yeni ilanlar önce taranır. Sayfa 1 düzenli aralıklarla yeniden kontrol edilir. İcra, ihale, tebligat, ÖSYM, Resmî Gazete, SBB, Kariyer Kapısı ve İŞKUR otomatik toplama kapsamından çıkarılmıştır.
 
-Diğer resmî kaynaklar, gereksiz ve ilgisiz ilan yığmamak için ayrıca seçilmiş kapsamlarla izlenir. Bir kaynağın HTML sayfasında personel alımı bağlantısı görülmesi tek başına ilanı yayımlamak için yeterli değildir; yönetici doğrulaması gerekir.
+## Otomatik toplama ve inceleme
 
-- **Resmî Gazete:** Çeşitli İlanlar bölümünde kamu personel alımıyla ilgili olabilecek duyurular; tam metin ve şartlar yönetici tarafından doğrulanır. https://www.resmigazete.gov.tr/
-- **SBB Kamu İlan Portalı:** Herkese açık HTML bağlantıları taranır; dinamik içerik görünmeyebilir. https://kamuilan.sbb.gov.tr/
-- **ilan.gov.tr:** Yalnızca Personel Alımı kategorisi izlenir: https://www.ilan.gov.tr/ilan/tum-ilanlar/personel-alimi?ats=5. Kategori sayfasından aynı alan adındaki ilan detay bağlantıları alınır; icra, ihale ve tebligat kategorileri taranmaz.
-- **Kariyer Kapısı:** HTML'de doğrudan görünen bağlantılar kontrol edilir. Dinamik ilan listesi doğrulanamazsa kısmi kontrol olarak gösterilir. https://kariyerkapisi.gov.tr/isealim
-- **İŞKUR:** Oturum/güvenlik kontrolü gerektiren arama otomatikleştirilmez. https://www.iskur.gov.tr/
+1. Zamanlanmış tarama varsayılan olarak 6 saatte bir çalışacak şekilde yapılandırılmıştır.
+2. Yalnızca ilan.gov.tr alan adındaki Personel Alımı detay bağlantıları kabul edilir.
+3. İlan detay sayfasından okunabilen başlık ve metin önizlemesi alınır. İlan sahibi kurum güvenilir biçimde tespit edilemiyorsa alan açıkça **İlan sahibi kurum incelemede doğrulanacak** olarak işaretlenir; tahmin yürütülmez.
+4. Bulunan ilanlar pending durumunda yönetici inceleme kuyruğuna eklenir.
+5. Yönetici ilan sahibini, pozisyonu, kontenjanı, şehirleri, başvuru tarihlerini, KPSS/özel şartları ve resmî PDF'yi kontrol eder.
+6. Yalnızca yönetici onayından sonra ilan mobil uygulamada yayımlanır.
 
-Kaynakların durumu API'de `GET /sources` ve yönetici panelinde görüntülenir. Tarama yeni adayları yalnızca `pending` kuyruğuna ekler; yayımlamaz.
+## Sınırlar ve doğruluk
 
-## İnceleme akışı
+- Sadece HTTPS üzerinden herkese açık ilan.gov.tr HTML sayfaları okunur.
+- Giriş, CAPTCHA veya başka erişim kontrolleri aşılmaz.
+- Site ilan listesini JavaScript/iframe ile sunarsa HTML taraması ilan bağlantılarını göremeyebilir. Bu durumda kaynak durumu partial olur; sıfır ilan bulunduğu, sitede ilan olmadığı şeklinde yorumlanmaz.
+- Otomatik metin çıkarımı yönetici onayı yerine geçmez. Eksik veya belirsiz alanlar tahmin edilmez.
+- Render ücretsiz hizmetinde servis uykuya geçerse zamanlanmış tarama servis yeniden uyanana kadar gecikebilir; 6 saatlik ayar kesintisiz çalışma garantisi değildir.
 
-1. Yönetici desteklenen kaynakları tarar.
-2. Adaylar `pending` durumunda kaydedilir.
-3. Yönetici ilanı resmî metninden doğrular; son tarih, kontenjan ve şartlar teyit edilir.
-4. Yalnızca onaylanan ilanlar mobil uygulamada görünür.
-
-## Erişim ve doğruluk ilkeleri
-
-- Yalnızca HTTPS ve herkese açık sayfalar okunur.
-- Giriş, CAPTCHA veya erişim kontrolü aşılmaz; e-Devlet hesabı kullanılmaz.
-- İlan tarihi, kontenjan ve uygunluk şartları doğrulanmadan kesin bilgi olarak sunulmaz.
-- Kaynak taramasında aday bulunmaması, ilgili kurumda kesinlikle ilan olmadığı anlamına gelmez.
+Kaynak durumu GET /sources ve yönetici panelindeki kaynak durumu alanında gösterilir. Elle tarama yönetici panelindeki **ilan.gov.tr ilanlarını tara** düğmesiyle başlatılır.
