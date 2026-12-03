@@ -51,6 +51,20 @@ private data class JobListing(
     val city: String?, val institutionType: String?,
     val allowedEducation: List<String>, val allowedDepartments: List<String>, val allowedKpssTypes: List<String>
 )
+private data class ListingFlag(val icon: String, val label: String)
+
+private fun listingFlags(title: String): List<ListingFlag> {
+    val normalized = title.lowercase()
+    return buildList {
+        if (listOf("engelli", "özürlü").any { it in normalized }) {
+            add(ListingFlag("♿", "Engelli"))
+        }
+        if (listOf("eski hükümlü", "eski hükümluler", "eski hükümlüler").any { it in normalized }) {
+            add(ListingFlag("⚖️", "Eski hükümlü"))
+        }
+    }
+}
+
 private data class EligibilityResult(val status: String, val reasons: List<String>, val missing: List<String>, val disclaimer: String)
 private sealed interface ListingState {
     data object Loading : ListingState
@@ -381,8 +395,24 @@ private fun KamuPusulaApp() {
                                                         }
                                                     }
                                                 }
-                                                Text(listing.title, style = MaterialTheme.typography.titleMedium,
-                                                    fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                                                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    Text(listing.title, modifier = Modifier.weight(1f),
+                                                        style = MaterialTheme.typography.titleMedium,
+                                                        fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                                                    listingFlags(listing.title).forEach { flag ->
+                                                        Surface(color = MaterialTheme.colorScheme.secondaryContainer,
+                                                            shape = RoundedCornerShape(8.dp)) {
+                                                            Row(Modifier.padding(horizontal = 7.dp, vertical = 5.dp),
+                                                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                                                horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                                Text(flag.icon)
+                                                                Text(flag.label, style = MaterialTheme.typography.labelSmall,
+                                                                    fontWeight = FontWeight.SemiBold)
+                                                            }
+                                                        }
+                                                    }
+                                                }
                                                 Text(
                                                     listOfNotNull(listing.city, listing.recruitmentType).joinToString(" · ").ifBlank { "Resmî ilan" },
                                                     style = MaterialTheme.typography.bodySmall, color = muted
@@ -421,7 +451,25 @@ private fun KamuPusulaApp() {
         selected?.let { listing ->
             AlertDialog(
                 onDismissRequest = { selected = null },
-                title = { Text(listing.title) },
+                title = {
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text(listing.title)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listingFlags(listing.title).forEach { flag ->
+                                Surface(color = MaterialTheme.colorScheme.secondaryContainer,
+                                    shape = RoundedCornerShape(8.dp)) {
+                                    Row(Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(flag.icon)
+                                        Text(flag.label, style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
                 text = {
                     Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
                         val favoriteIds = localPrefs.getStringSet("favorite_ids", emptySet()) ?: emptySet()
