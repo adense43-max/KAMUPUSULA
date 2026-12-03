@@ -9,6 +9,7 @@ KamuPusula, Türkiye'deki kamu personeli ilanlarını tek yerde keşfetmek için
 - İlanların yönetici onayı olmadan yayımlanmaması
 - Ücretsiz hesaplarda en fazla 2 favori
 - Resmî kaynak bağlantısı ve son kontrol zamanı
+- ÖSYM aday ilan toplama ve `/admin` üzerinden manuel onay kuyruğu
 
 ## Geliştirme
 Backend: `cd backend && python -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt && uvicorn app.main:app --reload`
