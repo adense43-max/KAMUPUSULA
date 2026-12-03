@@ -47,9 +47,17 @@ def test_health_and_approval_gate():
             "institution": "Örnek Bakanlık",
             "source_url": "https://example.gov.tr/ilan",
             "last_checked_at": "2026-12-03T10:00:00+03:00",
+            "announcement_start_date": "2026-12-01",
+            "application_start_date": "2026-12-02",
+            "application_end_date": "2026-12-10",
+            "positions": ["2 Mühendis", "3 Büro Personeli"],
         }
         response = client.post("/admin/listings", json=payload, headers={"X-Admin-Token": "test-secret"})
         assert response.status_code == 201
+        assert response.json()["announcement_start_date"] == "2026-12-01"
+        assert response.json()["application_start_date"] == "2026-12-02"
+        assert response.json()["application_end_date"] == "2026-12-10"
+        assert response.json()["positions"] == ["2 Mühendis", "3 Büro Personeli"]
         assert client.get("/listings").json() == []
         listing_id = response.json()["id"]
         client.post(
