@@ -117,7 +117,7 @@ def _pages(parser):
     return min(max(nums), MAX_PAGES)
 
 
-def _detail(url, card_label):
+def _detail(url, card_label=""):
     html = _get(url)
     p = _HTML(); p.feed(html); p.close()
     blocks = [v for _, v in p.blocks]
