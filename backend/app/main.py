@@ -367,6 +367,7 @@ def _ingest_candidates(candidates, source_label):
     linked = 0
     skipped = 0
     duplicates = 0
+    refreshed_existing = 0
     failed = 0
     failure_samples = []
     checked = source_checked_at()
@@ -431,6 +432,7 @@ def _ingest_candidates(candidates, source_label):
                     else:
                         skipped += 1
                     duplicates += 1
+                    refreshed_existing += 1
                 else:
                     rules_value = item.get("eligibility_rules") or {}
                     positions_value = item.get("positions") or []
@@ -468,7 +470,7 @@ def _ingest_candidates(candidates, source_label):
                     })
     return {"found":len(candidates),"inserted_pending":inserted,
             "additional_sources_linked":linked,"duplicates_skipped":duplicates,
-            "failed_candidates":failed,"failure_samples":failure_samples,
+            "refreshed_existing":refreshed_existing,"failed_candidates":failed,"failure_samples":failure_samples,
             "approval_required":True}
 
 _MEMUROBOTU_JOB = {"status": "idle", "job_id": None, "started_at": None,
@@ -501,6 +503,37 @@ def ingest_memurobotu(background_tasks: BackgroundTasks, request: Request,
                             "result": None, "error": None})
     background_tasks.add_task(_run_memurobotu_scan, job_id)
     return {"status": "started", "job_id": job_id}
+
+
+_MEMUROBOTU_REFRESH_JOB = {"status":"idle","started_at":None,"finished_at":None,"result":None,"error":None}
+
+def _run_memurobotu_refresh():
+    try:
+        candidates = fetch_memurobotu_announcements()
+        result = _ingest_candidates(candidates, "MemuRobotu")
+        _MEMUROBOTU_REFRESH_JOB.update({"status":"completed","finished_at":source_checked_at(),"result":result,"error":None})
+    except Exception as exc:
+        _MEMUROBOTU_REFRESH_JOB.update({"status":"failed","finished_at":source_checked_at(),"result":None,
+                                        "error":f"{type(exc).__name__}: {str(exc)[:1200]}"})
+
+@app.post("/admin/refresh/memurobotu", status_code=202)
+def refresh_memurobotu_listings(background_tasks: BackgroundTasks, request: Request,
+                                x_admin_token: str | None = Header(default=None)):
+    """Re-read source pages and fill missing fields on existing listings without changing review status."""
+    require_admin(request, x_admin_token)
+    if _MEMUROBOTU_JOB.get("status") == "running":
+        raise HTTPException(409, "MemuRobotu taraması devam ediyor; bitince tüm ilanları güncelleyebilirsiniz.")
+    if _MEMUROBOTU_REFRESH_JOB.get("status") == "running":
+        return {"status":"running"}
+    _MEMUROBOTU_REFRESH_JOB.update({"status":"running","started_at":source_checked_at(),
+                                    "finished_at":None,"result":None,"error":None})
+    background_tasks.add_task(_run_memurobotu_refresh)
+    return {"status":"started"}
+
+@app.get("/admin/refresh/memurobotu/status")
+def memurobotu_refresh_status(request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    return dict(_MEMUROBOTU_REFRESH_JOB)
 
 
 @app.get("/admin/ingest/memurobotu/status")
