@@ -531,7 +531,7 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
             }
         }
         Text("İlan özeti", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text(listing.description.ifBlank { "İlanın ayrıntılı metni henüz çıkarılamadı. Resmî ilanı ve PDF belgesini inceleyin." })
+        ListingDescription(listing.description)
         Text("Başvuru bilgileri", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         listing.applicationMethod?.let { Text(it) }
         Text("Güvenlik uyarısı: Başvuruyu yalnızca resmî kurum bağlantısından yapın. Ödeme isteyen şüpheli ilanlara dikkat edin.",
@@ -555,6 +555,45 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
         Spacer(Modifier.height(24.dp))
     }
 }
+
+
+@Composable
+private fun ListingDescription(rawDescription: String) {
+    val paragraphs = remember(rawDescription) {
+        rawDescription
+            .replace(Regex("""\\s*\\|\\s*"""), "\\n")
+            .split(Regex("""\\n+"""))
+            .map { it.replace(Regex("""\\s+"""), " ").trim().trim('•', '-', ' ') }
+            .filter { it.length > 2 }
+            .filterNot {
+                val normalized = it.lowercase()
+                normalized.startsWith("ilan türü:") ||
+                    normalized.startsWith("son başvuru:") ||
+                    normalized.startsWith("kontenjan:")
+            }
+            .distinct()
+            .take(100)
+    }
+    if (paragraphs.isEmpty()) {
+        Text("İlanın ayrıntılı metni henüz çıkarılamadı. Resmî ilanı ve PDF belgesini inceleyin.")
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        paragraphs.forEach { paragraph ->
+            val separator = paragraph.indexOf(':')
+            if (separator in 2..48 && separator < paragraph.length - 1) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(paragraph.substring(0, separator).trim(), fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                    Text(paragraph.substring(separator + 1).trim(), style = MaterialTheme.typography.bodyMedium)
+                }
+            } else {
+                Text(paragraph, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
 
 
 @Composable
