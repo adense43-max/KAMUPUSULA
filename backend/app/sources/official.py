@@ -109,11 +109,12 @@ def _get(url: str, timeout: int = 18, limit: int = 2_500_000) -> str:
 
 def _is_detail_url(url: str) -> bool:
     parsed = urlparse(url)
+    legacy_detail = parsed.path.startswith("/ilan/kurum-ilanlari") and bool(parsed.query)
+    canonical_detail = bool(re.match(r"^/ilan/\\d+(?:/[^/]+)?/?$", parsed.path))
     return (
         parsed.scheme == "https"
         and parsed.hostname == "www.ilan.gov.tr"
-        and parsed.path.startswith("/ilan/kurum-ilanlari")
-        and bool(parsed.query)
+        and (legacy_detail or canonical_detail)
     )
 
 
