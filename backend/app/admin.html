@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KamuPusula Yönetici</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#172033;background:#f4f6fa}body{margin:0;padding:24px;max-width:960px;margin:auto}
+header,.panel,.item{background:#fff;border:1px solid #e1e6ef;border-radius:14px;padding:18px;margin-bottom:16px}
+h1{margin:0 0 6px;font-size:24px}p{color:#58657a}input,button{font:inherit;border-radius:9px;padding:10px 12px}
+input{border:1px solid #cbd3df;width:min(100%,420px);box-sizing:border-box}button{border:0;background:#1c4b91;color:white;cursor:pointer;margin:4px 6px 4px 0}
+button.secondary{background:#e8edf5;color:#172033}.muted{font-size:13px;color:#667085}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.status{margin:10px 0;color:#185c37;min-height:1.4em}.item h3{margin:0 0 8px}.item a{overflow-wrap:anywhere}.item .actions{margin-top:12px}
+</style>
+</head>
+<body>
+<header>
+<h1>KamuPusula Yönetici Paneli</h1>
+<p>Resmî kaynaklardan gelen aday ilanları burada incelenir. Onaylanmayan ilanlar kullanıcılara gösterilmez.</p>
+<div class="row"><label for="token">Yönetici anahtarı</label><input id="token" type="password" autocomplete="off" placeholder="KAMUPUSULA_ADMIN_TOKEN"></div>
+<div class="muted">Anahtar yalnızca bu sayfanın açık oturumu boyunca bellekte kullanılır; tarayıcı depolamasına kaydedilmez.</div>
+<div id="status" class="status" role="status"></div>
+<div class="row">
+<button id="collect">ÖSYM duyurularını tara</button>
+<button id="refresh" class="secondary">Bekleyen ilanları yenile</button>
+</div>
+</header>
+<main><h2>Onay bekleyen ilanlar</h2><div id="pending"><p>Listeyi görmek için yönetici anahtarını girip yenileyin.</p></div></main>
+<script>
+(() => {
+ const tokenInput=document.getElementById('token');
+ const status=document.getElementById('status');
+ const pending=document.getElementById('pending');
+ const headers=()=>({'X-Admin-Token':tokenInput.value.trim()});
+ async function api(path,options={}) {
+   if(!tokenInput.value.trim()) throw new Error('Önce yönetici anahtarını girin.');
+   const response=await fetch(path,{...options,headers:{...headers(),...(options.headers||{})}});
+   const body=await response.json().catch(()=>({}));
+   if(!response.ok) throw new Error(body.detail||('HTTP '+response.status));
+   return body;
+ }
+ function say(message,isError=false){status.textContent=message;status.style.color=isError?'#a12622':'#185c37';}
+ async function load(){
+   try{
+     const rows=await api('/admin/listings/pending');
+     pending.replaceChildren();
+     if(!rows.length){const p=document.createElement('p');p.textContent='Onay bekleyen ilan yok.';pending.append(p);return;}
+     for(const row of rows){
+       const card=document.createElement('section');card.className='item';
+       const title=document.createElement('h3');title.textContent=row.title;card.append(title);
+       const institution=document.createElement('p');institution.textContent=row.institution;card.append(institution);
+       const link=document.createElement('a');link.href=row.source_url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Resmî kaynak bağlantısını aç';card.append(link);
+       const meta=document.createElement('p');meta.className='muted';meta.textContent='Kaynak: '+(row.source_name||'Manuel')+' · Son kontrol: '+row.last_checked_at;card.append(meta);
+       const actions=document.createElement('div');actions.className='actions';
+       for(const decision of ['approved','rejected']){
+         const button=document.createElement('button');button.textContent=decision==='approved'?'Onayla':'Reddet';
+         if(decision==='rejected')button.className='secondary';
+         button.addEventListener('click',async()=>{
+           button.disabled=true;
+           try{await api('/admin/listings/'+row.id+'/decision?decision='+decision,{method:'POST'});say(decision==='approved'?'İlan onaylandı.':'İlan reddedildi.');await load();}
+           catch(error){say(error.message,true);button.disabled=false;}
+         });
+         actions.append(button);
+       }
+       card.append(actions);pending.append(card);
+     }
+     say(rows.length+' bekleyen ilan listelendi.');
+   }catch(error){say(error.message,true);}
+ }
+ document.getElementById('refresh').addEventListener('click',load);
+ document.getElementById('collect').addEventListener('click',async()=>{
+   try{const result=await api('/admin/ingest/osym',{method:'POST'});say('Tarama tamamlandı. Yeni aday: '+result.inserted_pending+', yinelenen: '+result.duplicates_skipped+'.');await load();}
+   catch(error){say(error.message,true);}
+ });
+})();
+</script>
+</body>
+</html>
