@@ -57,3 +57,25 @@ def test_official_source_status_reports_unimplemented_and_scan_results(monkeypat
     assert status["ILAN_GOV"]["last_result"] == "success"
     assert status["ISKUR"]["last_result"] == "not_implemented"
     assert "güvenlik kontrolü" in status["ISKUR"]["error"].casefold()
+
+
+
+def test_ilan_gov_crawler_uses_only_personnel_category_detail_links(monkeypatch):
+    from app.sources import official
+
+    source_url = official.SOURCES["ILAN_GOV"]["url"]
+    assert source_url == "https://www.ilan.gov.tr/ilan/tum-ilanlar/personel-alimi?ats=5"
+
+    html = """
+    <a href="/ilan/kurum-ilanlari?adv=M057236">Kamu-Akademik Personel ilanı</a>
+    <a href="/ilan/tum-ilanlar/ihale?ats=1">İhale duyuruları</a>
+    <a href="/ilan/tum-ilanlar/personel-alimi?ats=5">Personel Alımı</a>
+    <a href="https://evil.example/ilan/kurum-ilanlari?adv=ABC">Personel ilanı</a>
+    """
+    monkeypatch.setattr(official, "_get", lambda url: html)
+    monkeypatch.setattr(official, "fetch_osym", lambda: [])
+    monkeypatch.setattr(official, "_resmi_gazete", lambda: [])
+    rows = official.fetch_all_announcements()
+    ilan_rows = [row for row in rows if row["source_name"] == official.SOURCES["ILAN_GOV"]["name"]]
+    assert len(ilan_rows) == 1
+    assert ilan_rows[0]["source_url"] == "https://www.ilan.gov.tr/ilan/kurum-ilanlari?adv=M057236"
