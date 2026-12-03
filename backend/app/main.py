@@ -2,8 +2,10 @@ import asyncio
 import json
 import os
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse
+from starlette.middleware.sessions import SessionMiddleware
+import hmac
 from pathlib import Path
 from .db import connect, init_db
 from .eligibility import evaluate_eligibility
@@ -13,6 +15,8 @@ from .sources.osym import fetch_announcements, checked_at as osym_checked_at
 from .sources.official import fetch_all_announcements, source_status
 
 ADMIN_TOKEN = os.getenv("KAMUPUSULA_ADMIN_TOKEN")
+ADMIN_PASSWORD = os.getenv("KAMUPUSULA_ADMIN_PASSWORD")
+SESSION_SECRET = os.getenv("KAMUPUSULA_SESSION_SECRET") or ADMIN_TOKEN or "CHANGE-ME-BEFORE-DEPLOYMENT"
 
 # User-owned records are identified by a path parameter in this prototype.
 # Keep these routes disabled by default so an accidental public deployment
@@ -56,13 +60,71 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="KamuPusula API", version="0.2.0")
+app.add_middleware(SessionMiddleware, secret_key=SESSION_SECRET, session_cookie="kamupusula_admin", max_age=8*60*60, same_site="strict", https_only=True)
 
 
-def require_admin(token: str | None):
+def require_admin(request: Request, token: str | None):
+    if request.session.get("admin_authenticated") is True:
+        return
     if not ADMIN_TOKEN:
         raise HTTPException(503, "Yönetici erişimi yapılandırılmamış")
-    if token != ADMIN_TOKEN:
+    if not token or not hmac.compare_digest(token, ADMIN_TOKEN):
         raise HTTPException(401, "Yetkisiz yönetici erişimi")
+
+
+@app.post("/admin/login")
+def admin_login(payload: dict, request: Request):
+    if not ADMIN_PASSWORD:
+        raise HTTPException(503, "Yönetici parolası sunucuda tanımlanmamış")
+    password = str(payload.get("password", ""))
+    if not hmac.compare_digest(password, ADMIN_PASSWORD):
+        raise HTTPException(401, "Parola hatalı")
+    request.session.clear()
+    request.session["admin_authenticated"] = True
+    return {"authenticated": True}
+
+
+@app.get("/admin/session")
+def admin_session(request: Request):
+    return {"authenticated": request.session.get("admin_authenticated") is True}
+
+
+@app.post("/admin/logout")
+def admin_logout(request: Request):
+    request.session.clear()
+    return {"logged_out": True}
+
+
+@app.get("/admin/listings", response_model=list[ListingOut])
+def admin_all_listings(request: Request):
+    require_admin(request, None)
+    with connect() as db:
+        return [listing_dict(row) for row in db.execute(
+            "SELECT * FROM listings ORDER BY id DESC LIMIT 500"
+        ).fetchall()]
+
+
+@app.delete("/admin/listings/{listing_id}")
+def delete_listing(listing_id: int, request: Request):
+    require_admin(request, None)
+    with connect() as db:
+        cur = db.execute("DELETE FROM listings WHERE id=?", (listing_id,))
+        if cur.rowcount == 0:
+            raise HTTPException(404, "İlan bulunamadı")
+    return {"deleted": True, "listing_id": listing_id}
+
+
+@app.get("/admin/users")
+def admin_users(request: Request):
+    require_admin(request, None)
+    with connect() as db:
+        rows = db.execute("""SELECT p.user_id,p.city,p.education_level,p.department,
+            p.kpss_score_type,p.updated_at,
+            (SELECT COUNT(*) FROM favorites f WHERE f.user_id=p.user_id) AS favorites_count,
+            (SELECT COUNT(*) FROM applications a WHERE a.user_id=p.user_id) AS applications_count,
+            (SELECT COUNT(*) FROM reminders r WHERE r.user_id=p.user_id) AS reminders_count
+            FROM user_profiles p ORDER BY p.updated_at DESC LIMIT 500""").fetchall()
+        return [dict(row) for row in rows]
 
 
 def listing_dict(row):
@@ -135,8 +197,8 @@ def check_listing_eligibility(listing_id: int, profile: EligibilityProfile):
 
 
 @app.post("/admin/listings", response_model=ListingOut, status_code=201)
-def submit_listing(payload: ListingCreate, x_admin_token: str | None = Header(default=None)):
-    require_admin(x_admin_token)
+def submit_listing(payload: ListingCreate, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
     with connect() as db:
         cur = db.execute(
             "INSERT INTO listings(title,institution,description,source_url,last_checked_at,deadline,status,eligibility_rules,city,institution_type,recruitment_type,vacancy_count,application_method,pdf_url) VALUES(?,?,?,?,?,?,'pending',?,?,?,?,?,?,?)",
@@ -150,7 +212,7 @@ def submit_listing(payload: ListingCreate, x_admin_token: str | None = Header(de
 
 
 @app.get("/admin/listings/pending", response_model=list[ListingOut])
-def pending_listings(x_admin_token: str | None = Header(default=None)):
+def pending_listings(request: Request, x_admin_token: str | None = Header(default=None)):
     require_admin(x_admin_token)
     with connect() as db:
         return [listing_dict(row) for row in db.execute(
@@ -159,7 +221,7 @@ def pending_listings(x_admin_token: str | None = Header(default=None)):
 
 
 @app.post("/admin/listings/{listing_id}/decision", response_model=ListingOut)
-def decide_listing(listing_id: int, decision: str = Query(pattern="^(approved|rejected)$"), x_admin_token: str | None = Header(default=None)):
+def decide_listing(listing_id: int, request: Request, decision: str = Query(pattern="^(approved|rejected)$"), x_admin_token: str | None = Header(default=None)):
     require_admin(x_admin_token)
     with connect() as db:
         cur = db.execute("UPDATE listings SET status=? WHERE id=? AND status='pending'", (decision, listing_id))
@@ -241,7 +303,7 @@ def _ingest_candidates(candidates, source_label):
 
 
 @app.post("/admin/ingest/osym")
-def ingest_osym(x_admin_token: str | None = Header(default=None)):
+def ingest_osym(request: Request, x_admin_token: str | None = Header(default=None)):
     require_admin(x_admin_token)
     try:
         candidates = fetch_announcements()
@@ -251,7 +313,7 @@ def ingest_osym(x_admin_token: str | None = Header(default=None)):
 
 
 @app.post("/admin/ingest/all")
-def ingest_all(x_admin_token: str | None = Header(default=None)):
+def ingest_all(request: Request, x_admin_token: str | None = Header(default=None)):
     """Scan supported official public sources and merge duplicates into one listing."""
     require_admin(x_admin_token)
     candidates = fetch_all_announcements()
