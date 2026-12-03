@@ -437,10 +437,46 @@ private fun KamuPusulaApp() {
                         }, modifier = Modifier.fillMaxWidth()) {
                             Text(if (isFavorite) "Favorilerden çıkar" else "Favorilere ekle (${favoriteIds.size}/2)")
                         }
-                        Text(listing.institution, fontWeight = FontWeight.SemiBold)
-                        if (!listing.city.isNullOrBlank()) Text("Şehir: ${listing.city}")
-                        if (!listing.institutionType.isNullOrBlank()) Text("Kurum türü: ${listing.institutionType}")
-                        if (listing.description.isNotBlank()) Text(listing.description)
+                        Text(listing.institution, fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary)
+                        listing.deadline?.let { deadline ->
+                            Surface(color = androidx.compose.ui.graphics.Color(0xFFFEE4E2),
+                                shape = RoundedCornerShape(50)) {
+                                Text(deadlineCountdown(deadline) ?: "Son başvuru: $deadline",
+                                    Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    color = androidx.compose.ui.graphics.Color(0xFFB42318),
+                                    style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                                @Composable fun DetailRow(label: String, value: String, last: Boolean = false) {
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 11.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(value, fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.widthIn(max = 190.dp))
+                                    }
+                                    if (!last) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                }
+                                listing.city?.let { DetailRow("Şehir", it) }
+                                listing.recruitmentType?.let { DetailRow("Alım türü", it) }
+                                listing.vacancyCount?.let { DetailRow("Kontenjan", "$it kişi") }
+                                listing.deadline?.let { DetailRow("Son başvuru", it, true) }
+                            }
+                        }
+                        if (listing.description.isNotBlank()) {
+                            Text("İlan özeti", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(listing.description)
+                        }
+                        listing.applicationMethod?.let {
+                            Text("Başvuru yöntemi", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(it)
+                        }
                         val appliedKey = "applied_${listing.id}"
                         val isApplied = localPrefs.getBoolean(appliedKey, false)
                         var applicationNote by remember(listing.id) { mutableStateOf(localPrefs.getString("note_${listing.id}", "") ?: "") }
