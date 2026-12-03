@@ -362,7 +362,7 @@ def _category_html_candidates(page: int) -> list[dict]:
             seen.add(url)
             links.append((url, label))
     # Some versions serialize listing URLs in script data rather than anchors.
-    for match in re.finditer(r"""(?:urlStr|url|href)\?["']?\s*[:=]\s*\?["']([^"']*/ilan/kurum-ilanlari\?[^"']+)""", html, re.IGNORECASE):
+    for match in re.finditer(r"""(?:urlStr|url|href)["']?\s*[:=]\s*["']([^"']*/ilan/kurum-ilanlari\?[^"']+)""", html, re.IGNORECASE):
         url = urljoin("https://www.ilan.gov.tr", match.group(1).replace("\\/", "/"))
         if _is_detail_url(url) and url not in seen:
             seen.add(url)
