@@ -361,6 +361,8 @@ def _find_duplicate(db, item):
 
 
 def _ingest_candidates(candidates, source_label):
+    # Apply idempotent schema upgrades before any candidate is written.
+    init_db()
     inserted = 0
     linked = 0
     skipped = 0
