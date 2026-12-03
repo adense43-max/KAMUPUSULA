@@ -291,14 +291,23 @@ private fun KamuPusulaApp() {
         value = ListingState.Loading
         value = fetchListings(searchText)
     }
-    val navy = androidx.compose.ui.graphics.Color(0xFF1B2333)
-    val muted = androidx.compose.ui.graphics.Color(0xFF5B6475)
-    val brand = androidx.compose.ui.graphics.Color(0xFF2456E5)
-    val page = androidx.compose.ui.graphics.Color(0xFFF4F6FB)
+    val navy = androidx.compose.ui.graphics.Color(0xFF171A2E)
+    val muted = androidx.compose.ui.graphics.Color(0xFF5F6378)
+    val brand = androidx.compose.ui.graphics.Color(0xFF5B46D9)
+    val brandDark = androidx.compose.ui.graphics.Color(0xFF4A36C4)
+    val brandSoft = androidx.compose.ui.graphics.Color(0xFFF1EEFD)
+    val page = androidx.compose.ui.graphics.Color(0xFFF6F6FB)
+    val border = androidx.compose.ui.graphics.Color(0xFFECECF6)
+    val white = androidx.compose.ui.graphics.Color(0xFFFFFFFF)
     var selectedTab by remember { mutableStateOf(if (localPrefs.getBoolean("profile_completed", false)) "İlanlar" else "Profil") }
     MaterialTheme(
-        colorScheme = lightColorScheme(primary = brand, background = page, surface = androidx.compose.ui.graphics.Color.White,
-            onBackground = navy, onSurface = navy, onSurfaceVariant = muted)
+        colorScheme = lightColorScheme(
+            primary = brand, onPrimary = white, primaryContainer = brandSoft, onPrimaryContainer = brandDark,
+            secondary = brandDark, onSecondary = white, secondaryContainer = brandSoft, onSecondaryContainer = brandDark,
+            background = page, surface = white, surfaceVariant = androidx.compose.ui.graphics.Color(0xFFF4F4FB),
+            onBackground = navy, onSurface = navy, onSurfaceVariant = muted,
+            outline = border, outlineVariant = border
+        )
     ) {
         Scaffold(
             containerColor = page,
@@ -361,7 +370,7 @@ private fun KamuPusulaApp() {
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    if (selectedTab == "İlanlar") Surface(color = androidx.compose.ui.graphics.Color(0xFFEAF0FF), shape = RoundedCornerShape(50)) {
+                    if (selectedTab == "İlanlar") Surface(color = androidx.compose.ui.graphics.Color(0xFFF1EEFD), shape = RoundedCornerShape(50)) {
                         Text("● Güncel ilanlar", Modifier.padding(horizontal = 10.dp, vertical = 7.dp), color = brand, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
                     }
                 }
@@ -371,7 +380,7 @@ private fun KamuPusulaApp() {
                         Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Card(colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFFEAF0FF)), shape = RoundedCornerShape(18.dp)) {
+                        Card(colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFFF1EEFD)), shape = RoundedCornerShape(18.dp)) {
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text("KPSS PROFİL KARTI", style = MaterialTheme.typography.labelSmall, color = brand, fontWeight = FontWeight.Bold)
                                 Text(if (profileKpssScore.isBlank()) "KPSS puanını ekle" else "KPSS ${profileKpssYear.ifBlank { "—" }} · ${profileKpssType.ifBlank { "Puan türü seçilmedi" }}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = navy)
@@ -521,13 +530,13 @@ private fun KamuPusulaApp() {
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), maxLines = 1)
                                                     listing.deadline?.let { deadline ->
                                                         val days = runCatching { ChronoUnit.DAYS.between(LocalDate.now(), LocalDate.parse(deadline.take(10))) }.getOrNull()
-                                                        val bg = when { days == null -> androidx.compose.ui.graphics.Color(0xFFE6E9F0)
-                                                            days <= 3 -> androidx.compose.ui.graphics.Color(0xFFFEE4E2)
-                                                            days <= 14 -> androidx.compose.ui.graphics.Color(0xFFFEF0C7)
-                                                            else -> androidx.compose.ui.graphics.Color(0xFFD1FADF) }
-                                                        val fg = when { days == null -> muted; days <= 3 -> androidx.compose.ui.graphics.Color(0xFFB42318)
-                                                            days <= 14 -> androidx.compose.ui.graphics.Color(0xFF9A5B00)
-                                                            else -> androidx.compose.ui.graphics.Color(0xFF05603A) }
+                                                        val bg = when { days == null -> androidx.compose.ui.graphics.Color(0xFFF0EFF5)
+                                                            days <= 3 -> androidx.compose.ui.graphics.Color(0xFFFDF1F0)
+                                                            days <= 14 -> androidx.compose.ui.graphics.Color(0xFFFFF4E6)
+                                                            else -> androidx.compose.ui.graphics.Color(0xFFE3F4EA) }
+                                                        val fg = when { days == null -> muted; days <= 3 -> androidx.compose.ui.graphics.Color(0xFFB32A20)
+                                                            days <= 14 -> androidx.compose.ui.graphics.Color(0xFF8A5208)
+                                                            else -> androidx.compose.ui.graphics.Color(0xFF1B6B3A) }
                                                         Surface(color = bg, shape = RoundedCornerShape(50)) {
                                                             Text(deadlineCountdown(deadline)?.replace("Son başvuruya ", "")?.replace("Son başvuru ", "") ?: deadline,
                                                                 Modifier.padding(horizontal = 9.dp, vertical = 5.dp), color = fg,
@@ -562,7 +571,7 @@ private fun KamuPusulaApp() {
                                                     Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                         Text("Profil eşleşmesi", style = MaterialTheme.typography.labelSmall, color = muted)
                                                         Text("%$percent", style = MaterialTheme.typography.labelMedium, color = brand, fontWeight = FontWeight.Bold)
-                                                        LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.weight(1f), color = brand, trackColor = androidx.compose.ui.graphics.Color(0xFFE4EAF7))
+                                                        LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.weight(1f), color = brand, trackColor = androidx.compose.ui.graphics.Color(0xFFECECF6))
                                                     }
                                                 }
                                             }
