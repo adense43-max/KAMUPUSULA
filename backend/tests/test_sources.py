@@ -1,9 +1,10 @@
+import io
+import json
 from app.sources import official
 
 
 def test_category_url_is_newest_first_and_starts_at_first_page():
-    url = official.page_url(1)
-    assert url == (
+    assert official.page_url(1) == (
         "https://www.ilan.gov.tr/ilan/tum-ilanlar/personel-alimi"
         "?currentPage=1&order=desc&field=publish_time&ats=5"
     )
@@ -13,54 +14,100 @@ def test_only_same_host_personnel_detail_links_are_accepted():
     html = """
     <a href="/ilan/kurum-ilanlari?adv=M057236">Kamu-Akademik Personel ilanı</a>
     <a href="/ilan/tum-ilanlar/ihale?ats=1">İhale duyuruları</a>
-    <a href="/ilan/tum-ilanlar/personel-alimi?ats=5">Personel Alımı</a>
     <a href="https://evil.example/ilan/kurum-ilanlari?adv=ABC">Personel ilanı</a>
     <a href="http://www.ilan.gov.tr/ilan/kurum-ilanlari?adv=HTTP">HTTP ilan</a>
     """
     parser = official._Links()
     parser.feed(html)
     accepted = [
-        (official.urljoin(official.page_url(1), href), label)
-        for href, label in parser.links
+        official.urljoin(official.page_url(1), href)
+        for href, _ in parser.links
         if href and official._is_detail_url(official.urljoin(official.page_url(1), href))
     ]
-    assert len(accepted) == 1
-    assert accepted[0][0] == "https://www.ilan.gov.tr/ilan/kurum-ilanlari?adv=M057236"
+    assert accepted == ["https://www.ilan.gov.tr/ilan/kurum-ilanlari?adv=M057236"]
 
 
-def test_fetch_collects_only_ilan_gov_and_keeps_candidates_pending(monkeypatch):
-    html = """
-    <html><body>
-      <a href="/ilan/kurum-ilanlari?adv=M057236">Kamu-Akademik Personel ilanı</a>
-      <a href="/ilan/kurum-ilanlari?adv=M057237">Belediye Personel Alımı</a>
-      <a href="/ilan/tum-ilanlar/ihale?ats=1">İhale</a>
-    </body></html>
-    """
+def _ad(i):
+    return {
+        "id": i,
+        "adNo": f"NO{i:06d}",
+        "title": f"Personel alımı ilanı {i}",
+        "addressCityName": "ANKARA",
+        "advertiserName": "ÖRNEK ÜNİVERSİTESİ REKTÖRLÜĞÜ",
+        "publishStartDate": "2026-12-03",
+        "urlStr": f"/ilan/kurum-ilanlari?adv=M{i:06d}",
+        "adSourceName": "Kamu-Akademik Personel",
+        "adTypeFilters": [{"key": "KPSS", "value": "P3"}],
+    }
+
+
+def test_fetch_collects_all_pages_from_official_api_newest_first(monkeypatch):
     requested = []
-    monkeypatch.setattr(official, "_get", lambda url: requested.append(url) or html)
+
+    def fake_api(page):
+        requested.append(page)
+        start = (page - 1) * 50 + 1
+        end = min(start + 50, 164)
+        return {"totalCount": 163, "ads": [_ad(i) for i in range(start, end)]}
+
+    monkeypatch.setattr(official, "_api_post", fake_api)
     rows = official.fetch_ilan_gov_announcements()
 
-    assert len(rows) == 2
-    assert all(row["source_name"] == "ilan.gov.tr – Personel Alımı" for row in rows)
-    assert all(row["source_url"].startswith("https://www.ilan.gov.tr/ilan/kurum-ilanlari?") for row in rows)
-    assert all(row["institution"] == "İlan sahibi kurum incelemede doğrulanacak" for row in rows)
-    assert requested[0] == official.page_url(1)
-    assert len(requested) == 3  # category page + two public detail pages
+    assert len(rows) == 163
+    assert requested == [1, 2, 3, 4]
+    assert rows[0]["title"] == "Personel alımı ilanı 1"
+    assert rows[-1]["title"] == "Personel alımı ilanı 163"
+    assert rows[0]["institution"] == "ÖRNEK ÜNİVERSİTESİ REKTÖRLÜĞÜ"
+    assert rows[0]["city"] == "ANKARA"
+    assert rows[0]["source_name"] == "ilan.gov.tr – Personel Alımı"
+    assert "NO000001" in rows[0]["description"]
 
     status = official.source_status()
     assert len(status) == 1
     assert status[0]["key"] == "ILAN_GOV"
     assert status[0]["last_result"] == "success"
+    assert status[0]["candidates_found"] == 163
+    assert status[0]["total_count"] == 163
     assert status[0]["sort"] == "publish_time_desc"
 
 
-def test_empty_dynamic_category_is_not_reported_as_zero_confirmed_listings(monkeypatch):
-    monkeypatch.setattr(official, "_get", lambda url: "<html><body>iframe</body></html>")
+def test_empty_api_result_is_partial_not_success(monkeypatch):
+    monkeypatch.setattr(official, "_api_post", lambda page: {"totalCount": 0, "ads": []})
     assert official.fetch_ilan_gov_announcements() == []
     status = official.source_status()[0]
     assert status["last_result"] == "partial"
-    assert "JavaScript/iframe" in status["error"]
+    assert status["total_count"] == 0
 
+
+def test_api_request_uses_personnel_category_and_publish_date_sort(monkeypatch):
+    class Response:
+        status = 200
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self, limit):
+            return json.dumps({"result": {"totalCount": 0, "ads": []}}).encode()
+
+    captured = {}
+    def fake_urlopen(request, timeout):
+        captured["url"] = request.full_url
+        captured["method"] = request.method
+        captured["body"] = json.loads(request.data.decode())
+        captured["headers"] = request.headers
+        return Response()
+
+    monkeypatch.setattr(official, "urlopen", fake_urlopen)
+    result = official._api_post(2)
+    assert result["totalCount"] == 0
+    assert captured["url"] == official.API_URL
+    assert captured["method"] == "POST"
+    assert captured["body"] == {
+        "keys": {"txv": [73], "currentPage": [2]},
+        "sorting": "publish_time desc",
+        "skipCount": 50,
+        "maxResultCount": 50,
+    }
 
 
 def test_pdf_rules_extract_kpss_score_and_education():
