@@ -124,7 +124,7 @@ def test_api_403_falls_back_to_public_category_html_without_claiming_full_succes
     assert status["candidates_found"] == 2
     assert status["total_count"] is None
     assert status["http_status"] == 403
-    assert "Kaynak toplamı doğrulanamadı" in status["error"]
+    assert "Toplam ilan sayısı doğrulanamadı" in status["error"]
 
 
 def test_sitemap_xml_extracts_only_official_personnel_detail_urls(monkeypatch):
