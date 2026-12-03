@@ -11,7 +11,7 @@ from .db import connect, init_db, USE_POSTGRES
 from .eligibility import evaluate_eligibility
 from .schemas import (EligibilityProfile, ListingCreate, ListingOut, FavoriteOut,
                       UserProfile, SavedSearchCreate, ApplicationCreate, ReminderCreate)
-from .sources.official import fetch_ilan_gov_announcements, fetch_all_announcements, source_status, checked_at as source_checked_at
+from .sources.official import fetch_memurobotu_announcements, fetch_all_announcements, source_status, checked_at as source_checked_at
 
 ADMIN_TOKEN = os.getenv("KAMUPUSULA_ADMIN_TOKEN")
 ADMIN_PASSWORD = os.getenv("KAMUPUSULA_ADMIN_PASSWORD")
@@ -34,7 +34,7 @@ async def _scheduled_source_scan():
     while True:
         try:
             candidates = await asyncio.to_thread(fetch_ilan_gov_announcements)
-            await asyncio.to_thread(_ingest_candidates, candidates, "Resmî kaynak")
+            await asyncio.to_thread(_ingest_candidates, candidates, "MemuRobotu")
         except Exception:
             # Source failures must never crash the API service.
             pass
@@ -255,7 +255,7 @@ def _find_duplicate(db, item):
     institution = _identity_text(item["institution"])
     unknown_institution = " ".join(institution.split()) in {
         _identity_text("İlan sahibi kurum incelemede doğrulanacak"),
-        _identity_text("ilan.gov.tr – Personel Alımı"),
+        _identity_text("MemuRobotu – Tüm kamu personel ilanları"),
     }
     if unknown_institution:
         return None
@@ -304,10 +304,11 @@ def _ingest_candidates(candidates, source_label):
                 else:
                     rules_value = json.dumps(rules_value, ensure_ascii=False)
                 cur = db.execute("""INSERT INTO listings
-                    (title,institution,description,source_url,last_checked_at,status,source_name,pdf_url,eligibility_rules,city)
-                    VALUES(?,?,?,?,?,'pending',?,?,?,?)""",
+                    (title,institution,description,source_url,last_checked_at,status,source_name,pdf_url,eligibility_rules,city,deadline,recruitment_type,vacancy_count,application_method)
+                    VALUES(?,?,?,?,?,'pending',?,?,?,?,?,?,?,?)""",
                     (item["title"],item["institution"],item.get("description",""),item["source_url"],checked,
-                     item.get("source_name") or source_label,item.get("pdf_url"),rules_value,item.get("city")))
+                     item.get("source_name") or source_label,item.get("pdf_url"),rules_value,item.get("city"),
+                     item.get("deadline"),item.get("recruitment_type"),item.get("vacancy_count"),item.get("application_method")))
                 db.execute("""INSERT INTO listing_sources
                     (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
                     ON CONFLICT DO NOTHING""",
@@ -320,26 +321,26 @@ def _ingest_candidates(candidates, source_label):
             "approval_required":True}
 
 
-@app.post("/admin/ingest/ilan-gov")
-def ingest_ilan_gov(request: Request, x_admin_token: str | None = Header(default=None)):
-    """Scan only ilan.gov.tr Personel Alımı, newest publication first."""
+@app.post("/admin/ingest/memurobotu")
+def ingest_memurobotu(request: Request, x_admin_token: str | None = Header(default=None)):
+    """Scan only MemuRobotu Personel Alımı, newest publication first."""
     require_admin(request, x_admin_token)
     try:
-        candidates = fetch_ilan_gov_announcements()
+        candidates = fetch_memurobotu_announcements()
     except Exception as exc:
-        raise HTTPException(502, f"ilan.gov.tr şu anda okunamadı: {str(exc)[:1200]}") from exc
-    return {"source":"ilan.gov.tr – Personel Alımı",**_ingest_candidates(candidates,"ilan.gov.tr")}
+        raise HTTPException(502, f"MemuRobotu şu anda okunamadı: {str(exc)[:1200]}") from exc
+    return {"source":"MemuRobotu – Tüm kamu personel ilanları",**_ingest_candidates(candidates,"MemuRobotu")}
 
 
 @app.post("/admin/ingest/all")
 def ingest_all(request: Request, x_admin_token: str | None = Header(default=None)):
-    """Backward-compatible route; it now scans only ilan.gov.tr Personel Alımı."""
+    """Backward-compatible route; it now scans only MemuRobotu Personel Alımı."""
     require_admin(request, x_admin_token)
     try:
-        candidates = fetch_ilan_gov_announcements()
+        candidates = fetch_memurobotu_announcements()
     except Exception as exc:
-        raise HTTPException(502, f"ilan.gov.tr şu anda okunamadı: {type(exc).__name__}") from exc
-    return {"source":"ilan.gov.tr – Personel Alımı",**_ingest_candidates(candidates,"ilan.gov.tr")}
+        raise HTTPException(502, f"MemuRobotu şu anda okunamadı: {type(exc).__name__}") from exc
+    return {"source":"MemuRobotu – Tüm kamu personel ilanları",**_ingest_candidates(candidates,"MemuRobotu")}
 
 
 
