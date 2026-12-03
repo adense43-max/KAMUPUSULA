@@ -226,7 +226,7 @@ private fun KamuPusulaApp() {
     val muted = androidx.compose.ui.graphics.Color(0xFF5B6475)
     val brand = androidx.compose.ui.graphics.Color(0xFF2456E5)
     val page = androidx.compose.ui.graphics.Color(0xFFF4F6FB)
-    var selectedTab by remember { mutableStateOf("İlanlar") }
+    var selectedTab by remember { mutableStateOf(if (localPrefs.getBoolean("profile_completed", false)) "İlanlar" else "Profil") }
     MaterialTheme(
         colorScheme = if (darkMode) darkColorScheme(
             primary = androidx.compose.ui.graphics.Color(0xFF9CB4FF),
@@ -300,7 +300,7 @@ private fun KamuPusulaApp() {
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text("İlan tercihlerin", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text("Bu bilgiler cihazında saklanır. İlan şartları eksikse uygulama uygunluğu kesin kabul etmez.",
+                        Text("İlk kullanım profilini oluştur. Bilgiler bu cihazda saklanır; eksik ilan şartları kesin uygunluk sayılmaz.",
                             style = MaterialTheme.typography.bodySmall, color = muted)
                         OutlinedTextField(cityFilter, { cityFilter = it }, modifier = Modifier.fillMaxWidth(),
                             singleLine = true, label = { Text("Şehir") }, placeholder = { Text("İstanbul") })
@@ -326,7 +326,8 @@ private fun KamuPusulaApp() {
                                  .putString("profile_kpss_type", profileKpssType.trim())
                                 .putString("profile_kpss_year", profileKpssYear.trim())
                                 .putString("profile_kpss_score", profileKpssScore.trim())
-                                .putString("profile_birth_date", profileBirthDate.trim()).apply()
+                                .putString("profile_birth_date", profileBirthDate.trim())
+                                .putBoolean("profile_completed", true).apply()
                             profileCity = cityFilter.trim()
                             Toast.makeText(context, "Kişisel filtrelerin kaydedildi.", Toast.LENGTH_SHORT).show()
                             selectedTab = "İlanlar"
