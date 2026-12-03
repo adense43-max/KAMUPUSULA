@@ -911,12 +911,12 @@ private fun ListingDescription(rawDescription: String) {
             ).toString()
         }.getOrDefault(rawDescription)
         decoded
-            .replace('\\u00A0', ' ')
+            .replace('\u00A0', ' ')
             .replace(Regex("[\\t ]+"), " ")
             .replace(Regex(" *\\n *"), "\n")
             .replace(Regex("\\n{3,}"), "\n\n")
             .split(Regex("\\n\\s*\\n|\\n"))
-            .map { it.trim().trim('•', ' ', '\\u2022') }
+            .map { it.trim().trim('•', ' ') }
             .filter { it.length > 2 }
             .filterNot {
                 val normalized = it.lowercase()
