@@ -176,6 +176,5 @@ def init_db():
             if column not in columns:
                 db.execute(f"ALTER TABLE listings ADD COLUMN {column} {declaration}")
         db.execute("CREATE INDEX IF NOT EXISTS idx_listings_source_url ON listings(source_url)")
-        db.execute("""INSERT INTO listing_sources(listing_id,source_url,source_name,last_checked_at)
-            SELECT id,source_url,COALESCE(source_name,'Manuel'),last_checked_at FROM listings
-            ON CONFLICT DO NOTHING""")
+        db.execute("""INSERT OR IGNORE INTO listing_sources(listing_id,source_url,source_name,last_checked_at)
+            SELECT id,source_url,COALESCE(source_name,'Manuel'),last_checked_at FROM listings""")
