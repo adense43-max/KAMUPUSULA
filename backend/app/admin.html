@@ -227,8 +227,11 @@ label{color:#405572}
      button.disabled=false;button.textContent='MemuRobotu ilanlarını tara';
      if(state.status==='completed'&&state.result){
        const r=state.result;
-       say('Tarama tamamlandı. Bulunan: '+r.found+' · Yeni inceleme adayı: '+r.inserted_pending+' · Yinelenen: '+r.duplicates_skipped);
-       loadPending();loadApproved();loadAll();loadSources();
+       const failed=Number(r.failed_candidates||0);
+       const summary='Tarama tamamlandı. Bulunan: '+r.found+' · Yeni inceleme adayı: '+r.inserted_pending+' · Gerçek yinelenen: '+r.duplicates_skipped+' · Kaydedilemeyen: '+failed;
+       const details=(r.failure_samples||[]).map(x=>'['+x.title+'] '+x.error).join(' | ');
+       say(summary+(details?' · Hata örneği: '+details:''),failed>0);
+       loadPending();loadApproved();loadAll();loadDashboard();loadSources();
      }else if(state.status==='failed'){
        say('Tarama başarısız: '+(state.error||'Bilinmeyen hata'),true);loadSources();
      }
