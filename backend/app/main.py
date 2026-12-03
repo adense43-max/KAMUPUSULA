@@ -404,18 +404,24 @@ def _ingest_candidates(candidates, source_label):
                     else:
                         positions_value = json.dumps(positions_value, ensure_ascii=False)
                     db.execute("""UPDATE listings SET
-                        announcement_start_date=COALESCE(announcement_start_date,?),
-                        application_start_date=COALESCE(application_start_date,?),
-                        application_end_date=COALESCE(application_end_date,?),
-                        deadline=COALESCE(deadline,?),
-                        pdf_url=COALESCE(pdf_url,?),
-                        application_method=COALESCE(application_method,?),
-                        vacancy_count=COALESCE(vacancy_count,?),
-                        positions=CASE WHEN positions IS NULL OR positions='[]' THEN ? ELSE positions END
+                        institution=CASE WHEN ? IS NOT NULL AND ? NOT LIKE 'Kurum bilgisi%' THEN ? ELSE institution END,
+                        city=COALESCE(?,city),
+                        recruitment_type=COALESCE(?,recruitment_type),
+                        announcement_start_date=COALESCE(?,announcement_start_date),
+                        application_start_date=COALESCE(?,application_start_date),
+                        application_end_date=COALESCE(?,application_end_date),
+                        deadline=COALESCE(?,deadline),
+                        pdf_url=COALESCE(?,pdf_url),
+                        application_method=COALESCE(?,application_method),
+                        vacancy_count=COALESCE(?,vacancy_count),
+                        positions=CASE WHEN ?<>'[]' THEN ? ELSE positions END
                         WHERE id=?""",
-                        (item.get("announcement_start_date"),item.get("application_start_date"),
+                        (item.get("institution"),item.get("institution"),item.get("institution"),
+                         item.get("city"),item.get("recruitment_type"),
+                         item.get("announcement_start_date"),item.get("application_start_date"),
                          item.get("application_end_date"),item.get("deadline"),item.get("pdf_url"),
-                         item.get("application_method"),item.get("vacancy_count"),positions_value,duplicate["id"]))
+                         item.get("application_method"),item.get("vacancy_count"),
+                         json.dumps(item.get("positions") or [],ensure_ascii=False),positions_value,duplicate["id"]))
                     cur_source = db.execute("""INSERT INTO listing_sources
                         (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
                         ON CONFLICT DO NOTHING""",
