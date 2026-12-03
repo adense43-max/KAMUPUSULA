@@ -158,7 +158,7 @@ def _extract_positions(blocks):
 
 def _plain_fragment(fragment):
     parser = _HTML()
-    parser.feed(fragment)
+    parser.feed("<p>" + fragment + "</p>")
     parser.close()
     return " ".join(value for _, value in parser.blocks).strip()
 
