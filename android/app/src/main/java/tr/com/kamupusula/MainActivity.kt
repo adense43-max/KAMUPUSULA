@@ -105,7 +105,7 @@ private fun normalizeKpssType(value: String): String =
 
 private fun explicitKpssTypes(item: JobListing): Set<String> {
     val fromFields = item.allowedKpssTypes.map(::normalizeKpssType).filter { it.isNotBlank() }.toSet()
-    val fromText = Regex("""(?i)KPSS\\s*(P\\d{1,3})""").findAll(item.description + " " + (item.scoreRequirement ?: ""))
+    val fromText = Regex("""(?i)KPSS\s*(P\d{1,3})""").findAll(item.description + " " + (item.scoreRequirement ?: ""))
         .map { normalizeKpssType(it.groupValues[1]) }.toSet()
     return fromFields + fromText
 }
@@ -115,12 +115,12 @@ private fun explicitMinimumKpss(item: JobListing, kpssType: String = ""): Double
     val texts = listOfNotNull(item.scoreRequirement, item.description)
     val type = normalizeKpssType(kpssType)
     val typeSpecificPatterns = if (type.isNotBlank()) listOf(
-        Regex("""(?i)KPSS\\s*${type}[^.!?;\\n]{0,100}?(?:en\\s+az|asgari|minimum)\\s*[:：]?\\s*(\\d{2,3}(?:[.,]\\d+)?)"""),
-        Regex("""(?i)(?:en\\s+az|asgari|minimum)\\s*[:：]?\\s*(\\d{2,3}(?:[.,]\\d+)?)[^.!?;\\n]{0,100}?KPSS\\s*${type}""")
+        Regex("""(?i)KPSS\s*${type}[^.!?;\n]{0,100}?(?:en\s+az|asgari|minimum)\s*[:：]?\s*(\d{2,3}(?:[.,]\d+)?)"""),
+        Regex("""(?i)(?:en\s+az|asgari|minimum)\s*[:：]?\s*(\d{2,3}(?:[.,]\d+)?)[^.!?;\n]{0,100}?KPSS\s*${type}""")
     ) else emptyList()
     val generalPatterns = listOf(
-        Regex("""(?i)KPSS\\s*P\\d{1,3}[^.!?;\\n]{0,100}?(?:en\\s+az|asgari|minimum)\\s*[:：]?\\s*(\\d{2,3}(?:[.,]\\d+)?)"""),
-        Regex("""(?i)(?:en\\s+az|asgari|minimum)\\s*[:：]?\\s*(\\d{2,3}(?:[.,]\\d+)?)[^.!?;\\n]{0,100}?KPSS\\s*P\\d{1,3}""")
+        Regex("""(?i)KPSS\s*P\d{1,3}[^.!?;\n]{0,100}?(?:en\s+az|asgari|minimum)\s*[:：]?\s*(\d{2,3}(?:[.,]\d+)?)"""),
+        Regex("""(?i)(?:en\s+az|asgari|minimum)\s*[:：]?\s*(\d{2,3}(?:[.,]\d+)?)[^.!?;\n]{0,100}?KPSS\s*P\d{1,3}""")
     )
     for (text in texts) for (pattern in typeSpecificPatterns + generalPatterns) {
         val value = pattern.find(text)?.groupValues?.getOrNull(1)?.replace(',', '.')?.toDoubleOrNull()
@@ -142,7 +142,7 @@ private fun profileCompatible(
     val declaredTypes = explicitKpssTypes(item)
     if (kpssType.isNotBlank() && declaredTypes.isNotEmpty() &&
         normalizeKpssType(kpssType) !in declaredTypes) return false
-    val score = Regex("""\\d{1,3}(?:[.,]\\d+)?""").find(kpssScore)?.value
+    val score = Regex("""\d{1,3}(?:[.,]\d+)?""").find(kpssScore)?.value
         ?.replace(',', '.')?.toDoubleOrNull()
     val minimum = explicitMinimumKpss(item, kpssType)
     if (score != null && minimum != null && score < minimum) return false
