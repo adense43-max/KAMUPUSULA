@@ -122,6 +122,10 @@ def test_memurobotu_ingestion_creates_pending_only_and_skips_duplicates(monkeypa
         "source_name": "MemuRobotu – Tüm kamu personel ilanları",
         "pdf_url": "https://memurobotu.com/files/test.pdf",
         "eligibility_rules": {"kpss_score_types": ["P3"], "kpss_min_score": 70},
+        "announcement_start_date": "2026-12-01",
+        "application_start_date": "2026-12-02",
+        "application_end_date": "2026-12-10",
+        "positions": ["2 Mühendis", "3 Büro Personeli"],
     }])
     headers = {"X-Admin-Token": "test-secret"}
     with TestClient(app) as client:
@@ -138,6 +142,10 @@ def test_memurobotu_ingestion_creates_pending_only_and_skips_duplicates(monkeypa
         assert len(pending) == 1
         assert pending[0]["source_name"] == "MemuRobotu – Tüm kamu personel ilanları"
         assert pending[0]["pdf_url"] == "https://memurobotu.com/files/test.pdf"
+        assert pending[0]["announcement_start_date"] == "2026-12-01"
+        assert pending[0]["application_start_date"] == "2026-12-02"
+        assert pending[0]["application_end_date"] == "2026-12-10"
+        assert pending[0]["positions"] == ["2 Mühendis", "3 Büro Personeli"]
         assert pending[0]["eligibility_rules"]["kpss_min_score"] == 70
         second = client.post("/admin/ingest/memurobotu", headers=headers)
         assert second.status_code == 202
