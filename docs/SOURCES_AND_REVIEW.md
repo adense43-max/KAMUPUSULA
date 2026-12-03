@@ -1,32 +1,43 @@
-# Resmî kaynak toplama ve yönetici incelemesi
+# Resmî kaynak toplama, tekilleştirme ve yönetici incelemesi
 
-## İlk etkin kaynak: ÖSYM duyuruları
+## Kaynaklar ve gerçek erişim durumu
 
-- Kaynaklar:
-- https://www.osym.gov.tr/Duyurular/Index
-- https://www.osym.gov.tr/BasinDuyuru/Index
-- Yalnızca herkese açık duyuru dizini okunur.
-- Toplayıcı, personel alımı, sözleşmeli bilişim personeli giriş sınavı ve uzman yardımcılığı gibi ifadeleri içeren bağlantıları aday kayıt olarak ayıklar.
-- Dış alan adlarına, HTTP bağlantılarına veya başka sitelere yönlenen bağlantılar kabul edilmez.
-- Kaynağa giriş yapılmaz; CAPTCHA, erişim kontrolü veya oturum mekanizması aşılmaz.
-- İlan metni, başvuru tarihi ve uygunluk şartları otomatik olarak kesinleştirilmez.
+- **ÖSYM:** Duyurular ve basın duyuruları herkese açık dizinlerden taranır.
+  - https://www.osym.gov.tr/Duyurular/Index
+  - https://www.osym.gov.tr/BasinDuyuru/Index
+- **Resmî Gazete:** Güncel sayıdaki “Çeşitli İlanlar” bağlantıları herkese açık HTML sayfalarından taranır. Başlık/kurum ayrıştırması aday üretir; PDF ve tam ilan şartları yönetici tarafından doğrulanır.
+  - https://www.resmigazete.gov.tr/
+- **Kariyer Kapısı:** Herkese açık ilan sayfası kontrol edilir. Sayfa dinamik içerik sunduğundan, HTML içinde doğrudan görünen ve doğrulanabilen bağlantılar dışında ilan uydurulmaz.
+  - https://kariyerkapisi.gov.tr/isealim
+- **İŞKUR:** Resmî kamu işçi ilanları kaynağı olarak kaynak kataloğuna eklendi. İş arayan işlemleri/ilan ayrıntıları oturum veya e-Devlet gerektirebildiğinden giriş yapılmaz, oturum aşılmaz. İzinli herkese açık ilan akışı doğrulanana kadar otomatik ilan aktarımı garanti edilmez.
+  - https://www.iskur.gov.tr/
+- Bakanlık, belediye, üniversite, hastane ve kamu işletmelerinin kendi sayfaları için aynı güvenli adaptör mimarisi kullanılabilir; her yeni adresin resmî alan adı ve herkese açık veri yapısı doğrulanmadan tarama etkinleştirilmez.
+
+Kaynakların mevcut durumu API'de `GET /sources` üzerinden görüntülenir.
+
+## Tek ilan / çok kaynak mantığı
+
+- Aynı ilan önce kaynak URL'siyle eşleştirilir.
+- Farklı resmî sayfalarda yayımlanan aynı ilan, kurum adı ve normalize edilmiş başlık benzerliğiyle mevcut kayda bağlanır.
+- Her alternatif resmî bağlantı `listing_sources` tablosunda korunur; yeni bir ilan kartı oluşturulmaz.
+- Benzerlik eşiği temkinlidir; yanlış birleştirmeyi azaltmak için hem kurum hem başlık benzerliği gerekir.
+- İptal, düzeltme veya farklı kadro gibi benzer ama ayrı duyurular yönetici incelemesinde ayrıştırılmalıdır. Otomatik eşleştirme kusursuz değildir.
 
 ## İnceleme akışı
 
-1. Yönetici `POST /admin/ingest/osym` çağrısıyla taramayı başlatır.
-2. Yeni bulunan kayıtlar `pending` durumunda veritabanına eklenir.
-3. Aynı kaynak URL'si daha önce kaydedilmişse atlanır.
-4. Yönetici `/admin` panelinden resmî kaynak bağlantısı, başlık, kurum, özet ve son başvuru tarihini girerek manuel aday ekleyebilir; bu kayıt da onay kuyruğuna düşer.
-5. Yönetici `GET /admin/listings/pending` ile kuyruğu inceler.
-6. Her kayıt için `POST /admin/listings/{id}/decision?decision=approved` veya `rejected` kullanılır.
-7. Yalnızca onaylanan ilanlar `GET /listings` üzerinden kullanıcılara görünür.
+1. Yönetici `POST /admin/ingest/all` ile desteklenen resmî kaynakları tarar.
+2. Yeni adaylar `pending` durumunda kaydedilir.
+3. Mevcut ilana ait yeni kaynak bağlantıları aynı kayda eklenir.
+4. Yönetici `/admin` panelinden adayları inceler; gerekirse resmî kaynağı açıp ilanı doğrular.
+5. Yalnızca onaylanan ilanlar `GET /listings` üzerinden kullanıcılara görünür.
 
-Böylece hiçbir kaynak kaydı yönetici kararı olmadan yayımlanmaz.
+## Erişim ilkeleri ve sınırlar
 
-## Şu an kapsam dışında
-
-Kariyer Kapısı, İŞKUR, Resmî Gazete ve kurumların kendi ilan sayfaları için doğrulanmış, izinli ve istikrarlı herkese açık bir besleme/API henüz tanımlanmadı. Giriş gerektiren veya kullanım koşulları net olmayan sayfalar kazınmaz. Bu kaynaklar için resmî API/RSS veya izinli herkese açık sayfa yapısı doğrulandıkça ayrı adaptör eklenmelidir.
+- Yalnızca HTTPS ve herkese açık sayfalar okunur.
+- Giriş, CAPTCHA veya erişim kontrolü aşılmaz; e-Devlet hesabı kullanılmaz.
+- İlan metni, son başvuru tarihi ve uygunluk şartları otomatik olarak kesinleştirilmez.
+- Bir kaynağın geçici olarak okunamaması diğer kaynakların taramasını engellemez.
 
 ## Güvenlik notu
 
-Yönetici uç noktaları mevcut geliştirme amaçlı `KAMUPUSULA_ADMIN_TOKEN` başlığını kullanır. İnceleme arayüzü API sunucusunda `/admin` adresinden açılır; anahtar yalnızca açık sayfa oturumunda kullanılır ve tarayıcı depolamasına yazılmaz. Bu API internete açılmadan önce gerçek yönetici kimlik doğrulaması, rol kontrolü, hız sınırlaması ve HTTPS zorunludur. Mevcut yöntem üretim güvenliği olarak kabul edilmemelidir.
+Yönetici uç noktaları geliştirme amaçlı `KAMUPUSULA_ADMIN_TOKEN` kullanır. İnternete açılmadan önce gerçek yönetici kimlik doğrulaması, rol kontrolü, hız sınırlaması ve HTTPS zorunludur.
