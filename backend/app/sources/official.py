@@ -117,6 +117,40 @@ def _pages(parser):
     return min(max(nums), MAX_PAGES)
 
 
+def _labeled_value(blocks, text, labels):
+    label_pattern = "|".join(re.escape(x) for x in labels)
+    for index, (_, block) in enumerate(blocks):
+        match = re.match(rf"^\s*(?:{label_pattern})\s*[:：-]?\s*(.*)$", block, re.I)
+        if match and match.group(1).strip():
+            return match.group(1).strip()
+        if re.fullmatch(rf"\s*(?:{label_pattern})\s*[:：-]?\s*", block, re.I) and index + 1 < len(blocks):
+            return blocks[index + 1][1].strip()
+    match = re.search(rf"(?:{label_pattern})\s*[:：-]\s*([^|\n]+)", text, re.I)
+    return match.group(1).strip() if match else None
+
+
+def _labeled_date(blocks, text, labels):
+    value = _labeled_value(blocks, text, labels)
+    return _date(value) if value else None
+
+
+def _extract_positions(blocks):
+    labels = ("Kadrolar", "Kadro dağılımı", "Pozisyonlar", "Unvanlar", "Alım yapılacak kadrolar")
+    values, collecting = [], False
+    for _, block in blocks:
+        clean = block.strip()
+        if any(re.match(rf"^{re.escape(label)}\s*[:：-]?", clean, re.I) for label in labels):
+            collecting = True
+            tail = re.sub(rf"^(?:{'|'.join(map(re.escape, labels))})\s*[:：-]?\s*", "", clean, flags=re.I).strip()
+            if tail: values.append(tail)
+            continue
+        if collecting:
+            if re.match(r"^(?:ilan|başvuru|son başvuru|kontenjan|öğrenim|şartlar|açıklama)", clean, re.I):
+                break
+            if clean: values.append(clean)
+    return list(dict.fromkeys(v[:500] for v in values if v))[:100]
+
+
 def _detail(url, card_label=""):
     html = _get(url)
     p = _HTML(); p.feed(html); p.close()
@@ -142,12 +176,24 @@ def _detail(url, card_label=""):
             w in label.casefold() for w in ("resmî ilan", "resmi ilan", "başvuru", "kariyer kapısı")):
             official = target; break
 
-    deadline = None
-    m = re.search(r"Son başvuru\s*(?:tarihi)?\s*(\d{1,2}\s+[A-Za-zÇĞİÖŞÜçğıöşü]+\s+20\d{2})", text, re.I)
-    if m: deadline = _date(m.group(1))
+    announcement_start = _labeled_date(p.blocks, text, ("İlan başlangıç tarihi", "İlan başlangıcı", "Yayın tarihi", "Yayımlanma tarihi"))
+    application_start = _labeled_date(p.blocks, text, ("Başvuru başlangıç tarihi", "Başlangıç tarihi", "Başvuruların başlangıç tarihi"))
+    application_end = _labeled_date(p.blocks, text, ("Başvuru bitiş tarihi", "İlan bitiş tarihi", "Son başvuru tarihi", "Son başvuru"))
+    deadline = application_end
+    if not deadline:
+        m = re.search(r"Son başvuru\s*(?:tarihi)?\s*(\d{1,2}\s+[A-Za-zÇĞİÖŞÜçğıöşü]+\s+20\d{2})", text, re.I)
+        if m: deadline = _date(m.group(1))
     if not deadline: deadline = _date(text)
-    m = re.search(r"Kontenjan\s*(\d[\d.]*)\s*kişi", text, re.I)
+    m = re.search(r"Kontenjan\s*[:：-]?\s*(\d[\d.]*)\s*(?:kişi|adet)?", text, re.I)
     count = int(m.group(1).replace(".", "")) if m else None
+    positions = _extract_positions(p.blocks)
+    pdf_url = None
+    for href, label in p.links:
+        if href:
+            target = urljoin(url, href)
+            if urlparse(target).scheme == "https" and ("pdf" in label.casefold() or urlparse(target).path.casefold().endswith(".pdf")):
+                pdf_url = target
+                break
 
     category = next((x for x in ("Akademik personel","Askeri personel","İşçi","Memur","Sözleşmeli personel")
         if x.casefold() in text.casefold()), None)
@@ -163,11 +209,12 @@ def _detail(url, card_label=""):
     if category: desc.append("İlan türü: "+category)
     if deadline: desc.append("Son başvuru: "+deadline)
     if count: desc.append("Kontenjan: "+str(count))
-    if official: desc.append("Resmî başvuru/ilan bağlantısı: "+official)
     if blocks: desc.append(" ".join(blocks[:100])[:8000])
     return {"title":title[:240], "institution":institution, "description":" | ".join(desc)[:10000],
-      "source_url":url, "source_name":SOURCE_NAME, "pdf_url":None, "eligibility_rules":rules,
+      "source_url":url, "source_name":SOURCE_NAME, "pdf_url":pdf_url, "eligibility_rules":rules,
       "city":cities[0] if len(set(cities)) == 1 else None, "deadline":deadline,
+      "announcement_start_date":announcement_start, "application_start_date":application_start,
+      "application_end_date":application_end, "positions":positions,
       "recruitment_type":category, "vacancy_count":count, "application_method":official}
 
 
