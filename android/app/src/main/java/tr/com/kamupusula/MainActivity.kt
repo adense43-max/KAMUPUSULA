@@ -194,6 +194,7 @@ private fun KamuPusulaApp() {
     var darkMode by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
     val localPrefs = remember { context.getSharedPreferences("kamupusula_local", android.content.Context.MODE_PRIVATE) }
+    var darkMode by remember { mutableStateOf(localPrefs.getBoolean("dark_mode", false)) }
     var profileCity by remember { mutableStateOf(localPrefs.getString("profile_city", "") ?: "") }
     var cityFilter by remember { mutableStateOf(localPrefs.getString("profile_city", "") ?: "") }
     var institutionFilter by remember { mutableStateOf(localPrefs.getString("institution_filter", "") ?: "") }
@@ -269,7 +270,7 @@ private fun KamuPusulaApp() {
                             color = muted
                         )
                     }
-                    TextButton(onClick = { darkMode = !darkMode }) {
+                    TextButton(onClick = { darkMode = !darkMode; localPrefs.edit().putBoolean("dark_mode", darkMode).apply() }) {
                         Text(if (darkMode) "Açık mod" else "Koyu mod")
                     }
                 }
@@ -285,7 +286,7 @@ private fun KamuPusulaApp() {
                         OutlinedTextField(cityFilter, { cityFilter = it }, modifier = Modifier.fillMaxWidth(),
                             singleLine = true, label = { Text("Şehir") }, placeholder = { Text("İstanbul") })
                         OutlinedTextField(institutionFilter, { institutionFilter = it }, modifier = Modifier.fillMaxWidth(),
-                            singleLine = true, label = { Text("Kurum türü") }, placeholder = { Text("Belediye, üniversite…") })
+                            singleLine = true, label = { Text("Kurum adı filtresi") }, placeholder = { Text("Belediye, üniversite…") })
                         OutlinedTextField(profileEducation, { profileEducation = it }, modifier = Modifier.fillMaxWidth(),
                             singleLine = true, label = { Text("Eğitim düzeyi") }, placeholder = { Text("Lise / Ön lisans / Lisans") })
                         OutlinedTextField(profileDepartment, { profileDepartment = it }, modifier = Modifier.fillMaxWidth(),
@@ -347,7 +348,7 @@ private fun KamuPusulaApp() {
                             val filtered = current.listings.filter { item ->
                                 (selectedTab != "Kayıtlı" || favoriteIds.contains(item.id.toString())) &&
                                 (cityFilter.isBlank() || item.city.isNullOrBlank() || item.city.contains(cityFilter.trim(), ignoreCase = true)) &&
-                                (institutionFilter.isBlank() || item.institutionType.isNullOrBlank() || item.institutionType.contains(institutionFilter.trim(), ignoreCase = true)) &&
+                                (institutionFilter.isBlank() || item.institution.contains(institutionFilter.trim(), ignoreCase = true)) &&
                                 (profileEducation.isBlank() || item.allowedEducation.isEmpty() || item.allowedEducation.any { it.equals(profileEducation.trim(), ignoreCase = true) }) &&
                                 (profileDepartment.isBlank() || item.allowedDepartments.isEmpty() || item.allowedDepartments.any { it.equals(profileDepartment.trim(), ignoreCase = true) }) &&
                                 (profileKpssType.isBlank() || item.allowedKpssTypes.isEmpty() || item.allowedKpssTypes.any { it.equals(profileKpssType.trim(), ignoreCase = true) })
