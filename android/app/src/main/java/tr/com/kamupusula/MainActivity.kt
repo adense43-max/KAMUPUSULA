@@ -245,8 +245,8 @@ private suspend fun fetchListings(query: String): ListingState = withContext(Dis
                                 .filter { it.isNotBlank() && it != "null" }.joinToString(" · ")
                             val extra = listOf("Görev tanımı" to row.optString("duty"), "Tercih sebepleri" to row.optString("preferences"), "Diğer şartlar" to row.optString("other_conditions"))
                                 .filter { it.second.isNotBlank() && it.second != "null" }
-                                .joinToString("\\n\\n") { "${it.first}: ${it.second}" }
-                            add(listOf(heading, extra).filter { it.isNotBlank() }.joinToString("\\n"))
+                                .joinToString("\n\n") { "${it.first}: ${it.second}" }
+                            add(listOf(heading, extra).filter { it.isNotBlank() }.joinToString("\n"))
                         }
                     } } ?: emptyList()
                 ))
@@ -672,8 +672,8 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
             listing.positionDetails.forEach { detail ->
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(detail.substringBefore("\\n"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                        val extra = detail.substringAfter("\\n", "")
+                        Text(detail.substringBefore("\n"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                        val extra = detail.substringAfter("\n", "")
                         if (extra.isNotBlank()) Text(extra, style = MaterialTheme.typography.bodyMedium)
                         Text("Yer: ${listing.city ?: "İlan geneli"}", style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
