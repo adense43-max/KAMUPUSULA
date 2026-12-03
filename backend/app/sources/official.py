@@ -204,6 +204,14 @@ def _detail(url, card_label=""):
         if x.casefold() in text.casefold()]
     rules = {}
     if education: rules["education_levels"] = sorted(set(education))
+    # Copy the same summary-card values shown on the source listing page.
+    for key, labels in (
+        ("score_requirement", ("Puan şartı", "KPSS puan şartı")),
+        ("exam_type", ("Sınav türü", "Sınav şekli")),
+        ("application_place", ("Başvuru yeri", "Başvuru adresi")),
+    ):
+        value = _labeled_value(p.blocks, text, labels)
+        if value: rules[key] = value[:500]
     scores = sorted(set(x.upper() for x in re.findall(r"\bKPSS\s*(P\d{1,3})\b", text, re.I)))
     if scores: rules["kpss_score_types"] = scores
     city_names = ["Adana","Ankara","Antalya","Bursa","İstanbul","İzmir","Kayseri","Konya","Samsun","Trabzon","Van","Eskişehir","Gaziantep","Mersin","Muğla","Rize","Sivas","Yozgat","Ardahan","Bilecik","Çanakkale","Denizli","Diyarbakır","Erzurum","Malatya","Manisa","Mardin","Ordu","Şanlıurfa","Tekirdağ","Tokat","Uşak","Yalova","Zonguldak"]
