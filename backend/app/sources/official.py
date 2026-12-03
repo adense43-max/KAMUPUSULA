@@ -276,6 +276,29 @@ def _detail(url, card_label=""):
         rules["position_details"] = position_details
         # Store concise position names separately; keep full requirements in eligibility_rules.
         positions = list(dict.fromkeys(x["title"] for x in position_details if x.get("title")))
+        first_position = position_details[0]
+        if first_position.get("vacancy") and not count:
+            count_match = re.search(r"\d+", first_position["vacancy"])
+            if count_match: count = int(count_match.group())
+        if first_position.get("education"):
+            rules["education_levels"] = [first_position["education"]]
+    department = re.search(r"(?:mezun olmak|mezunu olmak)[^.]{0,120}?(?:programından|bölümünden|alanından)", text, re.I)
+    if department:
+        rules["department_requirement"] = department.group(0).strip()[:300]
+    grade = re.search(r"\b(?:kadro\s+derecesi|derecesi)\s*[:：-]?\s*(\d{1,2})\b", text, re.I)
+    if not grade:
+        grade = re.search(r"\b(?:TH|GİH|GİH|SH|AH)\s+(\d{1,2})\s+\d+\s+P\d", text, re.I)
+    if grade: rules["position_grade"] = int(grade.group(1))
+    license_match = re.search(r"\b([A-Z])\s*sınıfı\s+sürücü\s+belges", text, re.I)
+    if license_match: rules["driving_license"] = license_match.group(1).upper()
+    gender_match = re.search(r"\b(Kadın\s*/\s*Erkek|Kadın|Erkek)\b", text, re.I)
+    if gender_match: rules["gender"] = re.sub(r"\s+", " ", gender_match.group(1))
+    district_match = re.search(r"\b(?:ili|ilçesi)\s+([A-ZÇĞİÖŞÜ][a-zçğıöşü]+)\s+(?:Belediye|Kaymakamlık)", text)
+    if district_match: rules["district"] = district_match.group(1)
+    age_range = re.search(r"(\d{1,2})\s*[-–]\s*(\d{1,2})\s*yaş", text, re.I)
+    if age_range:
+        rules["minimum_age"] = int(age_range.group(1))
+        rules["maximum_age"] = int(age_range.group(2))
     if institution.startswith("Kurum bilgisi"):
         institution_match = re.search(r"([A-ZÇĞİÖŞÜ][^|.]{2,100}(?:Belediye Başkanlığı|Belediyesi|Üniversitesi|Genel Müdürlüğü|Bakanlığı))", text)
         if institution_match: institution = institution_match.group(1).strip()[:180]
