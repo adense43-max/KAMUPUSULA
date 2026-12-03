@@ -165,7 +165,6 @@ def _detail(url, card_label=""):
     if count: desc.append("Kontenjan: "+str(count))
     if official: desc.append("Resmî başvuru/ilan bağlantısı: "+official)
     if blocks: desc.append(" ".join(blocks[:100])[:8000])
-    desc.append("Kaynak: MemuRobotu. Başvuru şartları ve tarihler için resmî ilan metni esastır.")
     return {"title":title[:240], "institution":institution, "description":" | ".join(desc)[:10000],
       "source_url":url, "source_name":SOURCE_NAME, "pdf_url":None, "eligibility_rules":rules,
       "city":cities[0] if len(set(cities)) == 1 else None, "deadline":deadline,
