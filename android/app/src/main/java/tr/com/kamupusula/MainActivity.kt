@@ -49,7 +49,7 @@ private data class JobListing(
     val deadline: String?, val sourceUrl: String, val lastCheckedAt: String,
     val recruitmentType: String?, val vacancyCount: Int?, val applicationMethod: String?, val pdfUrl: String?,
     val city: String?, val institutionType: String?,
-    val allowedEducation: List<String>, val allowedDepartments: List<String>, val allowedKpssTypes: List<String>
+    val allowedEducation: List<String>, val allowedDepartments: List<String>, val allowedKpssTypes: List<String>, val minKpssScore: Double?
 )
 private data class ListingFlag(val icon: String, val label: String)
 
@@ -154,7 +154,8 @@ private suspend fun fetchListings(query: String): ListingState = withContext(Dis
                     item.optString("institution_type").takeIf { it.isNotBlank() && it != "null" },
                     jsonStringList(item.optJSONObject("eligibility_rules"), "education_levels"),
                     jsonStringList(item.optJSONObject("eligibility_rules"), "departments"),
-                    jsonStringList(item.optJSONObject("eligibility_rules"), "kpss_score_types")))
+                    jsonStringList(item.optJSONObject("eligibility_rules"), "kpss_score_types"),
+                    item.optJSONObject("eligibility_rules")?.let { rules -> if (rules.has("kpss_min_score")) rules.optDouble("kpss_min_score") else null }))
             }
         })
     } catch (e: Exception) {
@@ -191,7 +192,6 @@ private suspend fun checkEligibility(id: Int, profile: JSONObject): Result<Eligi
 @Composable
 private fun KamuPusulaApp() {
     val context = LocalContext.current
-    var darkMode by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
     val localPrefs = remember { context.getSharedPreferences("kamupusula_local", android.content.Context.MODE_PRIVATE) }
     var darkMode by remember { mutableStateOf(localPrefs.getBoolean("dark_mode", false)) }
@@ -201,6 +201,9 @@ private fun KamuPusulaApp() {
     var profileEducation by remember { mutableStateOf(localPrefs.getString("profile_education", "") ?: "") }
     var profileDepartment by remember { mutableStateOf(localPrefs.getString("profile_department", "") ?: "") }
     var profileKpssType by remember { mutableStateOf(localPrefs.getString("profile_kpss_type", "") ?: "") }
+    var profileKpssYear by remember { mutableStateOf(localPrefs.getString("profile_kpss_year", "") ?: "") }
+    var profileKpssScore by remember { mutableStateOf(localPrefs.getString("profile_kpss_score", "") ?: "") }
+    var profileBirthDate by remember { mutableStateOf(localPrefs.getString("profile_birth_date", "") ?: "") }
     var refreshKey by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<JobListing?>(null) }
     var birthDate by remember { mutableStateOf("") }
@@ -293,12 +296,21 @@ private fun KamuPusulaApp() {
                             singleLine = true, label = { Text("Bölüm") })
                         OutlinedTextField(profileKpssType, { profileKpssType = it }, modifier = Modifier.fillMaxWidth(),
                             singleLine = true, label = { Text("KPSS puan türü") }, placeholder = { Text("P3, P93, P94…") })
+                        OutlinedTextField(profileKpssYear, { profileKpssYear = it }, modifier = Modifier.fillMaxWidth(),
+                            singleLine = true, label = { Text("KPSS sınav yılı") }, placeholder = { Text("2024") })
+                        OutlinedTextField(profileKpssScore, { profileKpssScore = it }, modifier = Modifier.fillMaxWidth(),
+                            singleLine = true, label = { Text("KPSS puanın") }, placeholder = { Text("82,50") })
+                        OutlinedTextField(profileBirthDate, { profileBirthDate = it }, modifier = Modifier.fillMaxWidth(),
+                            singleLine = true, label = { Text("Doğum tarihi (YYYY-AA-GG)") })
                         Button(onClick = {
                             localPrefs.edit().putString("profile_city", cityFilter.trim())
                                 .putString("institution_filter", institutionFilter.trim())
                                 .putString("profile_education", profileEducation.trim())
                                 .putString("profile_department", profileDepartment.trim())
-                                .putString("profile_kpss_type", profileKpssType.trim()).apply()
+                                 .putString("profile_kpss_type", profileKpssType.trim())
+                                .putString("profile_kpss_year", profileKpssYear.trim())
+                                .putString("profile_kpss_score", profileKpssScore.trim())
+                                .putString("profile_birth_date", profileBirthDate.trim()).apply()
                             profileCity = cityFilter.trim()
                             Toast.makeText(context, "Kişisel filtrelerin kaydedildi.", Toast.LENGTH_SHORT).show()
                             selectedTab = "İlanlar"
@@ -351,7 +363,8 @@ private fun KamuPusulaApp() {
                                 (institutionFilter.isBlank() || item.institution.contains(institutionFilter.trim(), ignoreCase = true)) &&
                                 (profileEducation.isBlank() || item.allowedEducation.isEmpty() || item.allowedEducation.any { it.equals(profileEducation.trim(), ignoreCase = true) }) &&
                                 (profileDepartment.isBlank() || item.allowedDepartments.isEmpty() || item.allowedDepartments.any { it.equals(profileDepartment.trim(), ignoreCase = true) }) &&
-                                (profileKpssType.isBlank() || item.allowedKpssTypes.isEmpty() || item.allowedKpssTypes.any { it.equals(profileKpssType.trim(), ignoreCase = true) })
+                                (profileKpssType.isBlank() || item.allowedKpssTypes.isEmpty() || item.allowedKpssTypes.any { it.equals(profileKpssType.trim(), ignoreCase = true) }) &&
+                                (profileKpssScore.isBlank() || item.minKpssScore == null || (profileKpssScore.replace(',', '.').toDoubleOrNull() ?: 0.0) >= item.minKpssScore)
                             }
                             if (filtered.isEmpty()) {
                                 InfoPanel(
