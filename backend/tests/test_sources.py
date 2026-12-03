@@ -56,5 +56,5 @@ def test_official_source_status_reports_unimplemented_and_scan_results(monkeypat
     assert status["KARIYER_KAPISI"]["last_result"] == "success"
     assert status["SBB_KAMU_ILAN"]["last_result"] == "success"
     assert status["ILAN_GOV"]["last_result"] == "success"
-    assert status["ISKUR"]["last_result"] == "error"
+    assert status["ISKUR"]["last_result"] == "not_implemented"
     assert "güvenlik kontrolü" in status["ISKUR"]["error"]
