@@ -407,7 +407,7 @@ def _sitemap_personnel_candidates() -> list[dict]:
             html = _get(url, timeout=15, limit=1_500_000)
         except Exception:
             continue
-        normalized = re.sub(r"\\s+", " ", html).casefold()
+        normalized = re.sub(r"\s+", " ", html).casefold()
         if not any(marker in normalized for marker in (
             "personel alımı", "kamu-akademik personel", "kamu personel alımı",
             "askeri personel", "sivil memur alımı",
@@ -473,7 +473,7 @@ def fetch_ilan_gov_announcements() -> list[dict]:
                             seen.add(row["source_url"])
                             found.append(row)
                 except Exception as sitemap_exc:
-                    status_match = re.search(r"\\bHTTP\\s+(\\d{3})\\b", api_error)
+                    status_match = re.search(r"\bHTTP\s+(\d{3})\b", api_error)
                     _LAST_STATUS["ILAN_GOV"] = {
                         "last_checked_at": checked_at(),
                         "last_result": "error",
