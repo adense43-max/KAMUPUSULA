@@ -128,12 +128,12 @@ def test_memurobotu_ingestion_creates_pending_only_and_skips_duplicates(monkeypa
         "description": "MemuRobotu ilan listesinden tespit edildi.",
         "source_url": "https://memurobotu.com/ilan/test-ilan-001",
         "source_name": "MemuRobotu – Tüm kamu personel ilanları",
-        "pdf_url": "https://memurobotu.com/files/test.pdf",
+        "pdf_url": None,
         "eligibility_rules": {"kpss_score_types": ["P3"], "kpss_min_score": 70},
-        "announcement_start_date": "2026-12-01",
-        "application_start_date": "2026-12-02",
-        "application_end_date": "2026-12-10",
-        "positions": ["2 Mühendis", "3 Büro Personeli"],
+        "announcement_start_date": None,
+        "application_start_date": None,
+        "application_end_date": None,
+        "positions": [],
     }])
     headers = {"X-Admin-Token": "test-secret"}
     with TestClient(app) as client:
@@ -149,12 +149,23 @@ def test_memurobotu_ingestion_creates_pending_only_and_skips_duplicates(monkeypa
         pending = client.get("/admin/listings/pending", headers=headers).json()
         assert len(pending) == 1
         assert pending[0]["source_name"] == "MemuRobotu – Tüm kamu personel ilanları"
-        assert pending[0]["pdf_url"] == "https://memurobotu.com/files/test.pdf"
-        assert pending[0]["announcement_start_date"] == "2026-12-01"
-        assert pending[0]["application_start_date"] == "2026-12-02"
-        assert pending[0]["application_end_date"] == "2026-12-10"
-        assert pending[0]["positions"] == ["2 Mühendis", "3 Büro Personeli"]
+        assert pending[0]["pdf_url"] is None
+        assert pending[0]["announcement_start_date"] is None
+        assert pending[0]["positions"] == []
         assert pending[0]["eligibility_rules"]["kpss_min_score"] == 70
+        monkeypatch.setattr(main, "fetch_memurobotu_announcements", lambda: [{
+            "title": "Kamu-Akademik Personel Alımı",
+            "institution": "İlan sahibi kurum incelemede doğrulanacak",
+            "description": "MemuRobotu ilan listesinden tespit edildi.",
+            "source_url": "https://memurobotu.com/ilan/test-ilan-001",
+            "source_name": "MemuRobotu – Tüm kamu personel ilanları",
+            "pdf_url": "https://memurobotu.com/files/test.pdf",
+            "eligibility_rules": {"kpss_score_types": ["P3"], "kpss_min_score": 70},
+            "announcement_start_date": "2026-12-01",
+            "application_start_date": "2026-12-02",
+            "application_end_date": "2026-12-10",
+            "positions": ["2 Mühendis", "3 Büro Personeli"],
+        }])
         second = client.post("/admin/ingest/memurobotu", headers=headers)
         assert second.status_code == 202
         second_status = client.get("/admin/ingest/memurobotu/status", headers=headers)
@@ -162,6 +173,12 @@ def test_memurobotu_ingestion_creates_pending_only_and_skips_duplicates(monkeypa
         assert second_status.json()["status"] == "completed"
         assert second_status.json()["result"]["inserted_pending"] == 0
         assert second_status.json()["result"]["duplicates_skipped"] == 1
+        refreshed = client.get("/admin/listings/pending", headers=headers).json()[0]
+        assert refreshed["pdf_url"] == "https://memurobotu.com/files/test.pdf"
+        assert refreshed["announcement_start_date"] == "2026-12-01"
+        assert refreshed["application_start_date"] == "2026-12-02"
+        assert refreshed["application_end_date"] == "2026-12-10"
+        assert refreshed["positions"] == ["2 Mühendis", "3 Büro Personeli"]
 
 
 def test_memurobotu_ingestion_requires_admin_token():
