@@ -364,6 +364,9 @@ def _ingest_candidates(candidates, source_label):
     inserted = 0
     linked = 0
     skipped = 0
+    duplicates = 0
+    failed = 0
+    failure_samples = []
     checked = source_checked_at()
     with connect() as db:
         # Remove source-link rows left behind by older databases where the FK did not cascade.
@@ -376,6 +379,7 @@ def _ingest_candidates(candidates, source_label):
             try:
                 duplicate = _find_duplicate(db, item)
                 if duplicate:
+                    duplicates += 1
                     # Merge newly extracted source-card fields into existing records.
                     existing_row = db.execute("SELECT eligibility_rules FROM listings WHERE id=?", (duplicate["id"],)).fetchone()
                     old_rules = existing_row["eligibility_rules"] or {}
@@ -443,13 +447,20 @@ def _ingest_candidates(candidates, source_label):
                         (cur.lastrowid,item["source_url"],item.get("source_name") or source_label,checked))
                     inserted += 1
                 db.execute(f"RELEASE SAVEPOINT {savepoint}")
-            except Exception:
+            except Exception as exc:
                 # PostgreSQL rejects all further statements after an error until rollback.
                 db.execute(f"ROLLBACK TO SAVEPOINT {savepoint}")
                 db.execute(f"RELEASE SAVEPOINT {savepoint}")
+                failed += 1
                 skipped += 1
+                if len(failure_samples) < 5:
+                    failure_samples.append({
+                        "title": str(item.get("title") or "")[:180],
+                        "error": f"{type(exc).__name__}: {str(exc)[:500]}",
+                    })
     return {"found":len(candidates),"inserted_pending":inserted,
-            "additional_sources_linked":linked,"duplicates_skipped":skipped,
+            "additional_sources_linked":linked,"duplicates_skipped":duplicates,
+            "failed_candidates":failed,"failure_samples":failure_samples,
             "approval_required":True}
 
 _MEMUROBOTU_JOB = {"status": "idle", "job_id": None, "started_at": None,
