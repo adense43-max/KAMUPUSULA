@@ -114,3 +114,8 @@ def test_empty_source_is_not_reported_as_success(monkeypatch):
     except RuntimeError:
         pass
     assert official.source_status()[0]["last_result"] == "error"
+
+
+def test_numeric_dates_are_normalized():
+    assert official._date("03.12.2026") == "2026-12-03"
+    assert official._date("3/12/2026") == "2026-12-03"
