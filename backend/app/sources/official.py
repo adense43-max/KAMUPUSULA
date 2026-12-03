@@ -369,7 +369,7 @@ def _detail(url, card_label=""):
         if len(desc) >= 100:
             break
     return {"title":title[:240], "institution":institution, "description":"\n\n".join(desc)[:10000],
-      "source_url":url, "source_name":SOURCE_NAME, "pdf_url":pdf_url, "eligibility_rules":rules,
+      "source_url":official or url, "source_name":SOURCE_NAME, "pdf_url":pdf_url, "eligibility_rules":rules,
       "city":city, "deadline":deadline,
       "announcement_start_date":announcement_start, "application_start_date":application_start,
       "application_end_date":application_end, "positions":positions,
