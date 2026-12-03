@@ -223,7 +223,6 @@ private fun KamuPusulaApp() {
     val context = LocalContext.current
     var searchText by remember { mutableStateOf("") }
     val localPrefs = remember { context.getSharedPreferences("kamupusula_local", android.content.Context.MODE_PRIVATE) }
-    val darkMode = false
     var notificationsEnabled by remember { mutableStateOf(localPrefs.getBoolean("new_listing_notifications", false)) }
     var profileCity by remember { mutableStateOf(localPrefs.getString("profile_city", "") ?: "") }
     var cityFilter by remember { mutableStateOf(localPrefs.getString("profile_city", "") ?: "") }
@@ -264,11 +263,11 @@ private fun KamuPusulaApp() {
             containerColor = page,
             bottomBar = {
                 if (selected == null) NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                    listOf("İlanlar", "Kayıtlı", "Profil").forEach { tab ->
+                    listOf("İlanlar", "Favoriler", "Profil").forEach { tab ->
                         NavigationBarItem(
                             selected = selectedTab == tab,
                             onClick = { selectedTab = tab },
-                            icon = { Text(when(tab) { "İlanlar" -> "⌂"; "Kayıtlı" -> "♡"; else -> "◉" }) },
+                            icon = { Text(when(tab) { "İlanlar" -> "⌂"; "Favoriler" -> "♡"; else -> "◉" }) },
                             label = { Text(tab) }
                         )
                     }
@@ -303,7 +302,7 @@ private fun KamuPusulaApp() {
                     Column {
                         Text(
                             when (selectedTab) {
-                                "Kayıtlı" -> "Kayıtlı ilanlar"
+                                "Favoriler" -> "Kayıtlı ilanlar"
                                 "Profil" -> "Kişisel profil"
                                 else -> "Merhaba"
                             },
@@ -313,7 +312,7 @@ private fun KamuPusulaApp() {
                         )
                         Text(
                             when (selectedTab) {
-                                "Kayıtlı" -> "Kaydettiğin fırsatları takip et"
+                                "Favoriler" -> "Kaydettiğin fırsatları takip et"
                                 "Profil" -> "Sana uygun ilanları bulalım"
                                 else -> "Sana uygun yeni ilanlar"
                             },
@@ -412,7 +411,7 @@ private fun KamuPusulaApp() {
                     }
                     Spacer(Modifier.height(10.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(if (selectedTab == "Kayıtlı") "Kaydedilen ilanlar" else "Yayımlanmış ilanlar",
+                        Text(if (selectedTab == "Favoriler") "Kaydedilen ilanlar" else "Yayımlanmış ilanlar",
                             style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                         TextButton(onClick = { refreshKey++ }) { Text("Yenile") }
                     }
@@ -435,7 +434,7 @@ private fun KamuPusulaApp() {
                             }
                             val favoriteIds = localPrefs.getStringSet("favorite_ids", emptySet()) ?: emptySet()
                             val filtered = current.listings.filter { item ->
-                                (selectedTab != "Kayıtlı" || favoriteIds.contains(item.id.toString())) &&
+                                (selectedTab != "Favoriler" || favoriteIds.contains(item.id.toString())) &&
                                 (cityFilter.isBlank() || (!item.city.isNullOrBlank() && item.city.contains(cityFilter.trim(), ignoreCase = true))) &&
                                 (institutionFilter.isBlank() || item.institution.contains(institutionFilter.trim(), ignoreCase = true)) &&
                                 (profileEducation.isBlank() || item.allowedEducation.any { it.equals(profileEducation.trim(), ignoreCase = true) }) &&
@@ -445,10 +444,10 @@ private fun KamuPusulaApp() {
                             }
                             if (filtered.isEmpty()) {
                                 InfoPanel(
-                                    if (selectedTab == "Kayıtlı") "Henüz kayıtlı ilan yok" else "Bu filtrelerle ilan bulunamadı",
-                                    if (selectedTab == "Kayıtlı") "Beğendiğin ilanları detay sayfasından kaydedebilirsin."
+                                    if (selectedTab == "Favoriler") "Henüz kayıtlı ilan yok" else "Bu filtrelerle ilan bulunamadı",
+                                    if (selectedTab == "Favoriler") "Beğendiğin ilanları detay sayfasından kaydedebilirsin."
                                     else "Profilindeki şehir veya kurum tercihlerini değiştirebilir ya da filtreleri temizleyebilirsin.",
-                                    if (selectedTab == "Kayıtlı") ({ selectedTab = "İlanlar" }) else ({ selectedTab = "Profil" })
+                                    if (selectedTab == "Favoriler") ({ selectedTab = "İlanlar" }) else ({ selectedTab = "Profil" })
                                 )
                             } else {
                                 Text("${filtered.size} ilan bulundu", style = MaterialTheme.typography.labelMedium, color = muted)
@@ -667,7 +666,7 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
         val favorite = favorites.contains(key)
         OutlinedButton(onClick = {
             val updated = favorites.toMutableSet()
-            if (favorite) updated.remove(key) else if (updated.size < 2) updated.add(key)
+            if (favorite) updated.remove(key) else updated.add(key)
             localPrefs.edit().putStringSet("favorite_ids", updated).apply()
         }, modifier = Modifier.fillMaxWidth()) { Text(if (favorite) "Kaydedilenlerden çıkar" else "İlanı kaydet") }
         Spacer(Modifier.height(24.dp))
