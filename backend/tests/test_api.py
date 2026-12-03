@@ -11,7 +11,7 @@ from app.db import init_db, connect
 def setup_function():
     init_db()
     with connect() as db:
-        db.executescript("DELETE FROM favorites; DELETE FROM listings;")
+        db.executescript("DELETE FROM reminders; DELETE FROM applications; DELETE FROM saved_searches; DELETE FROM user_profiles; DELETE FROM favorites; DELETE FROM listings;")
 
 
 def approved_listing(client, eligibility_rules=None):
@@ -183,3 +183,46 @@ def test_source_catalog_is_visible():
     with TestClient(app) as client:
         rows = client.get("/sources").json()
         assert {row["name"] for row in rows} >= {"ÖSYM", "Resmî Gazete", "Kariyer Kapısı", "İŞKUR"}
+
+
+def test_profile_personalized_feed_saved_search_application_and_reminder():
+    with TestClient(app) as client:
+        listing_id = approved_listing(client, {
+            "education_levels": ["Lisans"],
+            "departments": ["Bilgisayar Mühendisliği"],
+            "kpss_score_types": ["P3"],
+        })
+        profile = {
+            "city": "İstanbul",
+            "education_level": "Lisans",
+            "department": "Bilgisayar Mühendisliği",
+            "kpss_score_type": "P3",
+        }
+        assert client.put("/users/demo/profile", json=profile).status_code == 200
+        assert client.get("/users/demo/profile").json()["city"] == "İstanbul"
+        feed = client.get("/users/demo/feed").json()
+        assert feed["profile_required"] is False
+        assert len(feed["listings"]) == 1
+
+        saved = client.post("/users/demo/saved-searches", json={
+            "name": "İstanbul belediye lise",
+            "city": "İstanbul",
+            "institution_type": "Belediye",
+            "education_level": "Lise",
+        })
+        assert saved.status_code == 201
+        assert len(client.get("/users/demo/saved-searches").json()) == 1
+
+        application = client.post("/users/demo/applications", json={
+            "listing_id": listing_id, "status": "applied", "note": "Belgeleri teslim ettim",
+            "result_date": "2027-01-15",
+        })
+        assert application.status_code == 201
+        assert client.get("/users/demo/applications").json()[0]["note"] == "Belgeleri teslim ettim"
+
+        reminder = client.post("/users/demo/reminders", json={
+            "listing_id": listing_id, "kind": "result",
+            "remind_at": "2027-01-15T09:00:00+03:00", "note": "Sonucu kontrol et",
+        })
+        assert reminder.status_code == 201
+        assert client.get("/users/demo/reminders").json()[0]["kind"] == "result"
