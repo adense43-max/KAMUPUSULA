@@ -86,6 +86,14 @@ except Exception as exc:
 for url in SITEMAPS:
     probe(url.rsplit("/", 1)[-1], Request(url, headers={"User-Agent": UA, "Accept": "application/xml,text/xml,*/*"}), xml=True)
 
+# The Angular homepage uses separate read-only endpoints for latest/popular ads.
+for endpoint in ("GetAdsByPublishTime", "GetPopularAdsOfToday", "GetAdStatsByAdType"):
+    url = BASE + "/api/api/services/app/AdHomePage/" + endpoint
+    probe("homepage_" + endpoint, Request(url, headers={
+        "User-Agent": UA, "Accept": "text/plain", "Referer": CATEGORY,
+        "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8",
+    }))
+
 body = json.dumps({
     "keys": {"txv": [73], "currentPage": [1]},
     "sorting": "publish_time desc",
