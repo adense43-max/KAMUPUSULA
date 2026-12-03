@@ -183,7 +183,7 @@ def fetch_all_announcements():
 
     # İŞKUR e-Şube has authenticated/search and security-control flows.
     # We do not automate those flows or bypass access controls.
-    _record_status("ISKUR", False, count=0, error="Güvenlik kontrolü/oturum gerektiren ilan araması otomatikleştirilmedi")
+    _LAST_STATUS["ISKUR"] = {"last_checked_at": checked_at(), "last_result": "not_implemented", "candidates_found": 0, "error": "Güvenlik kontrolü/oturum gerektiren ilan araması otomatikleştirilmedi"}
 
     unique = {}
     for row in rows:
