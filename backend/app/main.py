@@ -123,10 +123,14 @@ def check_listing_eligibility(listing_id: int, profile: EligibilityProfile):
         ).fetchone()
     if row is None:
         raise HTTPException(404, "Yayımlanmış ilan bulunamadı")
-    try:
-        rules = json.loads(row["eligibility_rules"] or "{}")
-    except (TypeError, ValueError):
-        rules = {}
+    raw_rules = row["eligibility_rules"] or {}
+    if isinstance(raw_rules, str):
+        try:
+            rules = json.loads(raw_rules)
+        except (TypeError, ValueError):
+            rules = {}
+    else:
+        rules = raw_rules if isinstance(raw_rules, dict) else {}
     return evaluate_eligibility(profile.model_dump(), rules)
 
 
