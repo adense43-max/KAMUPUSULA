@@ -426,11 +426,13 @@ private fun KamuPusulaApp() {
                         is ListingState.Loaded -> {
                             current.sourceMessage?.let { Text(it, color = muted, style = MaterialTheme.typography.bodySmall) }
                             val currentIds = current.listings.map { it.id.toString() }.toSet()
-                            LaunchedEffect(currentIds, notificationsEnabled) {
-                                val previousIds = localPrefs.getStringSet("known_listing_ids", emptySet())?.toSet().orEmpty()
-                                val newCount = if (previousIds.isEmpty()) 0 else (currentIds - previousIds).size
-                                if (notificationsEnabled && newCount > 0) notifyNewListings(context, newCount)
-                                if (currentIds.isNotEmpty()) localPrefs.edit().putStringSet("known_listing_ids", currentIds).apply()
+                            LaunchedEffect(currentIds, notificationsEnabled, searchText) {
+                                if (searchText.isBlank()) {
+                                    val previousIds = localPrefs.getStringSet("known_listing_ids", emptySet())?.toSet().orEmpty()
+                                    val newCount = if (previousIds.isEmpty()) 0 else (currentIds - previousIds).size
+                                    if (notificationsEnabled && newCount > 0) notifyNewListings(context, newCount)
+                                    if (currentIds.isNotEmpty()) localPrefs.edit().putStringSet("known_listing_ids", currentIds).apply()
+                                }
                             }
                             val favoriteIds = localPrefs.getStringSet("favorite_ids", emptySet()) ?: emptySet()
                             val filtered = current.listings.filter { item ->
