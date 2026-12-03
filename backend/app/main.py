@@ -152,6 +152,28 @@ def delete_listing(listing_id: int, request: Request):
     return {"deleted": True, "listing_id": listing_id}
 
 
+@app.get("/admin/dashboard/stats")
+def admin_dashboard_stats(request: Request):
+    """Return exact dashboard counts; profiles are not authenticated accounts."""
+    require_admin(request, None)
+    with connect() as db:
+        row = db.execute("""SELECT
+            (SELECT COUNT(*) FROM listings) AS total_listings,
+            (SELECT COUNT(*) FROM listings WHERE status='pending') AS pending_listings,
+            (SELECT COUNT(*) FROM listings WHERE status='approved') AS approved_listings,
+            (SELECT COUNT(*) FROM listings WHERE status='rejected') AS rejected_listings,
+            (SELECT COUNT(DISTINCT user_id) FROM user_profiles) AS user_profiles
+        """).fetchone()
+    return {
+        "total_listings": row["total_listings"],
+        "pending_listings": row["pending_listings"],
+        "approved_listings": row["approved_listings"],
+        "rejected_listings": row["rejected_listings"],
+        "user_profiles": row["user_profiles"],
+        "account_registration_available": False,
+    }
+
+
 @app.get("/admin/users")
 def admin_users(request: Request):
     require_admin(request, None)
