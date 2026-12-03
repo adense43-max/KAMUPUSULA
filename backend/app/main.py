@@ -213,7 +213,7 @@ def submit_listing(payload: ListingCreate, request: Request, x_admin_token: str 
 
 @app.get("/admin/listings/pending", response_model=list[ListingOut])
 def pending_listings(request: Request, x_admin_token: str | None = Header(default=None)):
-    require_admin(x_admin_token)
+    require_admin(request, x_admin_token)
     with connect() as db:
         return [listing_dict(row) for row in db.execute(
             "SELECT * FROM listings WHERE status='pending' ORDER BY id"
