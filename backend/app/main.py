@@ -327,7 +327,7 @@ def ingest_ilan_gov(request: Request, x_admin_token: str | None = Header(default
     try:
         candidates = fetch_ilan_gov_announcements()
     except Exception as exc:
-        raise HTTPException(502, f"ilan.gov.tr şu anda okunamadı: {type(exc).__name__}") from exc
+        raise HTTPException(502, f"ilan.gov.tr şu anda okunamadı: {str(exc)[:1200]}") from exc
     return {"source":"ilan.gov.tr – Personel Alımı",**_ingest_candidates(candidates,"ilan.gov.tr")}
 
 
