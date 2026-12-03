@@ -119,3 +119,38 @@ def test_empty_source_is_not_reported_as_success(monkeypatch):
 def test_numeric_dates_are_normalized():
     assert official._date("03.12.2026") == "2026-12-03"
     assert official._date("3/12/2026") == "2026-12-03"
+
+
+
+def test_detail_parser_copies_source_summary_and_position_cards(monkeypatch):
+    html = """
+    <h1>Uzman Alımı</h1>
+    <dl class="boxes">
+      <div><dt>Puan şartı</dt><dd>Puan şartı yok</dd></div>
+      <div><dt>Sınav türü</dt><dd>Sözlü sınav</dd></div>
+      <div><dt>Başvuru yeri</dt><dd><a href="https://kariyerkapisi.gov.tr/isealim">kariyerkapisi.gov.tr</a></dd></div>
+    </dl>
+    <h2>Kadrolar</h2>
+    <table><tbody><tr>
+      <th scope="row">Uzman<details><summary>Kadro ayrıntıları</summary>
+        <dl>
+          <div><dt>Görev Tanımı</dt><dd>Planlama ve araştırma yapmak.</dd></div>
+          <div><dt>Tercih Sebepleri</dt><dd>Yüksek lisans mezunu olmak.</dd></div>
+        </dl>
+      </details></th>
+      <td data-label="Kontenjan">2 kişi</td>
+      <td data-label="Eğitim">Lisans</td>
+      <td data-label="Sınav türü">Sözlü Sınav</td>
+    </tr></tbody></table>
+    """
+    monkeypatch.setattr(official, "_get", lambda url: html)
+    row = official._detail("https://memurobotu.com/ilan/uzman-alimi")
+    rules = row["eligibility_rules"]
+    assert rules["score_requirement"] == "Puan şartı yok"
+    assert rules["exam_type"] == "Sözlü sınav"
+    assert rules["application_place"] == "kariyerkapisi.gov.tr"
+    assert rules["position_details"][0]["title"] == "Uzman"
+    assert rules["position_details"][0]["vacancy"] == "2 kişi"
+    assert rules["position_details"][0]["education"] == "Lisans"
+    assert rules["position_details"][0]["duty"] == "Planlama ve araştırma yapmak."
+    assert rules["position_details"][0]["preferences"] == "Yüksek lisans mezunu olmak."
