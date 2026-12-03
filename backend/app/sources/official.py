@@ -198,20 +198,20 @@ def _extract_position_details(html):
 
 def _card_metadata(card_label):
     """Extract the compact fields visible on MemuRobotu's listing cards."""
-    label = re.sub(r"\\s+", " ", card_label or "").strip()
+    label = re.sub(r"\s+", " ", card_label or "").strip()
     if not label:
         return {}
     result = {}
     categories = ("Akademik personel", "Askeri personel", "İşçi", "Memur", "Sözleşmeli personel")
-    category = next((x for x in categories if re.search(rf"\\b{re.escape(x)}\\b", label, re.I)), None)
+    category = next((x for x in categories if re.search(rf"\b{re.escape(x)}\b", label, re.I)), None)
     if category:
         result["recruitment_type"] = category
     education = [x for x in ("Ortaöğretim", "İlköğretim", "Ön lisans", "Önlisans", "Lisans")
-                 if re.search(rf"\\b{re.escape(x)}\\b", label, re.I)]
+                 if re.search(rf"\b{re.escape(x)}\b", label, re.I)]
     rules = {}
     if education:
         rules["education_levels"] = education
-    scores = sorted(set(x.upper() for x in re.findall(r"\\bKPSS\\s*(P\\d{1,3})\\b", label, re.I)))
+    scores = sorted(set(x.upper() for x in re.findall(r"\bKPSS\s*(P\d{1,3})\b", label, re.I)))
     if scores:
         rules["kpss_score_types"] = scores
     if rules:
@@ -225,11 +225,11 @@ def _card_metadata(card_label):
         "Kütahya","Malatya","Manisa","Mardin","Mersin","Muğla","Muş","Nevşehir","Niğde","Ordu","Osmaniye",
         "Rize","Sakarya","Samsun","Siirt","Sinop","Sivas","Şanlıurfa","Şırnak","Tekirdağ","Tokat","Trabzon",
         "Tunceli","Uşak","Van","Yalova","Yozgat","Zonguldak")
-    city_match = re.search(r"\\b(" + "|".join(map(re.escape, cities)) + r")\\s+Son gün\\b", label, re.I)
+    city_match = re.search(r"\b(" + "|".join(map(re.escape, cities)) + r")\s+Son gün\b", label, re.I)
     if city_match:
         result["city"] = city_match.group(1)
 
-    deadline_match = re.search(r"Son gün\\s+(\\d{1,2})\\s+([A-Za-zÇĞİÖŞÜçğıöşü]+)", label, re.I)
+    deadline_match = re.search(r"Son gün\s+(\d{1,2})\s+([A-Za-zÇĞİÖŞÜçğıöşü]+)", label, re.I)
     if deadline_match:
         months = {"ocak":"01","şubat":"02","mart":"03","nisan":"04","mayıs":"05","haziran":"06",
             "temmuz":"07","ağustos":"08","eylül":"09","ekim":"10","kasım":"11","aralık":"12"}
@@ -237,7 +237,7 @@ def _card_metadata(card_label):
         if month:
             year = datetime.now(timezone.utc).year
             result["deadline"] = f"{year:04d}-{month}-{int(deadline_match.group(1)):02d}"
-    vacancy = re.search(r"\\b(\\d{1,3})\\s+(?=(?:Uzman|Destek|Memur|Mühendis|İşçi|Personel|Araştırma|Öğretim|Temizlik|Beden|Tekniker|Teknisyen|Şoför|Avukat|Veteriner|Telesiyej)\\b)", label, re.I)
+    vacancy = re.search(r"\b(\d{1,3})\s+(?=(?:Uzman|Destek|Memur|Mühendis|İşçi|Personel|Araştırma|Öğretim|Temizlik|Beden|Tekniker|Teknisyen|Şoför|Avukat|Veteriner|Telesiyej)\b)", label, re.I)
     if vacancy:
         result["vacancy_count"] = int(vacancy.group(1))
     return result
