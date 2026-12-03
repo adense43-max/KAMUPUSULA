@@ -18,6 +18,8 @@ TERMS = (
     "ogretim uyesi alim", "öğretim elemanı alım", "ogretim elemani alim",
     "uzman yardımcılığı", "uzman yardimciligi", "kariyer kapısı kamu işe alım",
 )
+_LAST_STATUS = {}
+
 SOURCES = {
     "OSYM": {"name": "ÖSYM", "url": "https://www.osym.gov.tr/Duyurular/Index", "mode": "active"},
     "RESMI_GAZETE": {"name": "Resmî Gazete", "url": "https://www.resmigazete.gov.tr/", "mode": "active"},
@@ -100,44 +102,84 @@ def _resmi_gazete():
                 })
     return results
 
+def _record_status(key, ok, count=0, error=None):
+    _LAST_STATUS[key] = {
+        "last_checked_at": checked_at(),
+        "last_result": "success" if ok else "error",
+        "candidates_found": int(count),
+        "error": (str(error)[:300] if error else None),
+    }
+
+
 def fetch_all_announcements():
-    """Fetch supported public indexes. Never logs into e-Devlet or bypasses controls."""
-    rows=[]
-    rows.extend(fetch_osym())
+    """Fetch public indexes independently and retain per-source diagnostics."""
+    rows = []
     try:
-        rows.extend(_resmi_gazete())
-    except Exception:
-        # A single unavailable source must not block the other source adapters.
-        pass
-    # Kariyer Kapısı is a public dynamic portal; inspect only its public HTML.
-    # It may render records client-side, so no candidates are fabricated when
-    # the public HTML does not expose announcement links.
+        found = fetch_osym()
+        rows.extend(found)
+        _record_status("OSYM", True, len(found))
+    except Exception as exc:
+        _record_status("OSYM", False, error=exc)
+
     try:
-        html=_get(SOURCES["KARIYER_KAPISI"]["url"])
-        parser=_Links(); parser.feed(html)
-        for href,label in parser.links:
-            if not _is_recruitment(label): continue
-            url=urljoin(SOURCES["KARIYER_KAPISI"]["url"],href)
-            parsed=urlparse(url)
-            if parsed.scheme=="https" and parsed.hostname in {"kariyerkapisi.gov.tr","www.kariyerkapisi.gov.tr"}:
-                rows.append({
-                    "title": label[:240], "institution":"Kariyer Kapısı üzerinden ilan veren kamu kurumu",
-                    "description":"Kariyer Kapısı'nın herkese açık sayfasında ilanla ilişkili bağlantı tespit edildi. Kurum, şartlar ve son başvuru tarihi yönetici tarafından doğrulanmalıdır.",
-                    "source_url":url, "source_name":"Kariyer Kapısı",
+        found = _resmi_gazete()
+        rows.extend(found)
+        _record_status("RESMI_GAZETE", True, len(found))
+    except Exception as exc:
+        _record_status("RESMI_GAZETE", False, error=exc)
+
+    # Kariyer Kapısı: only links visible in its public HTML are considered.
+    try:
+        html = _get(SOURCES["KARIYER_KAPISI"]["url"])
+        parser = _Links()
+        parser.feed(html)
+        found = []
+        for href, label in parser.links:
+            if not _is_recruitment(label):
+                continue
+            url = urljoin(SOURCES["KARIYER_KAPISI"]["url"], href)
+            parsed = urlparse(url)
+            if parsed.scheme == "https" and parsed.hostname in {"kariyerkapisi.gov.tr", "www.kariyerkapisi.gov.tr"}:
+                found.append({
+                    "title": label[:240],
+                    "institution": "Kariyer Kapısı üzerinden ilan veren kamu kurumu",
+                    "description": "Kariyer Kapısı'nın herkese açık sayfasında ilanla ilişkili bağlantı tespit edildi. Kurum, şartlar ve son başvuru tarihi yönetici tarafından doğrulanmalıdır.",
+                    "source_url": url,
+                    "source_name": "Kariyer Kapısı",
                 })
-    except Exception:
-        pass
-    unique={}
+        rows.extend(found)
+        _record_status("KARIYER_KAPISI", True, len(found))
+    except Exception as exc:
+        _record_status("KARIYER_KAPISI", False, error=exc)
+
+    # İŞKUR is not marked as scanned until a verified public adapter exists.
+    _record_status("ISKUR", False, count=0, error="Otomatik ilan aktarımı henüz geliştirilmedi")
+
+    unique = {}
     for row in rows:
-        unique[(row["source_url"], row["title"].casefold())]=row
+        unique[(row["source_url"], row["title"].casefold())] = row
     return list(unique.values())
 
+
 def source_status():
-    return [
-        {"key":key,"name":item["name"],"url":item["url"],
-         "status":"otomatik tarama" if item["mode"]=="active" else "açık sayfa kontrolü; ilan verisi oturum/dinamik yapı nedeniyle doğrulanmadı"}
-        for key,item in SOURCES.items()
-    ]
+    result = []
+    for key, item in SOURCES.items():
+        last = _LAST_STATUS.get(key, {})
+        if key == "ISKUR":
+            mode = "Otomatik aktarım henüz geliştirilmedi"
+        elif key == "KARIYER_KAPISI":
+            mode = "Yalnızca herkese açık HTML bağlantıları kontrol edilir"
+        else:
+            mode = "Herkese açık duyuru sayfası taranır"
+        result.append({
+            "key": key, "name": item["name"], "url": item["url"],
+            "mode": mode,
+            "last_checked_at": last.get("last_checked_at"),
+            "last_result": last.get("last_result", "not_checked"),
+            "candidates_found": last.get("candidates_found", 0),
+            "error": last.get("error"),
+        })
+    return result
 
 def checked_at():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
