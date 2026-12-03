@@ -16,7 +16,7 @@ Diğer resmî kaynaklar, gereksiz ve ilgisiz ilan yığmamak için ayrıca seçi
 
 - **Resmî Gazete:** Çeşitli İlanlar bölümünde kamu personel alımıyla ilgili olabilecek duyurular; tam metin ve şartlar yönetici tarafından doğrulanır. https://www.resmigazete.gov.tr/
 - **SBB Kamu İlan Portalı:** Herkese açık HTML bağlantıları taranır; dinamik içerik görünmeyebilir. https://kamuilan.sbb.gov.tr/
-- **ilan.gov.tr:** Herkese açık HTML bağlantıları taranır; dinamik içerik görünmeyebilir. https://www.ilan.gov.tr/
+- **ilan.gov.tr:** Yalnızca Personel Alımı kategorisi izlenir: https://www.ilan.gov.tr/ilan/tum-ilanlar/personel-alimi?ats=5. Kategori sayfasından aynı alan adındaki ilan detay bağlantıları alınır; icra, ihale ve tebligat kategorileri taranmaz.
 - **Kariyer Kapısı:** HTML'de doğrudan görünen bağlantılar kontrol edilir. Dinamik ilan listesi doğrulanamazsa kısmi kontrol olarak gösterilir. https://kariyerkapisi.gov.tr/isealim
 - **İŞKUR:** Oturum/güvenlik kontrolü gerektiren arama otomatikleştirilmez. https://www.iskur.gov.tr/
 
