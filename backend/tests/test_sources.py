@@ -21,3 +21,15 @@ def test_osym_parser_rejects_non_https_and_external_redirect_targets():
     <a href="//evil.example/ilan">Memur Alımı</a>
     """
     assert parse_announcements(html) == []
+
+
+def test_osym_parser_detects_personnel_entry_exam_announcements():
+    html = '<a href="/Duyuru/personel">Sözleşmeli Bilişim Personeli Giriş Sınavı: Başvuruların Alınması</a>'
+    rows = parse_announcements(html)
+    assert len(rows) == 1
+    assert rows[0]["source_url"] == "https://www.osym.gov.tr/Duyuru/personel"
+
+
+def test_osym_parser_detects_expert_assistant_recruitment_announcements():
+    html = '<a href="/Duyuru/uzman">2026 ÖSYM Uzman Yardımcılığı Sınavı</a>'
+    assert len(parse_announcements(html)) == 1
