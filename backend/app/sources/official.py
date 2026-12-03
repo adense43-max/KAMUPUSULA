@@ -12,8 +12,7 @@ from urllib.request import Request, build_opener, HTTPCookieProcessor
 from http.cookiejar import CookieJar
 
 BASE_URL = "https://www.ilan.gov.tr/ilan/tum-ilanlar/personel-alimi"
-API_URL = "https://www.ilan.gov.tr/api/services/app/Ad/AdsByFilter"
-API_ENDPOINT = "https://www.ilan.gov.tr/api/api/services/app/Ad/AdsByFilter"
+API_URL = "https://www.ilan.gov.tr/api/api/services/app/Ad/AdsByFilter"
 _SESSION = build_opener(HTTPCookieProcessor(CookieJar()))
 _SESSION_READY = False
 PAGE_SIZE = 50
@@ -262,7 +261,7 @@ def _api_post(page: int) -> dict:
             else:
                 errors.append(f"Kategori sayfası: {type(exc).__name__}: {exc}")
     request = Request(
-        API_ENDPOINT,
+        API_URL,
         data=json.dumps(body).encode("utf-8"),
         headers={**headers, "Content-Type": "application/json"},
         method="POST",
@@ -301,7 +300,7 @@ def _api_post(page: int) -> dict:
                 pass
         else:
             detail = f"{type(exc).__name__}: {exc}"
-        errors.append(f"{API_ENDPOINT}: {detail}")
+        errors.append(f"{API_URL}: {detail}")
     raise RuntimeError("ilan.gov.tr API isteği başarısız. " + " | ".join(errors)[:1200])
 
 
