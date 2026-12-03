@@ -228,8 +228,15 @@ private fun KamuPusulaApp() {
     val page = androidx.compose.ui.graphics.Color(0xFFF4F6FB)
     var selectedTab by remember { mutableStateOf("İlanlar") }
     MaterialTheme(
-        colorScheme = if (darkMode) darkColorScheme(primary = androidx.compose.ui.graphics.Color(0xFF8EA9FF))
-        else lightColorScheme(primary = brand, background = page, surface = androidx.compose.ui.graphics.Color.White,
+        colorScheme = if (darkMode) darkColorScheme(
+            primary = androidx.compose.ui.graphics.Color(0xFF9CB4FF),
+            background = androidx.compose.ui.graphics.Color(0xFF101828),
+            surface = androidx.compose.ui.graphics.Color(0xFF1D2939),
+            onBackground = androidx.compose.ui.graphics.Color(0xFFF2F4F7),
+            onSurface = androidx.compose.ui.graphics.Color(0xFFF2F4F7),
+            surfaceVariant = androidx.compose.ui.graphics.Color(0xFF344054),
+            onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFFD0D5DD)
+        ) else lightColorScheme(primary = brand, background = page, surface = androidx.compose.ui.graphics.Color.White,
             onBackground = navy, onSurface = navy)
     ) {
         Scaffold(
@@ -279,7 +286,7 @@ private fun KamuPusulaApp() {
                                 else -> "Sana uygun yeni ilanlar"
                             },
                             style = MaterialTheme.typography.bodyMedium,
-                            color = muted
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     TextButton(onClick = { darkMode = !darkMode; localPrefs.edit().putBoolean("dark_mode", darkMode).apply() }) {
