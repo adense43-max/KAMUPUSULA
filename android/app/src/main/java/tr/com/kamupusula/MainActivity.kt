@@ -100,21 +100,29 @@ private data class JobListing(
 )
 private data class ListingFlag(val icon: String, val label: String)
 
+private fun normalizeKpssType(value: String): String =
+    value.uppercase().replace(Regex("""(?i)KPSS"""), "").replace(Regex("""[^A-Z0-9]"""), "")
+
 private fun explicitKpssTypes(item: JobListing): Set<String> {
-    val fromFields = item.allowedKpssTypes.map { it.uppercase().replace(" ", "") }.toSet()
-    val fromText = Regex("""(?i)KPSS\\s*(P\\d{1,3})""").findAll(item.description)
-        .map { it.groupValues[1].uppercase() }.toSet()
+    val fromFields = item.allowedKpssTypes.map(::normalizeKpssType).filter { it.isNotBlank() }.toSet()
+    val fromText = Regex("""(?i)KPSS\\s*(P\\d{1,3})""").findAll(item.description + " " + (item.scoreRequirement ?: ""))
+        .map { normalizeKpssType(it.groupValues[1]) }.toSet()
     return fromFields + fromText
 }
 
-private fun explicitMinimumKpss(item: JobListing): Double? {
+private fun explicitMinimumKpss(item: JobListing, kpssType: String = ""): Double? {
     item.minKpssScore?.let { return it }
     val texts = listOfNotNull(item.scoreRequirement, item.description)
-    val patterns = listOf(
-        Regex("""(?i)KPSS\\s*P\\d{1,3}[^.!?;]{0,100}?(?:en\\s+az|asgari|minimum)\\s*[:：]?\\s*(\\d{2,3}(?:[.,]\\d+)?)"""),
-        Regex("""(?i)(?:en\\s+az|asgari|minimum)\\s*[:：]?\\s*(\\d{2,3}(?:[.,]\\d+)?)[^.!?;]{0,100}?KPSS\\s*P\\d{1,3}""")
+    val type = normalizeKpssType(kpssType)
+    val typeSpecificPatterns = if (type.isNotBlank()) listOf(
+        Regex("""(?i)KPSS\\s*${type}[^.!?;\\n]{0,100}?(?:en\\s+az|asgari|minimum)\\s*[:：]?\\s*(\\d{2,3}(?:[.,]\\d+)?)"""),
+        Regex("""(?i)(?:en\\s+az|asgari|minimum)\\s*[:：]?\\s*(\\d{2,3}(?:[.,]\\d+)?)[^.!?;\\n]{0,100}?KPSS\\s*${type}""")
+    ) else emptyList()
+    val generalPatterns = listOf(
+        Regex("""(?i)KPSS\\s*P\\d{1,3}[^.!?;\\n]{0,100}?(?:en\\s+az|asgari|minimum)\\s*[:：]?\\s*(\\d{2,3}(?:[.,]\\d+)?)"""),
+        Regex("""(?i)(?:en\\s+az|asgari|minimum)\\s*[:：]?\\s*(\\d{2,3}(?:[.,]\\d+)?)[^.!?;\\n]{0,100}?KPSS\\s*P\\d{1,3}""")
     )
-    for (text in texts) for (pattern in patterns) {
+    for (text in texts) for (pattern in typeSpecificPatterns + generalPatterns) {
         val value = pattern.find(text)?.groupValues?.getOrNull(1)?.replace(',', '.')?.toDoubleOrNull()
         if (value != null && value in 0.0..100.0) return value
     }
@@ -133,10 +141,10 @@ private fun profileCompatible(
         item.allowedDepartments.none { it.equals(department, true) }) return false
     val declaredTypes = explicitKpssTypes(item)
     if (kpssType.isNotBlank() && declaredTypes.isNotEmpty() &&
-        kpssType.uppercase().replace(" ", "") !in declaredTypes) return false
+        normalizeKpssType(kpssType) !in declaredTypes) return false
     val score = Regex("""\\d{1,3}(?:[.,]\\d+)?""").find(kpssScore)?.value
         ?.replace(',', '.')?.toDoubleOrNull()
-    val minimum = explicitMinimumKpss(item)
+    val minimum = explicitMinimumKpss(item, kpssType)
     if (score != null && minimum != null && score < minimum) return false
     return true
 }
@@ -737,8 +745,15 @@ private fun profileMatchPercent(listing: JobListing, city: String, education: St
     if (city.isNotBlank()) checks += !listing.city.isNullOrBlank() && listing.city.contains(city.trim(), ignoreCase = true)
     if (education.isNotBlank()) checks += listing.allowedEducation.any { it.equals(education.trim(), ignoreCase = true) }
     if (department.isNotBlank()) checks += listing.allowedDepartments.any { it.equals(department.trim(), ignoreCase = true) }
-    if (kpssType.isNotBlank()) checks += listing.allowedKpssTypes.any { it.equals(kpssType.trim(), ignoreCase = true) }
-    if (kpssScore.isNotBlank()) { val score = kpssScore.replace(',', '.').toDoubleOrNull(); checks += score != null && listing.minKpssScore != null && score >= listing.minKpssScore }
+    if (kpssType.isNotBlank()) {
+        val declared = explicitKpssTypes(listing)
+        checks += declared.isEmpty() || normalizeKpssType(kpssType) in declared
+    }
+    if (kpssScore.isNotBlank()) {
+        val score = kpssScore.replace(',', '.').toDoubleOrNull()
+        val minimum = explicitMinimumKpss(listing, kpssType)
+        checks += score != null && (minimum == null || score >= minimum)
+    }
     return if (checks.isEmpty()) null else (checks.count { it }.toDouble() / checks.size * 100).toInt()
 }
 
