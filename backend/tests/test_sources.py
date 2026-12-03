@@ -87,7 +87,7 @@ def test_api_request_uses_personnel_category_and_publish_date_sort(monkeypatch):
         def __exit__(self, *args):
             return False
         def read(self, limit):
-            return json.dumps({"result": {"totalCount": 0, "ads": []}}).encode()
+            return json.dumps({"result": {"totalCount": 0, "items": []}}).encode()
 
     captured = {}
     def fake_urlopen(request, timeout):
@@ -116,3 +116,33 @@ def test_pdf_rules_extract_kpss_score_and_education():
     assert rules["kpss_score_types"] == ["P3"]
     assert rules["kpss_min_score"] == 70.0
     assert "Lisans" in rules["education_levels"]
+
+
+
+def test_api_http_error_keeps_status_and_reason(monkeypatch):
+    from urllib.error import HTTPError
+
+    def denied(request, timeout):
+        raise HTTPError(request.full_url, 403, "Forbidden", {}, io.BytesIO(b"Access denied"))
+
+    monkeypatch.setattr(official, "urlopen", denied)
+    try:
+        official._api_post(1)
+        assert False, "HTTP error expected"
+    except RuntimeError as exc:
+        assert "HTTP 403 Forbidden" in str(exc)
+        assert "Access denied" in str(exc)
+
+
+def test_source_status_records_failed_scan_details(monkeypatch):
+    def fail(page):
+        raise RuntimeError("HTTP 429 Too Many Requests")
+    monkeypatch.setattr(official, "_api_post", fail)
+    try:
+        official.fetch_ilan_gov_announcements()
+        assert False, "scan error expected"
+    except RuntimeError:
+        pass
+    status = official.source_status()[0]
+    assert status["last_result"] == "error"
+    assert "HTTP 429" in status["error"]
