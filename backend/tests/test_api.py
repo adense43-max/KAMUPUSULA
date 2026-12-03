@@ -9,6 +9,7 @@ from app.db import init_db, connect
 
 
 def setup_function():
+    init_db()
     with connect() as db:
         db.executescript("DELETE FROM favorites; DELETE FROM listings;")
 
@@ -24,7 +25,6 @@ def approved_listing(client):
 
 
 def test_health_and_approval_gate():
-    init_db()
     with TestClient(app) as client:
         assert client.get("/health").json()["status"] == "ok"
         payload = {"title":"Uzman Yardımcısı Alımı", "institution":"Örnek Bakanlık", "source_url":"https://example.gov.tr/ilan", "last_checked_at":"2026-12-03T10:00:00+03:00"}
@@ -37,7 +37,6 @@ def test_health_and_approval_gate():
 
 
 def test_free_favorite_limit_two():
-    init_db()
     with TestClient(app) as client:
         ids = [approved_listing(client) for _ in range(3)]
         for listing_id in ids[:2]:
