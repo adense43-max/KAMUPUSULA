@@ -14,6 +14,17 @@ from .sources.official import fetch_all_announcements, source_status
 
 ADMIN_TOKEN = os.getenv("KAMUPUSULA_ADMIN_TOKEN")
 
+# User-owned records are identified by a path parameter in this prototype.
+# Keep these routes disabled by default so an accidental public deployment
+# cannot expose or overwrite another person's data.
+DEV_USER_ROUTES_ENABLED = os.getenv("KAMUPUSULA_ENABLE_UNAUTHENTICATED_USER_ROUTES", "false").lower() == "true"
+
+
+def require_dev_user_routes():
+    if not DEV_USER_ROUTES_ENABLED:
+        raise HTTPException(503, "Kullanıcı API'si güvenli kimlik doğrulaması kurulana kadar kapalıdır")
+
+
 
 async def _scheduled_source_scan():
     interval = max(3600, int(os.getenv("KAMUPUSULA_SCAN_INTERVAL_SECONDS", "21600")))
@@ -246,6 +257,7 @@ def ingest_all(x_admin_token: str | None = Header(default=None)):
 # These user_id routes remain development-only until verified authentication is deployed.
 @app.put("/users/{user_id}/profile")
 def save_user_profile(user_id: str, profile: UserProfile):
+    require_dev_user_routes()
     if not user_id or len(user_id) > 120:
         raise HTTPException(400, "Geçersiz kullanıcı")
     values = profile.model_dump()
@@ -261,6 +273,7 @@ def save_user_profile(user_id: str, profile: UserProfile):
 
 @app.get("/users/{user_id}/profile")
 def get_user_profile(user_id: str):
+    require_dev_user_routes()
     with connect() as db:
         row = db.execute("SELECT city,education_level,department,kpss_score_type FROM user_profiles WHERE user_id=?", (user_id,)).fetchone()
     return dict(row) if row else None
@@ -268,6 +281,7 @@ def get_user_profile(user_id: str):
 
 @app.get("/users/{user_id}/feed")
 def personalized_feed(user_id: str):
+    require_dev_user_routes()
     with connect() as db:
         profile = db.execute("SELECT * FROM user_profiles WHERE user_id=?", (user_id,)).fetchone()
         rows = db.execute("SELECT * FROM listings WHERE status='approved' ORDER BY deadline IS NULL,deadline ASC,id DESC LIMIT 300").fetchall()
@@ -296,6 +310,7 @@ def personalized_feed(user_id: str):
 
 @app.post("/users/{user_id}/saved-searches", status_code=201)
 def create_saved_search(user_id: str, item: SavedSearchCreate):
+    require_dev_user_routes()
     with connect() as db:
         cur = db.execute("""INSERT INTO saved_searches(user_id,name,city,institution_type,education_level,department,kpss_score_type)
             VALUES(?,?,?,?,?,?,?)""", (user_id,item.name,item.city,item.institution_type,item.education_level,item.department,item.kpss_score_type))
@@ -305,12 +320,14 @@ def create_saved_search(user_id: str, item: SavedSearchCreate):
 
 @app.get("/users/{user_id}/saved-searches")
 def list_saved_searches(user_id: str):
+    require_dev_user_routes()
     with connect() as db:
         return [dict(r) for r in db.execute("SELECT * FROM saved_searches WHERE user_id=? ORDER BY id DESC", (user_id,)).fetchall()]
 
 
 @app.post("/users/{user_id}/applications", status_code=201)
 def upsert_application(user_id: str, item: ApplicationCreate):
+    require_dev_user_routes()
     with connect() as db:
         listing = db.execute("SELECT id FROM listings WHERE id=? AND status='approved'", (item.listing_id,)).fetchone()
         if not listing:
@@ -326,6 +343,7 @@ def upsert_application(user_id: str, item: ApplicationCreate):
 
 @app.get("/users/{user_id}/applications")
 def list_applications(user_id: str):
+    require_dev_user_routes()
     with connect() as db:
         return [dict(r) for r in db.execute("""SELECT a.*,l.title,l.institution,l.deadline,l.source_url
             FROM applications a JOIN listings l ON l.id=a.listing_id
@@ -334,6 +352,7 @@ def list_applications(user_id: str):
 
 @app.post("/users/{user_id}/reminders", status_code=201)
 def create_reminder(user_id: str, item: ReminderCreate):
+    require_dev_user_routes()
     with connect() as db:
         if item.listing_id is not None:
             listing = db.execute("SELECT id FROM listings WHERE id=? AND status='approved'", (item.listing_id,)).fetchone()
@@ -346,6 +365,7 @@ def create_reminder(user_id: str, item: ReminderCreate):
 
 @app.get("/users/{user_id}/reminders")
 def list_reminders(user_id: str):
+    require_dev_user_routes()
     with connect() as db:
         return [dict(r) for r in db.execute("SELECT * FROM reminders WHERE user_id=? ORDER BY remind_at", (user_id,)).fetchall()]
 
@@ -360,6 +380,7 @@ def listing_source_links(listing_id: int):
 
 @app.get("/users/{user_id}/favorites")
 def get_favorites(user_id: str):
+    require_dev_user_routes()
     # Development scaffold only: replace path-based identity with verified auth before production.
     with connect() as db:
         rows = db.execute("SELECT l.* FROM listings l JOIN favorites f ON f.listing_id=l.id WHERE f.user_id=? ORDER BY f.created_at DESC", (user_id,)).fetchall()
@@ -368,6 +389,7 @@ def get_favorites(user_id: str):
 
 @app.post("/users/{user_id}/favorites/{listing_id}", response_model=FavoriteOut)
 def add_favorite(user_id: str, listing_id: int):
+    require_dev_user_routes()
     # Development scaffold only: user_id is not authenticated. Never expose this as a production API.
     if not user_id or len(user_id) > 120:
         raise HTTPException(400, "Geçersiz kullanıcı")
@@ -386,6 +408,7 @@ def add_favorite(user_id: str, listing_id: int):
 
 @app.delete("/users/{user_id}/favorites/{listing_id}")
 def remove_favorite(user_id: str, listing_id: int):
+    require_dev_user_routes()
     with connect() as db:
         db.execute("DELETE FROM favorites WHERE user_id=? AND listing_id=?", (user_id, listing_id))
         return {"removed": True}
