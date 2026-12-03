@@ -39,6 +39,34 @@ import androidx.work.WorkerParameters
 import java.util.concurrent.TimeUnit
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.Work
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Business
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -322,12 +350,12 @@ private fun KamuPusulaApp() {
         (kpssType.isBlank() || item.allowedKpssTypes.any { it.equals(kpssType, true) }) &&
         (kpssScore.isBlank() || (item.minKpssScore != null && (kpssScore.replace(',', '.').toDoubleOrNull() ?: 0.0) >= item.minKpssScore))
     }
-    val brand = androidx.compose.ui.graphics.Color(0xFF5B46D9)
-    val brandDark = androidx.compose.ui.graphics.Color(0xFF4A36C4)
-    val pale = androidx.compose.ui.graphics.Color(0xFFF1EEFD)
-    val page = androidx.compose.ui.graphics.Color(0xFFF6F6FB)
+    val brand = androidx.compose.ui.graphics.Color(0xFF1557D6)
+    val brandDark = androidx.compose.ui.graphics.Color(0xFF082F70)
+    val pale = androidx.compose.ui.graphics.Color(0xFFEAF2FF)
+    val page = androidx.compose.ui.graphics.Color(0xFFF4F7FC)
     val ink = androidx.compose.ui.graphics.Color(0xFF171A2E)
-    val muted = androidx.compose.ui.graphics.Color(0xFF5F6378)
+    val muted = androidx.compose.ui.graphics.Color(0xFF65748B)
     val white = androidx.compose.ui.graphics.Color.White
     MaterialTheme(colorScheme = lightColorScheme(primary=brand,onPrimary=white,primaryContainer=pale,onPrimaryContainer=brandDark,
         secondary=brandDark,onSecondary=white,secondaryContainer=pale,onSecondaryContainer=brandDark,background=page,surface=white,
@@ -336,7 +364,7 @@ private fun KamuPusulaApp() {
         Scaffold(containerColor=page,bottomBar={
             if (selected == null) NavigationBar(containerColor=white) {
                 listOf("Ana Sayfa" to "⌂","İlanlar" to "⌕","Favoriler" to "♡","Bildirimler" to "♧","Profil" to "♙").forEach { (name,glyph) ->
-                    NavigationBarItem(selected=tab==name,onClick={tab=name},icon={Text(glyph,style=MaterialTheme.typography.titleLarge)},
+                    NavigationBarItem(selected=tab==name,onClick={tab=name},icon={UiGlyph(glyph,Modifier.size(22.dp),if(tab==name) brand else muted)},
                         label={Text(name,style=MaterialTheme.typography.labelSmall,maxLines=1)})
                 }
             }
@@ -348,28 +376,28 @@ private fun KamuPusulaApp() {
                     Spacer(Modifier.height(14.dp))
                     if (tab=="Ana Sayfa") {
                         Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-                            Surface(color=pale,shape=RoundedCornerShape(50),modifier=Modifier.size(48.dp)){Box(contentAlignment=androidx.compose.ui.Alignment.Center){Text("➤",color=brand,style=MaterialTheme.typography.headlineSmall)}}
+                            Surface(color=brandDark,shape=RoundedCornerShape(16.dp),modifier=Modifier.size(48.dp)){Box(contentAlignment=androidx.compose.ui.Alignment.Center){Icon(Icons.Filled.Explore,null,tint=white,modifier=Modifier.size(30.dp))}}
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)){Text("KamuPusula",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.ExtraBold,color=brandDark);Text("Kamu İlanlarını Takip Edin",style=MaterialTheme.typography.labelSmall,color=muted)}
-                            TextButton(onClick={tab="Bildirimler"}){Text("♧",style=MaterialTheme.typography.headlineSmall)}
-                            TextButton(onClick={refresh++}){Text("↻")}
+                            IconButton(onClick={tab="Bildirimler"}){Icon(Icons.Filled.Notifications,null,tint=brand)}
+                            IconButton(onClick={refresh++}){Icon(Icons.Filled.Refresh,null,tint=brand)}
                         }
                         Spacer(Modifier.height(14.dp))
-                        Card(shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=brand)){
+                        Card(shape=RoundedCornerShape(24.dp),modifier=Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF0B2D68),Color(0xFF1768E8))),RoundedCornerShape(24.dp)),colors=CardDefaults.cardColors(containerColor=Color.Transparent)){
                             Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                                 Text("SİZE ÖZEL EŞLEŞME ORANI",color=white.copy(alpha=.85f),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
                                 Text(if(listings.isEmpty())"Profilinizi tamamlayın" else "${filtered.size} Uygun İlan",color=white,style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.ExtraBold)
-                                Text("Profilinize uygun kamu ilanlarını keşfedin",color=white)
+                                Text("Profilinize uygun kamu ilanlarını keşfedin",color=white.copy(alpha=.92f))
                                 Button(onClick={tab="Profil"},colors=ButtonDefaults.buttonColors(containerColor=white,contentColor=brand)){Text("Profilimi Tamamla")}
                             }
                         }
                         Spacer(Modifier.height(14.dp))
-                        OutlinedTextField(search,{search=it},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("⌕  İlan ara...")},shape=RoundedCornerShape(18.dp))
+                        OutlinedTextField(search,{search=it},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Icon(Icons.Filled.Search,null,tint=muted);Spacer(Modifier.width(8.dp));Text("İlan ara...")}},shape=RoundedCornerShape(18.dp))
                         Spacer(Modifier.height(12.dp))
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
                             listOf("Filtrele" to "☷","Favorilerim" to "♡","Profilim" to "♙","Bildirimler" to "♧").forEach{(label,glyph)->
                                 Column(horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally,modifier=Modifier.clickable{tab=when(label){"Filtrele"->"Filtreler";"Favorilerim"->"Favoriler";"Profilim"->"Profil";else->"Bildirimler"}}){
-                                    Surface(color=pale,shape=RoundedCornerShape(50),modifier=Modifier.size(50.dp)){Box(contentAlignment=androidx.compose.ui.Alignment.Center){Text(glyph,color=brand,style=MaterialTheme.typography.headlineSmall)}}
+                                    Surface(color=pale,shape=RoundedCornerShape(17.dp),modifier=Modifier.size(50.dp)){Box(contentAlignment=androidx.compose.ui.Alignment.Center){UiGlyph(glyph,Modifier.size(24.dp),brand)}}
                                     Text(label,style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.SemiBold)
                                 }
                             }
@@ -424,10 +452,10 @@ private fun KamuPusulaApp() {
                                 alertKeyword=""
                                 Toast.makeText(context,"Alarm kaydedildi.",Toast.LENGTH_SHORT).show()
                             }
-                        },modifier=Modifier.fillMaxWidth()){Text("＋ Alarmı kaydet")}
+                        },modifier=Modifier.fillMaxWidth()){Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Icon(Icons.Filled.Notifications,null);Text(" Alarmı kaydet")}}
                         savedAlerts.forEach { keyword ->
                             Row(Modifier.fillMaxWidth().padding(vertical=3.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-                                Text("🔔  $keyword",Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
+                                Row(Modifier.weight(1f),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Icon(Icons.Filled.Notifications,null,tint=brand);Spacer(Modifier.width(8.dp));Text(keyword,style=MaterialTheme.typography.bodyMedium)}
                                 TextButton(onClick={
                                     savedAlerts=savedAlerts-keyword
                                     prefs.edit().putStringSet("saved_alerts",savedAlerts).apply()
@@ -478,7 +506,7 @@ private fun KamuPusulaApp() {
                     } else {
                         ScreenHeader("Profilim","Tercihlerinizi tamamlayın, size uygun ilanları bulun")
                         Card(shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=brand)){
-                            Column(Modifier.fillMaxWidth().padding(18.dp)){Text("♙  KamuPusula Üyesi",color=white,fontWeight=FontWeight.Bold);Spacer(Modifier.height(8.dp));Text("KPSS PROFİLİM",color=white.copy(alpha=.8f));Text(if(kpssScore.isBlank())"KPSS puanını ekle" else "Puan: $kpssScore",color=white,style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold);Text("$kpssYear KPSS  ·  $kpssType",color=white)}
+                            Column(Modifier.fillMaxWidth().padding(18.dp)){Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Icon(Icons.Filled.Person,null,tint=white);Spacer(Modifier.width(8.dp));Text("KamuPusula Üyesi",color=white,fontWeight=FontWeight.Bold)};Spacer(Modifier.height(8.dp));Text("KPSS PROFİLİM",color=white.copy(alpha=.8f));Text(if(kpssScore.isBlank())"KPSS puanını ekle" else "Puan: $kpssScore",color=white,style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold);Text("$kpssYear KPSS  ·  $kpssType",color=white)}
                         }
                         Spacer(Modifier.height(14.dp))
                         FilterField("Tercih Ettiğim Şehir",city,{city=it},"Ankara, İstanbul, İzmir")
@@ -507,6 +535,30 @@ private fun KamuPusulaApp() {
 }
 
 @Composable
+private fun UiGlyph(glyph: String, modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorScheme.primary) {
+    val vector = when (glyph) {
+        "⌂" -> Icons.Filled.Home
+        "⌕" -> Icons.Filled.Search
+        "♡", "♥" -> Icons.Filled.Favorite
+        "♧", "🔔" -> Icons.Filled.Notifications
+        "♙" -> Icons.Filled.Person
+        "☷" -> Icons.Filled.Tune
+        "▣" -> Icons.Filled.CalendarToday
+        "◷" -> Icons.Filled.AccessTime
+        "♟" -> Icons.Filled.Group
+        "▤" -> Icons.Filled.Description
+        "★" -> Icons.Filled.Star
+        "⌖" -> Icons.Filled.LocationOn
+        "＋" -> Icons.Filled.Assignment
+        "↻" -> Icons.Filled.Refresh
+        "→", "›" -> Icons.Filled.ArrowForward
+        "⚖️" -> Icons.Filled.Business
+        else -> Icons.Filled.Explore
+    }
+    Icon(vector, contentDescription = null, modifier = modifier, tint = tint)
+}
+
+@Composable
 private fun ScreenHeader(title:String,subtitle:String){
     Spacer(Modifier.height(8.dp));Text(title,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.ExtraBold)
     Text(subtitle,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant);Spacer(Modifier.height(16.dp))
@@ -530,9 +582,9 @@ private fun ListingPreviewCard(listing:JobListing,city:String,education:String,d
                 profileMatchPercent(listing,city,education,department,kpssType,kpssScore)?.let{Surface(color=androidx.compose.ui.graphics.Color(0xFFDDF8E8),shape=RoundedCornerShape(50.dp)){Text("%$it Eşleşme",Modifier.padding(horizontal=9.dp,vertical=5.dp),color=androidx.compose.ui.graphics.Color(0xFF176B3A),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)}}
             }
             Text(listing.title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
-            Text("▣  Başvuru: ${(listing.applicationStartDate?:listing.announcementStartDate?:"Belirtilmedi").take(10)} – ${(listing.applicationEndDate?:listing.deadline?:"Belirtilmedi").take(10)}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("⌖  ${listing.city?:"Şehir belirtilmedi"}  ·  ${listing.vacancyCount?.let{"$it kişi"}?:listing.recruitmentType?:"Kamu ilanı"}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){Text("Detayları Gör  ›",color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium)}
+            Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Icon(Icons.Filled.CalendarToday,null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(16.dp));Spacer(Modifier.width(6.dp));Text("Başvuru: ${(listing.applicationStartDate?:listing.announcementStartDate?:"Belirtilmedi").take(10)} – ${(listing.applicationEndDate?:listing.deadline?:"Belirtilmedi").take(10)}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+            Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Icon(Icons.Filled.LocationOn,null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(16.dp));Spacer(Modifier.width(6.dp));Text("${listing.city?:"Şehir belirtilmedi"}  ·  ${listing.vacancyCount?.let{"$it kişi"}?:listing.recruitmentType?:"Kamu ilanı"}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text("Detayları Gör",color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium);Icon(Icons.Filled.ArrowForward,null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(16.dp))}}
         }
     }
 }
@@ -769,7 +821,7 @@ private fun DetailInfoCard(icon: String, label: String, value: String) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(icon, color = Color(0xFF5B46D9), style = MaterialTheme.typography.headlineSmall)
+            UiGlyph(icon,Modifier.size(25.dp),Color(0xFF1557D6))
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(label, color = Color(0xFF686779), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
                 Text(value, color = Color(0xFF171A2E), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
