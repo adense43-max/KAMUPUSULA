@@ -10,7 +10,7 @@
 - Herkese açık, kalıcı ve ücretsiz API sunucusu yapılandırılmadı.
 - Gerçek resmî kaynaklardan ilan toplama ve yönetici inceleme paneli tamamlanmadı.
 - Gerçek kullanıcı kimlik doğrulaması ve güvenli favori sahipliği tamamlanmadı.
-- KPSS, öğrenim, bölüm ve ilan bazlı yaş şartı eşleştirmesi tamamlanmadı.
+- KPSS, öğrenim, bölüm ve ilan bazlı yaş şartı için deterministik değerlendirme motoru eklendi ve birim testleri yazıldı; henüz API'ye veya Android arayüzüne bağlanmadı.
 - Bildirimler, Premium yetkilendirmesi, KVKK ve hesap silme akışı tamamlanmadı.
 - Google Play imzalı release paketi ve mağaza gereklilikleri tamamlanmadı.
 
