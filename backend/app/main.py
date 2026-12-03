@@ -2,6 +2,8 @@ import json
 import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi.responses import FileResponse
+from pathlib import Path
 from .db import connect, init_db
 from .eligibility import evaluate_eligibility
 from .schemas import EligibilityProfile, ListingCreate, ListingOut, FavoriteOut
@@ -34,6 +36,11 @@ def listing_dict(row):
     except (TypeError, ValueError):
         item["eligibility_rules"] = {}
     return item
+
+
+@app.get("/admin", include_in_schema=False)
+def admin_dashboard():
+    return FileResponse(Path(__file__).with_name("admin.html"))
 
 
 @app.get("/health")
