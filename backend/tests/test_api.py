@@ -364,11 +364,11 @@ def test_admin_can_edit_listing_and_bulk_delete_pending():
             "title": "Güncellenmiş İlan Başlığı",
             "description": "İlan metninin tamamı güncellendi.",
         })
-        response = client.put(f"/admin/listings/{first.json()['id']}", json=updated)
+        response = client.put(f"/admin/listings/{first.json()['id']}", json=updated, headers=headers)
         assert response.status_code == 200
         assert response.json()["title"] == "Güncellenmiş İlan Başlığı"
         assert response.json()["description"] == "İlan metninin tamamı güncellendi."
-        deleted = client.delete("/admin/listings/pending")
+        deleted = client.delete("/admin/listings/pending", headers=headers)
         assert deleted.status_code == 200
         assert deleted.json()["deleted"] == 2
         assert client.get("/admin/listings/pending").json() == []
