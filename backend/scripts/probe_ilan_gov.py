@@ -34,6 +34,30 @@ def probe(label, request, xml=False):
 
 probe("robots", Request(BASE + "/robots.txt", headers={"User-Agent": UA, "Accept": "text/plain"}))
 probe("personnel_category", Request(CATEGORY, headers={"User-Agent": UA, "Accept": "text/html"}))
+
+# Inspect the readable category HTML for server-rendered links and frontend bundles.
+try:
+    with opener.open(Request(CATEGORY, headers={"User-Agent": UA, "Accept": "text/html"}), timeout=25) as response:
+        html = response.read(5_000_000).decode("utf-8", "replace")
+    import re
+    hrefs = re.findall(r"""href=["']([^"']+)["']""", html, re.IGNORECASE)
+    scripts = re.findall(r"""<script[^>]+src=["']([^"']+)["']""", html, re.IGNORECASE)
+    detail_links = [href for href in hrefs if "/ilan/" in href]
+    title_match = re.search(r"<title[^>]*>(.*?)</title>", html, re.I | re.S)
+    print(json.dumps({
+        "target": "category_html_inspection",
+        "html_bytes": len(html.encode("utf-8")),
+        "title": title_match.group(1).strip()[:200] if title_match else None,
+        "detail_link_count": len(detail_links),
+        "detail_links_sample": detail_links[:12],
+        "script_sources": scripts[:30],
+        "contains_adsbyfilter": "AdsByFilter" in html,
+        "contains_personnel_text": "Personel Alımı" in html or "Kamu-Akademik Personel" in html,
+        "html_sample": html[:1800],
+    }, ensure_ascii=False))
+except Exception as exc:
+    print(json.dumps({"target": "category_html_inspection", "error": f"{type(exc).__name__}: {exc}"}))
+
 for url in SITEMAPS:
     probe(url.rsplit("/", 1)[-1], Request(url, headers={"User-Agent": UA, "Accept": "application/xml,text/xml,*/*"}), xml=True)
 
