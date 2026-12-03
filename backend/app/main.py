@@ -11,7 +11,7 @@ from .db import connect, init_db
 from .eligibility import evaluate_eligibility
 from .schemas import (EligibilityProfile, ListingCreate, ListingOut, FavoriteOut,
                       UserProfile, SavedSearchCreate, ApplicationCreate, ReminderCreate)
-from .sources.official import fetch_ilan_gov_announcements, fetch_all_announcements, source_status, checked_at as osym_checked_at
+from .sources.official import fetch_ilan_gov_announcements, fetch_all_announcements, source_status, checked_at as source_checked_at
 
 ADMIN_TOKEN = os.getenv("KAMUPUSULA_ADMIN_TOKEN")
 ADMIN_PASSWORD = os.getenv("KAMUPUSULA_ADMIN_PASSWORD")
@@ -278,7 +278,7 @@ def _ingest_candidates(candidates, source_label):
     inserted = 0
     linked = 0
     skipped = 0
-    checked = osym_checked_at()
+    checked = source_checked_at()
     with connect() as db:
         for item in candidates:
             duplicate = _find_duplicate(db, item)
