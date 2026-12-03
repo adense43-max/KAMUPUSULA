@@ -9,6 +9,10 @@ class ListingCreate(BaseModel):
     source_url: HttpUrl
     last_checked_at: str = Field(min_length=10, max_length=40)
     deadline: str | None = None
+    announcement_start_date: str | None = None
+    application_start_date: str | None = None
+    application_end_date: str | None = None
+    positions: list[str] = Field(default_factory=list, max_length=100)
     eligibility_rules: dict[str, Any] = Field(default_factory=dict)
     city: str | None = Field(default=None, max_length=100)
     institution_type: str | None = Field(default=None, max_length=100)
@@ -26,6 +30,10 @@ class ListingOut(BaseModel):
     source_url: str
     last_checked_at: str
     deadline: str | None
+    announcement_start_date: str | None = None
+    application_start_date: str | None = None
+    application_end_date: str | None = None
+    positions: list[str] = Field(default_factory=list)
     status: Literal["pending", "approved", "rejected"]
     source_name: str | None = None
     eligibility_rules: dict[str, Any] = Field(default_factory=dict)
