@@ -280,7 +280,8 @@ def _ingest_candidates(candidates, source_label):
     skipped = 0
     checked = source_checked_at()
     with connect() as db:
-        for item in candidates:
+        # API records arrive newest-first; reverse insertion so id DESC keeps the newest first.
+        for item in reversed(candidates):
             duplicate = _find_duplicate(db, item)
             if duplicate:
                 try:
