@@ -4,15 +4,16 @@ Reads only the public Personel Alımı category, newest-first. Every discovered
 notice is stored as pending; a human administrator must verify and approve it.
 """
 import re
+import json
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlparse, urlencode
 from urllib.request import Request, urlopen
 
 BASE_URL = "https://www.ilan.gov.tr/ilan/tum-ilanlar/personel-alimi"
-PAGE_SIZE = 1
-MAX_PAGES = 1
-DETAIL_LIMIT = 40
+API_URL = "https://www.ilan.gov.tr/api/api/services/app/Ad/AdsByFilter"
+PAGE_SIZE = 50
+MAX_TOTAL = 500
 USER_AGENT = "KamuPusula/0.4 (+public ilan.gov.tr personnel notice monitoring)"
 _LAST_STATUS = {}
 
@@ -219,33 +220,104 @@ def _detail_candidate(url: str, card_title: str) -> dict:
     }
 
 
+def _api_post(page: int) -> dict:
+    body = {
+        "keys": {"txv": [73], "currentPage": [page]},
+        "sorting": "publish_time desc",
+        "skipCount": (page - 1) * PAGE_SIZE,
+        "maxResultCount": PAGE_SIZE,
+    }
+    request = Request(
+        API_URL,
+        data=json.dumps(body).encode("utf-8"),
+        headers={
+            "User-Agent": USER_AGENT,
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "Origin": "https://www.ilan.gov.tr",
+            "Referer": SOURCES["ILAN_GOV"]["url"],
+        },
+        method="POST",
+    )
+    with urlopen(request, timeout=30) as response:
+        if response.status != 200:
+            raise RuntimeError(f"ilan.gov.tr ilan API HTTP {response.status}")
+        raw = response.read(5_000_000)
+    payload = json.loads(raw.decode("utf-8", errors="replace"))
+    if not isinstance(payload, dict) or not isinstance(payload.get("result"), dict):
+        raise RuntimeError("ilan.gov.tr API yanıt yapısı beklenen formatta değil")
+    result = payload["result"]
+    if not isinstance(result.get("ads"), list):
+        raise RuntimeError("ilan.gov.tr API yanıtında result.ads ilan listesi bulunamadı")
+    return result
+
+
+def _api_item_candidate(item: dict) -> dict | None:
+    url_str = str(item.get("urlStr") or "").strip()
+    if not url_str:
+        return None
+    url = urljoin("https://www.ilan.gov.tr", url_str)
+    if not _is_detail_url(url):
+        return None
+    ad_no = str(item.get("adNo") or "").strip()
+    title = str(item.get("title") or "ilan.gov.tr personel alımı ilanı").strip()
+    institution = str(item.get("advertiserName") or "İlan sahibi kurum incelemede doğrulanacak").strip()
+    city = str(item.get("addressCityName") or "").strip() or None
+    publish_date = str(item.get("publishStartDate") or "").strip()
+    source_name = str(item.get("adSourceName") or "").strip()
+    filters = item.get("adTypeFilters") or []
+    filter_text = " | ".join(
+        f"{x.get('key')}: {x.get('value')}" for x in filters
+        if isinstance(x, dict) and x.get("key") and x.get("value")
+    )
+    candidate = _detail_candidate(url, title)
+    candidate["title"] = title[:240]
+    candidate["institution"] = institution[:180]
+    candidate["city"] = city
+    details = [f"İlan No: {ad_no}" if ad_no else "", f"Yayın tarihi: {publish_date}" if publish_date else "",
+               f"İlan bilgileri: {filter_text}" if filter_text else ""]
+    candidate["description"] = " | ".join(x for x in details if x) + (
+        " | " + candidate["description"] if candidate.get("description") else ""
+    )
+    candidate["published_at"] = publish_date or None
+    candidate["ad_no"] = ad_no or None
+    candidate["ad_source_name"] = source_name or None
+    return candidate
+
+
 def fetch_ilan_gov_announcements() -> list[dict]:
-    """Collect current Personel Alımı notices from newest-first page 1."""
+    """Read the official ilan.gov.tr Personel Alımı API, newest-first, page by page."""
     found = []
     seen = set()
     pages_checked = 0
-    for page in range(1, MAX_PAGES + 1):
-        html = _get(page_url(page))
+    total_count = None
+    page = 1
+    while len(found) < MAX_TOTAL:
+        result = _api_post(page)
         pages_checked += 1
-        parser = _Links()
-        parser.feed(html)
-        detail_links = []
-        for href, label in parser.links:
-            if not href:
+        ads = result["ads"]
+        if total_count is None:
+            try:
+                total_count = int(result.get("totalCount", len(ads)))
+            except (TypeError, ValueError):
+                total_count = len(ads)
+        for item in ads:
+            if not isinstance(item, dict):
                 continue
-            url = urljoin(page_url(page), href)
-            if _is_detail_url(url) and url not in seen:
-                seen.add(url)
-                detail_links.append((url, label))
-        for url, label in detail_links[:DETAIL_LIMIT]:
-            found.append(_detail_candidate(url, label))
+            candidate = _api_item_candidate(item)
+            if candidate and candidate["source_url"] not in seen:
+                seen.add(candidate["source_url"])
+                found.append(candidate)
+        if not ads or len(ads) < PAGE_SIZE or len(found) >= min(total_count, MAX_TOTAL):
+            break
+        page += 1
     _LAST_STATUS["ILAN_GOV"] = {
         "last_checked_at": checked_at(),
         "last_result": "success" if found else "partial",
         "candidates_found": len(found),
+        "total_count": total_count,
         "error": None if found else (
-            "Kategori sayfasına erişildi ancak ilan detay bağlantıları HTML içinde bulunamadı. "
-            "Site içeriği JavaScript/iframe ile yükleniyor olabilir; sıfır ilan bulunduğu anlamına gelmez."
+            "ilan.gov.tr API yanıt verdi ancak Personel Alımı filtresinde ilan kaydı döndürmedi."
         ),
         "pages_checked": pages_checked,
         "sort": "publish_time_desc",
@@ -264,6 +336,7 @@ def source_status() -> list[dict]:
         "last_checked_at": last.get("last_checked_at"),
         "last_result": last.get("last_result", "not_checked"),
         "candidates_found": last.get("candidates_found", 0),
+        "total_count": last.get("total_count", 0),
         "error": last.get("error"),
         "pages_checked": last.get("pages_checked", 0),
         "sort": last.get("sort", "publish_time_desc"),
