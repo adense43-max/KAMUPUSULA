@@ -114,7 +114,7 @@ def test_api_403_falls_back_to_public_category_html_without_claiming_full_succes
     def denied(page):
         raise RuntimeError("ilan.gov.tr API isteği başarısız. HTTP 403 Forbidden")
 
-    fallback = [_ad(1), _ad(2)]
+    fallback = [{"source_url": "https://www.ilan.gov.tr/ilan/1", "title": "İlan 1"}, {"source_url": "https://www.ilan.gov.tr/ilan/2", "title": "İlan 2"}]
     monkeypatch.setattr(official, "_api_post", denied)
     monkeypatch.setattr(official, "_category_html_candidates", lambda page: fallback)
     rows = official.fetch_ilan_gov_announcements()
