@@ -1,5 +1,8 @@
 package tr.com.kamupusula
 
+import tr.com.kamupusula.ui.components.ExternalLinkButton
+import tr.com.kamupusula.ui.theme.KamuPusulaTokens
+
 import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
@@ -164,8 +167,8 @@ private fun NativeAdCard() {
     val ad = loadedAd
     if (ad != null) {
         Card(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp),
-            shape = RoundedCornerShape(17.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = KamuPusulaTokens.adVerticalSpacing),
+            shape = RoundedCornerShape(KamuPusulaTokens.adCardRadius),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
             border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             elevation = CardDefaults.cardElevation(0.dp)
@@ -211,11 +214,6 @@ private fun createKamuPusulaNativeAdView(context: Context): NativeAdView {
         orientation = LinearLayout.VERTICAL
         setPadding(2, 2, 2, 2)
     }
-    val label = TextView(context).apply {
-        text = "SPONSORLU"
-        textSize = 10f
-        setTextColor(android.graphics.Color.rgb(90, 105, 125))
-    }
     val headline = TextView(context).apply {
         textSize = 16f
         setTypeface(typeface, android.graphics.Typeface.BOLD)
@@ -228,7 +226,6 @@ private fun createKamuPusulaNativeAdView(context: Context): NativeAdView {
         setPadding(0, 0, 0, 8)
     }
     val cta = android.widget.Button(context).apply { isAllCaps = false }
-    content.addView(label)
     content.addView(headline)
     content.addView(body)
     content.addView(cta)
@@ -1498,26 +1495,25 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
         listing.applicationMethod?.takeIf { raw ->
             runCatching { Uri.parse(raw).let { it.scheme == "https" && !it.host.isNullOrBlank() } }.getOrDefault(false)
         }?.let { applicationUrl ->
-            Button(
+            ExternalLinkButton(
                 onClick = {
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(applicationUrl))) }
                         .onFailure { Toast.makeText(context, "Başvuru bağlantısı açılamadı.", Toast.LENGTH_SHORT).show() }
                 },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Text("Dış bağlantıyı aç  ↗", fontWeight = FontWeight.Bold)
-            }
+                modifier = Modifier.fillMaxWidth(),
+                prominent = true
+            )
             Text("Başvuru adresi kaynak ilan sayfasından çıkarılmıştır. Başvuru koşullarını resmî ilanda tekrar kontrol edin.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } ?: Text("Bu ilan için doğrulanmış doğrudan başvuru bağlantısı bulunamadı. Kaynak ilanı inceleyin.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedButton(onClick = {
-            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(listing.sourceUrl))) }
-                .onFailure { Toast.makeText(context, "Kaynak bağlantısı açılamadı.", Toast.LENGTH_SHORT).show() }
-        }, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
-            Text("Dış bağlantıyı aç  ↗")
-        }
+        ExternalLinkButton(
+            onClick = {
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(listing.sourceUrl))) }
+                    .onFailure { Toast.makeText(context, "Kaynak bağlantısı açılamadı.", Toast.LENGTH_SHORT).show() }
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
         val key = listing.id.toString()
         val favorites = localPrefs.getStringSet("favorite_ids", emptySet()) ?: emptySet()
         val favorite = favorites.contains(key)
