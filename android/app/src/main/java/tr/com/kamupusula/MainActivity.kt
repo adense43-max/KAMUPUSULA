@@ -1151,6 +1151,8 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
     }
     BackHandler(onBack = onBack)
     var fullTextVisible by remember(listing.id) { mutableStateOf(false) }
+    var detailSection by remember(listing.id) { mutableStateOf("Özet") }
+    var checkedDocuments by remember(listing.id) { mutableStateOf(setOf<String>()) }
     var glossaryTerm by remember(listing.id) { mutableStateOf<String?>(null) }
     val tts = remember(context) { TextToSpeech(context) { } }
     DisposableEffect(tts) { onDispose { tts.stop(); tts.shutdown() } }
@@ -1178,6 +1180,8 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
             TextButton(onClick = onBack) { Text("← İlanlara dön") }
             Text("İlan detayı", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Özet","Şartlar","Belgeler","Tarihler","Tam metin").forEach{section->FilterChip(selected=detailSection==section,onClick={detailSection=section},label={Text(section)})}}
+        if(detailSection=="Özet" || detailSection=="Şartlar") {
         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(listing.institution, style = MaterialTheme.typography.titleMedium,
@@ -1208,6 +1212,8 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
                 }
             }
         }
+        }
+        if(detailSection=="Özet" || detailSection=="Şartlar") {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Uygunluk ön değerlendirmesi", fontWeight = FontWeight.Bold)
@@ -1225,7 +1231,10 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
                     style = MaterialTheme.typography.bodySmall)
             }
         }
+        }
+        if(detailSection=="Belgeler") {
         Text("İlan belgeleri", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        listOf("Kimlik fotokopisi","Diploma veya mezuniyet belgesi","KPSS sonuç belgesi","Adli sicil kaydı","Fotoğraf").forEach{doc->Row(Modifier.fillMaxWidth().clickable{checkedDocuments=if(doc in checkedDocuments)checkedDocuments-doc else checkedDocuments+doc}.padding(vertical=7.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Checkbox(checked=doc in checkedDocuments,onCheckedChange={checked->checkedDocuments=if(checked)checkedDocuments+doc else checkedDocuments-doc});Column(Modifier.weight(1f)){Text(doc,fontWeight=FontWeight.Medium);Text("e-Devlet veya ilgili kurumdan temin edin",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}}}
         if (listing.pdfUrl != null) {
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                 Row(Modifier.fillMaxWidth().clickable {
@@ -1243,6 +1252,8 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
         } else {
             Text("İlan belgesi bağlantısı kaynakta bulunmuyor.")
         }
+        }
+        if(detailSection=="Özet" || detailSection=="Şartlar") {
         Text("Kadrolar", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         if (listing.positionDetails.isNotEmpty()) {
             listing.positionDetails.forEach { detail ->
@@ -1276,8 +1287,13 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
             Text("Başvuru yöntemi", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             DetailInfoCard("✎", "Başvuru yöntemi", it)
         }
+        }
+        if(detailSection=="Tarihler") {
         Text("Başvuru süreci", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         ApplicationTimeline(listing)
+        OutlinedButton(onClick={Toast.makeText(context,"Takvim hatırlatıcısı için ilan tarihini seçin.",Toast.LENGTH_SHORT).show()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Takvime ekle")}
+        }
+        if(detailSection=="Özet" || detailSection=="Tam metin") {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick={
                 val spoken = listing.institution + ". " + listing.title + ". Son başvuru: " + (deadline ?: "belirtilmemiş") + ". " + sourceText.take(1600)
@@ -1298,6 +1314,7 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
                 else -> "657 sayılı Kanun'un 4/B maddesi kapsamındaki sözleşmeli personel statüsüdür. İlanın özel şartları ve güncel mevzuat esas alınır."
             }
             AlertDialog(onDismissRequest={glossaryTerm=null},title={Text(term)},text={Text(explanation)},confirmButton={TextButton(onClick={glossaryTerm=null}){Text("Anladım")}})
+        }
         }
         Text("Başvuruyu yalnızca resmî kurum bağlantısından yapın. Ödeme isteyen şüpheli ilanlara dikkat edin.",
             color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
