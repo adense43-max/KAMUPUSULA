@@ -409,7 +409,7 @@ def _find_duplicate(db, item):
     return None
 
 
-def _ingest_candidates(candidates, source_label):
+def _ingest_candidates(candidates, source_label, progress_callback=None):
     # Apply idempotent schema upgrades before any candidate is written.
     init_db()
     inserted = 0
@@ -517,26 +517,49 @@ def _ingest_candidates(candidates, source_label):
                         "title": str(item.get("title") or "")[:180],
                         "error": f"{type(exc).__name__}: {str(exc)[:500]}",
                     })
+            if progress_callback:
+                try:
+                    progress_callback({
+                        "stage": "saving",
+                        "progress": 85 + int(15 * (index + 1) / max(1, len(candidates))),
+                        "completed": index + 1,
+                        "total": len(candidates),
+                        "found": len(candidates),
+                    })
+                except Exception:
+                    pass
     return {"found":len(candidates),"inserted_pending":inserted,
             "additional_sources_linked":linked,"duplicates_skipped":duplicates,
             "refreshed_existing":refreshed_existing,"failed_candidates":failed,"failure_samples":failure_samples,
             "approval_required":True}
 
 _MEMUROBOTU_JOB = {"status": "idle", "job_id": None, "started_at": None,
-                     "finished_at": None, "result": None, "error": None}
+                     "finished_at": None, "result": None, "error": None,
+                     "progress": 0, "stage": "idle", "completed": 0, "total": 0}
 
 
 def _run_memurobotu_scan(job_id: str):
     if _MEMUROBOTU_JOB.get("job_id") != job_id:
         return
+
+    def report_progress(values):
+        if _MEMUROBOTU_JOB.get("job_id") == job_id:
+            _MEMUROBOTU_JOB.update(values)
+
     try:
-        candidates = fetch_memurobotu_announcements()
-        result = _ingest_candidates(candidates, "MemuRobotu")
+        report_progress({"stage": "connecting", "progress": 1, "completed": 0, "total": 0})
+        candidates = fetch_memurobotu_announcements(progress_callback=report_progress)
+        report_progress({"stage": "saving", "progress": 85,
+                         "completed": 0, "total": len(candidates), "found": len(candidates)})
+        result = _ingest_candidates(candidates, "MemuRobotu", progress_callback=report_progress)
         _MEMUROBOTU_JOB.update({"status": "completed", "finished_at": source_checked_at(),
-                                "result": result, "error": None})
+                                "result": result, "error": None, "progress": 100,
+                                "stage": "completed", "completed": len(candidates),
+                                "total": len(candidates)})
     except Exception as exc:
         _MEMUROBOTU_JOB.update({"status": "failed", "finished_at": source_checked_at(),
-                                "result": None, "error": f"{type(exc).__name__}: {str(exc)[:1200]}"})
+                                "result": None, "error": f"{type(exc).__name__}: {str(exc)[:1200]}",
+                                "stage": "failed"})
 
 
 @app.post("/admin/ingest/memurobotu", status_code=202)
@@ -549,7 +572,8 @@ def ingest_memurobotu(background_tasks: BackgroundTasks, request: Request,
     job_id = uuid.uuid4().hex
     _MEMUROBOTU_JOB.update({"status": "running", "job_id": job_id,
                             "started_at": source_checked_at(), "finished_at": None,
-                            "result": None, "error": None})
+                            "result": None, "error": None, "progress": 0,
+                            "stage": "queued", "completed": 0, "total": 0})
     background_tasks.add_task(_run_memurobotu_scan, job_id)
     return {"status": "started", "job_id": job_id}
 
