@@ -116,6 +116,7 @@ private data class JobListing(
     val ageMin: Int?, val ageMax: Int?, val ageAsOf: String?, val scoreRequirement: String?, val examType: String?, val applicationPlace: String?, val positionDetails: List<String>
 )
 private data class ListingFlag(val icon: String, val label: String)
+private data class GuideContent(val id: Int, val type: String, val title: String, val body: String)
 
 private val BANNER_AD_UNIT_ID get() = BuildConfig.BANNER_AD_UNIT_ID
 private val NATIVE_AD_UNIT_ID get() = BuildConfig.NATIVE_AD_UNIT_ID
@@ -496,6 +497,34 @@ private suspend fun fetchListings(query: String): ListingState = withContext(Dis
     }
 }
 
+private suspend fun fetchGuideContent(): List<GuideContent> = withContext(Dispatchers.IO) {
+    val base = apiBase()
+    if (base.isBlank()) return@withContext emptyList()
+    var connection: HttpURLConnection? = null
+    try {
+        connection = (URL("$base/content").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 10000
+            readTimeout = 15000
+            setRequestProperty("Accept", "application/json")
+        }
+        if (connection.responseCode !in 200..299) return@withContext emptyList()
+        val json = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+        buildList {
+            for (index in 0 until json.length()) {
+                val row = json.optJSONObject(index) ?: continue
+                val title = row.optString("title").takeIf { it.isNotBlank() && it != "null" } ?: continue
+                val body = row.optString("body").takeIf { it.isNotBlank() && it != "null" } ?: continue
+                add(GuideContent(row.optInt("id"), row.optString("content_type"), title, body))
+            }
+        }
+    } catch (_: Exception) {
+        emptyList()
+    } finally {
+        connection?.disconnect()
+    }
+}
+
 private suspend fun checkEligibility(id: Int, profile: JSONObject): Result<EligibilityResult> = withContext(Dispatchers.IO) {
     val base = apiBase()
     if (base.isBlank()) return@withContext Result.failure(IllegalStateException("Sunucu adresi henüz ayarlanmadı."))
@@ -558,6 +587,10 @@ private fun KamuPusulaApp() {
     val state by produceState<ListingState>(ListingState.Loading, search, refresh) {
         value = ListingState.Loading
         value = fetchListings(search)
+    }
+    var guideRefresh by remember { mutableIntStateOf(0) }
+    val guideContent by produceState<List<GuideContent>>(emptyList(), tab, guideRefresh) {
+        if (tab == "Rehber") value = fetchGuideContent()
     }
     val listings = (state as? ListingState.Loaded)?.listings.orEmpty()
     val favoriteIds = prefs.getStringSet("favorite_ids", emptySet())?.toSet().orEmpty()
@@ -844,43 +877,25 @@ private fun KamuPusulaApp() {
                         Spacer(Modifier.height(14.dp));Text("Son eklenen ilanlar",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
                         ListingFeedWithAds(listings.take(8),city,education,department,kpssType,kpssScore){selected=it}
                     } else if(tab=="Rehber") {
-                        ScreenHeader("Kamu Kariyer Rehberi","Kamu personel alımı ve KPSS süreçleri için kısa rehber")
-                        Card(shape=RoundedCornerShape(18.dp)) {
-                            Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                                Text("4/A – Kadrolu personel",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
-                                Text("657 sayılı Devlet Memurları Kanunu kapsamındaki memur kadrolarıdır. İlanın özel şartları, atama usulü ve statü bilgisi her kurumun resmî ilanında kontrol edilmelidir.")
+                        ScreenHeader("Kamu Kariyer Rehberi","Terimler, sık sorulan sorular ve ilk kullanım rehberi")
+                        if (guideContent.isEmpty()) {
+                            InfoPanel("Rehber içeriği yüklenemedi","İçerikler KamuPusula sunucusundan alınır. Bağlantınızı kontrol edip yeniden deneyin.") { guideRefresh++ }
+                        } else {
+                            listOf("term" to "Terim sözlüğü", "faq" to "Sık sorulan sorular", "onboarding" to "İlk kullanım rehberi").forEach { (kind, heading) ->
+                                val entries = guideContent.filter { it.type == kind }
+                                if (entries.isNotEmpty()) {
+                                    Text(heading,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=brand)
+                                    entries.forEach { entry ->
+                                        Card(Modifier.fillMaxWidth().padding(bottom=8.dp),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=white),border=androidx.compose.foundation.BorderStroke(1.dp,MaterialTheme.colorScheme.outline)) {
+                                            Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                                Text(entry.title,style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.Bold,color=brandDark)
+                                                Text(entry.body,style=MaterialTheme.typography.bodyMedium,color=ink,lineHeight=MaterialTheme.typography.bodyLarge.lineHeight)
+                                            }
+                                        }
+                                    }
+                                }
                             }
-                        }
-                        Card(shape=RoundedCornerShape(18.dp)) {
-                            Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                                Text("4/B – Sözleşmeli personel",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
-                                Text("Sözleşmeli personel alımları kendi mevzuatı ve ilan şartları çerçevesinde yürütülür. Sözleşme süresi, ücret, başvuru ve yerleştirme koşulları için resmî ilan esas alınmalıdır.")
-                            }
-                        }
-                        Card(shape=RoundedCornerShape(18.dp)) {
-                            Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                                Text("KPSS puan türleri",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
-                                Text("P1, P2, P3 gibi puan türleri lisans; P93 ön lisans ve P94 ortaöğretim alımlarında ilanlara göre kullanılabilir. Her ilanda istenen puan türü ve asgari puan ayrı ayrı kontrol edilmelidir.")
-                            }
-                        }
-                        Card(shape=RoundedCornerShape(18.dp)) {
-                            Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                                Text("Nitelik kodları",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
-                                Text("Nitelik kodları; mezuniyet alanı, sertifika, ehliyet ve benzeri özel koşulları tanımlar. Kodun güncel ve tam açıklamasını ilgili ÖSYM tercih kılavuzundan kontrol edin. Kod açıklamaları burada tahmin edilmez.")
-                            }
-                        }
-                        Card(shape=RoundedCornerShape(18.dp)) {
-                            Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                                Text("Sınav takvimi",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
-                                Text("KPSS, ALES, YDS ve diğer sınavların başvuru ve sınav tarihleri ÖSYM tarafından duyurulur. Tarihler değişebileceğinden güncel takvimi doğrudan resmî kaynaktan kontrol edin.")
-                                OutlinedButton(onClick={runCatching{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://www.osym.gov.tr/")))}}){Text("ÖSYM resmî sitesini aç")}
-                            }
-                        }
-                        Card(shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=pale)) {
-                            Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                                Text("Geçmiş taban puan analizi",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=brandDark)
-                                Text("Bu analiz için doğrulanmış geçmiş yerleştirme veri seti henüz KamuPusula sunucusuna eklenmedi. Veri aktarılmadan taban puan veya atanma olasılığı gösterilmeyecek.")
-                            }
+                            Text("Bilgilendirme: Başvuru koşulları ve güncel mevzuat için her zaman ilgili kurumun resmî ilanını esas alın.",style=MaterialTheme.typography.bodySmall,color=muted)
                         }
                     } else {
                         ScreenHeader("Profilim","Tercihlerinizi tamamlayın, size uygun ilanları bulun")
