@@ -13,7 +13,7 @@ from .eligibility import evaluate_eligibility
 from .schemas import (EligibilityProfile, ListingCreate, ListingOut, FavoriteOut,
                       UserProfile, SavedSearchCreate, ApplicationCreate, ReminderCreate)
 from .sources.official import fetch_memurobotu_announcements, fetch_all_announcements, source_status, checked_at as source_checked_at
-from .ai_parser import ai_enabled, enrich_candidate
+from .ai_parser import ai_enabled, enrich_candidate, max_ai_candidates
 
 ADMIN_TOKEN = os.getenv("KAMUPUSULA_ADMIN_TOKEN")
 ADMIN_PASSWORD = os.getenv("KAMUPUSULA_ADMIN_PASSWORD")
@@ -662,6 +662,17 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
     failure_samples = []
     ai_enriched = 0
     ai_attempted = 0
+    ai_limit = max_ai_candidates()
+    if ai_enabled() and ai_limit:
+        # Run network requests before opening the database transaction.
+        for item in candidates[:ai_limit]:
+            ai_attempted += 1
+            try:
+                if enrich_candidate(item):
+                    ai_enriched += 1
+            except Exception:
+                # AI is an optional enrichment layer; source parsing must still ingest.
+                continue
     checked = source_checked_at()
     with connect() as db:
         # Remove source-link rows left behind by older databases where the FK did not cascade.
@@ -672,10 +683,6 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
             savepoint = f"ingest_candidate_{index}"
             db.execute(f"SAVEPOINT {savepoint}")
             try:
-                if ai_enabled():
-                    ai_attempted += 1
-                    if enrich_candidate(item):
-                        ai_enriched += 1
                 duplicate = _find_duplicate(db, item)
                 if duplicate:
                     # Merge newly extracted source-card fields into existing records.
