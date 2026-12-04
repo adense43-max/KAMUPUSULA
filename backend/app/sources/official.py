@@ -376,8 +376,21 @@ def _detail(url, card_label=""):
       "recruitment_type":category, "vacancy_count":count, "application_method":official}
 
 
-def fetch_memurobotu_announcements():
+def fetch_memurobotu_announcements(progress_callback=None):
     found, seen, errors = [], set(), []
+
+    def report(stage, percent, completed=0, total=0, found_count=None):
+        if progress_callback is None:
+            return
+        payload = {"stage": stage, "progress": int(max(0, min(100, percent))),
+                   "completed": int(completed), "total": int(total)}
+        if found_count is not None:
+            payload["found"] = int(found_count)
+        try:
+            progress_callback(payload)
+        except Exception:
+            # Progress reporting must never interrupt collection.
+            pass
     expected, max_page, pages_checked = None, 1, 0
     for page in range(1, MAX_PAGES + 1):
         if page > max_page or len(found) >= MAX_LISTINGS: break
@@ -387,9 +400,11 @@ def fetch_memurobotu_announcements():
             pages_checked += 1
             if expected is None:
                 expected, max_page = _count(html), _pages(parser)
+            report("listing", 5 + 15 * page / max_page, page, max_page, len(found))
             for url, label in links:
                 if url not in seen:
                     seen.add(url); found.append((url, label))
+            report("listing", 5 + 15 * page / max_page, page, max_page, len(found))
             if not links: break
             time.sleep(0.12)
         except Exception as exc:
@@ -397,8 +412,10 @@ def fetch_memurobotu_announcements():
             break
 
     rows = [None] * len(found)
+    report("details", 20, 0, len(found), len(found))
     with ThreadPoolExecutor(max_workers=3) as pool:
         tasks = {pool.submit(_detail, url, label): i for i,(url,label) in enumerate(found)}
+        completed_details = 0
         for task in as_completed(tasks):
             i = tasks[task]; url, label = found[i]
             try: rows[i] = task.result()
@@ -409,15 +426,20 @@ def fetch_memurobotu_announcements():
                   "description":"MemuRobotu listesinde bulundu; detay sayfası geçici olarak okunamadı. Resmî ilan metnini kontrol edin.",
                   "source_url":url,"source_name":SOURCE_NAME,"pdf_url":None,"eligibility_rules":{},
                   "city":None,"deadline":None,"recruitment_type":None,"vacancy_count":None,"application_method":None}
+            completed_details += 1
+            report("details", 20 + 60 * completed_details / max(1, len(found)),
+                   completed_details, len(found), len(found))
 
     candidates = [x for x in rows if x]
     complete = bool(candidates) and expected is not None and len(candidates) >= min(expected, MAX_LISTINGS) and pages_checked == max_page
     _LAST_STATUS["MEMUROBOTU"] = {"last_checked_at":checked_at(),
       "last_result":"success" if complete else ("partial" if candidates else "error"),
+      "progress":85,"stage":"ready",
       "candidates_found":len(candidates),"total_count":expected,"pages_checked":pages_checked,
       "pages_expected":max_page,"error":None if complete else (
         " | ".join(errors) if errors else f"Kaynak toplamı {expected}; alınan {len(candidates)}; sayfa {pages_checked}/{max_page}."),
       "sort":"source_default"}
+    report("ready", 85, len(candidates), len(candidates), len(candidates))
     if not candidates: raise RuntimeError(_LAST_STATUS["MEMUROBOTU"]["error"] or "MemuRobotu ilan döndürmedi")
     return candidates
 
