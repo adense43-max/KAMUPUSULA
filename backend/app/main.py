@@ -527,12 +527,18 @@ def _identity_text(value: str) -> str:
 
 def _find_duplicate(db, item):
     from difflib import SequenceMatcher
-    exact = db.execute("""SELECT l.id,l.title,l.institution,l.source_url,l.source_name
-        FROM listings l LEFT JOIN listing_sources s ON s.listing_id=l.id
-        WHERE l.id IS NOT NULL AND (l.source_url=? OR s.source_url=?) LIMIT 1""",
-        (item["source_url"],item["source_url"])).fetchone()
-    if exact:
-        return exact
+    # Match both the stable MemuRobotu detail URL and the external application URL.
+    # Rejected records are included deliberately: rescanning must never recreate them as pending.
+    candidate_urls = list(dict.fromkeys(
+        value for value in (item.get("source_reference_url"), item.get("source_url")) if value
+    ))
+    for candidate_url in candidate_urls:
+        exact = db.execute("""SELECT l.id,l.title,l.institution,l.source_url,l.source_name
+            FROM listings l LEFT JOIN listing_sources s ON s.listing_id=l.id
+            WHERE l.source_url=? OR s.source_url=? LIMIT 1""",
+            (candidate_url,candidate_url)).fetchone()
+        if exact:
+            return exact
     title = _identity_text(item["title"])
     institution = _identity_text(item["institution"])
     unknown_institution = " ".join(institution.split()) in {
@@ -601,7 +607,11 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                     else:
                         positions_value = json.dumps(positions_value, ensure_ascii=False)
                     db.execute("""UPDATE listings SET
+                        title=COALESCE(NULLIF(?,''),title),
                         institution=CASE WHEN CAST(? AS TEXT) NOT LIKE 'Kurum bilgisi%%' THEN ? ELSE institution END,
+                        description=CASE WHEN ?<>'' THEN ? ELSE description END,
+                        source_url=COALESCE(?,source_url),
+                        last_checked_at=?,
                         city=COALESCE(?,city),
                         recruitment_type=COALESCE(?,recruitment_type),
                         announcement_start_date=COALESCE(?,announcement_start_date),
@@ -613,7 +623,9 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                         vacancy_count=COALESCE(?,vacancy_count),
                         positions=CASE WHEN positions IS NULL OR positions='[]' THEN ? ELSE positions END
                         WHERE id=?""",
-                        (item.get("institution"),item.get("institution"),
+                        (item.get("title"),item.get("institution"),item.get("institution"),
+                         item.get("description") or "",item.get("description") or "",
+                         item.get("source_url"),checked,
                          item.get("city"),item.get("recruitment_type"),
                          item.get("announcement_start_date"),item.get("application_start_date"),
                          item.get("application_end_date"),item.get("deadline"),item.get("pdf_url"),
@@ -622,7 +634,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                     cur_source = db.execute("""INSERT INTO listing_sources
                         (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
                         ON CONFLICT DO NOTHING""",
-                        (duplicate["id"],item["source_url"],item.get("source_name") or source_label,checked))
+                        (duplicate["id"],item.get("source_reference_url") or item["source_url"],item.get("source_name") or source_label,checked))
                     if cur_source.rowcount:
                         linked += 1
                     else:
@@ -650,7 +662,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                     db.execute("""INSERT INTO listing_sources
                         (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
                         ON CONFLICT DO NOTHING""",
-                        (cur.lastrowid,item["source_url"],item.get("source_name") or source_label,checked))
+                        (cur.lastrowid,item.get("source_reference_url") or item["source_url"],item.get("source_name") or source_label,checked))
                     inserted += 1
                 db.execute(f"RELEASE SAVEPOINT {savepoint}")
             except Exception as exc:
@@ -675,10 +687,21 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                     })
                 except Exception:
                     pass
+    counts = _listing_status_counts()
     return {"found":len(candidates),"inserted_pending":inserted,
             "additional_sources_linked":linked,"duplicates_skipped":duplicates,
             "refreshed_existing":refreshed_existing,"failed_candidates":failed,"failure_samples":failure_samples,
-            "approval_required":True}
+            "status_counts":counts,"approval_required":True}
+
+def _listing_status_counts():
+    with connect() as db:
+        rows = db.execute("SELECT status,COUNT(*) AS total FROM listings GROUP BY status").fetchall()
+    counts = {"pending": 0, "approved": 0, "rejected": 0}
+    for row in rows:
+        counts[row["status"]] = int(row["total"])
+    counts["all"] = sum(counts.values())
+    return counts
+
 
 _MEMUROBOTU_JOB = {"status": "idle", "job_id": None, "started_at": None,
                      "finished_at": None, "result": None, "error": None,
@@ -696,13 +719,25 @@ def _run_memurobotu_scan(job_id: str):
     try:
         report_progress({"stage": "connecting", "progress": 1, "completed": 0, "total": 0})
         candidates = fetch_memurobotu_announcements(progress_callback=report_progress)
+        source_rows = source_status()
+        source_check = source_rows[0] if source_rows else {}
         report_progress({"stage": "saving", "progress": 85,
                          "completed": 0, "total": len(candidates), "found": len(candidates)})
         result = _ingest_candidates(candidates, "MemuRobotu", progress_callback=report_progress)
-        _MEMUROBOTU_JOB.update({"status": "completed", "finished_at": source_checked_at(),
-                                "result": result, "error": None, "progress": 100,
-                                "stage": "completed", "completed": len(candidates),
-                                "total": len(candidates)})
+        result["source_check"] = {
+            "result": source_check.get("last_result"),
+            "found": source_check.get("candidates_found"),
+            "expected": source_check.get("total_count"),
+            "pages_checked": source_check.get("pages_checked"),
+            "pages_expected": source_check.get("pages_expected"),
+            "error": source_check.get("error"),
+        }
+        partial = source_check.get("last_result") != "success"
+        _MEMUROBOTU_JOB.update({"status": "partial" if partial else "completed",
+                                "finished_at": source_checked_at(), "result": result,
+                                "error": source_check.get("error") if partial else None,
+                                "progress": 100, "stage": "partial" if partial else "completed",
+                                "completed": len(candidates), "total": len(candidates)})
     except Exception as exc:
         _MEMUROBOTU_JOB.update({"status": "failed", "finished_at": source_checked_at(),
                                 "result": None, "error": f"{type(exc).__name__}: {str(exc)[:1200]}",
