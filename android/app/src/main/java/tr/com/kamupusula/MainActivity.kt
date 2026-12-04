@@ -1400,8 +1400,8 @@ private fun ApplicationTimeline(listing: JobListing) {
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
         stages.forEach { stage ->
             Column(Modifier.weight(1f),horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally) {
-                Surface(color=if(stage.second.isNullOrBlank()) Color(0xFFEAE8F4) else Color(0xFFE8F7EF),shape=RoundedCornerShape(50),modifier=Modifier.size(30.dp)) {
-                    Box(contentAlignment=androidx.compose.ui.Alignment.Center){Text(if(stage.second.isNullOrBlank()) "•" else "✓",fontWeight=FontWeight.Bold)}
+                Surface(color=if(stage.second.isNullOrBlank()) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.secondaryContainer,shape=RoundedCornerShape(50),modifier=Modifier.size(30.dp)) {
+                    Box(contentAlignment=androidx.compose.ui.Alignment.Center){Text(if(stage.second.isNullOrBlank()) "•" else "✓",fontWeight=FontWeight.Bold,color=if(stage.second.isNullOrBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSecondaryContainer)}
                 }
                 Text(stage.first,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelSmall)
                 Text(stage.second?.let(::formatDateTurkish) ?: "Belirtilmemiş",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1413,12 +1413,12 @@ private fun ApplicationTimeline(listing: JobListing) {
 @Composable
 private fun DetailTag(text: String, warning: Boolean) {
     Surface(
-        color = if (warning) Color(0xFFFFF1EF) else Color(0xFFEAF2FF),
+        color = if (warning) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
         shape = RoundedCornerShape(50),
-        border = androidx.compose.foundation.BorderStroke(1.dp, if (warning) Color(0xFFF2D2CD) else Color(0xFFD7E4F8))
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Text(text, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            color = if (warning) Color(0xFFAD413B) else Color(0xFF1557D6),
+            color = if (warning) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer,
             style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
     }
 }
@@ -1428,17 +1428,17 @@ private fun DetailInfoCard(icon: String, label: String, value: String) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(17.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFF7F9FD)),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5EBF5)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            UiGlyph(icon,Modifier.size(25.dp),Color(0xFF1557D6))
+            UiGlyph(icon,Modifier.size(25.dp),MaterialTheme.colorScheme.primary)
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(label, color = Color(0xFF65748B), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
-                Text(value, color = Color(0xFF171A2E), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
+                Text(value, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -1486,7 +1486,7 @@ private fun ListingDescription(rawDescription: String) {
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F8FC))
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
         ) {
             Text(
                 "İlanın ayrıntılı metni henüz çıkarılamadı. Resmî ilanı ve PDF belgesini inceleyin.",
@@ -1506,9 +1506,9 @@ private fun ListingDescription(rawDescription: String) {
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = if (isLabel) Color(0xFFF5F8FC) else Color.White
+                    containerColor = if (isLabel) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
                 ),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE6ECF4)),
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 if (isLabel) {
@@ -1519,13 +1519,13 @@ private fun ListingDescription(rawDescription: String) {
                         Text(
                             paragraph.substring(0, separator).trim(),
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF245FAE),
+                            color = MaterialTheme.colorScheme.primary,
                             style = MaterialTheme.typography.labelLarge
                         )
                         Text(
                             paragraph.substring(separator + 1).trim(),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color(0xFF26364B),
+                            color = MaterialTheme.colorScheme.onSurface,
                             lineHeight = MaterialTheme.typography.bodyMedium.lineHeight
                         )
                     }
@@ -1536,7 +1536,7 @@ private fun ListingDescription(rawDescription: String) {
                         verticalAlignment = androidx.compose.ui.Alignment.Top
                     ) {
                         if (isBullet) {
-                            Text("•", color = Color(0xFF245FAE), fontWeight = FontWeight.Bold)
+                            Text("•", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                         }
                         Text(
                             paragraph.removePrefix("•").removePrefix("▪").removePrefix("–").trim(),
