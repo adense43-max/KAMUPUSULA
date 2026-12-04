@@ -664,8 +664,24 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
     ai_attempted = 0
     ai_limit = max_ai_candidates()
     if ai_enabled() and ai_limit:
-        # Run network requests before opening the database transaction.
-        for item in candidates[:ai_limit]:
+        # Select records not yet AI-enriched so repeated scans gradually cover
+        # the entire source instead of spending tokens on the same first page.
+        ai_candidates = []
+        with connect() as lookup_db:
+            for item in candidates:
+                duplicate = _find_duplicate(lookup_db, item)
+                if duplicate:
+                    ai_row = lookup_db.execute(
+                        "SELECT ai_readable_content FROM listings WHERE id=?",
+                        (duplicate["id"],)
+                    ).fetchone()
+                    if ai_row and ai_row["ai_readable_content"]:
+                        continue
+                ai_candidates.append(item)
+                if len(ai_candidates) >= ai_limit:
+                    break
+        # Run network requests before opening the write transaction.
+        for item in ai_candidates:
             ai_attempted += 1
             try:
                 if enrich_candidate(item):
