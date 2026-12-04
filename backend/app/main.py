@@ -634,7 +634,7 @@ def _find_duplicate(db, item):
     }
     if unknown_institution:
         return None
-    rows = db.execute("SELECT id,title,institution,source_url,source_name FROM listings WHERE status!='rejected'").fetchall()
+    rows = db.execute("SELECT id,title,institution,source_url,source_name FROM listings").fetchall()
     for row in rows:
         old_title = _identity_text(row["title"])
         old_institution = _identity_text(row["institution"])
