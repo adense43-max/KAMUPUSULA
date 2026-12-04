@@ -123,6 +123,10 @@ def test_eligibility_not_available_for_pending_listing():
 
 def test_memurobotu_ingestion_creates_pending_only_and_skips_duplicates(monkeypatch):
     from app import main
+    monkeypatch.setattr(main, "source_status", lambda: [{
+        "last_result": "success", "candidates_found": 1, "total_count": 1,
+        "pages_checked": 1, "pages_expected": 1, "error": None,
+    }])
     monkeypatch.setattr(main, "fetch_memurobotu_announcements", lambda progress_callback=None: [{
         "title": "Kamu-Akademik Personel Alımı",
         "institution": "İlan sahibi kurum incelemede doğrulanacak",
@@ -442,7 +446,7 @@ def test_memurobotu_components_page_is_served_in_turkish():
         assert 'lang="tr"' in response.text
         assert "MemuRobotu canlı tarama ve ilan inceleme" in response.text
         assert 'id="live-listings"' in response.text
-        assert "api('/admin/listings')" in response.text
+        assert "api('/admin/listings?limit=5000')" in response.text
         assert "data-review" in response.text
         assert "38 yeni ilan bulundu" not in response.text
         assert "İzmir Büyükşehir Belediyesi" not in response.text
