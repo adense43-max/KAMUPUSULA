@@ -401,3 +401,24 @@ def test_admin_dashboard_stats_counts_profiles_and_listing_statuses():
         assert stats.json()["rejected_listings"] == 0
         assert stats.json()["user_profiles"] == 1
         assert stats.json()["account_registration_available"] is False
+
+
+def test_admin_can_unpublish_and_republish_existing_listing():
+    with TestClient(app) as client:
+        headers = {"X-Admin-Token": "test-secret"}
+        listing_id = approved_listing(client)
+        assert len(client.get("/listings").json()) == 1
+        unpublished = client.post(
+            f"/admin/listings/{listing_id}/status?status=pending",
+            headers=headers,
+        )
+        assert unpublished.status_code == 200
+        assert unpublished.json()["status"] == "pending"
+        assert client.get("/listings").json() == []
+        republished = client.post(
+            f"/admin/listings/{listing_id}/status?status=approved",
+            headers=headers,
+        )
+        assert republished.status_code == 200
+        assert republished.json()["status"] == "approved"
+        assert len(client.get("/listings").json()) == 1
