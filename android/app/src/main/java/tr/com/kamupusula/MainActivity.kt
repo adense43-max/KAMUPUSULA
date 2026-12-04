@@ -107,7 +107,7 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 private data class JobListing(
-    val id: Int, val institution: String, val title: String, val description: String,
+    val id: Int, val institution: String, val title: String, val description: String, val aiReadableContent: String?,
     val deadline: String?, val announcementStartDate: String?, val applicationStartDate: String?, val applicationEndDate: String?,
     val positions: List<String>, val sourceUrl: String, val lastCheckedAt: String,
     val recruitmentType: String?, val vacancyCount: Int?, val applicationMethod: String?, val pdfUrl: String?,
@@ -509,6 +509,7 @@ private suspend fun fetchListings(query: String): ListingState = withContext(Dis
                     item.optString("institution", "Kamu kurumu"),
                     item.optString("title", "Başlıksız ilan"),
                     item.optString("description", ""),
+                    item.optString("ai_readable_content").takeIf { it.isNotBlank() && it != "null" },
                     item.optString("deadline").takeIf { it.isNotBlank() && it != "null" },
                     item.optString("announcement_start_date").takeIf { it.isNotBlank() && it != "null" },
                     item.optString("application_start_date").takeIf { it.isNotBlank() && it != "null" },
@@ -1235,7 +1236,7 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
     var glossaryTerm by remember(listing.id) { mutableStateOf<String?>(null) }
     val tts = remember(context) { TextToSpeech(context) { } }
     DisposableEffect(tts) { onDispose { tts.stop(); tts.shutdown() } }
-    val sourceText = listing.description
+    val sourceText = listing.aiReadableContent ?: listing.description
     val deadline = listing.applicationEndDate ?: listing.deadline
     val exam = listing.examType ?: when {
         sourceText.contains("sözlü sınav", true) -> "Sözlü sınav"
