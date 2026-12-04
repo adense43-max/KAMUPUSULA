@@ -235,17 +235,16 @@ def test_admin_dashboard_is_served():
     with TestClient(app) as client:
         response = client.get("/admin")
         assert response.status_code == 200
-        assert "KamuPusula Yönetim Merkezi" in response.text
+        assert "KamuPusula" in response.text
         assert "Genel Bakış" in response.text
-        assert "Onay bekleyen ilanlar" in response.text
+        assert "Onay Kuyruğu" in response.text
         assert "dashboard-stats" in response.text
-        assert "Yönetici parolası" in response.text
-        assert "type=\"password\"" in response.text
+        assert "Yönetici girişi" in response.text
+        assert 'type="password"' in response.text
         assert "X-Admin-Token" not in response.text
-        assert "add-manual" in response.text
-        assert "new-url" in response.text
-
-
+        assert 'id="new-form"' in response.text
+        assert 'id="source-run"' in response.text
+        assert 'data-view="audit"' in response.text
 
 
 def test_source_catalog_is_visible():
