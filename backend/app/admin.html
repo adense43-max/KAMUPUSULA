@@ -1,424 +1,69 @@
 <!doctype html>
-<html lang="tr">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>KamuPusula Yönetim</title>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KamuPusula Yönetim</title>
 <style>
-:root{color-scheme:light;--brand:#1F3A5F;--brand-dark:#152A45;--brand-soft:#EAF0F6;--ink:#182230;--muted:#667085;--line:#E1E7EF;--page:#F7F8FA;--surface:#fff;--green:#16845b;--green-bg:#e9f8f1;--amber:#a96809;--amber-bg:#fff5df;--red:#bd3c4b;--red-bg:#fff0f1;--shadow:0 12px 34px rgba(31,58,95,.07);font-family:"Plus Jakarta Sans",Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;max-width:1600px;padding:24px 30px 40px;margin-inline:auto;background:radial-gradient(ellipse at 85% 0%,#eeeaff 0,transparent 35%),var(--page);color:var(--ink);min-height:100vh}
-header{position:relative;overflow:hidden;background:linear-gradient(115deg,#152A45 0%,#1F3A5F 62%,#168F91 100%);color:#fff;border:0;border-radius:28px;padding:28px 30px 18px;box-shadow:0 20px 48px rgba(70,54,176,.2);margin-bottom:26px}
-header:after{content:"";position:absolute;width:300px;height:300px;border:1px solid rgba(255,255,255,.13);border-radius:50%;right:-80px;top:-160px;box-shadow:0 0 0 28px rgba(255,255,255,.035),0 0 0 58px rgba(255,255,255,.025);pointer-events:none}
-header h1{font-size:clamp(23px,3vw,31px);letter-spacing:-1px;margin:0;font-weight:850;color:#fff}
-header p{color:#e3dfff;margin:8px 0 0;line-height:1.55}
-header .row{position:relative;z-index:1}
-header .status{color:#fff!important;min-height:20px;margin-top:12px}
-main{padding:0 2px 30px}
-h2{font-size:22px;letter-spacing:-.55px;color:#211b46;margin:0 0 7px}
-h3{font-size:16px;letter-spacing:-.2px;color:#27214c;margin:0 0 8px}
-h4{color:#443b78;margin:22px 0 10px}
-p{color:#73768b;line-height:1.6;margin:6px 0}
-.muted{font-size:13px;color:#898ba0}
-.panel,.item,.stat-card{background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow)}
-.panel{padding:23px;margin-bottom:18px}
-.item{padding:20px;margin:13px 0;transition:transform .18s,box-shadow .18s,border-color .18s}
-.item:hover{transform:translateY(-2px);box-shadow:0 16px 38px rgba(34,28,86,.1);border-color:#d9d3fa}
-.item h3{font-size:16px;line-height:1.5;color:#211b46;margin:0 0 9px}
-.item a{color:var(--brand);font-weight:700;overflow-wrap:anywhere}
-.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
-button,input,textarea,select{font:inherit;border-radius:12px}
-button{border:0;background:linear-gradient(120deg,var(--brand),#7968ec);color:#fff;cursor:pointer;padding:11px 16px;font-weight:750;box-shadow:0 5px 13px rgba(91,70,217,.16);transition:transform .16s,box-shadow .16s,opacity .16s}
-button:hover{transform:translateY(-1px);box-shadow:0 8px 18px rgba(91,70,217,.2)}
-button:disabled{opacity:.55;cursor:wait;transform:none}
-button.secondary{background:#f1effb;color:#5142a7;border:1px solid #e5e0fb;box-shadow:none}
-button.secondary:hover{background:#e9e5fb;box-shadow:none}
-button.danger{background:var(--red-bg);color:var(--red);border:1px solid #ffd9dd;box-shadow:none}
-button.danger:hover{background:#ffe4e7;box-shadow:none}
-input,textarea,select{width:min(100%,680px);border:1px solid #e1dfed;padding:12px 14px;background:#fcfbff;color:#25223b;outline:none;transition:border .15s,box-shadow .15s}
-input:focus,textarea:focus,select:focus{border-color:#8d7be9;box-shadow:0 0 0 4px rgba(91,70,217,.1)}
-textarea{resize:vertical}
-label{display:block;font-size:13px;font-weight:750;color:#514d69;margin:12px 0 6px}
-.tabs{display:flex;gap:7px;flex-wrap:wrap;margin:23px 0 0;padding:7px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.15);border-radius:16px;position:relative;z-index:2}
-.tabs button{margin:0;background:transparent;color:#e8e4ff;box-shadow:none;border:0;padding:10px 13px;font-size:13px;white-space:nowrap}
-.tabs button:hover{background:rgba(255,255,255,.12);box-shadow:none}
-.tabs button.active{background:#fff;color:#40318f;box-shadow:0 4px 14px rgba(30,20,90,.16)}
-.hidden{display:none!important}
-.login{max-width:460px;margin:10vh auto;padding:34px;border-radius:26px;box-shadow:0 22px 60px rgba(47,36,117,.13)}
-.login h1{font-size:26px;color:#302078;letter-spacing:-.8px}
-.login input{width:100%;margin:12px 0}
-.login button{width:100%;margin-top:5px}
-.status{margin:12px 0;min-height:20px;font-size:13px;font-weight:750}
-.dashboard-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:4px 0 12px}
-.dashboard-head h2{margin-bottom:4px}
-.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:19px 0 23px}
-.stat-card{min-height:145px;padding:20px 21px;position:relative;overflow:hidden}
-.stat-card:after{content:"";position:absolute;right:-30px;top:-38px;width:118px;height:118px;border-radius:50%;background:var(--brand-soft)}
-.stat-card .stat-label,.stat-card .stat-value,.stat-card .stat-note{position:relative;z-index:1}
-.stat-card .stat-label{font-size:13px;color:#77758d;font-weight:750}
-.stat-card .stat-value{font-size:36px;line-height:1.25;color:#392b91;font-weight:900;letter-spacing:-1.5px;margin-top:11px}
-.stat-card .stat-note{font-size:12px;color:#9a98aa;margin-top:7px}
-.quick-actions{display:flex;gap:9px;flex-wrap:wrap;margin:16px 0 5px}
-.section-title{margin-top:25px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
-.search-tools{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 18px}
-.search-tools input{flex:1;min-width:220px;max-width:620px}
-.pill{display:inline-flex;align-items:center;gap:5px;background:var(--brand-soft);color:#5142a7;border-radius:30px;padding:5px 10px;font-size:11px;font-weight:800}
-.editor{background:#fbfaff;border:1px solid #e5e0fb;box-shadow:none;margin-top:16px}
-.editor input,.editor textarea{width:100%}
-.editor .grid>div{min-width:0}
-#tab-add input,#tab-add textarea{width:min(100%,680px);margin:5px 0}
-#tab-add .row{margin:8px 0}
-#source-status .item{margin:0}
-#source-status .item h3{font-size:15px}
-#system-health{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
-.health-tile{border:1px solid var(--line);background:#fbfaff;border-radius:15px;padding:15px}
-.health-tile strong{display:block;color:#302078;font-size:15px;margin-bottom:5px}
-.health-tile span{font-size:12px;color:#818096}
-.listing-meta{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0 12px}
-.listing-meta span{font-size:12px;color:#716d87;background:#f7f6fb;border:1px solid #eeedf5;padding:5px 9px;border-radius:8px}
-@media(max-width:760px){body{padding:12px 12px 28px}header{padding:22px 17px 15px;border-radius:21px}header h1{font-size:23px}.tabs{overflow-x:auto;flex-wrap:nowrap;white-space:nowrap;margin-top:17px}.tabs button{flex:0 0 auto;padding:10px 12px}.panel{padding:17px;border-radius:17px}.item{padding:16px}.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.stat-card{min-height:120px;padding:15px}.stat-card .stat-value{font-size:29px}.dashboard-head{align-items:flex-start}.login{margin:8vh auto;padding:24px}}
-@media(max-width:390px){.stat-grid{grid-template-columns:1fr}.stat-card{min-height:105px}}
-</style></head>
-<body>
-<section id="login" class="panel login">
-<h1>KamuPusula Yönetici Girişi</h1><p>Yönetim paneline erişmek için yönetici parolanızı girin.</p>
-<form id="login-form"><input id="password" type="password" autocomplete="current-password" placeholder="Yönetici parolası" required><button type="submit">Giriş yap</button></form>
-<div id="login-status" class="status" role="status"></div>
-</section>
-<div id="app" class="hidden">
-<header><div class="row" style="justify-content:space-between"><div><h1>KamuPusula Yönetim Merkezi</h1><p>Genel durumu takip edin, ilanları yönetin ve kaynak taramalarını kontrol edin.</p></div><button id="logout" class="secondary">Güvenli çıkış</button></div><div id="status" class="status" role="status"></div>
-<div class="tabs"><button data-tab="dashboard" class="active">Genel Bakış</button><button data-tab="pending" class="secondary">Onay bekleyen ilanlar</button><button data-tab="approved" class="secondary">Onaylanan ilanlar</button><button data-tab="all" class="secondary">Tüm ilanlar</button><button data-tab="users" class="secondary">Kullanıcı profilleri</button><button data-tab="add" class="secondary">İlan ekle</button><button id="collect" class="secondary">MemuRobotu ilanlarını tara</button></div></header>
-<main>
-<section id="tab-dashboard">
- <div class="dashboard-head"><div><h2>Genel Bakış</h2><p class="muted">KamuPusula'nın güncel yönetim özeti.</p></div><button id="refresh-dashboard" class="secondary">İstatistikleri yenile</button></div>
- <div id="dashboard-stats" class="stat-grid"><div class="stat-card">İstatistikler yükleniyor…</div></div>
- <section class="panel"><div class="row" style="justify-content:space-between"><div><h3>Sistem ve servis sağlığı</h3><p class="muted">API erişimi ve otomatik tarama yapılandırması.</p></div><button id="refresh-health" class="secondary">Kontrol et</button></div><div id="system-health"><div class="health-tile">Kontrol ediliyor…</div></div></section>
- <div class="panel"><h3>Hızlı işlemler</h3><div class="quick-actions"><button data-tab="pending">Bekleyen ilanları incele</button><button data-tab="approved" class="secondary">Onaylı ilanları gör</button><button data-tab="users" class="secondary">Kullanıcı profillerini gör</button><button id="dashboard-scan" class="secondary">Kaynakları tara</button></div><p class="muted">Kullanıcı sayısı profil kaydı üzerinden hesaplanır. Gerçek hesap kayıt/giriş altyapısı henüz bulunmadığından bu değer kayıtlı hesap sayısı değildir.</p></div>
- <section class="panel"><div class="row" style="justify-content:space-between"><div><h2>Kaynak durumu</h2><p class="muted">Son kontrol ve bulunan aday ilan sayısı. Başarılı kontrol, tüm ilanların yakalandığını garanti etmez.</p></div><button id="refresh-sources" class="secondary">Durumu yenile</button></div><div id="source-status" class="grid">Kaynak durumu yükleniyor…</div></section>
-</section>
-<section id="tab-pending" class="hidden"><div class="row" style="justify-content:space-between"><h2>Onay bekleyen ilanlar</h2><button id="delete-all-pending" class="danger">Bekleyen tüm ilanları sil</button></div><p class="muted">İlanı doğrulayın, kart alanlarını düzenleyin ve ardından onaylayın.</p><div class="search-tools"><input id="pending-search" type="search" placeholder="Başlık veya kurum ara…"></div><div id="pending"></div></section>
-<section id="tab-approved" class="hidden"><h2>Onaylanan ilanlar</h2><p class="muted">Uygulamada yayımlanan ilanları güncelleyin veya yayından kaldırın.</p><div class="search-tools"><input id="approved-search" type="search" placeholder="Başlık veya kurum ara…"></div><div id="approved-listings"></div></section>
-<section id="tab-all" class="hidden"><div class="row" style="justify-content:space-between;gap:12px"><h2>Tüm ilanlar</h2><div class="row"><button id="refresh-all-listings">Tüm ilanları güncelle</button><button id="publish-all-listings">Tümünü yayına al</button><button id="delete-all-data" class="danger">Tüm verileri sil</button></div></div><p class="muted">Kaynak sayfalarını yeniden okuyup mevcut ilanlardaki eksik alanları tamamlar. İlanların onay durumunu değiştirmez.</p><p class="muted">“Tümünü yayına al” yalnızca onay bekleyen ilanları yayımlar; reddedilmiş ilanları değiştirmez. Yayınlamadan önce ilanları kontrol edin.</p><p class="muted" style="color:#b42318">Dikkat: Silme işlemi ilanları ve ilanlara bağlı favori, başvuru, hatırlatma ve kaynak bağlantılarını kalıcı olarak temizler. Kullanıcı profilleri ve kayıtlı aramalar korunur.</p><div class="search-tools"><input id="all-search" type="search" placeholder="Başlık, kurum veya kaynak ara…"></div><div id="all-listings"></div></section>
-<section id="tab-users" class="hidden"><h2>Kullanıcı profilleri</h2><p class="muted">Bu ekran, uygulamada profil kaydı oluştuğunda kullanıcı profil kayıtlarını gösterir. Henüz e-posta/şifre ile gerçek hesap kayıt sistemi kurulmadığı için kayıtlı hesap listesi değildir.</p><div class="search-tools"><input id="users-search" type="search" placeholder="Kullanıcı profili ara…"></div><div id="users"></div></section>
-<section id="tab-add" class="panel hidden"><h2>Manuel ilan ekle</h2><p>Yalnızca kurumun resmî sayfasından doğruladığınız ilanları ekleyin. Yeni kayıt inceleme kuyruğuna düşer.</p>
-<div class="row"><input id="new-title" placeholder="İlan başlığı" maxlength="240"></div><div class="row"><input id="new-institution" placeholder="Kurum adı" maxlength="180"></div><div class="row"><input id="new-url" type="url" placeholder="Resmî ilan bağlantısı"></div><div class="row"><input id="new-deadline" type="date" aria-label="Son başvuru tarihi"></div>
-<details class="panel" style="margin:10px 0;padding:14px"><summary style="cursor:pointer;font-weight:800;color:var(--brand)">Gelişmiş ilan alanları</summary>
-<div class="grid">
- <div><label>Şehir / görev yeri</label><input id="new-city"></div>
- <div><label>Kurum türü</label><input id="new-institution-type"></div>
- <div><label>Alım türü</label><input id="new-recruitment-type"></div>
- <div><label>Kontenjan</label><input id="new-vacancy-count" type="number" min="1"></div>
- <div><label>Başvuru başlangıcı</label><input id="new-application-start" type="date"></div>
- <div><label>Başvuru bitişi</label><input id="new-application-end" type="date"></div>
- <div><label>Başvuru URL</label><input id="new-application-url" type="url"></div>
- <div><label>PDF URL</label><input id="new-pdf-url" type="url"></div>
- <div><label>Maaş bilgisi</label><input id="new-salary"></div>
- <div><label>Asgari deneyim (yıl)</label><input id="new-experience" type="number" min="0"></div>
- <div><label>Sınav tarihi</label><input id="new-exam-date" type="date"></div>
- <div><label>Sonuç tarihi</label><input id="new-result-date" type="date"></div>
- <div><label>Atama tarihi</label><input id="new-appointment-date" type="date"></div>
-</div>
-<label>Öğrenim düzeyleri (virgülle)</label><input id="new-education">
-<label>Mezuniyet bölümleri (virgülle)</label><input id="new-departments">
-<label>KPSS puan türleri (virgülle)</label><input id="new-kpss-types">
-<label>Asgari KPSS puanı</label><input id="new-kpss-min" type="number" min="0" max="100" step="0.01">
-<label>Gerekli belgeler (her satıra bir belge)</label><textarea id="new-documents" rows="3"></textarea>
-<label>Başvuru talimatları</label><textarea id="new-instructions" rows="3"></textarea>
-<label>Kısa ilan özeti (her satıra bir madde)</label><textarea id="new-summary" rows="3"></textarea>
-<label><input id="new-source-verified" type="checkbox" style="width:auto"> Resmî kurum sayfasından doğrulandı</label>
-</details>
-<div class="row"><textarea id="new-description" placeholder="İlan özeti ve önemli şartlar" maxlength="10000" rows="4" style="width:min(100%,620px);font:inherit;padding:10px;border:1px solid #cbd3df;border-radius:9px"></textarea></div><button id="add-manual">İlanı inceleme kuyruğuna ekle</button></section>
-</main></div>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+:root{--brand:#1F3A5F;--primary:#0E7C74;--page:#F7F8FA;--surface:#FFFFFF;--border:#E3E7EE;--text:#1A2230;--muted:#5B6575;--success:#1E8E3E;--warning:#B7791F;--danger:#D92D20;--info:#1D6FDB;font:14px/20px Inter,Arial,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--text)}body.dark{--brand:#8FB3E8;--primary:#2DD4BF;--page:#12161C;--surface:#1B2129;--border:#2A323D;--text:#E8ECF2;--muted:#A3ADBB}
+button,input,select,textarea{font:inherit;color:inherit}button{border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:8px 12px;font-weight:600;cursor:pointer;min-height:36px}button.primary{background:var(--primary);color:white;border-color:var(--primary)}body.dark button.primary{color:#0B1F1D}button.danger{background:var(--danger);border-color:var(--danger);color:white}button:disabled{opacity:.45;cursor:not-allowed}input,select,textarea{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:9px 10px;min-width:0;max-width:100%}input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--primary);outline-offset:2px}label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin:10px 0 5px}
+#login{min-height:100vh;display:grid;place-items:center;padding:20px}.loginbox{width:min(420px,100%);padding:32px;background:var(--surface);border:1px solid var(--border);border-radius:12px}.logo{width:42px;height:42px;display:grid;place-items:center;background:var(--brand);color:white;border-radius:9px;font-size:21px;font-weight:700}.loginbox input{width:100%;margin-bottom:12px}.loginbox button{width:100%}
+.hidden{display:none!important}.topbar{height:64px;position:sticky;top:0;z-index:10;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 22px;gap:18px}.brand{font-weight:700;color:var(--brand);min-width:205px}.topsearch{width:min(360px,35vw);background:var(--page)}.topright{margin-left:auto;display:flex;align-items:center;gap:10px}.avatar{width:32px;height:32px;border-radius:50%;background:var(--brand);color:white;display:grid;place-items:center;font-weight:700}
+.layout{display:flex;min-height:calc(100vh - 64px)}aside{width:240px;flex:none;background:var(--surface);border-right:1px solid var(--border);padding:12px 0;position:sticky;top:64px;height:calc(100vh - 64px);overflow:auto}.navitem{height:42px;padding:0 15px;display:flex;align-items:center;gap:10px;border-left:3px solid transparent;color:var(--muted);cursor:pointer}.navitem:hover{background:var(--page)}.navitem.active{border-left-color:var(--primary);background:color-mix(in srgb,var(--primary) 9%,var(--surface));color:var(--brand);font-weight:600}.count{margin-left:auto;background:#FEE4E2;color:#B42318;border-radius:6px;padding:1px 7px;font-size:11px}
+main{flex:1;min-width:0;padding:24px;max-width:1480px;margin:0 auto;width:100%}.page{max-width:1200px;margin:auto}.pagehead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}.pagehead h1{font-size:24px;line-height:32px;margin:0;color:var(--brand)}.muted{color:var(--muted)}.small{font-size:12px}.grid{display:grid;gap:14px}.g5{grid-template-columns:repeat(5,minmax(0,1fr))}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;min-width:0}.card h2,.card h3{font-size:18px;line-height:24px;margin:0 0 12px;color:var(--brand)}.stat small{color:var(--muted);font-weight:600}.stat strong{font-size:28px;line-height:36px;display:block;margin:8px 0;font-variant-numeric:tabular-nums}.stat em{font-size:12px;font-style:normal;color:var(--success)}.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.toolbar input,.toolbar select{height:38px}.grow{flex:1;min-width:180px}.tablewrap{overflow:auto;border:1px solid var(--border);border-radius:10px;background:var(--surface)}table{border-collapse:collapse;width:100%;font-size:14px}th{position:sticky;top:0;background:var(--page);color:var(--muted);text-align:left;font-size:12px;font-weight:600}th,td{padding:10px;border-bottom:1px solid var(--border);white-space:nowrap}tbody tr:hover{background:color-mix(in srgb,var(--primary) 5%,var(--surface))}tbody tr:last-child td{border:0}.badge{display:inline-flex;border-radius:6px;padding:3px 7px;font-size:12px;font-weight:600}.green{background:#E6F4EA;color:#1E6B3A}.amber{background:#FFF4D6;color:#8A5A00}.red{background:#FEE4E2;color:#B42318}.blue{background:#E8F1FE;color:#1D6FDB}.gray{background:#EEF0F3;color:#5B6575}body.dark .green{background:#173D2A;color:#83D49A}body.dark .amber{background:#493719;color:#F2C66D}body.dark .red{background:#4A2425;color:#F49B96}body.dark .blue{background:#1D3450;color:#8FB3E8}body.dark .gray{background:#303945;color:#C0C8D3}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:14px}.item{padding:12px 0;border-bottom:1px solid var(--border)}.item:last-child{border:0}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.between{display:flex;justify-content:space-between;align-items:center;gap:10px}.notice{padding:12px;border:1px solid var(--border);border-left:3px solid var(--warning);border-radius:8px;margin:10px 0;background:var(--surface)}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.field{min-width:0}.field input,.field select,.field textarea{width:100%}.full{grid-column:1/-1}.statusline{min-height:20px;margin:10px 0;color:var(--success)}.error{color:var(--danger)}.tabs{display:flex;gap:8px;border-bottom:1px solid var(--border);margin-bottom:14px}.tabs button{border:0;border-radius:0;background:none;color:var(--muted)}.tabs button.active{color:var(--brand);border-bottom:3px solid var(--primary)}.empty{padding:28px;text-align:center;color:var(--muted);border:1px dashed var(--border);border-radius:10px}.loginhint{font-size:12px;color:var(--muted);margin-top:12px}.module-warning{border:1px solid var(--border);border-left:3px solid var(--warning);border-radius:8px;padding:14px;background:var(--surface)}.chartbars{display:flex;align-items:end;gap:8px;height:140px;padding:10px;border-bottom:1px solid var(--border)}.chartbars i{flex:1;background:var(--primary);min-height:4px;border-radius:4px 4px 0 0}.rolegrid{display:grid;grid-template-columns:1.4fr repeat(4,1fr);font-size:12px}.rolegrid div{padding:9px;border-bottom:1px solid var(--border);border-right:1px solid var(--border)}.rolegrid .head{font-weight:700;background:var(--page)}
+@media(max-width:1100px){aside{width:72px}aside .navlabel,aside .count{display:none}.navitem{justify-content:center;padding:0}.brand{min-width:auto}.g5{grid-template-columns:repeat(3,1fr)}}@media(max-width:760px){.topbar{padding:0 10px}.topsearch{display:none}.topright .who{display:none}aside{width:56px}main{padding:14px}.g5,.g2,.split{grid-template-columns:1fr}.pagehead{align-items:flex-start}.formgrid{grid-template-columns:1fr}}
+</style></head><body>
+<section id="login"><div class="loginbox"><div class="logo">K</div><h1 style="font-size:24px;color:var(--brand)">Yönetici girişi</h1><p class="muted">KamuPusula yönetim paneline güvenli erişim.</p><form id="login-form"><label>E-posta</label><input id="email" type="email" autocomplete="username" placeholder="yonetici@kamupusula.com" required><label>Şifre</label><input id="password" type="password" autocomplete="current-password" required><button class="primary" type="submit">Giriş yap</button></form><div id="login-status" class="statusline" role="status"></div><div class="loginhint">İki aşamalı doğrulama, ekip hesapları sunucu tarafında yapılandırıldığında etkinleştirilir.</div></div></section>
+<div id="app" class="hidden"><div class="topbar"><div class="brand">◈ KamuPusula <span class="muted" style="font-weight:400">/ Yönetim</span></div><input class="topsearch" id="global-search" placeholder="Panelde ara…"><div class="topright"><button id="theme">◐ Karanlık tema</button><button id="logout">Güvenli çıkış</button><div class="avatar">Y</div><div class="who"><b>Yönetici</b><div class="small muted">Yönetici rolü</div></div></div></div>
+<div class="layout"><aside id="sidebar">
+<div class="navitem active" data-page="dashboard"><span>▦</span><span class="navlabel">Genel Bakış</span></div><div class="navitem " data-page="listings"><span>▤</span><span class="navlabel">İlanlar</span></div><div class="navitem " data-page="queue"><span>✓</span><span class="navlabel">Onay Kuyruğu</span><span class="count" id="pending-count">—</span></div><div class="navitem " data-page="sources"><span>◎</span><span class="navlabel">Kaynaklar</span></div><div class="navitem " data-page="notifications"><span>♧</span><span class="navlabel">Bildirimler</span></div><div class="navitem " data-page="complaints"><span>⚑</span><span class="navlabel">Şikâyetler</span><span class="count">0</span></div><div class="navitem " data-page="users"><span>♙</span><span class="navlabel">Kullanıcılar</span></div><div class="navitem " data-page="taxonomy"><span>▥</span><span class="navlabel">Kurumlar ve Kategoriler</span></div><div class="navitem " data-page="content"><span>▣</span><span class="navlabel">İçerik</span></div><div class="navitem " data-page="reports"><span>▥</span><span class="navlabel">Raporlar</span></div><div class="navitem " data-page="audit"><span>≡</span><span class="navlabel">İşlem Kayıtları</span></div><div class="navitem " data-page="settings"><span>⚙</span><span class="navlabel">Ayarlar</span></div>
+</aside><main><div id="toast" class="statusline" role="status"></div>
+<section class="page" data-view="dashboard"><div class="pagehead"><div><h1>Genel Bakış</h1><div class="muted">KamuPusula operasyon özeti · canlı API verileri</div></div><button id="reload-dashboard">Yenile</button></div><div class="grid g5" id="dashboard-stats"><div class="card stat">Yükleniyor…</div></div><div class="split" style="margin-top:14px"><div class="card"><h3>Son 14 günde eklenen ilan</h3><div class="module-warning">Veritabanında günlük işlem geçmişi tutulmadığı için geçmişe dönük çizgi grafik henüz üretilemiyor. İlan toplamları yukarıda canlı gösterilir.</div></div><div class="card"><h3>Dikkat gerektirenler</h3><div id="attention"></div></div></div><div class="card" style="margin-top:14px"><h3>Son işlemler</h3><div class="module-warning">Denetim günlüğü altyapısı etkinleştirildiğinde son yönetici işlemleri burada listelenecek.</div></div></section>
+<section class="page hidden" data-view="listings"><div class="pagehead"><div><h1>İlanlar</h1><div class="muted">Tüm ilanları ara, düzenle ve durumunu yönet.</div></div><button class="primary" data-goto="new">＋ Yeni ilan ekle</button></div><div class="toolbar"><input id="listing-search" class="grow" placeholder="Pozisyon, kurum veya ilan ara"><select id="listing-status"><option value="">Durum: Tümü</option><option value="approved">Yayında</option><option value="pending">Onay bekliyor</option><option value="rejected">Reddedildi</option></select><button id="listing-refresh">Yenile</button></div><div class="row hidden" id="bulkbar"><b id="selected-count">0 ilan seçildi</b><button id="bulk-publish" class="primary">Yayımla</button><button id="bulk-remove">Yayından kaldır</button><button id="bulk-delete" class="danger">Sil</button></div><div class="tablewrap"><table><thead><tr><th><input id="select-all" type="checkbox" aria-label="Tümünü seç"></th><th>Pozisyon</th><th>Kurum</th><th>İl</th><th>Kadro</th><th>Son başvuru</th><th>Kaynak</th><th>Durum</th><th>Güncelleme</th><th>İşlem</th></tr></thead><tbody id="listing-rows"><tr><td colspan="10">Yükleniyor…</td></tr></tbody></table></div><div class="between small muted" style="margin-top:10px"><span id="listing-total">—</span><span>Sayfa başına 25 kayıt gösterilir</span></div></section>
+<section class="page hidden" data-view="queue"><div class="pagehead"><div><h1>Onay Kuyruğu</h1><div class="muted">Bekleyen ilanlar · önce en eski kayıtlar</div></div><button id="queue-refresh">Yenile</button></div><div class="split"><div class="card"><h3>Bekleyen ilanlar</h3><div id="queue-list"></div></div><div class="card"><h3>İlan inceleme</h3><div id="queue-detail" class="empty">İncelemek için soldan bir ilan seçin.</div></div></div><div class="row" style="margin-top:14px"><span class="small muted">Klavye kısayolları: O · Onayla / R · Reddet</span></div></section>
+<section class="page hidden" data-view="sources"><div class="pagehead"><div><h1>Kaynaklar</h1><div class="muted">Bağlı kaynakların çalışma durumu</div></div><button id="source-run" class="primary">Şimdi çalıştır</button></div><div id="source-list" class="grid"></div><div class="module-warning" style="margin-top:14px">Kaynak ekleme ve zamanlama yönetimi için çoklu kaynak yapılandırma tablosu henüz bulunmuyor. Mevcut MemuRobotu taraması buradan çalıştırılabilir.</div></section>
+<section class="page hidden" data-view="notifications"><div class="pagehead"><div><h1>Bildirimler</h1></div></div><div class="tabs"><button class="active">Yeni gönder</button><button disabled title="Gönderim geçmişi altyapısı yok">Zamanlanmış</button><button disabled title="Gönderim geçmişi altyapısı yok">Geçmiş</button></div><div class="split"><div class="card"><h3>Bildirim taslağı</h3><label>Başlık · en fazla 50 karakter</label><input id="notice-title" maxlength="50" style="width:100%"><label>Metin · en fazla 150 karakter</label><textarea id="notice-body" maxlength="150" rows="3" style="width:100%"></textarea><div class="small muted" id="notice-count">0 / 150</div><label>Hedef kitle</label><select disabled style="width:100%"><option>Tüm kullanıcılar (hedefleme servisi kurulmadı)</option></select><p class="small muted">Bildirim gönderimi, kayıtlı cihaz tokenları ve izinli gönderim servisi bulunmadığı için kapalıdır.</p><button disabled class="primary">Gönderim servisi gerekli</button></div><div class="card"><h3>Telefon önizlemesi</h3><div class="card"><b id="notice-preview-title">KamuPusula</b><p id="notice-preview-body" class="muted">Bildirim metniniz burada görüntülenir.</p></div></div></div></section>
+<section class="page hidden" data-view="complaints"><div class="pagehead"><h1>Şikâyetler</h1></div><div class="empty">Şikâyet kayıtları için kullanıcı raporlama API'si ve veritabanı tablosu henüz kurulmadı. Bu nedenle sahte şikâyet kaydı gösterilmiyor.</div></section>
+<section class="page hidden" data-view="users"><div class="pagehead"><div><h1>Kullanıcılar</h1><div class="muted">Kişisel veriler yerine mevcut profil kayıtları</div></div><button id="users-refresh">Yenile</button></div><div class="module-warning">Bu sürümde e-posta/şifre hesap sistemi yoktur. Ekran yalnızca anonim kullanıcı profil kimliklerini maskeli gösterir; e-posta veya gerçek kimlik bilgisi tutulmaz.</div><div class="tablewrap" style="margin-top:14px"><table><thead><tr><th>Kullanıcı kodu</th><th>İl</th><th>Eğitim</th><th>Bölüm</th><th>KPSS</th><th>Favori</th><th>Başvuru</th><th>Son güncelleme</th></tr></thead><tbody id="users-rows"></tbody></table></div></section>
+<section class="page hidden" data-view="taxonomy"><div class="pagehead"><h1>Kurumlar ve Kategoriler</h1></div><div class="empty">Kurum, unvan, il ve KPSS sözlükleri için yönetilebilir katalog tabloları henüz tanımlı değil. İlanlarda bu alanlar mevcut kayıtların metaverisinden okunuyor.</div></section>
+<section class="page hidden" data-view="content"><div class="pagehead"><h1>İçerik</h1></div><div class="empty">Terim sözlüğü, SSS ve onboarding metinleri için içerik yönetimi tablosu henüz bulunmuyor.</div></section>
+<section class="page hidden" data-view="reports"><div class="pagehead"><div><h1>Raporlar</h1><div class="muted">Mevcut ilan verilerinden indirilebilir özet</div></div><button id="csv-export">CSV indir</button></div><div class="card"><h3>İlan durum dağılımı</h3><div id="report-stats" class="grid g5"></div></div><div class="module-warning" style="margin-top:14px">Görüntülenme, arama ve bildirim açılma olayları toplanmadığı için kullanıcı davranışı grafikleri hesaplanamaz.</div></section>
+<section class="page hidden" data-view="audit"><div class="pagehead"><h1>İşlem Kayıtları</h1></div><div class="empty">Değiştirilemez denetim günlüğü ve önce/sonra kayıtları için audit tablosu henüz kurulmadı.</div></section>
+<section class="page hidden" data-view="settings"><div class="pagehead"><h1>Ayarlar</h1></div><div class="split"><div class="card"><h3>Rol ve yetki matrisi</h3><div class="rolegrid"><div class="head">İşlem</div><div class="head">Yönetici</div><div class="head">Editör</div><div class="head">Moderatör</div><div class="head">Okuyucu</div><div>İlan ekle / düzenle</div><div>✓</div><div>✓</div><div>—</div><div>Görüntüle</div><div>İlan onayla</div><div>✓</div><div>—</div><div>✓</div><div>Görüntüle</div><div>Şikâyet yönet</div><div>✓</div><div>—</div><div>✓</div><div>Görüntüle</div><div>Kaynak / ayar yönetimi</div><div>✓</div><div>—</div><div>—</div><div>Görüntüle</div></div><p class="small muted">Bu tabloda rol şablonları açıklanır. Gerçek ekip hesapları ve rol bazlı API yetkilendirmesi henüz etkin değildir; mevcut oturum tek yönetici parolasıyla korunur.</p></div><div class="card"><h3>Güvenlik</h3><p>Oturum çerezi: güvenli, HttpOnly oturum yönetimi</p><p>Oturum süresi: 8 saat</p><p>İki aşamalı doğrulama: TOTP sağlayıcısı kurulmadı</p><p class="muted small">Üretim ortamında güçlü yönetici parolası ve SESSION_SECRET tanımlanmalıdır.</p><button id="logout-settings">Güvenli çıkış</button></div></div></section>
+<section class="page hidden" data-view="new"><div class="pagehead"><div><h1>İlan ekle / düzenle</h1><div class="muted">Yeni kayıtlar onay kuyruğuna gönderilir.</div></div><button id="new-cancel">İptal</button></div><form id="new-form" class="card"><div class="formgrid"><div class="field"><label>Pozisyon / ilan başlığı *</label><input name="title" required minlength="3" maxlength="240"></div><div class="field"><label>Kurum *</label><input name="institution" required minlength="2" maxlength="180"></div><div class="field"><label>İl</label><input name="city"></div><div class="field"><label>Kadro</label><input name="vacancy_count" type="number" min="1"></div><div class="field"><label>İlan türü</label><input name="recruitment_type"></div><div class="field"><label>Kurum türü</label><input name="institution_type"></div><div class="field"><label>Kaynak URL *</label><input name="source_url" type="url" required></div><div class="field"><label>PDF URL</label><input name="pdf_url" type="url"></div><div class="field"><label>Başvuru başlangıcı</label><input name="application_start_date" type="date"></div><div class="field"><label>Son başvuru</label><input name="application_end_date" type="date"></div><div class="field"><label>KPSS türleri</label><input name="kpss_score_types" placeholder="P3, P93, P94"></div><div class="field"><label>Asgari KPSS puanı</label><input name="kpss_min_score" type="number" min="0" max="100" step=".01"></div><div class="field full"><label>Gerekli belgeler · her satıra bir belge</label><textarea name="required_documents" rows="3"></textarea></div><div class="field full"><label>İlan açıklaması</label><textarea name="description" rows="6"></textarea></div></div><div class="row" style="margin-top:14px"><button class="primary" type="submit">Onaya gönder</button><button type="reset">Formu temizle</button></div></form></section>
+</main></div></div>
 <script>
-(()=> {
- const $=id=>document.getElementById(id), login=$('login'), app=$('app');
- const say=(msg,error=false)=>{const el=$('status');el.textContent=msg;el.style.color=error?'#a12622':'#185c37'};
- const loginSay=(msg,error=false)=>{$('login-status').textContent=msg;$('login-status').style.color=error?'#a12622':'#185c37'};
- async function api(path,options={}){let r;try{r=await fetch(path,{...options,credentials:'same-origin',headers:{'Content-Type':'application/json',...(options.headers||{})}})}catch(e){throw new Error('Sunucuya ulaşılamadı: '+e.message)}const raw=await r.text();let b={};if(raw){try{b=JSON.parse(raw)}catch{b={detail:raw}}}if(!r.ok){const d=b?.detail??b;throw new Error(typeof d==='string'?d:JSON.stringify(d))}return b}
- function bindSearch(inputId,containerId){const input=$(inputId),container=$(containerId);if(!input||!container)return;input.addEventListener('input',()=>{const q=input.value.trim().toLocaleLowerCase('tr-TR');[...container.children].forEach(card=>{card.classList.toggle('hidden',!!q&&!card.textContent.toLocaleLowerCase('tr-TR').includes(q))})})}
- function showApp(){login.classList.add('hidden');app.classList.remove('hidden');loadDashboard();loadPending();loadApproved();loadAll();loadUsers();loadSources();loadSystemHealth()}
- async function checkSession(){try{const s=await api('/admin/session');if(s.authenticated)showApp()}catch{}}
- $('login-form').addEventListener('submit',async e=>{e.preventDefault();try{await api('/admin/login',{method:'POST',body:JSON.stringify({password:$('password').value})});$('password').value='';loginSay('');showApp()}catch(err){loginSay(err.message,true)}});
- $('logout').addEventListener('click',async()=>{try{await api('/admin/logout',{method:'POST'})}finally{app.classList.add('hidden');login.classList.remove('hidden');loginSay('Oturum kapatıldı.')}});
- document.querySelectorAll('[data-tab]').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(x=>{x.classList.remove('active');x.classList.add('secondary')});btn.classList.add('active');btn.classList.remove('secondary');['dashboard','pending','approved','all','users','add'].forEach(k=>$('tab-'+k).classList.toggle('hidden',k!==btn.dataset.tab))}));
- function makeCard(row,withActions){
- const card=document.createElement('section');card.className='item';
- const h=document.createElement('h3');h.textContent=row.title;card.append(h);
- const meta=document.createElement('div');meta.className='listing-meta';
- const statusNames={pending:'İnceleme bekliyor',approved:'Yayında',rejected:'Reddedildi'};
- [[statusNames[row.status]||row.status],[row.institution],[row.city],[row.recruitment_type],[row.vacancy_count?row.vacancy_count+' kadro':null],[row.deadline?'Son başvuru: '+row.deadline:null]].flat().filter(Boolean).forEach(value=>{const tag=document.createElement('span');tag.textContent=value;meta.append(tag)});
- if(meta.childElementCount)card.append(meta);
- if(row.description){const desc=document.createElement('p');desc.className='muted';desc.textContent=row.description.slice(0,240)+(row.description.length>240?'…':'');card.append(desc)}
- const actions=document.createElement('div');actions.className='row';
- if(withActions&&row.status==='pending'){const approve=document.createElement('button');approve.textContent='Onayla';approve.onclick=async()=>{try{await api('/admin/listings/'+row.id+'/decision?decision=approved',{method:'POST'});say('İlan onaylandı ve yayımlandı.');loadPending();loadApproved();loadAll()}catch(e){say(e.message,true)}};actions.append(approve)}
- const edit=document.createElement('button');edit.className='secondary';edit.textContent='Düzenle';edit.onclick=()=>openEditor(card,row);actions.append(edit);
- const del=document.createElement('button');del.className='danger';del.textContent='Sil';del.onclick=async()=>{if(!confirm('"'+row.title+'" ilanı kalıcı olarak silinsin mi?'))return;try{await api('/admin/listings/'+row.id,{method:'DELETE'});say('İlan silindi.');loadPending();loadApproved();loadAll()}catch(e){say(e.message,true)}};actions.append(del);
- card.append(actions);return card;
- }
- function openEditor(card,row){
- const old=card.querySelector('.editor');if(old){old.remove();return}
- const form=document.createElement('div');form.className='editor panel';form.style.marginTop='14px';
- form.innerHTML=`
- <h3>İlan ve uygulama kartlarını düzenle</h3>
- <p class="muted">Buradaki alanlar uygulamadaki ilan detay kartlarına yansır. Kaynakta bulunmayan şartları tahmin ederek doldurmayın; boş bırakın.</p>
- <h4>Temel ilan bilgileri</h4>
- <label>İlan başlığı</label><input name="title" maxlength="240" required>
- <label>Kurum adı</label><input name="institution" maxlength="180" required>
- <label>Şehir / görev yeri</label><input name="city" maxlength="100" placeholder="Örn. Ankara">
- <label>Kurum türü</label><input name="institution_type" maxlength="100" placeholder="Örn. Üniversite, Bakanlık, Belediye">
- <label>Alım türü / sınav türü</label><input name="recruitment_type" maxlength="80" placeholder="Örn. KPSS, sözlü sınav, mülakat">
- <label>Toplam kontenjan</label><input name="vacancy_count" type="number" min="1" max="100000" placeholder="Örn. 25">
- <h4>Tarih kartları</h4>
- <div class="grid">
-  <div><label>İlan yayın / duyuru tarihi</label><input name="announcement_start_date" type="date"></div>
-  <div><label>Başvuru başlangıç tarihi</label><input name="application_start_date" type="date"></div>
-  <div><label>Başvuru bitiş tarihi</label><input name="application_end_date" type="date"></div>
-  <div><label>Son başvuru tarihi</label><input name="deadline" type="date"></div>
- </div>
- <h4>Kadro kartları</h4>
- <label>Kadro / pozisyon listesi (her satıra bir kadro yazın)</label><textarea name="positions" rows="6" placeholder="Örn.&#10;Büro Personeli&#10;Mühendis&#10;Tekniker"></textarea>
- <h4>Başvuru ve belge kartları</h4>
- <label>Başvuru yöntemi / adres / açıklama</label><textarea name="application_method" rows="3" maxlength="2000" placeholder="Örn. Başvurular e-Devlet üzerinden alınacaktır."></textarea>
- <label>Resmî ilan PDF bağlantısı</label><input name="pdf_url" type="url" placeholder="https://...">
- <label>Resmî kaynak bağlantısı</label><input name="source_url" type="url" required>
- <h4>Uygunluk ve KPSS kartları</h4>
- <div class="grid">
-  <div><label>Öğrenim düzeyleri (virgülle ayırın)</label><input name="education_levels" placeholder="Lise, Ön lisans, Lisans"></div>
-  <div><label>Mezuniyet bölümleri (virgülle ayırın)</label><input name="departments" placeholder="Bilgisayar Mühendisliği, İşletme"></div>
-  <div><label>KPSS puan türleri (virgülle ayırın)</label><input name="kpss_score_types" placeholder="P3, P93, P94"></div>
-  <div><label>KPSS sınav yılları (virgülle ayırın)</label><input name="kpss_exam_years" placeholder="2024, 2026"></div>
-  <div><label>En düşük KPSS puanı</label><input name="kpss_min_score" type="number" min="0" max="100" step="0.01" placeholder="Örn. 70"></div>
-  <div><label>En az yaş</label><input name="age_min" type="number" min="0" max="100"></div>
-  <div><label>En fazla yaş</label><input name="age_max" type="number" min="0" max="100"></div>
-  <div><label>Yaşın hesaplanacağı tarih</label><input name="age_as_of" type="date"></div>
- </div>
- <h4>Başvuru ve kullanıcıya gösterilecek ek alanlar</h4>
- <div class="grid">
-  <div><label>Doğrudan resmî başvuru URL'si</label><input name="application_url" type="url" placeholder="https://..."></div>
-  <div><label>Maaş / ücret bilgisi</label><input name="salary_info" maxlength="180" placeholder="Örn. 42.000–48.000 TL / belirtilmemiş"></div>
-  <div><label>Asgari deneyim (yıl)</label><input name="experience_years" type="number" min="0" max="60"></div>
-  <div><label>Kaynak doğrulaması</label><select name="source_verified"><option value="false">Henüz doğrulanmadı</option><option value="true">Resmî kurum sayfasından doğrulandı</option></select></div>
-  <div><label>Sınav tarihi</label><input name="exam_date" type="date"></div>
-  <div><label>Sonuç tarihi</label><input name="result_date" type="date"></div>
-  <div><label>Atama / göreve başlama tarihi</label><input name="appointment_date" type="date"></div>
- </div>
- <label>Başvuru talimatları</label><textarea name="application_instructions" rows="3" maxlength="3000" placeholder="Başvuru adımları ve önemli uyarılar"></textarea>
- <label>Gerekli belgeler (her satıra bir belge)</label><textarea name="required_documents" rows="4" placeholder="Kimlik fotokopisi&#10;Diploma&#10;KPSS sonuç belgesi"></textarea>
- <label>Kısa ilan özeti (her satıra bir madde)</label><textarea name="ai_summary_bullets" rows="4" placeholder="Kontenjan ve unvan&#10;Başvuru koşulları&#10;Önemli tarihler"></textarea>
- <h4>İlan metni</h4>
- <label>İlan açıklamasının tamamı</label><textarea name="description" rows="12" maxlength="10000" placeholder="İlanın tam metni"></textarea>
- <div class="row"><button type="button" class="save">Değişiklikleri kaydet</button><button type="button" class="secondary cancel">Vazgeç</button></div>`;
- const field=n=>form.querySelector('[name="'+n+'"]');
- const set=(n,v)=>{if(field(n))field(n).value=v??''};
- set('title',row.title);set('institution',row.institution);set('city',row.city);set('institution_type',row.institution_type);
- set('recruitment_type',row.recruitment_type);set('vacancy_count',row.vacancy_count);
- set('announcement_start_date',row.announcement_start_date);set('application_start_date',row.application_start_date);
- set('application_end_date',row.application_end_date);set('deadline',row.deadline);
- set('positions',(row.positions||[]).join('\n'));set('application_method',row.application_method);
- set('pdf_url',row.pdf_url);set('source_url',row.source_url);set('description',row.description);
- const rules=row.eligibility_rules||{};
- set('education_levels',(rules.education_levels||[]).join(', '));set('departments',(rules.departments||[]).join(', '));
- set('kpss_score_types',(rules.kpss_score_types||[]).join(', '));set('kpss_exam_years',(rules.kpss_exam_years||[]).join(', '));
- set('kpss_min_score',rules.kpss_min_score);set('age_min',rules.age_min);set('age_max',rules.age_max);set('age_as_of',rules.age_as_of);
- set('application_url',rules.application_url || (String(row.application_method||'').startsWith('https://')?row.application_method:''));
- set('salary_info',rules.salary_info);set('experience_years',rules.experience_years);set('source_verified',String(!!rules.source_verified));
- set('exam_date',rules.exam_date);set('result_date',rules.result_date);set('appointment_date',rules.appointment_date);
- set('application_instructions',rules.application_instructions);
- set('required_documents',(rules.required_documents||[]).join('\n'));
- set('ai_summary_bullets',(rules.ai_summary_bullets||[]).join('\n'));
- form.querySelector('.cancel').onclick=()=>form.remove();
- const list=n=>field(n).value.split(',').map(x=>x.trim()).filter(Boolean);
- form.querySelector('.save').onclick=async()=>{
-  const num=n=>field(n).value.trim()===''?null:Number(field(n).value);
-  const eligibility_rules={...rules,education_levels:list('education_levels'),departments:list('departments'),
-   kpss_score_types:list('kpss_score_types'),kpss_exam_years:list('kpss_exam_years').map(Number).filter(Number.isFinite),
-   kpss_min_score:num('kpss_min_score'),age_min:num('age_min'),age_max:num('age_max'),age_as_of:field('age_as_of').value||null,
-   application_url:field('application_url').value.trim()||null,salary_info:field('salary_info').value.trim()||null,
-   experience_years:num('experience_years'),source_verified:field('source_verified').value==='true',
-   exam_date:field('exam_date').value||null,result_date:field('result_date').value||null,
-   appointment_date:field('appointment_date').value||null,
-   application_instructions:field('application_instructions').value.trim()||null,
-   required_documents:field('required_documents').value.split('\n').map(x=>x.trim()).filter(Boolean),
-   ai_summary_bullets:field('ai_summary_bullets').value.split('\n').map(x=>x.trim()).filter(Boolean)};
-  Object.keys(eligibility_rules).forEach(k=>{if(eligibility_rules[k]===null||(Array.isArray(eligibility_rules[k])&&!eligibility_rules[k].length))delete eligibility_rules[k]});
-  const payload={...row,title:field('title').value.trim(),institution:field('institution').value.trim(),
-   city:field('city').value.trim()||null,institution_type:field('institution_type').value.trim()||null,
-   recruitment_type:field('recruitment_type').value.trim()||null,vacancy_count:num('vacancy_count'),
-   announcement_start_date:field('announcement_start_date').value||null,application_start_date:field('application_start_date').value||null,
-   application_end_date:field('application_end_date').value||null,deadline:field('deadline').value||null,
-   positions:field('positions').value.split('\n').map(x=>x.trim()).filter(Boolean),
-   application_method:field('application_url').value.trim()||field('application_method').value.trim()||null,pdf_url:field('pdf_url').value.trim()||null,
-   source_url:field('source_url').value.trim(),description:field('description').value,eligibility_rules,
-   last_checked_at:row.last_checked_at||new Date().toISOString()};
-  if(payload.title.length<3||payload.institution.length<2||!payload.source_url){say('Başlık, kurum ve kaynak bağlantısı zorunludur.',true);return}
-  if(payload.vacancy_count!==null&&(!Number.isInteger(payload.vacancy_count)||payload.vacancy_count<1)){say('Kontenjan tam sayı ve 1 veya daha büyük olmalıdır.',true);return}
-  if(eligibility_rules.age_min!==undefined&&eligibility_rules.age_max!==undefined&&eligibility_rules.age_min>eligibility_rules.age_max){say('En az yaş, en fazla yaştan büyük olamaz.',true);return}
-  try{await api('/admin/listings/'+row.id,{method:'PUT',body:JSON.stringify(payload)});say('İlan kartları ve bilgileri güncellendi.');loadPending();loadApproved();loadAll()}
-  catch(e){say(e.message,true)}
- };
- card.append(form);
- }
- async function loadSystemHealth(){
-  const wrap=$('system-health');if(!wrap)return;
-  try{
-   const h=await api('/health');
-   wrap.replaceChildren();
-   const tiles=[
-    ['API durumu',h.status==='ok'?'Çalışıyor':'Kontrol gerekli',h.service||'KamuPusula API'],
-    ['Otomatik tarama',h.automatic_source_scan_enabled?'Etkin':'Kapalı','Sunucu yapılandırması'],
-    ['Tarama aralığı',Math.round((h.scan_interval_seconds||0)/3600)+' saat','Yapılandırılmış kontrol sıklığı']
-   ];
-   tiles.forEach(([label,value,note])=>{const tile=document.createElement('div');tile.className='health-tile';const strong=document.createElement('strong');strong.textContent=label+' · '+value;const span=document.createElement('span');span.textContent=note;tile.append(strong,span);wrap.append(tile)});
-  }catch(e){wrap.textContent='Sistem bilgisi alınamadı: '+e.message}
- }
- async function loadDashboard(){
-  try{
-   const s=await api('/admin/dashboard/stats');
-   const cards=[
-    ['Toplam ilan',s.total_listings,'Sistemdeki tüm ilan kayıtları'],
-    ['Onay bekleyen',s.pending_listings,'İnceleme kuyruğundaki ilanlar'],
-    ['Onaylanan ilan',s.approved_listings,'Uygulamada yayımlanan ilanlar'],
-    ['Reddedilen ilan',s.rejected_listings,'Yayına alınmayan kayıtlar'],
-    ['Kullanıcı profili',s.user_profiles,'Profil bilgisi kaydedilmiş farklı kullanıcılar']
-   ];
-   const wrap=$('dashboard-stats');wrap.replaceChildren();
-   cards.forEach(([label,value,note])=>{const card=document.createElement('div');card.className='stat-card';const l=document.createElement('div');l.className='stat-label';l.textContent=label;const v=document.createElement('div');v.className='stat-value';v.textContent=Number(value??0).toLocaleString('tr-TR');const n=document.createElement('div');n.className='stat-note';n.textContent=note;card.append(l,v,n);wrap.append(card)});
-  }catch(e){$('dashboard-stats').textContent='İstatistikler alınamadı: '+e.message;say(e.message,true)}
- }
- async function loadPending(){try{const rows=await api('/admin/listings/pending');$('pending').replaceChildren();if(!rows.length){$('pending').textContent='Bekleyen ilan yok.';return}rows.forEach(r=>$('pending').append(makeCard(r,true)))}catch(e){say(e.message,true)}}
- async function loadApproved(){try{const rows=await api('/admin/listings');const approved=rows.filter(r=>r.status==='approved');$('approved-listings').replaceChildren();if(!approved.length){$('approved-listings').textContent='Henüz onaylanmış ilan yok.';return}approved.forEach(r=>$('approved-listings').append(makeCard(r,true)))}catch(e){say(e.message,true)}}
- async function loadAll(){try{const rows=await api('/admin/listings');$('all-listings').replaceChildren();if(!rows.length){$('all-listings').textContent='Henüz ilan yok.';return}rows.forEach(r=>$('all-listings').append(makeCard(r,true)))}catch(e){say(e.message,true)}}
- async function loadSources(){try{const rows=await api('/sources');$('source-status').replaceChildren();rows.forEach(s=>{const card=document.createElement('section');card.className='item';const h=document.createElement('h3');h.textContent=s.name;card.append(h);const mode=document.createElement('p');mode.textContent=s.mode;card.append(mode);const result=document.createElement('p');result.className='muted';const state=s.last_result==='success'?'Başarılı kontrol':s.last_result==='partial'?'Kısmi kontrol – ilan listesi doğrulanamadı':s.last_result==='error'?'Hata':s.last_result==='not_implemented'?'Otomatik aktarım hazır değil':'Henüz kontrol edilmedi';result.textContent=state+' · Bulunan: '+s.candidates_found+(s.total_count!==null&&s.total_count!==undefined?' / Kaynak toplamı: '+s.total_count:'')+(s.last_checked_at?' · '+new Date(s.last_checked_at).toLocaleString('tr-TR'):'');card.append(result);if(s.error){const err=document.createElement('p');err.className='muted';err.textContent='Açıklama: '+s.error;card.append(err)}const link=document.createElement('a');link.href=s.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Resmî kaynağı aç';card.append(link);$('source-status').append(card)})}catch(e){$('source-status').textContent=e.message;say(e.message,true)}}
- $('delete-all-pending').addEventListener('click',async()=>{if(!confirm('Onay bekleyen TÜM ilanlar kalıcı olarak silinsin mi? Bu işlem geri alınamaz.'))return;try{const result=await api('/admin/listings/pending',{method:'DELETE'});say('Bekleyen ilanlardan '+result.deleted+' kayıt silindi.');loadPending();loadApproved();loadAll()}catch(e){say(e.message,true)}});
- $('refresh-sources').addEventListener('click',loadSources);
- $('refresh-dashboard').addEventListener('click',()=>{loadDashboard();loadSystemHealth()});
- $('refresh-health').addEventListener('click',loadSystemHealth);
- $('dashboard-scan').addEventListener('click',()=>$('collect').click());
- async function loadUsers(){try{const rows=await api('/admin/users');$('users').replaceChildren();if(!rows.length){$('users').textContent='Henüz profil kaydı bulunmuyor.';return}rows.forEach(u=>{const c=document.createElement('section');c.className='item';const h=document.createElement('h3');h.textContent=u.user_id;c.append(h);const p=document.createElement('p');p.textContent=[u.city,u.education_level,u.department,u.kpss_score_type].filter(Boolean).join(' · ')||'Profil bilgisi girilmemiş';c.append(p);const m=document.createElement('p');m.className='muted';m.textContent='Favori: '+u.favorites_count+' · Başvuru: '+u.applications_count+' · Hatırlatma: '+u.reminders_count;c.append(m);$('users').append(c)})}catch(e){say(e.message,true)}}
- $('add-manual').addEventListener('click',async()=>{
- const val=id=>$(id)?.value?.trim()||null, lines=id=>(val(id)||'').split('\n').map(x=>x.trim()).filter(Boolean), csv=id=>(val(id)||'').split(',').map(x=>x.trim()).filter(Boolean), num=id=>val(id)===null?null:Number(val(id));
- const title=val('new-title'),institution=val('new-institution'),source_url=val('new-url');
- if(!title||!institution||!source_url){say('Başlık, kurum ve resmî bağlantı zorunludur.',true);return}
- const eligibility_rules={
-  education_levels:csv('new-education'),departments:csv('new-departments'),kpss_score_types:csv('new-kpss-types'),
-  kpss_min_score:num('new-kpss-min'),salary_info:val('new-salary'),experience_years:num('new-experience'),
-  exam_date:val('new-exam-date'),result_date:val('new-result-date'),appointment_date:val('new-appointment-date'),
-  required_documents:lines('new-documents'),application_instructions:val('new-instructions'),
-  ai_summary_bullets:lines('new-summary'),source_verified:!!$('new-source-verified')?.checked,
-  application_url:val('new-application-url')
- };
- Object.keys(eligibility_rules).forEach(k=>{if(eligibility_rules[k]===null||(Array.isArray(eligibility_rules[k])&&!eligibility_rules[k].length))delete eligibility_rules[k]});
- const vacancy_count=num('new-vacancy-count');
- if(vacancy_count!==null&&(!Number.isInteger(vacancy_count)||vacancy_count<1)){say('Kontenjan tam sayı ve en az 1 olmalıdır.',true);return}
- try{
-  await api('/admin/listings',{method:'POST',body:JSON.stringify({
-   title,institution,source_url,description:val('new-description')||'',deadline:val('new-deadline'),
-   city:val('new-city'),institution_type:val('new-institution-type'),recruitment_type:val('new-recruitment-type'),
-   vacancy_count,application_start_date:val('new-application-start'),application_end_date:val('new-application-end'),
-   application_method:val('new-application-url'),pdf_url:val('new-pdf-url'),eligibility_rules,
-   last_checked_at:new Date().toISOString()
-  })});
-  say('Gelişmiş alanlarıyla ilan inceleme kuyruğuna eklendi.');
-  ['new-title','new-institution','new-url','new-deadline','new-description','new-city','new-institution-type','new-recruitment-type','new-vacancy-count','new-application-start','new-application-end','new-application-url','new-pdf-url','new-salary','new-experience','new-exam-date','new-result-date','new-appointment-date','new-education','new-departments','new-kpss-types','new-kpss-min','new-documents','new-instructions','new-summary'].forEach(id=>{if($(id))$(id).value=''});
-  if($('new-source-verified'))$('new-source-verified').checked=false;
-  loadPending();loadAll();
- }catch(e){say(e.message,true)}
-});
- $('publish-all-listings').addEventListener('click',async()=>{
-   if(!confirm('Onay bekleyen tüm ilanlar uygulamada yayımlanacak. Reddedilmiş ilanlar değişmeyecek. Devam edilsin mi?'))return;
-   const button=$('publish-all-listings');button.disabled=true;button.textContent='Yayımlanıyor…';
-   try{
-     const result=await api('/admin/listings/publish-all',{method:'POST'});
-     say('Yayımlama tamamlandı. Yayına alınan bekleyen ilan: '+result.published);
-     loadDashboard();loadPending();loadApproved();loadAll();
-   }catch(e){say('İlanlar yayımlanamadı: '+e.message,true);}
-   finally{button.disabled=false;button.textContent='Tümünü yayına al';}
- });
- $('delete-all-data').addEventListener('click',async()=>{
-   if(!confirm('DİKKAT! Onay bekleyen, onaylanan ve reddedilen TÜM ilanlar kalıcı olarak silinecek. İlanlara bağlı favoriler, başvurular, hatırlatmalar ve kaynak bağlantıları da silinecek. Kullanıcı profilleri ve kayıtlı aramalar korunacak. Devam etmek istiyor musunuz?'))return;
-   const confirmation=prompt('Bu işlem geri alınamaz. Onaylamak için SİL yazın:');
-   if(confirmation!=='SİL'){say('Silme işlemi iptal edildi.');return;}
-   const button=$('delete-all-data');button.disabled=true;button.textContent='Veriler siliniyor…';
-   try{
-     const result=await api('/admin/data',{method:'DELETE'});
-     say('Temizlik tamamlandı. Silinen ilan: '+result.deleted_listings+' · Silinen kaynak bağlantısı: '+result.deleted_source_links+'. Kullanıcı profilleri ve kayıtlı aramalar korundu.');
-     loadDashboard();loadPending();loadApproved();loadAll();loadUsers();loadSources();
-   }catch(e){say('Veriler silinemedi: '+e.message,true);}
-   finally{button.disabled=false;button.textContent='Tüm verileri sil';}
- });
- async function watchRefreshAllListings(button){
-   try{
-     const state=await api('/admin/refresh/memurobotu/status');
-     if(state.status==='running'){
-       say('Tüm ilanlar yeniden okunuyor; eksik kart bilgileri tamamlanıyor. Bu işlem birkaç dakika sürebilir.');
-       setTimeout(()=>watchRefreshAllListings(button),4000);
-       return;
-     }
-     button.disabled=false;button.textContent='Tüm ilanları güncelle';
-     if(state.status==='completed'&&state.result){
-       const r=state.result;
-       const failed=Number(r.failed_candidates||0);
-       say('Güncelleme tamamlandı. Kaynaktan bulunan: '+r.found+' · Mevcut ilanla eşleşen: '+(r.refreshed_existing||0)+' · Yeni inceleme adayı: '+r.inserted_pending+' · Hata: '+failed,failed>0);
-       loadPending();loadApproved();loadAll();loadDashboard();
-     }else if(state.status==='failed'){
-       say('Güncelleme başarısız: '+(state.error||'Bilinmeyen hata'),true);
-     }
-   }catch(e){
-     button.disabled=false;button.textContent='Tüm ilanları güncelle';
-     say('Güncelleme durumu alınamadı: '+e.message,true);
-   }
- }
- $('refresh-all-listings').addEventListener('click',async()=>{
-   const button=$('refresh-all-listings');
-   if(button.disabled)return;
-   if(!confirm('MemuRobotu ilanları yeniden taransın ve mevcut ilanlardaki eksik bilgiler tamamlansın mı? Onay durumları değişmeyecek.'))return;
-   button.disabled=true;button.textContent='Güncelleme başlatılıyor…';say('Tüm ilanların güncellemesi başlatılıyor…');
-   try{
-     await api('/admin/refresh/memurobotu',{method:'POST'});
-     button.textContent='Güncelleniyor…';
-     setTimeout(()=>watchRefreshAllListings(button),1500);
-   }catch(e){
-     button.disabled=false;button.textContent='Tüm ilanları güncelle';
-     say(e.message,true);
-   }
- });
- async function watchMemurobotuScan(button){
-   try{
-     const state=await api('/admin/ingest/memurobotu/status');
-     if(state.status==='running'){
-       say('MemuRobotu taraması sürüyor. İlan sayfaları ve detayları okunuyor; bu işlem birkaç dakika sürebilir.');
-       setTimeout(()=>watchMemurobotuScan(button),4000);
-       return;
-     }
-     button.disabled=false;button.textContent='MemuRobotu ilanlarını tara';
-     if(state.status==='completed'&&state.result){
-       const r=state.result;
-       const failed=Number(r.failed_candidates||0);
-       const summary='Tarama tamamlandı. Bulunan: '+r.found+' · Yeni inceleme adayı: '+r.inserted_pending+' · Gerçek yinelenen: '+r.duplicates_skipped+' · Kaydedilemeyen: '+failed;
-       const details=(r.failure_samples||[]).map(x=>'['+x.title+'] '+x.error).join(' | ');
-       say(summary+(details?' · Hata örneği: '+details:''),failed>0);
-       loadPending();loadApproved();loadAll();loadDashboard();loadSources();
-     }else if(state.status==='failed'){
-       say('Tarama başarısız: '+(state.error||'Bilinmeyen hata'),true);loadSources();
-     }
-   }catch(e){
-     button.disabled=false;button.textContent='MemuRobotu ilanlarını tara';
-     say('Tarama durumu alınamadı: '+e.message,true);
-   }
- }
- $('collect').addEventListener('click',async()=>{
-   const button=$('collect');if(button.disabled)return;
-   button.disabled=true;button.textContent='Tarama başlatılıyor…';say('MemuRobotu taraması başlatılıyor…');
-   try{
-     await api('/admin/ingest/memurobotu',{method:'POST'});
-     button.textContent='Tarama sürüyor…';
-     setTimeout(()=>watchMemurobotuScan(button),1500);
-   }catch(e){
-     button.disabled=false;button.textContent='MemuRobotu ilanlarını tara';say('Tarama başlatılamadı: '+e.message,true);
-   }
- });
- bindSearch('pending-search','pending');bindSearch('approved-search','approved-listings');bindSearch('all-search','all-listings');bindSearch('users-search','users');
- checkSession();
+(()=>{const $=id=>document.getElementById(id),api=async(path,opt={})=>{const r=await fetch(path,{...opt,credentials:'same-origin',headers:{'Content-Type':'application/json',...(opt.headers||{})}});const t=await r.text();let b={};try{b=t?JSON.parse(t):{}}catch{b={detail:t}}if(!r.ok)throw Error(b.detail||'İstek başarısız');return b};let listings=[],pending=[],selected=null;
+const say=(m,err=false)=>{const e=$('toast');e.textContent=m;e.className='statusline'+(err?' error':'')};const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function go(page){document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('hidden',x.dataset.view!==page));document.querySelectorAll('.navitem').forEach(x=>x.classList.toggle('active',x.dataset.page===page));if(page==='listings')loadListings();if(page==='queue')loadQueue();if(page==='sources')loadSources();if(page==='users')loadUsers();if(page==='dashboard')loadDashboard();if(page==='reports')loadReports()}
+document.querySelectorAll('.navitem').forEach(x=>x.addEventListener('click',()=>go(x.dataset.page)));document.querySelectorAll('[data-goto]').forEach(x=>x.addEventListener('click',()=>go(x.dataset.goto)));
+async function show(){ $('login').classList.add('hidden');$('app').classList.remove('hidden');await loadDashboard();await loadListings();await loadQueue();await loadSources();await loadUsers()}
+$('login-form').addEventListener('submit',async e=>{e.preventDefault();try{await api('/admin/login',{method:'POST',body:JSON.stringify({password:$('password').value})});$('password').value='';$('login-status').textContent='';show()}catch(x){$('login-status').textContent=x.message;$('login-status').classList.add('error')}});
+api('/admin/session').then(s=>{if(s.authenticated)show()}).catch(()=>{});
+$('logout').onclick=$('logout-settings').onclick=async()=>{try{await api('/admin/logout',{method:'POST'})}finally{$('app').classList.add('hidden');$('login').classList.remove('hidden')}};
+$('theme').onclick=()=>{document.body.classList.toggle('dark');$('theme').textContent=document.body.classList.contains('dark')?'☀ Açık tema':'◐ Karanlık tema'};
+async function loadDashboard(){try{const s=await api('/admin/dashboard/stats');const rows=[['Toplam ilan',s.total_listings],['Onay bekleyen',s.pending_listings],['Yayında',s.approved_listings],['Reddedildi',s.rejected_listings],['Profil kaydı',s.user_profiles]];$('dashboard-stats').innerHTML=rows.map(x=>'<div class="card stat"><small>'+x[0]+'</small><strong>'+Number(x[1]||0).toLocaleString('tr-TR')+'</strong><em>Canlı veritabanı sayısı</em></div>').join('');$('pending-count').textContent=s.pending_listings;$('attention').innerHTML='<div class="item">Onay kuyruğunda <b>'+s.pending_listings+'</b> ilan var. <a href="#" data-open="queue">Kuyruğa git</a></div><div class="item">Reddedilmiş kayıt: <b>'+s.rejected_listings+'</b></div>';document.querySelector('[data-open="queue"]').onclick=e=>{e.preventDefault();go('queue')}}catch(e){say(e.message,true)}}
+function statusBadge(s){const map={approved:['Yayında','green'],pending:['Onay bekliyor','amber'],rejected:['Reddedildi','red']};const a=map[s]||[s,'gray'];return '<span class="badge '+a[1]+'">'+a[0]+'</span>'}
+async function loadListings(){try{listings=await api('/admin/listings');renderListings()}catch(e){say(e.message,true)}}
+function renderListings(){const q=$('listing-search').value.toLocaleLowerCase('tr-TR'),st=$('listing-status').value,rows=listings.filter(x=>(!st||x.status===st)&&(!q||(x.title+' '+x.institution+' '+(x.city||'')).toLocaleLowerCase('tr-TR').includes(q)));$('listing-total').textContent=rows.length+' kayıt';$('listing-rows').innerHTML=rows.map(x=>'<tr><td><input type="checkbox" data-select="'+x.id+'"></td><td><b>'+esc(x.title)+'</b><div class="small muted">#'+x.id+'</div></td><td>'+esc(x.institution)+'</td><td>'+esc(x.city||'—')+'</td><td>'+esc(x.vacancy_count||'—')+'</td><td>'+esc(x.application_end_date||x.deadline||'—')+'</td><td>'+(x.source_name?'✓ '+esc(x.source_name):'Kontrol edilmedi')+'</td><td>'+statusBadge(x.status)+'</td><td>'+esc(x.last_checked_at||'—')+'</td><td><button data-edit="'+x.id+'">Düzenle</button> <button class="danger" data-del="'+x.id+'">Sil</button></td></tr>').join('')||'<tr><td colspan="10">Kayıt bulunamadı.</td></tr>';document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editListing(Number(b.dataset.edit)));document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>deleteListing(Number(b.dataset.del)));document.querySelectorAll('[data-select]').forEach(b=>b.onchange=updateBulk);updateBulk()}
+function updateBulk(){const n=document.querySelectorAll('[data-select]:checked').length;$('bulkbar').classList.toggle('hidden',!n);$('selected-count').textContent=n+' ilan seçildi'}
+$('listing-search').oninput=renderListings;$('listing-status').onchange=renderListings;$('listing-refresh').onclick=loadListings;$('select-all').onchange=e=>{document.querySelectorAll('[data-select]').forEach(x=>x.checked=e.target.checked);updateBulk()};
+async function deleteListing(id){if(!confirm('Bu ilan kalıcı olarak silinsin mi?'))return;try{await api('/admin/listings/'+id,{method:'DELETE'});say('İlan silindi.');await loadListings();await loadDashboard()}catch(e){say(e.message,true)}}
+async function editListing(id){const x=listings.find(y=>y.id===id);if(!x)return;const title=prompt('İlan başlığı',x.title);if(title===null)return;const institution=prompt('Kurum adı',x.institution);if(institution===null)return;try{await api('/admin/listings/'+id,{method:'PUT',body:JSON.stringify({...x,title,institution})});say('İlan güncellendi.');await loadListings()}catch(e){say(e.message,true)}}
+async function loadQueue(){try{pending=await api('/admin/listings/pending');pending.sort((a,b)=>String(a.created_at||a.last_checked_at).localeCompare(String(b.created_at||b.last_checked_at)));$('queue-list').innerHTML=pending.map(x=>'<div class="item"><button data-choose="'+x.id+'">'+esc(x.title)+'</button><div class="small muted">'+esc(x.institution)+' · '+esc(x.city||'İl belirtilmemiş')+'</div></div>').join('')||'<div class="empty">Onay bekleyen ilan yok.</div>';document.querySelectorAll('[data-choose]').forEach(b=>b.onclick=()=>showQueueItem(Number(b.dataset.choose)));$('pending-count').textContent=pending.length}catch(e){say(e.message,true)}}
+function showQueueItem(id){selected=pending.find(x=>x.id===id);if(!selected)return;const x=selected;$('queue-detail').className='';$('queue-detail').innerHTML='<h3>'+esc(x.title)+'</h3><p><b>'+esc(x.institution)+'</b></p><p class="small muted">'+esc(x.source_url)+'</p><p>'+esc(x.description||'Açıklama yok')+'</p><div class="notice">Kaynak metnini ve çıkarılan alanları resmî ilanla karşılaştırın. Otomatik doğrulama nihai karar değildir.</div><div class="row"><button class="danger" id="reject-one">Reddet</button><button id="edit-one">Düzenle</button><button class="primary" id="approve-one">Onayla ve yayımla</button></div>';$('approve-one').onclick=()=>decide(id,'approved');$('reject-one').onclick=()=>decide(id,'rejected');$('edit-one').onclick=()=>{go('listings');editListing(id)}}
+async function decide(id,d){if(d==='rejected'&&!confirm('İlan reddedilsin mi?'))return;try{await api('/admin/listings/'+id+'/decision?decision='+d,{method:'POST'});say(d==='approved'?'İlan onaylandı ve yayımlandı.':'İlan reddedildi.');await loadQueue();await loadListings();await loadDashboard();$('queue-detail').className='empty';$('queue-detail').textContent='İncelemek için soldan bir ilan seçin.'}catch(e){say(e.message,true)}}
+$('queue-refresh').onclick=loadQueue;document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select'))return;if(e.key.toLowerCase()==='o'&&selected)decide(selected.id,'approved');if(e.key.toLowerCase()==='r'&&selected)decide(selected.id,'rejected')});
+async function loadSources(){try{const rows=await api('/sources');$('source-list').innerHTML=rows.map(s=>'<div class="card"><h3>'+esc(s.name)+'</h3><div class="small muted">'+esc(s.mode)+'</div><p>'+esc(s.last_result||'Henüz çalıştırılmadı')+' · Bulunan: '+Number(s.candidates_found||0)+'</p><p class="small muted">'+esc(s.last_checked_at||'Kontrol zamanı yok')+'</p><a href="'+esc(s.url)+'" target="_blank" rel="noopener">Kaynağı aç</a></div>').join('')||'<div class="empty">Kaynak tanımlı değil.</div>'}catch(e){say(e.message,true)}}
+async function runScan(){try{await api('/admin/ingest/memurobotu',{method:'POST'});say('Kaynak taraması başlatıldı; sonuçlar tamamlandığında yenileyin.');}catch(e){say(e.message,true)}}$('source-run').onclick=runScan;
+async function loadUsers(){try{const rows=await api('/admin/users');$('users-rows').innerHTML=rows.map(u=>'<tr><td>'+esc(String(u.user_id).slice(0,3)+'•••')+'</td><td>'+esc(u.city||'—')+'</td><td>'+esc(u.education_level||'—')+'</td><td>'+esc(u.department||'—')+'</td><td>'+esc(u.kpss_score_type||'—')+'</td><td>'+u.favorites_count+'</td><td>'+u.applications_count+'</td><td>'+esc(u.updated_at||'—')+'</td></tr>').join('')||'<tr><td colspan="8">Profil kaydı yok.</td></tr>'}catch(e){say(e.message,true)}}$('users-refresh').onclick=loadUsers;
+$('new-form').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),v=k=>String(f.get(k)||'').trim(),csv=v('kpss_score_types').split(',').map(x=>x.trim()).filter(Boolean),docs=v('required_documents').split('\n').map(x=>x.trim()).filter(Boolean),num=v('vacancy_count')?Number(v('vacancy_count')):null;const payload={title:v('title'),institution:v('institution'),source_url:v('source_url'),description:v('description'),city:v('city')||null,vacancy_count:num,recruitment_type:v('recruitment_type')||null,institution_type:v('institution_type')||null,pdf_url:v('pdf_url')||null,application_start_date:v('application_start_date')||null,application_end_date:v('application_end_date')||null,eligibility_rules:{kpss_score_types:csv,required_documents:docs,kpss_min_score:v('kpss_min_score')?Number(v('kpss_min_score')):null},last_checked_at:new Date().toISOString()};try{await api('/admin/listings',{method:'POST',body:JSON.stringify(payload)});say('İlan onay kuyruğuna eklendi.');e.target.reset();go('queue');await loadDashboard()}catch(x){say(x.message,true)}};
+$('new-cancel').onclick=()=>go('listings');$('reload-dashboard').onclick=loadDashboard;$('users-refresh').onclick=loadUsers;
+$('bulk-publish').onclick=async()=>{const ids=[...document.querySelectorAll('[data-select]:checked')].map(x=>Number(x.dataset.select));for(const id of ids){const x=listings.find(y=>y.id===id);if(x?.status==='pending')await decide(id,'approved')}await loadListings()};
+$('bulk-remove').onclick=async()=>{const ids=[...document.querySelectorAll('[data-select]:checked')].map(x=>Number(x.dataset.select));for(const id of ids){const x=listings.find(y=>y.id===id);if(x?.status==='approved')await api('/admin/listings/'+id+'/decision?decision=rejected',{method:'POST'}).catch(()=>{})}await loadListings()};
+$('bulk-delete').onclick=async()=>{const ids=[...document.querySelectorAll('[data-select]:checked')].map(x=>Number(x.dataset.select));if(!confirm(ids.length+' ilan silinsin mi?'))return;for(const id of ids)await api('/admin/listings/'+id,{method:'DELETE'});await loadListings();await loadDashboard()};
+async function loadReports(){try{const s=await api('/admin/dashboard/stats');$('report-stats').innerHTML=[['Toplam',s.total_listings],['Yayında',s.approved_listings],['Bekleyen',s.pending_listings],['Reddedilen',s.rejected_listings],['Profil',s.user_profiles]].map(x=>'<div class="card stat"><small>'+x[0]+'</small><strong>'+x[1]+'</strong></div>').join('')}catch(e){say(e.message,true)}}
+$('csv-export').onclick=()=>{const rows=[['id','başlık','kurum','il','durum','son başvuru','kaynak'],...listings.map(x=>[x.id,x.title,x.institution,x.city,x.status,x.application_end_date||x.deadline,x.source_url])];const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='kamupusula-ilan-raporu.csv';a.click();URL.revokeObjectURL(a.href)};
+$('notice-title').oninput=()=>{$('notice-preview-title').textContent=$('notice-title').value||'KamuPusula'};$('notice-body').oninput=()=>{$('notice-preview-body').textContent=$('notice-body').value||'Bildirim metniniz burada görüntülenir.';$('notice-count').textContent=$('notice-body').value.length+' / 150'};
+$('global-search').onkeydown=e=>{if(e.key==='Enter'){$('listing-search').value=e.target.value;go('listings');renderListings()}};
 })();
 </script></body></html>
