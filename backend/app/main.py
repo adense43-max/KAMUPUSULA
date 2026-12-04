@@ -722,7 +722,8 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                         pdf_url=COALESCE(?,pdf_url),
                         application_method=COALESCE(?,application_method),
                         vacancy_count=COALESCE(?,vacancy_count),
-                        positions=CASE WHEN positions IS NULL OR positions='[]' THEN ? ELSE positions END
+                        positions=CASE WHEN positions IS NULL OR positions='[]' THEN ? ELSE positions END,
+                        ai_readable_content=COALESCE(?,ai_readable_content)
                         WHERE id=?""",
                         (item.get("title"),item.get("institution"),item.get("institution"),
                          item.get("description") or "",item.get("description") or "",
@@ -731,7 +732,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                          item.get("announcement_start_date"),item.get("application_start_date"),
                          item.get("application_end_date"),item.get("deadline"),item.get("pdf_url"),
                          item.get("application_method"),item.get("vacancy_count"),
-                         positions_value,duplicate["id"]))
+                         positions_value,item.get("ai_readable_content"),duplicate["id"]))
                     cur_source = db.execute("""INSERT INTO listing_sources
                         (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
                         ON CONFLICT DO NOTHING""",
@@ -753,13 +754,13 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                         rules_value = json.dumps(rules_value, ensure_ascii=False)
                         positions_value = json.dumps(positions_value, ensure_ascii=False)
                     cur = db.execute("""INSERT INTO listings
-                        (title,institution,description,source_url,last_checked_at,status,source_name,pdf_url,eligibility_rules,city,deadline,recruitment_type,vacancy_count,application_method,announcement_start_date,application_start_date,application_end_date,positions)
-                        VALUES(?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?)""",
+                        (title,institution,description,source_url,last_checked_at,status,source_name,pdf_url,eligibility_rules,city,deadline,recruitment_type,vacancy_count,application_method,announcement_start_date,application_start_date,application_end_date,positions,ai_readable_content)
+                        VALUES(?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                         (item["title"],item["institution"],item.get("description",""),item["source_url"],checked,
                          item.get("source_name") or source_label,item.get("pdf_url"),rules_value,item.get("city"),
                          item.get("deadline"),item.get("recruitment_type"),item.get("vacancy_count"),item.get("application_method"),
                          item.get("announcement_start_date"),item.get("application_start_date"),
-                         item.get("application_end_date"),positions_value))
+                         item.get("application_end_date"),positions_value,item.get("ai_readable_content")))
                     db.execute("""INSERT INTO listing_sources
                         (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
                         ON CONFLICT DO NOTHING""",
