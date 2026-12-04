@@ -485,3 +485,14 @@ def test_admin_catalog_and_content_crud_are_persistent_and_protected():
         assert client.get("/admin/content", headers=headers).json()[0]["title"] == "KPSS P3 puanı nedir?"
         assert client.delete(f"/admin/content/{content_id}", headers=headers).status_code == 200
         assert client.get("/admin/content", headers=headers).json() == []
+
+
+def test_public_guide_content_is_seeded():
+    with TestClient(app) as client:
+        rows = client.get('/content').json()
+        assert {row['content_type'] for row in rows} == {'term', 'faq', 'onboarding'}
+        assert len([row for row in rows if row['content_type'] == 'term']) >= 8
+        assert len([row for row in rows if row['content_type'] == 'faq']) >= 6
+        assert len([row for row in rows if row['content_type'] == 'onboarding']) >= 4
+        assert client.get('/content?content_type=invalid').status_code == 422
+        assert client.get('/admin/content').status_code == 401
