@@ -108,6 +108,7 @@ def init_db():
                 "application_start_date": "TEXT",
                 "application_end_date": "TEXT",
                 "positions": "JSONB NOT NULL DEFAULT '[]'::jsonb",
+                "ai_readable_content": "TEXT",
             }.items():
                 db.execute(f"ALTER TABLE listings ADD COLUMN IF NOT EXISTS {column} {declaration}")
         return
@@ -217,6 +218,7 @@ def init_db():
             "application_start_date": "TEXT",
             "application_end_date": "TEXT",
             "positions": "TEXT NOT NULL DEFAULT '[]'",
+            "ai_readable_content": "TEXT",
         }.items():
             if column not in columns:
                 db.execute(f"ALTER TABLE listings ADD COLUMN {column} {declaration}")
