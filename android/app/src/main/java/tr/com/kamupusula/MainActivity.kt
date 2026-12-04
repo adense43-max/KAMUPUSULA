@@ -328,30 +328,32 @@ class MainActivity : ComponentActivity() {
 class NewListingsWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
         val prefs = applicationContext.getSharedPreferences("kamupusula_local", Context.MODE_PRIVATE)
-        if (!prefs.getBoolean("new_listing_notifications", false)) return Result.success()
         var connection: HttpURLConnection? = null
         return try {
-            val base = BuildConfig.API_BASE_URL.trim().trimEnd('/')
-            connection = (URL("$base/listings").openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"; connectTimeout = 10000; readTimeout = 20000
-                setRequestProperty("Accept", "application/json")
+            if (prefs.getBoolean("new_listing_notifications", false)) {
+                val base = BuildConfig.API_BASE_URL.trim().trimEnd('/')
+                connection = (URL("$base/listings").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"; connectTimeout = 10000; readTimeout = 20000
+                    setRequestProperty("Accept", "application/json")
+                }
+                if (connection.responseCode !in 200..299) return Result.retry()
+                val array = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+                val currentIds = buildSet { for (i in 0 until array.length()) add(array.getJSONObject(i).optInt("id").toString()) }
+                val previousIds = prefs.getStringSet("known_listing_ids", emptySet())?.toSet().orEmpty()
+                val newIds = if (previousIds.isEmpty()) emptySet() else currentIds - previousIds
+                val keywords = prefs.getStringSet("saved_alerts", emptySet())?.toSet().orEmpty()
+                val matchingNewCount = (0 until array.length()).count { index ->
+                    val item = array.getJSONObject(index)
+                    item.optInt("id").toString() in newIds &&
+                        (keywords.isEmpty() || keywords.any { keyword ->
+                            item.optString("title").contains(keyword, true) ||
+                                item.optString("institution").contains(keyword, true)
+                        })
+                }
+                if (matchingNewCount > 0) notifyNewListings(applicationContext, matchingNewCount)
+                if (currentIds.isNotEmpty()) prefs.edit().putStringSet("known_listing_ids", currentIds).apply()
             }
-            if (connection.responseCode !in 200..299) return Result.retry()
-            val array = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
-            val currentIds = buildSet { for (i in 0 until array.length()) add(array.getJSONObject(i).optInt("id").toString()) }
-            val previousIds = prefs.getStringSet("known_listing_ids", emptySet())?.toSet().orEmpty()
-            val newIds = if (previousIds.isEmpty()) emptySet() else currentIds - previousIds
-            val keywords = prefs.getStringSet("saved_alerts", emptySet())?.toSet().orEmpty()
-            val matchingNewCount = (0 until array.length()).count { index ->
-                val item = array.getJSONObject(index)
-                item.optInt("id").toString() in newIds &&
-                    (keywords.isEmpty() || keywords.any { keyword ->
-                        item.optString("title").contains(keyword, true) ||
-                            item.optString("institution").contains(keyword, true)
-                    })
-            }
-            if (matchingNewCount > 0) notifyNewListings(applicationContext, matchingNewCount)
-            if (currentIds.isNotEmpty()) prefs.edit().putStringSet("known_listing_ids", currentIds).apply()
+            // Admin broadcasts are independent of the user's new-listing alert preference.
             pollAdminNotifications(applicationContext, prefs)
             Result.success()
         } catch (_: Exception) {
@@ -1300,8 +1302,14 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
                             TimePickerDialog(context, { _, hour, minute ->
                                 chosen.set(Calendar.HOUR_OF_DAY, hour); chosen.set(Calendar.MINUTE, minute)
                                 if (chosen.timeInMillis > System.currentTimeMillis()) {
-                                    scheduleListingReminder(context, listing.id, listing.title, chosen.timeInMillis)
-                                    Toast.makeText(context, "Hatırlatma planlandı.", Toast.LENGTH_SHORT).show()
+                                    if (Build.VERSION.SDK_INT >= 33 &&
+                                        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                                        (context as? Activity)?.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7402)
+                                        Toast.makeText(context, "Bildirim iznini verin, ardından hatırlatıcıyı yeniden kurun.", Toast.LENGTH_LONG).show()
+                                    } else {
+                                        scheduleListingReminder(context, listing.id, listing.title, chosen.timeInMillis)
+                                        Toast.makeText(context, "Hatırlatma planlandı.", Toast.LENGTH_SHORT).show()
+                                    }
                                 } else Toast.makeText(context, "Gelecekte bir saat seçin.", Toast.LENGTH_SHORT).show()
                             }, 9, 0, true).show()
                         }, now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH)).apply {
