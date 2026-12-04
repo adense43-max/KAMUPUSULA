@@ -46,6 +46,7 @@ async def _scheduled_source_scan():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    seed_default_guide_content()
     scan_task = None
     if os.getenv("KAMUPUSULA_AUTO_SCAN_ENABLED", "false").lower() == "true":
         scan_task = asyncio.create_task(_scheduled_source_scan())
@@ -252,6 +253,65 @@ def admin_catalog_delete(entry_id: int, request: Request, x_admin_token: str | N
         if cur.rowcount == 0:
             raise HTTPException(404, "Katalog kaydı bulunamadı")
     return {"deleted": True, "id": entry_id}
+
+
+DEFAULT_GUIDE_CONTENT = [
+    ("term", "KPSS P3", "Lisans düzeyindeki Genel Yetenek–Genel Kültür oturumları üzerinden hesaplanan puan türüdür. Bir ilanın P3 istemesi, adayın diğer puan türleriyle başvurabileceği anlamına gelmez; ilandaki puan türünü ve sınav yılını esas alın."),
+    ("term", "KPSS P93", "Ön lisans düzeyindeki adaylar için kullanılan KPSS puan türüdür. Başvuru yapmadan önce ilanın mezuniyet düzeyi, puan türü, asgari puanı ve kabul ettiği sınav yılını birlikte kontrol edin."),
+    ("term", "KPSS P94", "Ortaöğretim mezunları için kullanılan KPSS puan türüdür. Her personel alımında P94 şartı bulunmaz; yalnızca ilanda açıkça belirtilen puan türü geçerlidir."),
+    ("term", "4/A – Kadrolu personel", "657 sayılı Devlet Memurları Kanunu kapsamındaki memur kadrolarını ifade eder. Atama, derece-kademe, görev ve diğer haklar ilgili mevzuat ile kurumun ilanındaki koşullara göre belirlenir."),
+    ("term", "4/B – Sözleşmeli personel", "Kamu kurumlarında sözleşme esasına göre istihdam edilen personel statüsüdür. Sözleşme süresi, ücret, görev yeri, yenileme ve diğer haklar için yürürlükteki mevzuat ve ilanın özel hükümleri dikkate alınır."),
+    ("term", "Nitelik kodu", "Bir kadroya başvurmak için gereken mezuniyet alanı, sertifika, ehliyet veya benzeri koşulları tanımlayan koddur. Kodun anlamını mutlaka ilgili ÖSYM tercih kılavuzundan veya kurumun resmî ilanından doğrulayın."),
+    ("term", "Asgari KPSS puanı", "Başvuru için gereken en düşük KPSS puanıdır. Bu puanı karşılamak tek başına yerleşme veya mülakata çağrılma garantisi vermez; diğer şartlar ve değerlendirme yöntemi de uygulanır."),
+    ("term", "Kadro / pozisyon", "Kurumun duyurduğu görev ve istihdam yerini ifade eder. Kadro unvanı benzer olsa bile görev tanımı, öğrenim şartı, çalışma yeri ve istihdam statüsü farklı olabilir."),
+    ("term", "Başvuru dönemi", "İlanda belirtilen başvuru başlangıç ve bitiş tarihleri arasındaki süredir. Saat bilgisi verilmişse son günün saatini de kontrol edin; son başvuruyu son dakikaya bırakmayın."),
+    ("term", "KPSS tercih kılavuzu", "ÖSYM tarafından yayımlanan, tercih işlemlerinin kurallarını, kadroları ve özel koşulları açıklayan resmî belgedir. Tercih yaparken kılavuzun ilgili dönem ve sürümünü kullanın."),
+    ("faq", "KamuPusula üzerinden doğrudan başvuru yapabilir miyim?", "Hayır. KamuPusula ilanları keşfetmenize, koşulları incelemenize ve son tarihleri takip etmenize yardımcı olur. Başvurunuzu yalnızca ilanda belirtilen kurumun veya ÖSYM'nin resmî başvuru sistemi üzerinden yapın."),
+    ("faq", "Bir ilana uygun olup olmadığımı nasıl anlarım?", "Profilinizdeki şehir, eğitim, bölüm ve KPSS bilgilerini tamamlayın. İlan kartındaki uygunluk göstergesi bir ön değerlendirmedir; kesin uygunluk için ilanın tüm genel ve özel şartlarını, mezuniyet ve belge koşullarını kontrol edin."),
+    ("faq", "KPSS puanım ilandaki puan türünden farklıysa başvurabilir miyim?", "Genellikle ilanda açıkça istenen puan türü aranır. P3, P93 ve P94 birbirinin yerine kullanılamaz. İstisna olup olmadığını yalnızca ilanın başvuru şartlarından doğrulayın."),
+    ("faq", "İlan bilgileri neden değişebilir?", "Kurumlar ilan metnini güncelleyebilir, başvuru tarihlerini değiştirebilir veya duyuruyu iptal edebilir. Başvuru öncesinde ilanın resmî kaynak bağlantısını yeniden açarak güncel metni kontrol edin."),
+    ("faq", "Son başvuru tarihini nasıl takip ederim?", "İlanı favorilerinize ekleyin ve cihazınızdaki takvim veya hatırlatıcıları kullanın. Uygulamada gösterilen tarihleri resmî ilanla karşılaştırın; kurumun güncellemesi önceliklidir."),
+    ("faq", "İlanda eksik veya hatalı bilgi görürsem ne yapmalıyım?", "İlanın resmî bağlantısını açıp kurum duyurusunu esas alın. KamuPusula'daki bilgiyi uygulama içindeki bildirim/geri bildirim kanalından iletebilirsiniz; eksik alanlar kesin bilgi olarak değerlendirilmemelidir."),
+    ("faq", "Başvuru için ücret ödemem gerekiyor mu?", "KamuPusula sizden başvuru ücreti istemez. Bir ilan ödeme talep ediyorsa yalnızca resmî kurum duyurusundaki açıklamayı doğrulayın; kişisel IBAN veya mesaj yoluyla ödeme isteyen şüpheli taleplere itibar etmeyin."),
+    ("faq", "Uygunluk yüzdesi kesin sonuç mudur?", "Hayır. Uygunluk göstergesi yalnızca profilinizdeki bilgiler ile ilanda yapılandırılmış alanları karşılaştırır. Belge, yaş, deneyim, güvenlik soruşturması ve diğer özel şartlar tam olarak modellenmemiş olabilir."),
+    ("onboarding", "KamuPusula'ya hoş geldiniz", "Kamu personel alımlarını tek yerde takip edin. Profilinizi tamamlayarak eğitim düzeyinizi, bölümünüzü, tercih ettiğiniz şehirleri ve KPSS bilgilerinizi kaydedin. Bu bilgiler ilanları size göre süzmek için kullanılır."),
+    ("onboarding", "Eğitim ve bölüm bilgilerinizi ekleyin", "Mezun olduğunuz eğitim düzeyini ve bölümünüzü doğru seçin. İlanlardaki öğrenim şartları ve nitelik kodları farklılık gösterebilir; başvuru öncesinde resmî metni kontrol edin."),
+    ("onboarding", "KPSS bilgilerinizi tamamlayın", "Puan türünüzü, sınav yılınızı ve puanınızı girin. P3, P93 ve P94 farklı aday grupları için kullanılır. İlanın istediği puan türü ve sınav yılıyla profilinizi karşılaştırın."),
+    ("onboarding", "Şehir ve ilgi alanı tercihlerinizi seçin", "Çalışmak istediğiniz şehirleri ve ilgi duyduğunuz pozisyonları belirleyin. Tercihleriniz ilanları filtrelemenize yardımcı olur; istediğiniz zaman profilinizden güncelleyebilirsiniz."),
+    ("onboarding", "Başvuru öncesi son kontrol", "Uygun görünen bir ilanı açıp tüm özel şartları, belgeleri, başvuru yöntemini ve son tarihi okuyun. Başvurunuzu yalnızca resmî kaynak üzerinden tamamlayın. KamuPusula bilgilendirme aracıdır; kurumun ilanı esastır.")
+]
+
+
+def seed_default_guide_content():
+    with connect() as db:
+        for content_type, title, body in DEFAULT_GUIDE_CONTENT:
+            exists = db.execute(
+                "SELECT id FROM admin_content WHERE content_type=? AND title=? LIMIT 1",
+                (content_type, title)
+            ).fetchone()
+            if not exists:
+                db.execute(
+                    "INSERT INTO admin_content(content_type,title,body,active) VALUES(?,?,?,?)",
+                    (content_type, title, body, True)
+                )
+
+
+@app.get("/content")
+def public_content(content_type: str | None = Query(default=None)):
+    if content_type and content_type not in {"term", "faq", "onboarding"}:
+        raise HTTPException(422, "Geçersiz içerik türü")
+    with connect() as db:
+        if content_type:
+            rows = db.execute(
+                "SELECT id,content_type,title,body FROM admin_content WHERE active=? AND content_type=? ORDER BY id",
+                (True, content_type)
+            ).fetchall()
+        else:
+            rows = db.execute(
+                "SELECT id,content_type,title,body FROM admin_content WHERE active=? ORDER BY content_type,id",
+                (True,)
+            ).fetchall()
+        return [dict(row) for row in rows]
 
 
 @app.get("/admin/content")
