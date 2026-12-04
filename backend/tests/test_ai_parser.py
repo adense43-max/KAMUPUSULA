@@ -63,3 +63,56 @@ def test_ai_candidate_limit_is_bounded(monkeypatch):
     assert max_ai_candidates() == 250
     monkeypatch.setenv("KAMUPUSULA_AI_MAX_CANDIDATES", "-5")
     assert max_ai_candidates() == 0
+
+
+def test_free_rule_parser_extracts_explicit_listing_facts_and_readable_content():
+    from app.ai_parser import enrich_candidate_with_rules
+
+    candidate = {
+        "title": "Örnek Kurum 12 Personel Alımı",
+        "institution": "Örnek Kurum",
+        "description": (
+            "Görev yeri: Ankara. Kontenjan: 12. "
+            "Başvuru başlangıç tarihi: 1 Aralık 2026. "
+            "Son başvuru tarihi: 20 Aralık 2026. "
+            "Lisans mezunu olmak. KPSS P3 puan türünden en az 70 puan. "
+            "2024 KPSS yılı esas alınacaktır."
+        ),
+        "positions": ["Büro Personeli"],
+        "eligibility_rules": {},
+    }
+
+    assert enrich_candidate_with_rules(candidate) is True
+    assert candidate["city"] == "Ankara"
+    assert candidate["vacancy_count"] == 12
+    assert candidate["application_start_date"] == "2026-12-01"
+    assert candidate["application_end_date"] == "2026-12-20"
+    assert candidate["deadline"] == "2026-12-20"
+    assert candidate["eligibility_rules"]["education_levels"] == ["Lisans"]
+    assert candidate["eligibility_rules"]["kpss_score_types"] == ["P3"]
+    assert candidate["eligibility_rules"]["minimum_kpss_score"] == 70
+    assert candidate["eligibility_rules"]["kpss_year"] == 2024
+    readable = candidate["ai_readable_content"]
+    assert "Kurum" in readable
+    assert "Kadro ve pozisyonlar" in readable
+    assert "Başvuru tarihleri" in readable
+    assert "Başvuru şartları" in readable
+    assert "İlan açıklaması" in readable
+
+
+def test_free_rule_parser_does_not_guess_city_or_overwrite_existing_facts():
+    from app.ai_parser import enrich_candidate_with_rules
+
+    candidate = {
+        "title": "Ankara ve İzmir'de hizmet veren kurum personel alımı",
+        "institution": "Örnek Kurum",
+        "description": "KPSS P3 puan türü aranır.",
+        "city": "Aydın",
+        "vacancy_count": 8,
+        "eligibility_rules": {"kpss_score_types": ["P93"]},
+    }
+    enrich_candidate_with_rules(candidate)
+    assert candidate["city"] == "Aydın"
+    assert candidate["vacancy_count"] == 8
+    assert candidate["eligibility_rules"]["kpss_score_types"] == ["P93"]
+    assert candidate["ai_readable_content"]
