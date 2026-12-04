@@ -543,6 +543,7 @@ private fun KamuPusulaApp() {
     var confirmClear by remember { mutableStateOf(false) }
     var highContrast by remember { mutableStateOf(prefs.getBoolean("high_contrast", false)) }
     var darkMode by remember { mutableStateOf(prefs.getBoolean("dark_mode", false)) }
+    var selectedCalendarDate by remember { mutableStateOf(LocalDate.now()) }
     val state by produceState<ListingState>(ListingState.Loading, search, refresh) {
         value = ListingState.Loading
         value = fetchListings(search)
@@ -583,7 +584,7 @@ private fun KamuPusulaApp() {
                             label={Text(name,style=MaterialTheme.typography.labelSmall,maxLines=1)})
                     }
                 }
-                AdMobBanner()                AdMobBanner()
+                AdMobBanner()
             }
         }) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
@@ -600,7 +601,7 @@ private fun KamuPusulaApp() {
                             IconButton(onClick={refresh++}){Icon(Icons.Filled.Refresh,null,tint=brand)}
                         }
                         Spacer(Modifier.height(16.dp))
-                        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(Color(0xFF071E49),Color(0xFF124FAE),Color(0xFF2585F5))))) {
+                        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(brandDark)) {
                             Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                                 Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                                     Surface(color=white.copy(alpha=.16f),shape=RoundedCornerShape(50.dp)){Text("  KAMU KARİYER REHBERİN  ",Modifier.padding(vertical=6.dp),color=white,style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)}
@@ -704,7 +705,7 @@ private fun KamuPusulaApp() {
                                     Box(contentAlignment=androidx.compose.ui.Alignment.Center){Icon(Icons.Filled.Explore,null,tint=brand,modifier=Modifier.size(27.dp))}
                                 }
                             }
-                            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xFF152A45),Color(0xFF1F3A5F),Color(0xFF16A6A1))))){
+                            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(brandDark)){
                                 Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
                                     Text("YENİ FIRSATLAR",style=MaterialTheme.typography.labelSmall,color=Color.White.copy(alpha=.78f),fontWeight=FontWeight.Bold,letterSpacing=1.2.sp)
                                     Text("Hayalindeki kamu\nkariyerine bir adım daha.",style=MaterialTheme.typography.titleLarge,color=Color.White,fontWeight=FontWeight.ExtraBold,lineHeight=27.sp)
@@ -754,6 +755,19 @@ private fun KamuPusulaApp() {
                         FilterField("KPSS En Az Puan",kpssScore,{kpssScore=it},"Örn. 70")
                         Button(onClick={prefs.edit().putString("profile_city",city).putString("institution_filter",institution).putString("profile_education",education).putString("profile_department",department).putString("profile_kpss_type",kpssType).putString("profile_kpss_score",kpssScore).apply();tab="İlanlar";refresh++},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)){Text("⌄  Filtreleri Uygula")}
                         OutlinedButton(onClick={city="";institution="";education="";department="";kpssType="";kpssScore=""},modifier=Modifier.fillMaxWidth()){Text("Filtreleri Temizle")}
+                    } else if(tab=="Takvim") {
+                        ScreenHeader("Takvim","Başvuru ve sınav tarihlerini takip edin")
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                            Text(selectedCalendarDate.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale("tr","TR")) + " " + selectedCalendarDate.year,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,color=brand)
+                            Row { IconButton(onClick={selectedCalendarDate=selectedCalendarDate.minusMonths(1)}){Text("‹",fontSize=24.sp)}; IconButton(onClick={selectedCalendarDate=selectedCalendarDate.plusMonths(1)}){Text("›",fontSize=24.sp)} }
+                        }
+                        val firstDay=selectedCalendarDate.withDayOfMonth(1); val offset=firstDay.dayOfWeek.value-1; val days=firstDay.lengthOfMonth()
+                        val events=listings.mapNotNull { item -> (item.applicationEndDate ?: item.deadline)?.take(10)?.let { raw -> runCatching { LocalDate.parse(raw) }.getOrNull()?.let { it.dayOfMonth to item } } }.filter { it.first in 1..days }
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){ listOf("Pzt","Sal","Çar","Per","Cum","Cmt","Paz").forEach { Text(it,modifier=Modifier.weight(1f),textAlign=androidx.compose.ui.text.style.TextAlign.Center,style=MaterialTheme.typography.labelSmall,color=muted) } }
+                        for(week in 0..((offset+days-1)/7)) { Row(Modifier.fillMaxWidth()) { for(col in 0..6) { val day=week*7+col-offset+1; Box(Modifier.weight(1f).height(46.dp).padding(2.dp).clip(RoundedCornerShape(10.dp)).background(if(day==selectedCalendarDate.dayOfMonth) Color(0xFF1FB5A8).copy(alpha=.16f) else Color.Transparent).clickable(enabled=day in 1..days){selectedCalendarDate=firstDay.withDayOfMonth(day)},contentAlignment=androidx.compose.ui.Alignment.Center) { if(day in 1..days) Column(horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally) { Text(day.toString(),color=ink); if(events.any{it.first==day}) Box(Modifier.size(5.dp).clip(RoundedCornerShape(50)).background(Color(0xFFD92D20))) } } } } }
+                        Spacer(Modifier.height(12.dp)); Text("Son başvuru tarihleri",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=brand)
+                        val selectedEvents=events.filter{it.first==selectedCalendarDate.dayOfMonth}.map{it.second}
+                        if(selectedEvents.isEmpty()) InfoPanel("Bu gün için kayıtlı tarih yok","İlanların son başvuru tarihleri burada görüntülenir.") else selectedEvents.forEach{ListingPreviewCard(it,city,education,department,kpssType,kpssScore){selected=it}}
                     } else if(tab=="Favoriler") {
                         ScreenHeader("Favorilerim","Kaydettiğiniz ilanları takip edin")
                         val favorites=filtered.filter{favoriteIds.contains(it.id.toString())}
