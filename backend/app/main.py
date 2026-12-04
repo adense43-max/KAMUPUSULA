@@ -232,6 +232,11 @@ def admin_dashboard():
     return FileResponse(Path(__file__).with_name("admin.html"))
 
 
+@app.get("/admin/memurobotu-components", include_in_schema=False)
+def memurobotu_components():
+    return FileResponse(Path(__file__).with_name("memurobotu_components.html"))
+
+
 @app.get("/sources")
 def public_sources():
     return source_status()
