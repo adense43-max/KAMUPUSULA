@@ -31,18 +31,6 @@ def require_dev_user_routes():
 
 
 
-async def _scheduled_source_scan():
-    interval = max(3600, int(os.getenv("KAMUPUSULA_SCAN_INTERVAL_SECONDS", "21600")))
-    while True:
-        try:
-            candidates = await asyncio.to_thread(fetch_memurobotu_announcements)
-            await asyncio.to_thread(_ingest_candidates, candidates, "MemuRobotu")
-        except Exception:
-            # Source failures must never crash the API service.
-            pass
-        await asyncio.sleep(interval)
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Source scans are started only by an explicit administrator action.
