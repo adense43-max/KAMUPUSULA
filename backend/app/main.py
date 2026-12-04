@@ -344,6 +344,92 @@ def admin_content_delete(content_id: int, request: Request, x_admin_token: str |
     return {"deleted": True, "id": content_id}
 
 
+def _notification_dict(row):
+    item = dict(row)
+    return item
+
+
+@app.get("/admin/notifications")
+def admin_notifications(request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    with connect() as db:
+        rows = db.execute(
+            "SELECT * FROM admin_notifications ORDER BY id DESC LIMIT 100"
+        ).fetchall()
+    return [_notification_dict(row) for row in rows]
+
+
+@app.post("/admin/notifications", status_code=201)
+def create_notification_draft(payload: dict, request: Request,
+                               x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    title = str(payload.get("title", "")).strip()
+    body = str(payload.get("body", "")).strip()
+    if not title or len(title) > 50 or not body or len(body) > 150:
+        raise HTTPException(422, "Bildirim başlığı (1-50) ve metni (1-150) karakter olmalıdır.")
+    with connect() as db:
+        cur = db.execute(
+            "INSERT INTO admin_notifications(title,body,status) VALUES(?,?,'draft')",
+            (title, body)
+        )
+        return _notification_dict(db.execute(
+            "SELECT * FROM admin_notifications WHERE id=?", (cur.lastrowid,)
+        ).fetchone())
+
+
+@app.put("/admin/notifications/{notification_id}")
+def update_notification_draft(notification_id: int, payload: dict, request: Request,
+                               x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    title = str(payload.get("title", "")).strip()
+    body = str(payload.get("body", "")).strip()
+    if not title or len(title) > 50 or not body or len(body) > 150:
+        raise HTTPException(422, "Bildirim başlığı (1-50) ve metni (1-150) karakter olmalıdır.")
+    with connect() as db:
+        cur = db.execute(
+            "UPDATE admin_notifications SET title=?,body=? WHERE id=? AND status='draft'",
+            (title, body, notification_id)
+        )
+        if cur.rowcount == 0:
+            raise HTTPException(404, "Düzenlenebilir taslak bulunamadı.")
+        return _notification_dict(db.execute(
+            "SELECT * FROM admin_notifications WHERE id=?", (notification_id,)
+        ).fetchone())
+
+
+@app.post("/admin/notifications/{notification_id}/send")
+def send_notification_draft(notification_id: int, request: Request,
+                             x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    with connect() as db:
+        cur = db.execute(
+            "UPDATE admin_notifications SET status='sent',sent_at=CURRENT_TIMESTAMP "
+            "WHERE id=? AND status='draft'",
+            (notification_id,)
+        )
+        if cur.rowcount == 0:
+            raise HTTPException(404, "Gönderilmeye hazır taslak bulunamadı.")
+        row = db.execute(
+            "SELECT * FROM admin_notifications WHERE id=?", (notification_id,)
+        ).fetchone()
+    return {"notification": _notification_dict(row),
+            "delivery": "broadcast_polling",
+            "message": "Bildirim yayın kuyruğuna alındı. Uygulamalar arka plan kontrolünde alacaktır."}
+
+
+@app.get("/notifications")
+def public_notification_feed(after_id: int = Query(default=0, ge=0),
+                             limit: int = Query(default=20, ge=1, le=100)):
+    # This feed contains only administrator-approved broadcast messages.
+    with connect() as db:
+        rows = db.execute(
+            "SELECT id,title,body,sent_at FROM admin_notifications "
+            "WHERE status='sent' AND id>? ORDER BY id ASC LIMIT ?",
+            (after_id, limit)
+        ).fetchall()
+    return [_notification_dict(row) for row in rows]
+
+
 @app.get("/admin/users")
 def admin_users(request: Request):
     require_admin(request, None)
