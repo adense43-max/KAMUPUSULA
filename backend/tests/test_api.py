@@ -442,7 +442,7 @@ def test_memurobotu_components_page_is_served_in_turkish():
         assert 'lang="tr"' in response.text
         assert "MemuRobotu canlı tarama ve ilan inceleme" in response.text
         assert 'id="live-listings"' in response.text
-        assert "fetch('/admin/listings')" in response.text
+        assert "api('/admin/listings')" in response.text
         assert "data-review" in response.text
         assert "38 yeni ilan bulundu" not in response.text
         assert "İzmir Büyükşehir Belediyesi" not in response.text
