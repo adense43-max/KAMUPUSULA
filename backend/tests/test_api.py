@@ -421,3 +421,21 @@ def test_admin_can_unpublish_and_republish_existing_listing():
         assert republished.status_code == 200
         assert republished.json()["status"] == "approved"
         assert len(client.get("/listings").json()) == 1
+
+
+def test_admin_login_checks_configured_email(monkeypatch):
+    from app import main
+    monkeypatch.setattr(main, "ADMIN_EMAIL", "admin@example.com")
+    with TestClient(app) as client:
+        wrong = client.post("/admin/login", json={"email": "other@example.com", "password": "admin-test-password"})
+        assert wrong.status_code == 401
+        correct = client.post("/admin/login", json={"email": "ADMIN@example.com", "password": "admin-test-password"})
+        assert correct.status_code == 200
+
+
+def test_memurobotu_components_page_is_served_in_turkish():
+    with TestClient(app) as client:
+        response = client.get("/admin/memurobotu-components")
+        assert response.status_code == 200
+        assert 'lang="tr"' in response.text
+        assert "MemuRobotu tarama bileşenleri" in response.text
