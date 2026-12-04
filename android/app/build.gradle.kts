@@ -20,7 +20,7 @@ android {
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         manifestPlaceholders["admobAppId"] = "ca-app-pub-6778423087693284~5347534633"
         buildConfigField("String", "BANNER_AD_UNIT_ID", "\"ca-app-pub-6778423087693284/9921204462\"")
-        buildConfigField("String", "NATIVE_AD_UNIT_ID", "\"ca-app-pub-6778423087693284/7837966602\"")
+        buildConfigField("String", "NATIVE_AD_UNIT_ID", "\"ca-app-pub-6778423087693284/9021844314\"")
     }
     signingConfigs {
         create("release") {
