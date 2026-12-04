@@ -45,20 +45,10 @@ async def _scheduled_source_scan():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Source scans are started only by an explicit administrator action.
     init_db()
     seed_default_guide_content()
-    scan_task = None
-    if os.getenv("KAMUPUSULA_AUTO_SCAN_ENABLED", "false").lower() == "true":
-        scan_task = asyncio.create_task(_scheduled_source_scan())
-    try:
-        yield
-    finally:
-        if scan_task:
-            scan_task.cancel()
-            try:
-                await scan_task
-            except asyncio.CancelledError:
-                pass
+    yield
 
 
 app = FastAPI(title="KamuPusula API", version="0.2.0", lifespan=lifespan)
@@ -419,7 +409,7 @@ def health():
     return {
         "status": "ok",
         "service": "kamupusula-api",
-        "automatic_source_scan_enabled": os.getenv("KAMUPUSULA_AUTO_SCAN_ENABLED", "false").lower() == "true",
+        "automatic_source_scan_enabled": False,
         "scan_interval_seconds": max(3600, int(os.getenv("KAMUPUSULA_SCAN_INTERVAL_SECONDS", "21600"))),
     }
 
