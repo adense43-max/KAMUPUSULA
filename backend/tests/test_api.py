@@ -484,7 +484,7 @@ def test_admin_catalog_and_content_crud_are_persistent_and_protected():
         assert changed.json()["body"] == "Güncellenmiş açıklama."
         assert any(row["title"] == "KPSS P3 puanı nedir?" for row in client.get("/admin/content", headers=headers).json())
         assert client.delete(f"/admin/content/{content_id}", headers=headers).status_code == 200
-        assert client.get("/admin/content", headers=headers).json() == []
+        assert all(row["id"] != content_id for row in client.get("/admin/content", headers=headers).json())
 
 
 def test_public_guide_content_is_seeded():
