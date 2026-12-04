@@ -13,7 +13,7 @@ from .eligibility import evaluate_eligibility
 from .schemas import (EligibilityProfile, ListingCreate, ListingOut, FavoriteOut,
                       UserProfile, SavedSearchCreate, ApplicationCreate, ReminderCreate)
 from .sources.official import fetch_memurobotu_announcements, fetch_all_announcements, source_status, checked_at as source_checked_at
-from .ai_parser import ai_enabled, enrich_candidate, max_ai_candidates
+from .ai_parser import ai_enabled, enrich_candidate, enrich_candidate_with_rules, max_ai_candidates
 
 ADMIN_TOKEN = os.getenv("KAMUPUSULA_ADMIN_TOKEN")
 ADMIN_PASSWORD = os.getenv("KAMUPUSULA_ADMIN_PASSWORD")
@@ -689,6 +689,17 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
             except Exception:
                 # AI is an optional enrichment layer; source parsing must still ingest.
                 continue
+    # Always run the local deterministic parser; this path needs no API key or network.
+    rule_based_attempted = 0
+    rule_based_enriched = 0
+    for item in candidates:
+        rule_based_attempted += 1
+        try:
+            if enrich_candidate_with_rules(item):
+                rule_based_enriched += 1
+        except Exception:
+            # A malformed notice must not interrupt the source ingestion batch.
+            continue
     checked = source_checked_at()
     with connect() as db:
         # Remove source-link rows left behind by older databases where the FK did not cascade.
@@ -810,6 +821,9 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
             "additional_sources_linked":linked,"duplicates_skipped":duplicates,
             "refreshed_existing":refreshed_existing,"failed_candidates":failed,"failure_samples":failure_samples,
             "ai_enabled":ai_enabled(),"ai_candidates_attempted":ai_attempted,"ai_candidates_enriched":ai_enriched,
+            "analysis_mode":"rule_based" + ("+optional_ai" if ai_enabled() else ""),
+            "rule_based_candidates_attempted":rule_based_attempted,
+            "rule_based_candidates_enriched":rule_based_enriched,
             "status_counts":counts,"approval_required":True}
 
 def _listing_status_counts():
