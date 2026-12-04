@@ -595,3 +595,60 @@ def test_admin_listing_filter_all_returns_each_review_state():
         assert states[pending["id"]] == "pending"
         assert states[approved] == "approved"
         assert states[rejected["id"]] == "rejected"
+
+
+
+def test_expired_listings_disappear_after_turkey_local_end_of_day(monkeypatch):
+    from app import main
+
+    # The application compares calendar dates in Europe/Istanbul. The closing
+    # date itself remains visible until 23:59:59; it disappears the next day.
+    monkeypatch.setattr(main, "_istanbul_today", lambda: "2026-12-04")
+    with TestClient(app) as client:
+        expired_id = approved_listing_with_dates(client, "2026-12-03")
+        today_id = approved_listing_with_dates(client, "2026-12-04")
+        future_id = approved_listing_with_dates(client, "2026-12-10")
+        unknown_id = approved_listing_with_dates(client, None)
+
+        public_ids = {item["id"] for item in client.get("/listings").json()}
+        assert expired_id not in public_ids
+        assert {today_id, future_id, unknown_id}.issubset(public_ids)
+
+        assert client.post(
+            f"/listings/{expired_id}/eligibility",
+            json={"education_level": "Lisans"},
+        ).status_code == 404
+
+        # The administrator still retains the expired listing for history.
+        admin_ids = {
+            item["id"] for item in client.get(
+                "/admin/listings",
+                headers={"X-Admin-Token": "test-secret"},
+            ).json()
+        }
+        assert expired_id in admin_ids
+
+
+def approved_listing_with_dates(client, end_date):
+    payload = {
+        "title": "Tarihli Personel Alımı",
+        "institution": "Örnek Kurum",
+        "description": "Başvuru şartları resmî ilandadır.",
+        "source_url": f"https://example.gov.tr/ilan/{end_date or 'tarihsiz'}",
+        "last_checked_at": "2026-12-03T10:00:00+03:00",
+        "application_end_date": end_date,
+        "deadline": end_date,
+    }
+    response = client.post(
+        "/admin/listings",
+        json=payload,
+        headers={"X-Admin-Token": "test-secret"},
+    )
+    assert response.status_code == 201
+    listing_id = response.json()["id"]
+    decision = client.post(
+        f"/admin/listings/{listing_id}/decision?decision=approved",
+        headers={"X-Admin-Token": "test-secret"},
+    )
+    assert decision.status_code == 200
+    return listing_id
