@@ -542,6 +542,7 @@ private fun KamuPusulaApp() {
     var selected by remember { mutableStateOf<JobListing?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
     var highContrast by remember { mutableStateOf(prefs.getBoolean("high_contrast", false)) }
+    var darkMode by remember { mutableStateOf(prefs.getBoolean("dark_mode", false)) }
     val state by produceState<ListingState>(ListingState.Loading, search, refresh) {
         value = ListingState.Loading
         value = fetchListings(search)
@@ -558,26 +559,31 @@ private fun KamuPusulaApp() {
     val today = LocalDate.now().toString()
     val publishedToday = listings.count { it.announcementStartDate?.take(10) == today }
     val closingToday = listings.count { (it.applicationEndDate ?: it.deadline)?.take(10) == today }
-    val brand = Color(0xFF1F3A5F)
-    val brandDark = Color(0xFF152A45)
-    val pale = Color(0xFFEAF0F6)
-    val page = Color(if(highContrast) 0xFFFFFFFF else 0xFFF7F8FA)
-    val ink = Color(0xFF182230)
-    val muted = Color(if(highContrast) 0xFF303030 else 0xFF667085)
-    val white = Color.White
-    MaterialTheme(colorScheme = lightColorScheme(primary=brand,onPrimary=white,primaryContainer=pale,onPrimaryContainer=brandDark,
-        secondary=Color(0xFF16A6A1),onSecondary=white,secondaryContainer=Color(0xFFDDF4F2),onSecondaryContainer=brandDark,background=page,surface=white,
-        surfaceVariant=Color(0xFFF0F3F7),onBackground=ink,onSurface=ink,onSurfaceVariant=muted,
-        outline=Color(0xFFE1E7EF),outlineVariant=Color(0xFFE1E7EF))) {
+    val brand = Color(if(darkMode) 0xFF8FB3E8 else 0xFF1F3A5F)
+    val brandDark = Color(if(darkMode) 0xFF8FB3E8 else 0xFF152A45)
+    val pale = Color(if(darkMode) 0xFF2A323D else 0xFFEAF0F6)
+    val page = Color(if(darkMode) 0xFF12161C else if(highContrast) 0xFFFFFFFF else 0xFFF7F8FA)
+    val ink = Color(if(darkMode) 0xFFE8ECF2 else 0xFF1A2230)
+    val muted = Color(if(darkMode) 0xFFA3ADBB else if(highContrast) 0xFF303030 else 0xFF5B6575)
+    val white = Color(if(darkMode) 0xFF1B2129 else 0xFFFFFFFF)
+    val scheme = if(darkMode) darkColorScheme(primary=brand,onPrimary=Color(0xFF12161C),primaryContainer=pale,onPrimaryContainer=ink,
+        secondary=Color(0xFF2DD4BF),onSecondary=Color(0xFF0B1F1D),secondaryContainer=Color(0xFF173B38),onSecondaryContainer=Color(0xFFB7F7EC),
+        background=page,surface=white,surfaceVariant=Color(0xFF2A323D),onBackground=ink,onSurface=ink,onSurfaceVariant=muted,outline=Color(0xFF2A323D),outlineVariant=Color(0xFF2A323D))
+    else lightColorScheme(primary=Color(0xFF0E7C74),onPrimary=Color.White,primaryContainer=pale,onPrimaryContainer=brandDark,
+        secondary=Color(0xFF1FB5A8),onSecondary=Color.White,secondaryContainer=Color(0xFFDDF4F2),onSecondaryContainer=brandDark,
+        background=page,surface=white,surfaceVariant=Color(0xFFF0F3F7),onBackground=ink,onSurface=ink,onSurfaceVariant=muted,
+        outline=Color(0xFFE3E7EE),outlineVariant=Color(0xFFE3E7EE))
+    MaterialTheme(colorScheme=scheme) {
         Scaffold(containerColor=page,bottomBar={
             if (selected == null) Column {
-                NavigationBar(containerColor=white) {
-                    listOf("Ana Sayfa" to "⌂","İlanlar" to "⌕","Favoriler" to "♡","Bildirimler" to "♧","Profil" to "♙").forEach { (name,glyph) ->
-                        NavigationBarItem(selected=tab==name,onClick={tab=name},icon={UiGlyph(glyph,Modifier.size(22.dp),if(tab==name) brand else muted)},
+                NavigationBar(containerColor=white,contentColor=brand) {
+                    listOf("Ana Sayfa" to "⌂","Ara" to "⌕","Takvim" to "▣","Kaydedilenler" to "♡","Profil" to "♙").forEach { (name,glyph) ->
+                        val target = when(name) { "Ara" -> "İlanlar"; "Kaydedilenler" -> "Favoriler"; else -> name }
+                        NavigationBarItem(selected=tab==target,onClick={tab=target},icon={UiGlyph(glyph,Modifier.size(22.dp),if(tab==target) brand else muted)},
                             label={Text(name,style=MaterialTheme.typography.labelSmall,maxLines=1)})
                     }
                 }
-                AdMobBanner()
+                AdMobBanner()                AdMobBanner()
             }
         }) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
@@ -850,6 +856,12 @@ private fun KamuPusulaApp() {
                                 Switch(checked=highContrast,onCheckedChange={highContrast=it;prefs.edit().putBoolean("high_contrast",it).apply()})
                             }
                         }
+                        Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)){Text("Karanlık mod",fontWeight=FontWeight.Bold);Text("Düşük ışıkta daha rahat kullanım.",style=MaterialTheme.typography.bodySmall,color=muted)}
+                                Switch(checked=darkMode,onCheckedChange={darkMode=it;prefs.edit().putBoolean("dark_mode",it).apply()})
+                            }
+                        }
                         OutlinedButton(onClick={confirmClear=true},modifier=Modifier.fillMaxWidth()){Text("Cihazımdaki verileri sil")}
                     }
                     Spacer(Modifier.height(20.dp))
@@ -882,7 +894,7 @@ private fun UiGlyph(glyph: String, modifier: Modifier = Modifier, tint: Color = 
         "⚖️" -> Icons.Filled.Business
         else -> Icons.Filled.Explore
     }
-    Icon(vector, contentDescription = null, modifier = modifier, tint = tint)
+    Icon(vector, contentDescription = when(glyph) { "⌂" -> "Ana Sayfa"; "⌕" -> "Ara"; "♡", "♥" -> "Kaydedilenler"; "♧", "🔔" -> "Bildirimler"; "♙" -> "Profil"; "▣" -> "Takvim"; else -> "KamuPusula" }, modifier = modifier, tint = tint)
 }
 
 @Composable
@@ -902,7 +914,7 @@ private fun ScreenHeader(title:String,subtitle:String){
             Box(contentAlignment=androidx.compose.ui.Alignment.Center){UiGlyph(glyph,Modifier.size(23.dp),MaterialTheme.colorScheme.primary)}
         }
         Column(Modifier.weight(1f)){
-            Text(title,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.ExtraBold,color=Color(0xFF102B54))
+            Text(title,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)
             Text(subtitle,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -929,14 +941,21 @@ private fun ListingPreviewCard(listing:JobListing,city:String,education:String,d
         else -> Color(0xFF18794E)
     }
     val match = profileMatchPercent(listing,city,education,department,kpssType,kpssScore)
+
+    val context = LocalContext.current
+    val localPrefs = remember(context) { context.getSharedPreferences("kamupusula_local", Context.MODE_PRIVATE) }
+    var isSaved by remember(listing.id) { mutableStateOf((localPrefs.getStringSet("favorite_ids", emptySet()) ?: emptySet()).contains(listing.id.toString())) }
+    val isDarkTheme = MaterialTheme.colorScheme.background == Color(0xFF12161C)
+    val badgeBackground = when { daysLeft == null || daysLeft < 0 -> Color(0xFFEEF0F3); daysLeft == 0 -> Color(0xFFFEE4E2); daysLeft <= 3 -> Color(0xFFFFEDD5); daysLeft <= 7 -> Color(0xFFFFF4D6); else -> Color(0xFFE6F4EA) }
+    val badgeText = when { daysLeft == null || daysLeft < 0 -> Color(0xFF5B6575); daysLeft == 0 -> Color(0xFFB42318); daysLeft <= 3 -> Color(0xFFA83A06); daysLeft <= 7 -> Color(0xFF8A5A00); else -> Color(0xFF1E6B3A) }
     Card(
         Modifier.fillMaxWidth().padding(bottom=12.dp).clickable(onClick=onClick),
-        shape=RoundedCornerShape(22.dp),
-        colors=CardDefaults.cardColors(containerColor=Color.White),
-        border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFE1E7EF)),
+        shape=RoundedCornerShape(16.dp),
+        colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface),
+        border=androidx.compose.foundation.BorderStroke(1.dp,MaterialTheme.colorScheme.outline),
         elevation=CardDefaults.cardElevation(defaultElevation=0.dp)
     ){
-        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+        Column(Modifier.fillMaxWidth().padding(16.dp)        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
                 Surface(color=Color(0xFFEAF0F6),shape=RoundedCornerShape(13.dp),modifier=Modifier.size(46.dp)){
                     Box(contentAlignment=androidx.compose.ui.Alignment.Center){Text(institutionInitials(listing.institution),fontWeight=FontWeight.ExtraBold,color=Color(0xFF1F3A5F),style=MaterialTheme.typography.titleMedium)}
@@ -946,54 +965,44 @@ private fun ListingPreviewCard(listing:JobListing,city:String,education:String,d
                     Text(listing.institution,style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.Bold,maxLines=2,color=Color(0xFF526174))
                     Text(listing.recruitmentType?.takeIf{it.isNotBlank()} ?: "Kamu personel alımı",style=MaterialTheme.typography.labelSmall,color=Color(0xFF667085))
                 }
+                IconButton(onClick={
+                    val updated=(localPrefs.getStringSet("favorite_ids", emptySet()) ?: emptySet()).toMutableSet()
+                    if(isSaved) updated.remove(listing.id.toString()) else updated.add(listing.id.toString())
+                    localPrefs.edit().putStringSet("favorite_ids",updated).apply(); isSaved=!isSaved
+                },modifier=Modifier.size(48.dp)) { Text(if(isSaved) "♥" else "♡",color=if(isSaved) Color(0xFF1FB5A8) else MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.headlineSmall) }
                 match?.let{
-                    Surface(color=Color(0xFFEAF7F0),shape=RoundedCornerShape(50.dp)){
-                        Text("%$it Uyum",Modifier.padding(horizontal=9.dp,vertical=6.dp),color=Color(0xFF176B3A),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
+                    Surface(color=if(isDarkTheme) Color(0xFF173B38) else Color(0xFFE6F4EA),shape=RoundedCornerShape(50.dp)){
+                        Text("%$it uygun",Modifier.padding(horizontal=9.dp,vertical=6.dp),color=Color(0xFF1E8E3E),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
                     }
                 }
             }
-            Text(listing.title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.ExtraBold,color=Color(0xFF182230),lineHeight=24.sp)
+            Text(listing.title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.onSurface,lineHeight=24.sp,maxLines=2)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-                Surface(color=Color(0xFFF0F3F7),shape=RoundedCornerShape(9.dp)){
+                Surface(color=MaterialTheme.colorScheme.surfaceVariant,shape=RoundedCornerShape(9.dp)){
                     Row(Modifier.padding(horizontal=9.dp,vertical=7.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-                        Icon(Icons.Filled.LocationOn,null,tint=Color(0xFF5B46D9),modifier=Modifier.size(14.dp))
+                        Icon(Icons.Filled.LocationOn,null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(14.dp))
                         Spacer(Modifier.width(5.dp))
-                        Text(listing.city?.takeIf{it.isNotBlank()} ?: "Şehir belirtilmedi",style=MaterialTheme.typography.labelSmall,color=Color(0xFF5F6378),maxLines=1)
+                        Text(listing.city?.takeIf{it.isNotBlank()} ?: "Şehir belirtilmedi",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1)
                     }
                 }
-                Surface(color=Color(0xFFF4F4FB),shape=RoundedCornerShape(9.dp)){
-                    Text(listing.vacancyCount?.let{"$it kişi"} ?: listing.recruitmentType?.takeIf{it.isNotBlank()} ?: "Kamu ilanı",Modifier.padding(horizontal=9.dp,vertical=7.dp),style=MaterialTheme.typography.labelSmall,color=Color(0xFF5F6378),maxLines=1)
+                Surface(color=MaterialTheme.colorScheme.surfaceVariant,shape=RoundedCornerShape(9.dp)){
+                    Text(listing.vacancyCount?.let{"$it kadro"} ?: listing.recruitmentType?.takeIf{it.isNotBlank()} ?: "Kamu ilanı",Modifier.padding(horizontal=9.dp,vertical=7.dp),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1)
                 }
             }
-            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFE1E7EF)))
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outline))
             Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
-                    Text("SON BAŞVURU",style=MaterialTheme.typography.labelSmall,color=Color(0xFF85869A),fontWeight=FontWeight.Bold)
-                    Text(deadline ?: "Tarih belirtilmedi",style=MaterialTheme.typography.labelLarge,color=Color(0xFF303047),fontWeight=FontWeight.Bold)
+                    Text("Son başvuru",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,fontWeight=FontWeight.SemiBold)
+                    Text(deadline ?: "Tarih belirtilmedi",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurface,fontWeight=FontWeight.SemiBold)
                 }
-                if(daysLeft!=null && daysLeft>=0){
-                    Surface(color=urgencyColor.copy(alpha=.10f),shape=RoundedCornerShape(10.dp)){
-                        Text(
-                            when {
-                                daysLeft == 0 -> "Son gün · Bugün"
-                                daysLeft in 1..3 -> "Son $daysLeft gün"
-                                daysLeft in 4..7 -> "$daysLeft gün kaldı"
-                                daysLeft != null && daysLeft > 7 -> "$daysLeft gün kaldı"
-                                else -> "Süre doldu"
-                            },
-                            Modifier.padding(horizontal=10.dp,vertical=8.dp),
-                            style=MaterialTheme.typography.labelSmall,color=urgencyColor,fontWeight=FontWeight.Bold
-                        )
+                Surface(color=if(isDarkTheme) badgeBackground.copy(alpha=.20f) else badgeBackground,shape=RoundedCornerShape(8.dp)){
+                    Row(Modifier.padding(horizontal=8.dp,vertical=4.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                        Box(Modifier.size(7.dp).clip(RoundedCornerShape(50.dp)).background(badgeText))
+                        Text(when { daysLeft==null || daysLeft<0 -> "Süresi doldu"; daysLeft==0 -> "Bugün son gün"; daysLeft<=3 -> "Son $daysLeft gün"; else -> "Son $daysLeft gün" },style=MaterialTheme.typography.labelSmall,color=if(isDarkTheme) Color(0xFFFFB4AB) else badgeText,fontWeight=FontWeight.SemiBold)
                     }
                 }
                 Spacer(Modifier.width(8.dp))
-                Surface(color=Color(0xFF5B46D9),shape=RoundedCornerShape(11.dp)){
-                    Row(Modifier.padding(horizontal=12.dp,vertical=9.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-                        Text("İncele",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium)
-                        Spacer(Modifier.width(5.dp))
-                        Icon(Icons.Filled.ArrowForward,null,tint=Color.White,modifier=Modifier.size(15.dp))
-                    }
-                }
+                Text("İncele  →",color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.labelMedium)
             }
         }
     }
