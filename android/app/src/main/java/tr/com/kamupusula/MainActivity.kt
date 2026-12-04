@@ -969,7 +969,7 @@ private fun ListingPreviewCard(listing:JobListing,city:String,education:String,d
         border=androidx.compose.foundation.BorderStroke(1.dp,MaterialTheme.colorScheme.outline),
         elevation=CardDefaults.cardElevation(defaultElevation=0.dp)
     ){
-        Column(Modifier.fillMaxWidth().padding(16.dp)        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
                 Surface(color=Color(0xFFEAF0F6),shape=RoundedCornerShape(13.dp),modifier=Modifier.size(46.dp)){
                     Box(contentAlignment=androidx.compose.ui.Alignment.Center){Text(institutionInitials(listing.institution),fontWeight=FontWeight.ExtraBold,color=Color(0xFF1F3A5F),style=MaterialTheme.typography.titleMedium)}
