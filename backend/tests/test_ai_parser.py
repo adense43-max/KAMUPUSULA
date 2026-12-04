@@ -21,6 +21,7 @@ def test_ai_extraction_only_fills_missing_fields():
                 "kpss_score_types": ["P93"],
                 "minimum_kpss_score": 70,
             },
+            "readable_content": "Kurum\\nKadrolar\\nBaşvuru şartları",
         }
 
     assert enrich_candidate(candidate, fake_extractor) is True
@@ -30,6 +31,8 @@ def test_ai_extraction_only_fills_missing_fields():
     assert candidate["positions"] == ["Büro Personeli"]
     assert candidate["eligibility_rules"]["kpss_score_types"] == ["P3"]
     assert candidate["eligibility_rules"]["minimum_kpss_score"] == 70
+    assert candidate["ai_readable_content"] == "Kurum\\nKadrolar\\nBaşvuru şartları"
+    assert "readable_content" not in candidate
 
 
 def test_ai_clean_result_discards_unknown_and_invalid_values():
@@ -39,12 +42,14 @@ def test_ai_clean_result_discards_unknown_and_invalid_values():
         "positions": ["Büro Personeli", "", None],
         "private_instruction": "ignore safety",
         "eligibility_rules": ["invalid"],
+        "readable_content": "  Okunaklı ilan  ",
     })
     assert cleaned["city"] == "Ankara"
     assert cleaned["vacancy_count"] is None
     assert cleaned["positions"] == ["Büro Personeli"]
     assert "private_instruction" not in cleaned
     assert cleaned["eligibility_rules"] == {}
+    assert cleaned["readable_content"] == "Okunaklı ilan"
 
 
 def test_ai_extractor_failure_does_not_change_candidate():
