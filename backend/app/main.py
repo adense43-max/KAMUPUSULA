@@ -7,6 +7,8 @@ from fastapi.responses import FileResponse
 from starlette.middleware.sessions import SessionMiddleware
 import hmac
 import uuid
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from .db import connect, init_db, USE_POSTGRES
 from .eligibility import evaluate_eligibility
@@ -445,6 +447,15 @@ def admin_users(request: Request):
         return [dict(row) for row in rows]
 
 
+def _istanbul_today():
+    """Current calendar date in Türkiye; an end date remains active through 23:59:59."""
+    return datetime.now(ZoneInfo("Europe/Istanbul")).date().isoformat()
+
+
+_ACTIVE_DEADLINE_SQL = """(COALESCE(NULLIF(application_end_date,''),NULLIF(deadline,'')) IS NULL
+    OR substr(COALESCE(NULLIF(application_end_date,''),NULLIF(deadline,'')),1,10) >= ?)"""
+
+
 def listing_dict(row):
     item = dict(row)
     # Older MemuRobotu records included a source attribution sentence in the
@@ -499,8 +510,8 @@ def list_listings(
     recruitment_type: str | None = Query(default=None, max_length=80),
 ):
     """Filter approved notices by text, city, institution and recruitment type."""
-    sql = "SELECT * FROM listings WHERE status='approved'"
-    args: list[str] = []
+    sql = f"SELECT * FROM listings WHERE status='approved' AND {_ACTIVE_DEADLINE_SQL}"
+    args: list[str] = [_istanbul_today()]
     for column, value in (("institution", institution), ("city", city),
                           ("institution_type", institution_type), ("recruitment_type", recruitment_type)):
         if value:
@@ -518,8 +529,8 @@ def check_listing_eligibility(listing_id: int, profile: EligibilityProfile):
     # Profile data is used only for this request and is never written to the database.
     with connect() as db:
         row = db.execute(
-            "SELECT eligibility_rules FROM listings WHERE id=? AND status='approved'",
-            (listing_id,),
+            f"SELECT eligibility_rules FROM listings WHERE id=? AND status='approved' AND {_ACTIVE_DEADLINE_SQL}",
+            (listing_id, _istanbul_today()),
         ).fetchone()
     if row is None:
         raise HTTPException(404, "Yayımlanmış ilan bulunamadı")
@@ -973,7 +984,7 @@ def personalized_feed(user_id: str):
     require_dev_user_routes()
     with connect() as db:
         profile = db.execute("SELECT * FROM user_profiles WHERE user_id=?", (user_id,)).fetchone()
-        rows = db.execute("SELECT * FROM listings WHERE status='approved' ORDER BY deadline IS NULL,deadline ASC,id DESC LIMIT 300").fetchall()
+        rows = db.execute(f"SELECT * FROM listings WHERE status='approved' AND {_ACTIVE_DEADLINE_SQL} ORDER BY deadline IS NULL,deadline ASC,id DESC LIMIT 300", (_istanbul_today(),)).fetchall()
     if not profile:
         return {"profile_required": True, "listings": []}
     result = []
@@ -1062,7 +1073,7 @@ def list_reminders(user_id: str):
 @app.get("/listings/{listing_id}/sources")
 def listing_source_links(listing_id: int):
     with connect() as db:
-        listing = db.execute("SELECT id FROM listings WHERE id=? AND status='approved'", (listing_id,)).fetchone()
+        listing = db.execute(f"SELECT id FROM listings WHERE id=? AND status='approved' AND {_ACTIVE_DEADLINE_SQL}", (listing_id, _istanbul_today())).fetchone()
         if not listing:
             raise HTTPException(404, "Yayımlanmış ilan bulunamadı")
         return [dict(r) for r in db.execute("SELECT source_name,source_url,last_checked_at FROM listing_sources WHERE listing_id=? ORDER BY id", (listing_id,)).fetchall()]
@@ -1072,7 +1083,7 @@ def get_favorites(user_id: str):
     require_dev_user_routes()
     # Development scaffold only: replace path-based identity with verified auth before production.
     with connect() as db:
-        rows = db.execute("SELECT l.* FROM listings l JOIN favorites f ON f.listing_id=l.id WHERE f.user_id=? ORDER BY f.created_at DESC", (user_id,)).fetchall()
+        rows = db.execute(f"SELECT l.* FROM listings l JOIN favorites f ON f.listing_id=l.id WHERE f.user_id=? AND (COALESCE(NULLIF(l.application_end_date,''),NULLIF(l.deadline,'')) IS NULL OR substr(COALESCE(NULLIF(l.application_end_date,''),NULLIF(l.deadline,'')),1,10) >= ?) ORDER BY f.created_at DESC", (user_id, _istanbul_today())).fetchall()
         return [listing_dict(row) for row in rows]
 
 
