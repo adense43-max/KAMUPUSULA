@@ -921,6 +921,49 @@ private fun KamuPusulaApp() {
     }
 }
 
+
+@Composable
+private fun OnboardingFlow(
+    step:Int, education:String, onEducation:(String)->Unit,
+    kpssType:String, onKpssType:(String)->Unit, score:String, onScore:(String)->Unit,
+    cities:Set<String>, onCities:(Set<String>)->Unit,
+    interests:Set<String>, onInterests:(Set<String>)->Unit,
+    onNext:(Int)->Unit, onFinish:()->Unit
+) {
+    val title = when(step) { 0 -> "Size uygun kamu ilanlarını bulun"; 1 -> "Eğitim düzeyiniz"; 2 -> "KPSS bilgilerinizi ekleyin"; 3 -> "Tercih ettiğiniz şehirler"; 4 -> "İlgi alanlarınız"; 5 -> "Yeni ilanları kaçırmayın"; else -> "Size uygun ilanları bulduk" }
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()).padding(horizontal=24.dp, vertical=28.dp),horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+        if(step in 1..4) {
+            LinearProgressIndicator(progress={step/4f},modifier=Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)))
+            Spacer(Modifier.height(18.dp))
+            Text("$step/4",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Surface(color=MaterialTheme.colorScheme.primaryContainer,shape=RoundedCornerShape(24.dp),modifier=Modifier.size(88.dp)) {
+            Box(contentAlignment=androidx.compose.ui.Alignment.Center) {
+                Icon(if(step==5) Icons.Filled.Notifications else Icons.Filled.Business,contentDescription="Kamu kurumu ve belge",modifier=Modifier.size(48.dp),tint=MaterialTheme.colorScheme.primary)
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+        Text(title,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.height(10.dp))
+        when(step) {
+            0 -> Text("Personel alımı, başvuru tarihleri ve size uygun fırsatlar tek yerde.",style=MaterialTheme.typography.bodyLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            1 -> listOf("Ortaöğretim","Ön lisans","Lisans","Yüksek lisans","Doktora").forEach { value -> Row(Modifier.fillMaxWidth().clickable{onEducation(value)}.padding(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){RadioButton(education==value,{onEducation(value)});Text(value)} }
+            2 -> { FilterField("KPSS puan türü",kpssType,onKpssType,"P3 / P93 / P94");FilterField("KPSS puanı",score,onScore,"Örn. 82,50") }
+            3 -> listOf("İzmir","Ankara","Aydın","Bursa","Konya","İstanbul").forEach { value -> FilterChip(selected=value in cities,onClick={onCities(if(value in cities)cities-value else cities+value)},label={Text(value)}) }
+            4 -> listOf("Personel alımı","İhale","Duyuru","Sonuç","Zabıta","Sağlık","Büro personeli","Tekniker").forEach { value -> FilterChip(selected=value in interests,onClick={onInterests(if(value in interests)interests-value else interests+value)},label={Text(value)}) }
+            5 -> Text("Tercih ettiğiniz şehir ve mesleklerde yeni ilan yayımlandığında bildirim alabilirsiniz. Bildirim iznini daha sonra ayarlardan değiştirebilirsiniz.",style=MaterialTheme.typography.bodyLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            else -> Text("Profil tercihlerinize göre ilanları filtreleyebilirsiniz. Dilediğiniz zaman profilinizi güncelleyebilirsiniz.",style=MaterialTheme.typography.bodyLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.height(28.dp))
+        Button(onClick={when(step){0->onNext(1);1->onNext(2);2->onNext(3);3->onNext(4);4->onNext(5);5->onNext(6);else->onFinish()}},modifier=Modifier.fillMaxWidth().height(52.dp),shape=RoundedCornerShape(12.dp)) {
+            Text(when(step){0->"Başlayalım";5->"Bildirimlere izin ver";6->"İlanları gör";else->"Devam et"},fontWeight=FontWeight.SemiBold)
+        }
+        if(step==0) TextButton(onClick={onNext(-1)}){Text("Giriş yap")}
+        if(step in 1..5) TextButton(onClick={onNext(step+1)}){Text("Şimdi değil")}
+        if(step==6) Text("Size uygun ilanlar, profil bilgilerinizle eşleştirilecek.",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
 @Composable
 private fun UiGlyph(glyph: String, modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorScheme.primary) {
     val vector = when (glyph) {
