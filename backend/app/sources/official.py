@@ -10,8 +10,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 BASE_URL = "https://memurobotu.com/ilanlar/tumu"
 HOSTS = {"memurobotu.com", "www.memurobotu.com"}
 SOURCE_NAME = "MemuRobotu – Tüm kamu personel ilanları"
-MAX_PAGES = 20
-MAX_LISTINGS = 500
+MAX_PAGES = 100
+MAX_LISTINGS = 3000
 _LAST_STATUS = {}
 SOURCES = {"MEMUROBOTU": {"name": SOURCE_NAME, "url": BASE_URL,
     "mode": "Tüm kamu personel ilanları; sayfalama tamamlanır"}}
@@ -369,7 +369,7 @@ def _detail(url, card_label=""):
         if len(desc) >= 100:
             break
     return {"title":title[:240], "institution":institution, "description":"\n\n".join(desc)[:10000],
-      "source_url":official or url, "source_name":SOURCE_NAME, "pdf_url":pdf_url, "eligibility_rules":rules,
+      "source_url":official or url, "source_reference_url":url, "source_name":SOURCE_NAME, "pdf_url":pdf_url, "eligibility_rules":rules,
       "city":city, "deadline":deadline,
       "announcement_start_date":announcement_start, "application_start_date":application_start,
       "application_end_date":application_end, "positions":positions,
@@ -424,14 +424,14 @@ def fetch_memurobotu_announcements(progress_callback=None):
                 rows[i] = {"title":(label or "Kamu personel alım ilanı")[:240],
                   "institution":"Kurum bilgisi ilan detayında doğrulanacak",
                   "description":"MemuRobotu listesinde bulundu; detay sayfası geçici olarak okunamadı. Resmî ilan metnini kontrol edin.",
-                  "source_url":url,"source_name":SOURCE_NAME,"pdf_url":None,"eligibility_rules":{},
+                  "source_url":url,"source_reference_url":url,"source_name":SOURCE_NAME,"pdf_url":None,"eligibility_rules":{},
                   "city":None,"deadline":None,"recruitment_type":None,"vacancy_count":None,"application_method":None}
             completed_details += 1
             report("details", 20 + 60 * completed_details / max(1, len(found)),
                    completed_details, len(found), len(found))
 
     candidates = [x for x in rows if x]
-    complete = bool(candidates) and expected is not None and len(candidates) >= min(expected, MAX_LISTINGS) and pages_checked == max_page
+    complete = bool(candidates) and expected is not None and expected <= MAX_LISTINGS and len(candidates) >= expected and pages_checked == max_page and not errors
     _LAST_STATUS["MEMUROBOTU"] = {"last_checked_at":checked_at(),
       "last_result":"success" if complete else ("partial" if candidates else "error"),
       "progress":85,"stage":"ready",
