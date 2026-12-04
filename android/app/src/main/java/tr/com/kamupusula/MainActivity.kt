@@ -1,5 +1,11 @@
 package tr.com.kamupusula
 
+import tr.com.kamupusula.ui.components.ExternalLinkButton
+import tr.com.kamupusula.ui.theme.KamuPusulaTokens
+import tr.com.kamupusula.ui.theme.KamuPusulaDesign3Theme
+import tr.com.kamupusula.ui.theme.Design3Palette
+import tr.com.kamupusula.ui.components.HeroSummaryCard
+
 import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
@@ -164,13 +170,27 @@ private fun NativeAdCard() {
     val ad = loadedAd
     if (ad != null) {
         Card(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp),
-            shape = RoundedCornerShape(17.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            elevation = CardDefaults.cardElevation(1.dp)
+            modifier = Modifier.fillMaxWidth().padding(vertical = KamuPusulaTokens.adVerticalSpacing),
+            shape = RoundedCornerShape(KamuPusulaTokens.adCardRadius),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            elevation = CardDefaults.cardElevation(0.dp)
         ) {
-            AndroidView(
-                modifier = Modifier.fillMaxWidth().padding(14.dp),
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shape = RoundedCornerShape(6.dp)
+                ) {
+                    Text(
+                        "SPONSORLU",
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                AndroidView(
+                modifier = Modifier.fillMaxWidth(),
                 factory = { ctx -> createKamuPusulaNativeAdView(ctx) },
                 update = { view ->
                     val nativeView = view as NativeAdView
@@ -185,7 +205,8 @@ private fun NativeAdCard() {
                     }
                     nativeView.setNativeAd(ad)
                 }
-            )
+                )
+            }
         }
     }
 }
@@ -195,11 +216,6 @@ private fun createKamuPusulaNativeAdView(context: Context): NativeAdView {
     val content = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(2, 2, 2, 2)
-    }
-    val label = TextView(context).apply {
-        text = "REKLAM"
-        textSize = 10f
-        setTextColor(android.graphics.Color.rgb(90, 105, 125))
     }
     val headline = TextView(context).apply {
         textSize = 16f
@@ -213,7 +229,6 @@ private fun createKamuPusulaNativeAdView(context: Context): NativeAdView {
         setPadding(0, 0, 0, 8)
     }
     val cta = android.widget.Button(context).apply { isAllCaps = false }
-    content.addView(label)
     content.addView(headline)
     content.addView(body)
     content.addView(cta)
@@ -630,6 +645,7 @@ private fun KamuPusulaApp() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("kamupusula_local", android.content.Context.MODE_PRIVATE) }
     var search by remember { mutableStateOf("") }
+    var displayName by remember { mutableStateOf(prefs.getString("profile_name", "") ?: "") }
     var tab by remember { mutableStateOf("Ana Sayfa") }
     var city by remember { mutableStateOf(prefs.getString("profile_city", "") ?: "") }
     var institution by remember { mutableStateOf(prefs.getString("institution_filter", "") ?: "") }
@@ -657,6 +673,8 @@ private fun KamuPusulaApp() {
     var compareMode by remember { mutableStateOf(false) }
     var compareIds by remember { mutableStateOf(setOf<Int>()) }
     var savedSegment by remember { mutableStateOf("Kaydedilen") }
+    var listingLimit by remember { mutableIntStateOf(20) }
+    LaunchedEffect(search) { listingLimit = 20 }
     var mapCity by remember { mutableStateOf("Ankara") }
     val state by produceState<ListingState>(ListingState.Loading, search, refresh) {
         value = ListingState.Loading
@@ -678,34 +696,29 @@ private fun KamuPusulaApp() {
     val today = LocalDate.now().toString()
     val publishedToday = listings.count { it.announcementStartDate?.take(10) == today }
     val closingToday = listings.count { (it.applicationEndDate ?: it.deadline)?.take(10) == today }
-    val brand = Color(if(darkMode) 0xFF8FB3E8 else 0xFF1F3A5F)
-    val brandDark = Color(if(darkMode) 0xFF8FB3E8 else 0xFF152A45)
-    val pale = Color(if(darkMode) 0xFF2A323D else 0xFFEAF0F6)
-    val page = Color(if(darkMode) 0xFF12161C else if(highContrast) 0xFFFFFFFF else 0xFFF7F8FA)
-    val ink = Color(if(darkMode) 0xFFE8ECF2 else 0xFF1A2230)
-    val muted = Color(if(darkMode) 0xFFA3ADBB else if(highContrast) 0xFF303030 else 0xFF5B6575)
-    val white = Color(if(darkMode) 0xFF1B2129 else 0xFFFFFFFF)
-    val scheme = if(darkMode) darkColorScheme(primary=brand,onPrimary=Color(0xFF12161C),primaryContainer=pale,onPrimaryContainer=ink,
-        secondary=Color(0xFF2DD4BF),onSecondary=Color(0xFF0B1F1D),secondaryContainer=Color(0xFF173B38),onSecondaryContainer=Color(0xFFB7F7EC),
-        background=page,surface=white,surfaceVariant=Color(0xFF2A323D),onBackground=ink,onSurface=ink,onSurfaceVariant=muted,outline=Color(0xFF2A323D),outlineVariant=Color(0xFF2A323D))
-    else lightColorScheme(primary=Color(0xFF0E7C74),onPrimary=Color.White,primaryContainer=pale,onPrimaryContainer=brandDark,
-        secondary=Color(0xFF1FB5A8),onSecondary=Color.White,secondaryContainer=Color(0xFFDDF4F2),onSecondaryContainer=brandDark,
-        background=page,surface=white,surfaceVariant=Color(0xFFF0F3F7),onBackground=ink,onSurface=ink,onSurfaceVariant=muted,
-        outline=Color(0xFFE3E7EE),outlineVariant=Color(0xFFE3E7EE))
-    MaterialTheme(colorScheme=scheme) {
+    val brand = Color(if(darkMode) 0xFF818CF8 else 0xFF4338CA)
+    val brandDark = Color(if(darkMode) 0xFFA5B4FC else 0xFF312E81)
+    val pale = Color(if(darkMode) 0xFF25304A else 0xFFE0E7FF)
+    val page = Color(if(darkMode) 0xFF0B1120 else if(highContrast) 0xFFFFFFFF else 0xFFF4F7FB)
+    val ink = Color(if(darkMode) 0xFFF8FAFC else 0xFF0F172A)
+    val muted = Color(if(darkMode) 0xFF94A3B8 else if(highContrast) 0xFF303030 else 0xFF475569)
+    val white = Color(if(darkMode) 0xFF162033 else 0xFFFFFFFF)
+    KamuPusulaDesign3Theme(darkTheme=darkMode, highContrast=highContrast) {
         Scaffold(containerColor=page,bottomBar={
             if (selected == null) Column {
-                NavigationBar(containerColor=white,contentColor=brand) {
+                NavigationBar(containerColor=MaterialTheme.colorScheme.surfaceVariant.copy(alpha=0.96f),contentColor=brand, tonalElevation=4.dp) {
                     listOf("Ana Sayfa" to "⌂","Ara" to "⌕","Takvim" to "▣","Kaydedilenler" to "♡","Profil" to "♙").forEach { (name,glyph) ->
                         val target = when(name) { "Ara" -> "İlanlar"; "Kaydedilenler" -> "Favoriler"; else -> name }
-                        NavigationBarItem(selected=tab==target,onClick={tab=target},icon={UiGlyph(glyph,Modifier.size(22.dp),if(tab==target) brand else muted)},
-                            label={Text(name,style=MaterialTheme.typography.labelSmall,maxLines=1)})
+                        val selectedColor by androidx.compose.animation.animateColorAsState(if(tab==target) brand else muted, label="navigation-icon")
+                        NavigationBarItem(selected=tab==target,onClick={tab=target},icon={UiGlyph(glyph,Modifier.size(22.dp),selectedColor)},
+                            label={Text(name,style=MaterialTheme.typography.labelSmall,maxLines=1,color=if(tab==target) brand else muted)},
+                            colors=NavigationBarItemDefaults.colors(indicatorColor=MaterialTheme.colorScheme.primaryContainer,selectedIconColor=brand,selectedTextColor=brand,unselectedIconColor=muted,unselectedTextColor=muted))
                     }
                 }
                 AdMobBanner()
             }
         }) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding)) {
+            Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if(darkMode) listOf(Color(0xFF0B1120),Color(0xFF17223A)) else if(highContrast) listOf(Color.White,Color(0xFFF5F5F5)) else listOf(Color(0xFFF0F3FF),Color(0xFFF8FAFC),Color(0xFFEAF5F4)))).padding(padding)) {
                 if (onboardingStep >= 0) {
                     OnboardingFlow(step=onboardingStep, education=onboardingEducation, onEducation={onboardingEducation=it}, kpssType=onboardingKpss, onKpssType={onboardingKpss=it}, score=onboardingScore, onScore={onboardingScore=it}, cities=onboardingCities, onCities={onboardingCities=it}, interests=onboardingInterests, onInterests={onboardingInterests=it}, onNext={ next -> if(next<0){onboardingStep=-1;prefs.edit().putBoolean("onboarding_complete",true).apply()} else onboardingStep=next }, onFinish={ education=onboardingEducation;kpssType=onboardingKpss;kpssScore=onboardingScore;city=onboardingCities.joinToString(", ");prefs.edit().putString("profile_education",onboardingEducation).putString("profile_kpss_type",onboardingKpss).putString("profile_kpss_score",onboardingScore).putString("profile_city",city).putBoolean("profile_completed",true).putBoolean("onboarding_complete",true).apply();onboardingStep=-1 })
                 } else if (selected != null) {
@@ -716,37 +729,41 @@ private fun KamuPusulaApp() {
                         Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                             Surface(color=brandDark,shape=RoundedCornerShape(16.dp),modifier=Modifier.size(48.dp)){Box(contentAlignment=androidx.compose.ui.Alignment.Center){Icon(Icons.Filled.Explore,null,tint=white,modifier=Modifier.size(30.dp))}}
                             Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)){Text("Günaydın Ayşe",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.ExtraBold,color=brandDark);Text("KamuPusula · Kariyerinin pusulası",style=MaterialTheme.typography.labelSmall,color=muted)}
+                            Column(Modifier.weight(1f)){Text((when (java.time.LocalTime.now().hour) { in 5..11 -> "Günaydın"; in 12..17 -> "İyi günler"; else -> "İyi akşamlar" }) + displayName.trim().takeIf { it.isNotBlank() }?.let { ", $it" }.orEmpty(),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.ExtraBold,color=brandDark);Text("KamuPusula · Kariyerinin pusulası",style=MaterialTheme.typography.labelSmall,color=muted)}
                             IconButton(onClick={tab="Bildirimler"}){Icon(Icons.Filled.Notifications,null,tint=brand)}
                             IconButton(onClick={refresh++}){Icon(Icons.Filled.Refresh,null,tint=brand)}
                         }
                         Spacer(Modifier.height(16.dp))
-                        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(brandDark)) {
-                            Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                                Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-                                    Surface(color=white.copy(alpha=.16f),shape=RoundedCornerShape(50.dp)){Text("  KAMU KARİYER REHBERİN  ",Modifier.padding(vertical=6.dp),color=white,style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)}
-                                    Spacer(Modifier.weight(1f));Icon(Icons.Filled.Explore,null,tint=white,modifier=Modifier.size(38.dp))
-                                }
-                                Text(if(prefs.getBoolean("profile_completed",false)) "Sana uygun fırsatları keşfet" else "Kariyerindeki yeni fırsatları kaçırma",color=white,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.ExtraBold)
-                                Text("Kamu ilanlarını tek yerde takip et. Şartlarını kontrol et, son başvuru tarihini kaçırma.",color=white.copy(alpha=.88f),style=MaterialTheme.typography.bodyMedium)
-                                Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-                                    Button(onClick={tab="Profil"},colors=ButtonDefaults.buttonColors(containerColor=white,contentColor=brandDark),shape=RoundedCornerShape(13.dp)){Text(if(prefs.getBoolean("profile_completed",false)) "Profilimi Güncelle" else "Profilini Oluştur")}
-                                    TextButton(onClick={tab="İlanlar"}){Text("İlanları keşfet  →",color=white,fontWeight=FontWeight.Bold)}
-                                }
+                        HeroSummaryCard(
+                            greeting = if(prefs.getBoolean("profile_completed",false)) "Profilinle eşleşen kamu fırsatlarını keşfet" else "Kamu kariyerindeki yeni fırsatları keşfet",
+                            kpssSummary = listOf(education, kpssType, kpssScore.takeIf { it.isNotBlank() }?.let { "Puan $it" }.orEmpty())
+                                .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "Kişisel profilini oluştur" },
+                            matchingCount = filtered.size,
+                            matchProgress = if(listings.isEmpty()) 0f else filtered.size.toFloat() / listings.size.toFloat()
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(8.dp), verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                            Button(onClick={tab="Profil"}, modifier=Modifier.weight(1f),
+                                colors=ButtonDefaults.buttonColors(containerColor=brandDark,contentColor=Color.White),
+                                shape=RoundedCornerShape(13.dp)) {
+                                Text(if(prefs.getBoolean("profile_completed",false)) "Profilimi Güncelle" else "Profilini Oluştur")
+                            }
+                            OutlinedButton(onClick={tab="İlanlar"}, modifier=Modifier.weight(1f), shape=RoundedCornerShape(13.dp)) {
+                                Text("İlanları keşfet")
                             }
                         }
                         Spacer(Modifier.height(14.dp))
                         OutlinedTextField(search,{search=it},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Icon(Icons.Filled.Search,null,tint=muted);Spacer(Modifier.width(8.dp));Text("Kurum, unvan veya meslek ara")}},shape=RoundedCornerShape(17.dp))
                         Spacer(Modifier.height(10.dp))
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                            Card(Modifier.weight(1f),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFFEAF0F6))) {
+                            Card(Modifier.weight(1f).clickable { tab="İlanlar" },shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFFEAF0F6))) {
                                 Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
                                     Text("BUGÜN YAYIMLANAN",style=MaterialTheme.typography.labelSmall,color=brandDark,fontWeight=FontWeight.Bold)
                                     Text(publishedToday.toString(),style=MaterialTheme.typography.headlineSmall,color=brandDark,fontWeight=FontWeight.ExtraBold)
                                     Text("ilan",style=MaterialTheme.typography.labelSmall,color=muted)
                                 }
                             }
-                            Card(Modifier.weight(1f),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFFFFF0ED))) {
+                            Card(Modifier.weight(1f).clickable { tab="Takvim" },shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFFFFF0ED))) {
                                 Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
                                     Text("BUGÜN BİTECEK",style=MaterialTheme.typography.labelSmall,color=Color(0xFF9E2929),fontWeight=FontWeight.Bold)
                                     Text(closingToday.toString(),style=MaterialTheme.typography.headlineSmall,color=Color(0xFFC62828),fontWeight=FontWeight.ExtraBold)
@@ -757,7 +774,7 @@ private fun KamuPusulaApp() {
                         Spacer(Modifier.height(12.dp))
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
                             listOf(Triple(Icons.Filled.Description,"${listings.size}","Yayındaki ilan"),Triple(Icons.Filled.Favorite,"${favoriteIds.size}","Favorim"),Triple(Icons.Filled.Notifications,"${savedAlerts.size}","Kayıtlı alarm")).forEach { item ->
-                                Card(Modifier.weight(1f),shape=RoundedCornerShape(17.dp),colors=CardDefaults.cardColors(containerColor=white),elevation=CardDefaults.cardElevation(1.dp)) {
+                                Card(Modifier.weight(1f).clickable { tab=when(item.third) { "Yayındaki ilan" -> "İlanlar"; "Favorim" -> "Favoriler"; else -> "Bildirimler" } },shape=RoundedCornerShape(17.dp),colors=CardDefaults.cardColors(containerColor=white),elevation=CardDefaults.cardElevation(1.dp)) {
                                     Column(Modifier.fillMaxWidth().padding(vertical=13.dp,horizontal=10.dp),horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)) {
                                         Icon(item.first,null,tint=brand,modifier=Modifier.size(20.dp))
                                         Text(item.second,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.ExtraBold,color=brandDark)
@@ -788,13 +805,13 @@ private fun KamuPusulaApp() {
                             is ListingState.Failed->InfoPanel("İlanlar alınamadı",current.message){refresh++}
                             is ListingState.Loaded->{
                                 if(filtered.isEmpty()) InfoPanel("Şimdilik eşleşme bulunamadı","Profil şartlarını güncelleyebilir veya tüm ilanları inceleyebilirsin.") { tab="Filtreler" }
-                                else filtered.take(5).forEach{ListingPreviewCard(it,city,education,department,kpssType,kpssScore){selected=it}}
+                                else filtered.take(3).forEach{ListingPreviewCard(it,city,education,department,kpssType,kpssScore){selected=it}}
                             }
                         }
                         Spacer(Modifier.height(16.dp))
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
                             Column { Text("Tüm ilanlar",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=brandDark);Text("${allListings.size} ilan · Profil filtresi uygulanmaz",style=MaterialTheme.typography.labelSmall,color=muted) }
-                            TextButton(onClick={tab="İlanlar"}){Text("Hepsini gör  →")}
+                            TextButton(onClick={tab="İlanlar"}){Text("Hepsini görüntüle  →")}
                         }
                         when(val current=state){
                             ListingState.Loading->Unit
@@ -802,7 +819,7 @@ private fun KamuPusulaApp() {
                             is ListingState.Failed->Unit
                             is ListingState.Loaded->{
                                 if(allListings.isEmpty()) InfoPanel("İlan bulunamadı","Arama kelimesini değiştirebilirsin.")
-                                else allListings.take(5).forEach{ListingPreviewCard(it,city,education,department,kpssType,kpssScore){selected=it}}
+                                else allListings.take(3).forEach{ListingPreviewCard(it,city,education,department,kpssType,kpssScore){selected=it}}
                             }
                         }
                         Spacer(Modifier.height(8.dp))
@@ -868,7 +885,7 @@ private fun KamuPusulaApp() {
                                 ListingState.Loading->LinearProgressIndicator(Modifier.fillMaxWidth(),color=brand)
                                 ListingState.NotConfigured->InfoPanel("Bağlantı kurulamadı","İlanlar sunucudan yüklenecek.")
                                 is ListingState.Failed->InfoPanel("İlanlar alınamadı",current.message){refresh++}
-                                is ListingState.Loaded->if(compareMode) allListings.forEach{item->Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Checkbox(checked=item.id in compareIds,onCheckedChange={checked->compareIds=if(checked){if(compareIds.size<3)compareIds+item.id else compareIds}else compareIds-item.id});Box(Modifier.weight(1f)){ListingPreviewCard(item,city,education,department,kpssType,kpssScore){selected=item}}}} else ListingFeedWithAds(allListings,city,education,department,kpssType,kpssScore){selected=it}
+                                is ListingState.Loaded->if(compareMode) allListings.forEach{item->Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Checkbox(checked=item.id in compareIds,onCheckedChange={checked->compareIds=if(checked){if(compareIds.size<3)compareIds+item.id else compareIds}else compareIds-item.id});Box(Modifier.weight(1f)){ListingPreviewCard(item,city,education,department,kpssType,kpssScore){selected=item}}}} else { ListingFeedWithAds(allListings.take(listingLimit),city,education,department,kpssType,kpssScore){selected=it}; if(allListings.size>listingLimit) OutlinedButton(onClick={listingLimit=(listingLimit+20).coerceAtMost(allListings.size)},modifier=Modifier.fillMaxWidth()){Text("Daha fazla ilan göster ("+(allListings.size-listingLimit)+" kaldı)")} }
                             }
                         }
                     } else if(tab=="Filtreler") {
@@ -915,8 +932,10 @@ private fun KamuPusulaApp() {
                     } else if(tab=="Favoriler") {
                         ScreenHeader("Kaydedilenler","Kaydettiklerinizin başvuru sürecini takip edin")
                         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()){ listOf("Kaydedilen","Başvurduklarım","Sonuç Bekleyen").forEachIndexed{index,label->SegmentedButton(selected=savedSegment==label,onClick={savedSegment=label},shape=SegmentedButtonDefaults.itemShape(index,3)){Text(label,style=MaterialTheme.typography.labelSmall)}} }
+                        val appliedIds=prefs.getStringSet("applied_ids",emptySet()).orEmpty()
+                        val waitingIds=prefs.getStringSet("waiting_ids",emptySet()).orEmpty()
                         val favorites=filtered.filter{favoriteIds.contains(it.id.toString())}
-                        val visibleFavorites=when(savedSegment){"Başvurduklarım"->favorites.filter{prefs.getStringSet("applied_ids",emptySet())?.contains(it.id.toString())==true};"Sonuç Bekleyen"->favorites.filter{prefs.getStringSet("waiting_ids",emptySet())?.contains(it.id.toString())==true};else->favorites}
+                        val visibleFavorites=when(savedSegment){"Başvurduklarım"->listings.filter{it.id.toString() in appliedIds};"Sonuç Bekleyen"->listings.filter{it.id.toString() in waitingIds};else->favorites}
                         when(val current=state){ListingState.Loading->LinearProgressIndicator(Modifier.fillMaxWidth());ListingState.NotConfigured->InfoPanel("Bağlantı kurulamadı","Favori ilanlar sunucudan yüklenecek.");is ListingState.Failed->InfoPanel("Favoriler yüklenemedi",current.message);is ListingState.Loaded->if(visibleFavorites.isEmpty())InfoPanel("Bu listede ilan yok","İlan kartındaki kaydetme simgesiyle listenizi oluşturabilirsiniz.")else ListingFeedWithAds(visibleFavorites,city,education,department,kpssType,kpssScore){selected=it}}
                     } else if(tab=="Bildirimler") {
                         ScreenHeader("Bildirimler","Size uygun yeni ilanlardan haberdar olun")
@@ -971,16 +990,17 @@ private fun KamuPusulaApp() {
                             }
                             Text("Bilgilendirme: Başvuru koşulları ve güncel mevzuat için her zaman ilgili kurumun resmî ilanını esas alın.",style=MaterialTheme.typography.bodySmall,color=muted)
                         }
-                    } else {
+                    } else if(tab=="Profil") {
                         ScreenHeader("Profilim","Tercihlerinizi tamamlayın, size uygun ilanları bulun")
-                        val completion= listOf(city,education,department,kpssType,kpssScore,birthDate).count{it.isNotBlank()}/6f
+                        val completion= listOf(displayName,city,education,department,kpssType,kpssScore,birthDate).count{it.isNotBlank()}/7f
                         Text("%"+(completion*100).toInt()+" tamamlandı",fontWeight=FontWeight.Bold,color=brand)
                         LinearProgressIndicator(progress={completion},modifier=Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(50.dp)))
                         Text(if(kpssScore.isBlank()) "KPSS puanı ekleyin" else "Profil bilgileriniz kaydedildi",style=MaterialTheme.typography.bodySmall,color=muted)
                         Card(shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=brand)){
-                            Column(Modifier.fillMaxWidth().padding(18.dp)){Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Icon(Icons.Filled.Person,null,tint=white);Spacer(Modifier.width(8.dp));Text("KamuPusula Üyesi",color=white,fontWeight=FontWeight.Bold)};Spacer(Modifier.height(8.dp));Text("KPSS PROFİLİM",color=white.copy(alpha=.8f));Text(if(kpssScore.isBlank())"KPSS puanını ekle" else "Puan: $kpssScore",color=white,style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold);Text("$kpssYear KPSS  ·  $kpssType",color=white)}
+                            Column(Modifier.fillMaxWidth().padding(18.dp)){Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Icon(Icons.Filled.Person,null,tint=white);Spacer(Modifier.width(8.dp));Text(displayName.trim().ifBlank { "KamuPusula Üyesi" },color=white,fontWeight=FontWeight.Bold)};Spacer(Modifier.height(8.dp));Text("KPSS PROFİLİM",color=white.copy(alpha=.8f));Text(if(kpssScore.isBlank())"KPSS puanını ekle" else "Puan: $kpssScore",color=white,style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold);Text("$kpssYear KPSS  ·  $kpssType",color=white)}
                         }
                         Spacer(Modifier.height(14.dp))
+                        FilterField("Adınız",displayName,{displayName=it},"Adınızı yazın")
                         FilterField("Tercih Ettiğim Şehir",city,{city=it},"Ankara, İstanbul, İzmir")
                         FilterField("Eğitim Durumu",education,{education=it},"Lise / Ön lisans / Lisans")
                         FilterField("Bölüm",department,{department=it},"Bölümünüz")
@@ -988,7 +1008,7 @@ private fun KamuPusulaApp() {
                         FilterField("KPSS Sınav Yılı",kpssYear,{kpssYear=it},"2024")
                         FilterField("KPSS Puanı",kpssScore,{kpssScore=it},"85,50")
                         FilterField("Doğum Tarihi",birthDate,{birthDate=it},"YYYY-AA-GG")
-                        Button(onClick={prefs.edit().putString("profile_city",city).putString("profile_education",education).putString("profile_department",department).putString("profile_kpss_type",kpssType).putString("profile_kpss_year",kpssYear).putString("profile_kpss_score",kpssScore).putString("profile_birth_date",birthDate).putBoolean("profile_completed",true).apply();Toast.makeText(context,"Profiliniz kaydedildi.",Toast.LENGTH_SHORT).show()},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)){Text("Profilimi Kaydet")}
+                        Button(onClick={prefs.edit().putString("profile_name",displayName.trim()).putString("profile_city",city).putString("profile_education",education).putString("profile_department",department).putString("profile_kpss_type",kpssType).putString("profile_kpss_year",kpssYear).putString("profile_kpss_score",kpssScore).putString("profile_birth_date",birthDate).putBoolean("profile_completed",true).apply();Toast.makeText(context,"Profiliniz kaydedildi.",Toast.LENGTH_SHORT).show()},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)){Text("Profilimi Kaydet")}
                         Spacer(Modifier.height(12.dp))
                         Card(Modifier.fillMaxWidth().clickable{tab="Rehber"},shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=pale)) {
                             Column(Modifier.padding(16.dp)) {
@@ -999,13 +1019,13 @@ private fun KamuPusulaApp() {
                         Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp)) {
                             Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)){Text("Yüksek kontrast",fontWeight=FontWeight.Bold);Text("Metin ve butonları daha belirgin gösterir.",style=MaterialTheme.typography.bodySmall,color=muted)}
-                                Switch(checked=highContrast,onCheckedChange={highContrast=it;prefs.edit().putBoolean("high_contrast",it).apply()})
+                                Switch(checked=highContrast,onCheckedChange={highContrast=it;if(it) darkMode=false;prefs.edit().putBoolean("high_contrast",it).putBoolean("dark_mode",darkMode).apply()})
                             }
                         }
                         Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp)) {
                             Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)){Text("Karanlık mod",fontWeight=FontWeight.Bold);Text("Düşük ışıkta daha rahat kullanım.",style=MaterialTheme.typography.bodySmall,color=muted)}
-                                Switch(checked=darkMode,onCheckedChange={darkMode=it;prefs.edit().putBoolean("dark_mode",it).apply()})
+                                Switch(checked=darkMode,onCheckedChange={darkMode=it;if(it) highContrast=false;prefs.edit().putBoolean("dark_mode",it).putBoolean("high_contrast",highContrast).apply()})
                             }
                         }
                         OutlinedButton(onClick={confirmClear=true},modifier=Modifier.fillMaxWidth()){Text("Cihazımdaki verileri sil")}
@@ -1014,7 +1034,33 @@ private fun KamuPusulaApp() {
                 }
             }
         }
-        if(confirmClear)AlertDialog(onDismissRequest={confirmClear=false},title={Text("Telefondaki veriler silinsin mi?")},text={Text("Profil, tercihler ve favoriler bu cihazdan silinir.")},confirmButton={TextButton(onClick={prefs.edit().clear().apply();city="";institution="";education="";department="";kpssType="";kpssYear="";kpssScore="";birthDate="";notifications=false;confirmClear=false;refresh++}){Text("Sil")}},dismissButton={TextButton(onClick={confirmClear=false}){Text("Vazgeç")}})
+        if (confirmClear) {
+            AlertDialog(
+                onDismissRequest = { confirmClear = false },
+                title = { Text("Telefondaki veriler silinsin mi?") },
+                text = { Text("Profil, tercihler ve favoriler bu cihazdan silinir.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        prefs.edit().clear().apply()
+                        displayName = ""
+                        city = ""
+                        institution = ""
+                        education = ""
+                        department = ""
+                        kpssType = ""
+                        kpssYear = ""
+                        kpssScore = ""
+                        birthDate = ""
+                        notifications = false
+                        confirmClear = false
+                        refresh++
+                    }) { Text("Sil") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmClear = false }) { Text("Vazgeç") }
+                }
+            )
+        }
     }
 }
 
@@ -1166,7 +1212,7 @@ private fun ListingPreviewCard(listing:JobListing,city:String,education:String,d
                 }
             }
             Text(listing.title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.onSurface,lineHeight=24.sp,maxLines=2)
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
                 Surface(color=MaterialTheme.colorScheme.surfaceVariant,shape=RoundedCornerShape(9.dp)){
                     Row(Modifier.padding(horizontal=9.dp,vertical=7.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
                         Icon(Icons.Filled.LocationOn,null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(14.dp))
@@ -1479,39 +1525,52 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
         listing.applicationMethod?.takeIf { raw ->
             runCatching { Uri.parse(raw).let { it.scheme == "https" && !it.host.isNullOrBlank() } }.getOrDefault(false)
         }?.let { applicationUrl ->
-            Button(
+            ExternalLinkButton(
                 onClick = {
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(applicationUrl))) }
                         .onFailure { Toast.makeText(context, "Başvuru bağlantısı açılamadı.", Toast.LENGTH_SHORT).show() }
                 },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Text("Başvuruya Git  ↗", fontWeight = FontWeight.Bold)
-            }
+                modifier = Modifier.fillMaxWidth(),
+                prominent = true
+            )
             Text("Başvuru adresi kaynak ilan sayfasından çıkarılmıştır. Başvuru koşullarını resmî ilanda tekrar kontrol edin.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } ?: Text("Bu ilan için doğrulanmış doğrudan başvuru bağlantısı bulunamadı. Kaynak ilanı inceleyin.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedButton(onClick = {
-            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(listing.sourceUrl))) }
-                .onFailure { Toast.makeText(context, "Kaynak bağlantısı açılamadı.", Toast.LENGTH_SHORT).show() }
-        }, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
-            Text("Kaynak ilanı incele")
-        }
+        ExternalLinkButton(
+            onClick = {
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(listing.sourceUrl))) }
+                    .onFailure { Toast.makeText(context, "Kaynak bağlantısı açılamadı.", Toast.LENGTH_SHORT).show() }
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
         val key = listing.id.toString()
         val favorites = localPrefs.getStringSet("favorite_ids", emptySet()) ?: emptySet()
         val favorite = favorites.contains(key)
-        val appliedIds = localPrefs.getStringSet("applied_ids", emptySet()) ?: emptySet()
-        val waitingIds = localPrefs.getStringSet("waiting_ids", emptySet()) ?: emptySet()
+        var appliedIds by remember(listing.id) { mutableStateOf(localPrefs.getStringSet("applied_ids", emptySet()) ?: emptySet()) }
+        var waitingIds by remember(listing.id) { mutableStateOf(localPrefs.getStringSet("waiting_ids", emptySet()) ?: emptySet()) }
         OutlinedButton(onClick = {
             val updated = favorites.toMutableSet()
             if (favorite) updated.remove(key) else updated.add(key)
             localPrefs.edit().putStringSet("favorite_ids", updated).apply()
         }, modifier = Modifier.fillMaxWidth().heightIn(min=48.dp)) { Text(if (favorite) "Kaydedilenlerden çıkar" else "İlanı kaydet") }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            OutlinedButton(onClick={val updated=appliedIds.toMutableSet();if(key in updated)updated.remove(key) else updated.add(key);localPrefs.edit().putStringSet("applied_ids",updated).apply()},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(if(key in appliedIds) "Başvurdum ✓" else "Başvurdum")}
-            OutlinedButton(onClick={val updated=waitingIds.toMutableSet();if(key in updated)updated.remove(key) else updated.add(key);localPrefs.edit().putStringSet("waiting_ids",updated).apply()},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(if(key in waitingIds) "Sonuç bekliyorum ✓" else "Sonuç bekliyorum")}
+            OutlinedButton(onClick={
+                val updated=appliedIds.toMutableSet()
+                val waiting=waitingIds.toMutableSet()
+                if(key in updated) updated.remove(key) else { updated.add(key); waiting.remove(key) }
+                localPrefs.edit().putStringSet("applied_ids",updated).putStringSet("waiting_ids",waiting).apply()
+                appliedIds=updated; waitingIds=waiting
+                Toast.makeText(context,if(key in updated) "Başvuru takibine eklendi." else "Başvuru takibinden çıkarıldı.",Toast.LENGTH_SHORT).show()
+            },modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(if(key in appliedIds) "Başvurdum ✓" else "Başvurdum")}
+            OutlinedButton(onClick={
+                val updated=waitingIds.toMutableSet()
+                val applied=appliedIds.toMutableSet()
+                if(key in updated) updated.remove(key) else { updated.add(key); applied.remove(key) }
+                localPrefs.edit().putStringSet("waiting_ids",updated).putStringSet("applied_ids",applied).apply()
+                waitingIds=updated; appliedIds=applied
+                Toast.makeText(context,if(key in updated) "Sonuç bekleyenlere eklendi." else "Sonuç bekleyenlerden çıkarıldı.",Toast.LENGTH_SHORT).show()
+            },modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(if(key in waitingIds) "Sonuç bekliyorum ✓" else "Sonuç bekliyorum")}
         }
         Spacer(Modifier.height(24.dp))
     }
