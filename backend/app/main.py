@@ -284,15 +284,16 @@ DEFAULT_GUIDE_CONTENT = [
 
 def seed_default_guide_content():
     with connect() as db:
-        for content_type, title, body in DEFAULT_GUIDE_CONTENT:
+        for index, (content_type, title, body) in enumerate(DEFAULT_GUIDE_CONTENT, start=1):
+            seed_key = f"guide-v1-{index:02d}"
             exists = db.execute(
-                "SELECT id FROM admin_content WHERE content_type=? AND title=? LIMIT 1",
-                (content_type, title)
+                "SELECT id FROM admin_content WHERE seed_key=? LIMIT 1",
+                (seed_key,)
             ).fetchone()
             if not exists:
                 db.execute(
-                    "INSERT INTO admin_content(content_type,title,body,active) VALUES(?,?,?,?)",
-                    (content_type, title, body, True)
+                    "INSERT INTO admin_content(content_type,title,body,active,seed_key) VALUES(?,?,?,?,?)",
+                    (content_type, title, body, True, seed_key)
                 )
 
 
