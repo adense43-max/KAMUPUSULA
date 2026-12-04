@@ -79,11 +79,12 @@ def admin_logout(request: Request):
 
 
 @app.get("/admin/listings", response_model=list[ListingOut])
-def admin_all_listings(request: Request, x_admin_token: str | None = Header(default=None)):
+def admin_all_listings(request: Request, limit: int = Query(default=500, ge=1, le=5000),
+                       x_admin_token: str | None = Header(default=None)):
     require_admin(request, x_admin_token)
     with connect() as db:
         return [listing_dict(row) for row in db.execute(
-            "SELECT * FROM listings ORDER BY id DESC LIMIT 500"
+            "SELECT * FROM listings ORDER BY id DESC LIMIT ?", (limit,)
         ).fetchall()]
 
 
