@@ -207,7 +207,7 @@ def enrich_candidate_with_rules(candidate):
     score_types = sorted(set(x.upper() for x in re.findall(r"\bKPSS\s*(P\d{1,3})\b", text, re.I)))
     if score_types:
         fill_rule("kpss_score_types", score_types)
-    year = _first_match([r"KPSS.{0,100}?(20\d{2})\s*yılı"], text)
+    year = _first_match([r"KPSS.{0,100}?(20\d{2})\s*yılı", r"(20\d{2})\s+KPSS(?: sınavı)?\s+yılı"], text)
     if year:
         fill_rule("kpss_year", int(year.group(1)))
     minimum = _first_match([
