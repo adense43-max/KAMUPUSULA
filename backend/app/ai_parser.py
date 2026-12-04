@@ -9,6 +9,13 @@ from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
 
 MAX_INPUT_CHARS = 12000
+DEFAULT_MAX_AI_CANDIDATES = 50
+
+def max_ai_candidates():
+    try:
+        return max(0, min(250, int(os.getenv("KAMUPUSULA_AI_MAX_CANDIDATES", str(DEFAULT_MAX_AI_CANDIDATES)))))
+    except ValueError:
+        return DEFAULT_MAX_AI_CANDIDATES
 ALLOWED_FIELDS = {
     "institution", "city", "recruitment_type", "vacancy_count", "deadline",
     "announcement_start_date", "application_start_date", "application_end_date",
@@ -49,7 +56,7 @@ def _clean_result(data):
     return result
 
 
-def extract_with_ai(candidate, timeout=25):
+def extract_with_ai(candidate, timeout=12):
     """Return extracted fields, or None when AI is disabled/unavailable."""
     api_key = os.getenv("OPENAI_API_KEY", "").strip()
     if not api_key:
