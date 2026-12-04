@@ -944,7 +944,6 @@ private fun KamuPusulaApp() {
         if(confirmClear)AlertDialog(onDismissRequest={confirmClear=false},title={Text("Telefondaki veriler silinsin mi?")},text={Text("Profil, tercihler ve favoriler bu cihazdan silinir.")},confirmButton={TextButton(onClick={prefs.edit().clear().apply();city="";institution="";education="";department="";kpssType="";kpssYear="";kpssScore="";birthDate="";notifications=false;confirmClear=false;refresh++}){Text("Sil")}},dismissButton={TextButton(onClick={confirmClear=false}){Text("Vazgeç")}})
     }
 }
-}
 
 
 @Composable
