@@ -29,7 +29,7 @@ class _PostgresConnection:
     def execute(self, sql, params=()):
         # Keep the API's existing qmark SQL portable across SQLite and PostgreSQL.
         statement = sql.replace("?", "%s")
-        insert_table = re.match(r"\s*INSERT\s+INTO\s+(listings|saved_searches|reminders|admin_catalog|admin_content)\b", statement, re.I)
+        insert_table = re.match(r"\s*INSERT\s+INTO\s+(listings|saved_searches|reminders|admin_catalog|admin_content|admin_notifications)\b", statement, re.I)
         if insert_table and "RETURNING" not in statement.upper():
             statement = statement.rstrip().rstrip(";") + " RETURNING id"
         cursor = self._connection.execute(statement, params)
