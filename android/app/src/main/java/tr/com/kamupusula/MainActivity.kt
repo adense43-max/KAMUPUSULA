@@ -18,6 +18,10 @@ import android.content.pm.PackageManager
 import android.Manifest
 import android.os.Build
 import android.widget.Toast
+import android.speech.tts.TextToSpeech
+import java.util.Locale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import java.util.Calendar
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -536,6 +540,7 @@ private fun KamuPusulaApp() {
     var refresh by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<JobListing?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
+    var highContrast by remember { mutableStateOf(prefs.getBoolean("high_contrast", false)) }
     val state by produceState<ListingState>(ListingState.Loading, search, refresh) {
         value = ListingState.Loading
         value = fetchListings(search)
@@ -549,12 +554,12 @@ private fun KamuPusulaApp() {
         (institution.isBlank() || item.institution.contains(institution, true)) &&
         profileCompatible(item, city, education, department, kpssType, kpssScore)
     }
-    val brand = androidx.compose.ui.graphics.Color(0xFF5B46D9)
+    val brand = androidx.compose.ui.graphics.Color(if(highContrast) 0xFF35208F else 0xFF5B46D9)
     val brandDark = androidx.compose.ui.graphics.Color(0xFF2E1E8C)
     val pale = androidx.compose.ui.graphics.Color(0xFFF1EEFD)
-    val page = androidx.compose.ui.graphics.Color(0xFFF6F6FB)
+    val page = androidx.compose.ui.graphics.Color(if(highContrast) 0xFFFFFFFF else 0xFFF6F6FB)
     val ink = androidx.compose.ui.graphics.Color(0xFF171A2E)
-    val muted = androidx.compose.ui.graphics.Color(0xFF65748B)
+    val muted = androidx.compose.ui.graphics.Color(if(highContrast) 0xFF303030 else 0xFF65748B)
     val white = androidx.compose.ui.graphics.Color.White
     MaterialTheme(colorScheme = lightColorScheme(primary=brand,onPrimary=white,primaryContainer=pale,onPrimaryContainer=brandDark,
         secondary=brandDark,onSecondary=white,secondaryContainer=pale,onSecondaryContainer=brandDark,background=page,surface=white,
@@ -818,6 +823,12 @@ private fun KamuPusulaApp() {
                                 Text("4/A–4/B, KPSS puan türleri, nitelik kodları ve sınav takvimi",style=MaterialTheme.typography.bodySmall,color=muted)
                             }
                         }
+                        Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)){Text("Yüksek kontrast",fontWeight=FontWeight.Bold);Text("Metin ve butonları daha belirgin gösterir.",style=MaterialTheme.typography.bodySmall,color=muted)}
+                                Switch(checked=highContrast,onCheckedChange={highContrast=it;prefs.edit().putBoolean("high_contrast",it).apply()})
+                            }
+                        }
                         OutlinedButton(onClick={confirmClear=true},modifier=Modifier.fillMaxWidth()){Text("Cihazımdaki verileri sil")}
                     }
                     Spacer(Modifier.height(20.dp))
@@ -999,6 +1010,10 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
         loading = false
     }
     BackHandler(onBack = onBack)
+    var fullTextVisible by remember(listing.id) { mutableStateOf(false) }
+    var glossaryTerm by remember(listing.id) { mutableStateOf<String?>(null) }
+    val tts = remember(context) { TextToSpeech(context) { } }
+    DisposableEffect(tts) { onDispose { tts.stop(); tts.shutdown() } }
     val sourceText = listing.description
     val deadline = listing.applicationEndDate ?: listing.deadline
     val exam = listing.examType ?: when {
@@ -1017,7 +1032,7 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
 
     val applicationPlace = listing.applicationPlace ?: extractListingField(sourceText, listOf("başvuru yeri", "başvurunun yapılacağı yer", "başvuruların yapılacağı yer"))
         ?: "Resmî ilanda"
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp).semantics { contentDescription = "İlan detayları. Kurum: " + listing.institution + ". Pozisyon: " + listing.title },
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = onBack) { Text("← İlanlara dön") }
@@ -1121,8 +1136,29 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
             Text("Başvuru yöntemi", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             DetailInfoCard("✎", "Başvuru yöntemi", it)
         }
-        Text("İlan metni", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        ListingDescription(sourceText)
+        Text("Başvuru süreci", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        ApplicationTimeline(listing)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick={
+                val spoken = listing.institution + ". " + listing.title + ". Son başvuru: " + (deadline ?: "belirtilmemiş") + ". " + sourceText.take(1600)
+                tts.language = Locale("tr","TR")
+                tts.speak(spoken,TextToSpeech.QUEUE_FLUSH,null,"kamupusula_listing_" + listing.id)
+            },modifier=Modifier.weight(1f).heightIn(min=52.dp)){Text("🔊 İlanı sesli oku")}
+            OutlinedButton(onClick={fullTextVisible=!fullTextVisible},modifier=Modifier.weight(1f).heightIn(min=52.dp)){Text(if(fullTextVisible) "Özeti göster" else "Tam metni gör")}
+        }
+        Text("İlan özeti", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        if(fullTextVisible) ListingDescription(sourceText) else Text(sourceText.replace(Regex("""<[^>]+>""")," ").replace(Regex("""\s+""")," ").trim(),maxLines=5,style=MaterialTheme.typography.bodyMedium,lineHeight=MaterialTheme.typography.bodyLarge.lineHeight)
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+            listOf("KPSS P3","Sözleşmeli personel","4/B").forEach { term -> AssistChip(onClick={glossaryTerm=term},label={Text(term)}) }
+        }
+        glossaryTerm?.let { term ->
+            val explanation=when(term) {
+                "KPSS P3" -> "Lisans düzeyindeki KPSS Genel Yetenek-Genel Kültür puan türüdür. İlanın kabul ettiği puan türü ayrıca kontrol edilmelidir."
+                "Sözleşmeli personel" -> "Kamu kurumunda mevzuat ve sözleşme koşullarıyla istihdam edilen personeldir. Ücret, süre ve haklar ilgili ilanda belirtilir."
+                else -> "657 sayılı Kanun'un 4/B maddesi kapsamındaki sözleşmeli personel statüsüdür. İlanın özel şartları ve güncel mevzuat esas alınır."
+            }
+            AlertDialog(onDismissRequest={glossaryTerm=null},title={Text(term)},text={Text(explanation)},confirmButton={TextButton(onClick={glossaryTerm=null}){Text("Anladım")}})
+        }
         Text("Başvuruyu yalnızca resmî kurum bağlantısından yapın. Ödeme isteyen şüpheli ilanlara dikkat edin.",
             color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(listing.sourceUrl))) } }, modifier = Modifier.fillMaxWidth()) {
@@ -1163,6 +1199,27 @@ private fun extractListingField(text: String, labels: List<String>): String? {
         if (value.isNotBlank()) return value
     }
     return null
+}
+
+
+@Composable
+private fun ApplicationTimeline(listing: JobListing) {
+    val stages = listOf(
+        "İlan" to listing.announcementStartDate,
+        "Başvuru" to listing.applicationStartDate,
+        "Son gün" to (listing.applicationEndDate ?: listing.deadline)
+    )
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        stages.forEach { stage ->
+            Column(Modifier.weight(1f),horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally) {
+                Surface(color=if(stage.second.isNullOrBlank()) Color(0xFFEAE8F4) else Color(0xFFE8F7EF),shape=RoundedCornerShape(50),modifier=Modifier.size(30.dp)) {
+                    Box(contentAlignment=androidx.compose.ui.Alignment.Center){Text(if(stage.second.isNullOrBlank()) "•" else "✓",fontWeight=FontWeight.Bold)}
+                }
+                Text(stage.first,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelSmall)
+                Text(stage.second?.let(::formatDateTurkish) ?: "Belirtilmemiş",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
 }
 
 @Composable
