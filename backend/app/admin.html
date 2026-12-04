@@ -4,11 +4,11 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>KamuPusula Yönetim</title>
 <style>
-:root{color-scheme:light;--brand:#5b46d9;--brand-dark:#4532bd;--brand-soft:#f1eefd;--ink:#171a2e;--muted:#70758b;--line:#e9e8f2;--page:#f6f6fb;--surface:#fff;--green:#16845b;--green-bg:#e9f8f1;--amber:#a96809;--amber-bg:#fff5df;--red:#bd3c4b;--red-bg:#fff0f1;--shadow:0 12px 34px rgba(34,28,86,.07);font-family:"Plus Jakarta Sans",Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+:root{color-scheme:light;--brand:#1F3A5F;--brand-dark:#152A45;--brand-soft:#EAF0F6;--ink:#182230;--muted:#667085;--line:#E1E7EF;--page:#F7F8FA;--surface:#fff;--green:#16845b;--green-bg:#e9f8f1;--amber:#a96809;--amber-bg:#fff5df;--red:#bd3c4b;--red-bg:#fff0f1;--shadow:0 12px 34px rgba(31,58,95,.07);font-family:"Plus Jakarta Sans",Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;max-width:1600px;padding:24px 30px 40px;margin-inline:auto;background:radial-gradient(ellipse at 85% 0%,#eeeaff 0,transparent 35%),var(--page);color:var(--ink);min-height:100vh}
-header{position:relative;overflow:hidden;background:linear-gradient(115deg,#302078 0%,#5140c2 56%,#7868ed 100%);color:#fff;border:0;border-radius:28px;padding:28px 30px 18px;box-shadow:0 20px 48px rgba(70,54,176,.2);margin-bottom:26px}
+header{position:relative;overflow:hidden;background:linear-gradient(115deg,#152A45 0%,#1F3A5F 62%,#168F91 100%);color:#fff;border:0;border-radius:28px;padding:28px 30px 18px;box-shadow:0 20px 48px rgba(70,54,176,.2);margin-bottom:26px}
 header:after{content:"";position:absolute;width:300px;height:300px;border:1px solid rgba(255,255,255,.13);border-radius:50%;right:-80px;top:-160px;box-shadow:0 0 0 28px rgba(255,255,255,.035),0 0 0 58px rgba(255,255,255,.025);pointer-events:none}
 header h1{font-size:clamp(23px,3vw,31px);letter-spacing:-1px;margin:0;font-weight:850;color:#fff}
 header p{color:#e3dfff;margin:8px 0 0;line-height:1.55}
@@ -103,6 +103,31 @@ label{display:block;font-size:13px;font-weight:750;color:#514d69;margin:12px 0 6
 <section id="tab-users" class="hidden"><h2>Kullanıcı profilleri</h2><p class="muted">Bu ekran, uygulamada profil kaydı oluştuğunda kullanıcı profil kayıtlarını gösterir. Henüz e-posta/şifre ile gerçek hesap kayıt sistemi kurulmadığı için kayıtlı hesap listesi değildir.</p><div class="search-tools"><input id="users-search" type="search" placeholder="Kullanıcı profili ara…"></div><div id="users"></div></section>
 <section id="tab-add" class="panel hidden"><h2>Manuel ilan ekle</h2><p>Yalnızca kurumun resmî sayfasından doğruladığınız ilanları ekleyin. Yeni kayıt inceleme kuyruğuna düşer.</p>
 <div class="row"><input id="new-title" placeholder="İlan başlığı" maxlength="240"></div><div class="row"><input id="new-institution" placeholder="Kurum adı" maxlength="180"></div><div class="row"><input id="new-url" type="url" placeholder="Resmî ilan bağlantısı"></div><div class="row"><input id="new-deadline" type="date" aria-label="Son başvuru tarihi"></div>
+<details class="panel" style="margin:10px 0;padding:14px"><summary style="cursor:pointer;font-weight:800;color:var(--brand)">Gelişmiş ilan alanları</summary>
+<div class="grid">
+ <div><label>Şehir / görev yeri</label><input id="new-city"></div>
+ <div><label>Kurum türü</label><input id="new-institution-type"></div>
+ <div><label>Alım türü</label><input id="new-recruitment-type"></div>
+ <div><label>Kontenjan</label><input id="new-vacancy-count" type="number" min="1"></div>
+ <div><label>Başvuru başlangıcı</label><input id="new-application-start" type="date"></div>
+ <div><label>Başvuru bitişi</label><input id="new-application-end" type="date"></div>
+ <div><label>Başvuru URL</label><input id="new-application-url" type="url"></div>
+ <div><label>PDF URL</label><input id="new-pdf-url" type="url"></div>
+ <div><label>Maaş bilgisi</label><input id="new-salary"></div>
+ <div><label>Asgari deneyim (yıl)</label><input id="new-experience" type="number" min="0"></div>
+ <div><label>Sınav tarihi</label><input id="new-exam-date" type="date"></div>
+ <div><label>Sonuç tarihi</label><input id="new-result-date" type="date"></div>
+ <div><label>Atama tarihi</label><input id="new-appointment-date" type="date"></div>
+</div>
+<label>Öğrenim düzeyleri (virgülle)</label><input id="new-education">
+<label>Mezuniyet bölümleri (virgülle)</label><input id="new-departments">
+<label>KPSS puan türleri (virgülle)</label><input id="new-kpss-types">
+<label>Asgari KPSS puanı</label><input id="new-kpss-min" type="number" min="0" max="100" step="0.01">
+<label>Gerekli belgeler (her satıra bir belge)</label><textarea id="new-documents" rows="3"></textarea>
+<label>Başvuru talimatları</label><textarea id="new-instructions" rows="3"></textarea>
+<label>Kısa ilan özeti (her satıra bir madde)</label><textarea id="new-summary" rows="3"></textarea>
+<label><input id="new-source-verified" type="checkbox" style="width:auto"> Resmî kurum sayfasından doğrulandı</label>
+</details>
 <div class="row"><textarea id="new-description" placeholder="İlan özeti ve önemli şartlar" maxlength="10000" rows="4" style="width:min(100%,620px);font:inherit;padding:10px;border:1px solid #cbd3df;border-radius:9px"></textarea></div><button id="add-manual">İlanı inceleme kuyruğuna ekle</button></section>
 </main></div>
 <script>
@@ -168,6 +193,19 @@ label{display:block;font-size:13px;font-weight:750;color:#514d69;margin:12px 0 6
   <div><label>En fazla yaş</label><input name="age_max" type="number" min="0" max="100"></div>
   <div><label>Yaşın hesaplanacağı tarih</label><input name="age_as_of" type="date"></div>
  </div>
+ <h4>Başvuru ve kullanıcıya gösterilecek ek alanlar</h4>
+ <div class="grid">
+  <div><label>Doğrudan resmî başvuru URL'si</label><input name="application_url" type="url" placeholder="https://..."></div>
+  <div><label>Maaş / ücret bilgisi</label><input name="salary_info" maxlength="180" placeholder="Örn. 42.000–48.000 TL / belirtilmemiş"></div>
+  <div><label>Asgari deneyim (yıl)</label><input name="experience_years" type="number" min="0" max="60"></div>
+  <div><label>Kaynak doğrulaması</label><select name="source_verified"><option value="false">Henüz doğrulanmadı</option><option value="true">Resmî kurum sayfasından doğrulandı</option></select></div>
+  <div><label>Sınav tarihi</label><input name="exam_date" type="date"></div>
+  <div><label>Sonuç tarihi</label><input name="result_date" type="date"></div>
+  <div><label>Atama / göreve başlama tarihi</label><input name="appointment_date" type="date"></div>
+ </div>
+ <label>Başvuru talimatları</label><textarea name="application_instructions" rows="3" maxlength="3000" placeholder="Başvuru adımları ve önemli uyarılar"></textarea>
+ <label>Gerekli belgeler (her satıra bir belge)</label><textarea name="required_documents" rows="4" placeholder="Kimlik fotokopisi&#10;Diploma&#10;KPSS sonuç belgesi"></textarea>
+ <label>Kısa ilan özeti (her satıra bir madde)</label><textarea name="ai_summary_bullets" rows="4" placeholder="Kontenjan ve unvan&#10;Başvuru koşulları&#10;Önemli tarihler"></textarea>
  <h4>İlan metni</h4>
  <label>İlan açıklamasının tamamı</label><textarea name="description" rows="12" maxlength="10000" placeholder="İlanın tam metni"></textarea>
  <div class="row"><button type="button" class="save">Değişiklikleri kaydet</button><button type="button" class="secondary cancel">Vazgeç</button></div>`;
@@ -183,13 +221,26 @@ label{display:block;font-size:13px;font-weight:750;color:#514d69;margin:12px 0 6
  set('education_levels',(rules.education_levels||[]).join(', '));set('departments',(rules.departments||[]).join(', '));
  set('kpss_score_types',(rules.kpss_score_types||[]).join(', '));set('kpss_exam_years',(rules.kpss_exam_years||[]).join(', '));
  set('kpss_min_score',rules.kpss_min_score);set('age_min',rules.age_min);set('age_max',rules.age_max);set('age_as_of',rules.age_as_of);
+ set('application_url',rules.application_url || (String(row.application_method||'').startsWith('https://')?row.application_method:''));
+ set('salary_info',rules.salary_info);set('experience_years',rules.experience_years);set('source_verified',String(!!rules.source_verified));
+ set('exam_date',rules.exam_date);set('result_date',rules.result_date);set('appointment_date',rules.appointment_date);
+ set('application_instructions',rules.application_instructions);
+ set('required_documents',(rules.required_documents||[]).join('\n'));
+ set('ai_summary_bullets',(rules.ai_summary_bullets||[]).join('\n'));
  form.querySelector('.cancel').onclick=()=>form.remove();
  const list=n=>field(n).value.split(',').map(x=>x.trim()).filter(Boolean);
  form.querySelector('.save').onclick=async()=>{
   const num=n=>field(n).value.trim()===''?null:Number(field(n).value);
   const eligibility_rules={...rules,education_levels:list('education_levels'),departments:list('departments'),
    kpss_score_types:list('kpss_score_types'),kpss_exam_years:list('kpss_exam_years').map(Number).filter(Number.isFinite),
-   kpss_min_score:num('kpss_min_score'),age_min:num('age_min'),age_max:num('age_max'),age_as_of:field('age_as_of').value||null};
+   kpss_min_score:num('kpss_min_score'),age_min:num('age_min'),age_max:num('age_max'),age_as_of:field('age_as_of').value||null,
+   application_url:field('application_url').value.trim()||null,salary_info:field('salary_info').value.trim()||null,
+   experience_years:num('experience_years'),source_verified:field('source_verified').value==='true',
+   exam_date:field('exam_date').value||null,result_date:field('result_date').value||null,
+   appointment_date:field('appointment_date').value||null,
+   application_instructions:field('application_instructions').value.trim()||null,
+   required_documents:field('required_documents').value.split('\n').map(x=>x.trim()).filter(Boolean),
+   ai_summary_bullets:field('ai_summary_bullets').value.split('\n').map(x=>x.trim()).filter(Boolean)};
   Object.keys(eligibility_rules).forEach(k=>{if(eligibility_rules[k]===null||(Array.isArray(eligibility_rules[k])&&!eligibility_rules[k].length))delete eligibility_rules[k]});
   const payload={...row,title:field('title').value.trim(),institution:field('institution').value.trim(),
    city:field('city').value.trim()||null,institution_type:field('institution_type').value.trim()||null,
@@ -197,7 +248,7 @@ label{display:block;font-size:13px;font-weight:750;color:#514d69;margin:12px 0 6
    announcement_start_date:field('announcement_start_date').value||null,application_start_date:field('application_start_date').value||null,
    application_end_date:field('application_end_date').value||null,deadline:field('deadline').value||null,
    positions:field('positions').value.split('\n').map(x=>x.trim()).filter(Boolean),
-   application_method:field('application_method').value.trim()||null,pdf_url:field('pdf_url').value.trim()||null,
+   application_method:field('application_url').value.trim()||field('application_method').value.trim()||null,pdf_url:field('pdf_url').value.trim()||null,
    source_url:field('source_url').value.trim(),description:field('description').value,eligibility_rules,
    last_checked_at:row.last_checked_at||new Date().toISOString()};
   if(payload.title.length<3||payload.institution.length<2||!payload.source_url){say('Başlık, kurum ve kaynak bağlantısı zorunludur.',true);return}
@@ -245,7 +296,35 @@ label{display:block;font-size:13px;font-weight:750;color:#514d69;margin:12px 0 6
  $('refresh-health').addEventListener('click',loadSystemHealth);
  $('dashboard-scan').addEventListener('click',()=>$('collect').click());
  async function loadUsers(){try{const rows=await api('/admin/users');$('users').replaceChildren();if(!rows.length){$('users').textContent='Henüz profil kaydı bulunmuyor.';return}rows.forEach(u=>{const c=document.createElement('section');c.className='item';const h=document.createElement('h3');h.textContent=u.user_id;c.append(h);const p=document.createElement('p');p.textContent=[u.city,u.education_level,u.department,u.kpss_score_type].filter(Boolean).join(' · ')||'Profil bilgisi girilmemiş';c.append(p);const m=document.createElement('p');m.className='muted';m.textContent='Favori: '+u.favorites_count+' · Başvuru: '+u.applications_count+' · Hatırlatma: '+u.reminders_count;c.append(m);$('users').append(c)})}catch(e){say(e.message,true)}}
- $('add-manual').addEventListener('click',async()=>{const title=$('new-title').value.trim(),institution=$('new-institution').value.trim(),source_url=$('new-url').value.trim(),deadline=$('new-deadline').value||null,description=$('new-description').value.trim();if(!title||!institution||!source_url){say('Başlık, kurum ve resmî bağlantı zorunludur.',true);return}try{await api('/admin/listings',{method:'POST',body:JSON.stringify({title,institution,source_url,description,deadline,last_checked_at:new Date().toISOString()})});say('İlan inceleme kuyruğuna eklendi.');['new-title','new-institution','new-url','new-deadline','new-description'].forEach(id=>$(id).value='');loadPending()}catch(e){say(e.message,true)}});
+ $('add-manual').addEventListener('click',async()=>{
+ const val=id=>$(id)?.value?.trim()||null, lines=id=>(val(id)||'').split('\n').map(x=>x.trim()).filter(Boolean), csv=id=>(val(id)||'').split(',').map(x=>x.trim()).filter(Boolean), num=id=>val(id)===null?null:Number(val(id));
+ const title=val('new-title'),institution=val('new-institution'),source_url=val('new-url');
+ if(!title||!institution||!source_url){say('Başlık, kurum ve resmî bağlantı zorunludur.',true);return}
+ const eligibility_rules={
+  education_levels:csv('new-education'),departments:csv('new-departments'),kpss_score_types:csv('new-kpss-types'),
+  kpss_min_score:num('new-kpss-min'),salary_info:val('new-salary'),experience_years:num('new-experience'),
+  exam_date:val('new-exam-date'),result_date:val('new-result-date'),appointment_date:val('new-appointment-date'),
+  required_documents:lines('new-documents'),application_instructions:val('new-instructions'),
+  ai_summary_bullets:lines('new-summary'),source_verified:!!$('new-source-verified')?.checked,
+  application_url:val('new-application-url')
+ };
+ Object.keys(eligibility_rules).forEach(k=>{if(eligibility_rules[k]===null||(Array.isArray(eligibility_rules[k])&&!eligibility_rules[k].length))delete eligibility_rules[k]});
+ const vacancy_count=num('new-vacancy-count');
+ if(vacancy_count!==null&&(!Number.isInteger(vacancy_count)||vacancy_count<1)){say('Kontenjan tam sayı ve en az 1 olmalıdır.',true);return}
+ try{
+  await api('/admin/listings',{method:'POST',body:JSON.stringify({
+   title,institution,source_url,description:val('new-description')||'',deadline:val('new-deadline'),
+   city:val('new-city'),institution_type:val('new-institution-type'),recruitment_type:val('new-recruitment-type'),
+   vacancy_count,application_start_date:val('new-application-start'),application_end_date:val('new-application-end'),
+   application_method:val('new-application-url'),pdf_url:val('new-pdf-url'),eligibility_rules,
+   last_checked_at:new Date().toISOString()
+  })});
+  say('Gelişmiş alanlarıyla ilan inceleme kuyruğuna eklendi.');
+  ['new-title','new-institution','new-url','new-deadline','new-description','new-city','new-institution-type','new-recruitment-type','new-vacancy-count','new-application-start','new-application-end','new-application-url','new-pdf-url','new-salary','new-experience','new-exam-date','new-result-date','new-appointment-date','new-education','new-departments','new-kpss-types','new-kpss-min','new-documents','new-instructions','new-summary'].forEach(id=>{if($(id))$(id).value=''});
+  if($('new-source-verified'))$('new-source-verified').checked=false;
+  loadPending();loadAll();
+ }catch(e){say(e.message,true)}
+});
  $('publish-all-listings').addEventListener('click',async()=>{
    if(!confirm('Onay bekleyen tüm ilanlar uygulamada yayımlanacak. Reddedilmiş ilanlar değişmeyecek. Devam edilsin mi?'))return;
    const button=$('publish-all-listings');button.disabled=true;button.textContent='Yayımlanıyor…';
