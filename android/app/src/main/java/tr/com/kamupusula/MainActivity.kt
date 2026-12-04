@@ -1506,8 +1506,8 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
         val key = listing.id.toString()
         val favorites = localPrefs.getStringSet("favorite_ids", emptySet()) ?: emptySet()
         val favorite = favorites.contains(key)
-        val appliedIds = localPrefs.getStringSet("applied_ids", emptySet()) ?: emptySet()
-        val waitingIds = localPrefs.getStringSet("waiting_ids", emptySet()) ?: emptySet()
+        var appliedIds by remember(listing.id) { mutableStateOf(localPrefs.getStringSet("applied_ids", emptySet()) ?: emptySet()) }
+        var waitingIds by remember(listing.id) { mutableStateOf(localPrefs.getStringSet("waiting_ids", emptySet()) ?: emptySet()) }
         OutlinedButton(onClick = {
             val updated = favorites.toMutableSet()
             if (favorite) updated.remove(key) else updated.add(key)
@@ -1519,6 +1519,7 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
                 val waiting=waitingIds.toMutableSet()
                 if(key in updated) updated.remove(key) else { updated.add(key); waiting.remove(key) }
                 localPrefs.edit().putStringSet("applied_ids",updated).putStringSet("waiting_ids",waiting).apply()
+                appliedIds=updated; waitingIds=waiting
                 Toast.makeText(context,if(key in updated) "Başvuru takibine eklendi." else "Başvuru takibinden çıkarıldı.",Toast.LENGTH_SHORT).show()
             },modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(if(key in appliedIds) "Başvurdum ✓" else "Başvurdum")}
             OutlinedButton(onClick={
@@ -1526,6 +1527,7 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
                 val applied=appliedIds.toMutableSet()
                 if(key in updated) updated.remove(key) else { updated.add(key); applied.remove(key) }
                 localPrefs.edit().putStringSet("waiting_ids",updated).putStringSet("applied_ids",applied).apply()
+                waitingIds=updated; appliedIds=applied
                 Toast.makeText(context,if(key in updated) "Sonuç bekleyenlere eklendi." else "Sonuç bekleyenlerden çıkarıldı.",Toast.LENGTH_SHORT).show()
             },modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(if(key in waitingIds) "Sonuç bekliyorum ✓" else "Sonuç bekliyorum")}
         }
