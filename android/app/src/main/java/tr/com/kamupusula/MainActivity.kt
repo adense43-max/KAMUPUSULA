@@ -1246,7 +1246,7 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(listing.pdfUrl))) }
                 }.padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("PDF", color = Color(0xFF1557D6), fontWeight = FontWeight.ExtraBold)
+                    Text("PDF", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.ExtraBold)
                     Column(Modifier.weight(1f)) {
                         Text("Resmî ilan metni (PDF)", fontWeight = FontWeight.Bold)
                         Text("Kaynak: İlan belgesi", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -1542,7 +1542,7 @@ private fun ListingDescription(rawDescription: String) {
                             paragraph.removePrefix("•").removePrefix("▪").removePrefix("–").trim(),
                             modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color(0xFF26364B),
+                            color = MaterialTheme.colorScheme.onSurface,
                             lineHeight = MaterialTheme.typography.bodyMedium.lineHeight
                         )
                     }
