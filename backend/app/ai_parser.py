@@ -106,7 +106,7 @@ def enrich_candidate(candidate, extractor=extract_with_ai):
     if not extracted:
         return False
     changed = False
-    for key in ALLOWED_FIELDS - {"eligibility_rules", "positions"}:
+    for key in ALLOWED_FIELDS - {"eligibility_rules", "positions", "readable_content"}:
         value = extracted.get(key)
         if candidate.get(key) in (None, "", 0) and value not in (None, "", 0):
             candidate[key] = value
