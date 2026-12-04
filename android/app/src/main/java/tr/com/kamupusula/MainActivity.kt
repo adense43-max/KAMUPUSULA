@@ -117,6 +117,7 @@ private data class JobListing(
 )
 private data class ListingFlag(val icon: String, val label: String)
 private data class GuideContent(val id: Int, val type: String, val title: String, val body: String)
+// Rehber içerikleri yönetici panelindeki aktif /content kayıtlarından yüklenir.
 
 private val BANNER_AD_UNIT_ID get() = BuildConfig.BANNER_AD_UNIT_ID
 private val NATIVE_AD_UNIT_ID get() = BuildConfig.NATIVE_AD_UNIT_ID
