@@ -15,7 +15,8 @@ from .schemas import (EligibilityProfile, ListingCreate, ListingOut, FavoriteOut
 from .sources.official import fetch_memurobotu_announcements, fetch_all_announcements, source_status, checked_at as source_checked_at
 
 ADMIN_TOKEN = os.getenv("KAMUPUSULA_ADMIN_TOKEN")
-ADMIN_PASSWORD = os.getenv("KAMUPUSULA_ADMIN_PASSWORD")\nADMIN_EMAIL = os.getenv("KAMUPUSULA_ADMIN_EMAIL")
+ADMIN_PASSWORD = os.getenv("KAMUPUSULA_ADMIN_PASSWORD")
+ADMIN_EMAIL = os.getenv("KAMUPUSULA_ADMIN_EMAIL")
 SESSION_SECRET = os.getenv("KAMUPUSULA_SESSION_SECRET") or ADMIN_TOKEN or "CHANGE-ME-BEFORE-DEPLOYMENT"
 
 # User-owned records are identified by a path parameter in this prototype.
