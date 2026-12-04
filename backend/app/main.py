@@ -349,6 +349,17 @@ def decide_listing(listing_id: int, request: Request, decision: str = Query(patt
         return listing_dict(db.execute("SELECT * FROM listings WHERE id=?", (listing_id,)).fetchone())
 
 
+@app.post("/admin/listings/{listing_id}/status", response_model=ListingOut)
+def set_listing_status(listing_id: int, request: Request, status: str = Query(pattern="^(pending|approved|rejected)$"), x_admin_token: str | None = Header(default=None)):
+    """Allow an administrator to move an existing listing between review states."""
+    require_admin(request, x_admin_token)
+    with connect() as db:
+        cur = db.execute("UPDATE listings SET status=? WHERE id=?", (status, listing_id))
+        if cur.rowcount == 0:
+            raise HTTPException(404, "İlan bulunamadı")
+        return listing_dict(db.execute("SELECT * FROM listings WHERE id=?", (listing_id,)).fetchone())
+
+
 def _identity_text(value: str) -> str:
     import re
     import unicodedata
