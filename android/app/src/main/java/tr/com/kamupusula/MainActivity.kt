@@ -26,6 +26,7 @@ import java.util.Calendar
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
@@ -752,6 +753,7 @@ private fun KamuPusulaApp() {
                                     Icon(Icons.Filled.Tune,null,tint=brand,modifier=Modifier.size(17.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text("Filtrele",color=brand,fontWeight=FontWeight.Bold)
+                                }
                                 }
                             }
                             if(compareMode){ Text(compareIds.size.toString()+"/3 ilan seçildi",style=MaterialTheme.typography.labelMedium,color=brand);Button(onClick={tab="Karşılaştır"},enabled=compareIds.size>=2,modifier=Modifier.fillMaxWidth()){Text("Seçilen ilanları karşılaştır")} }
