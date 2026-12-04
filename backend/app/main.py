@@ -197,6 +197,114 @@ def admin_dashboard_stats(request: Request, x_admin_token: str | None = Header(d
     }
 
 
+
+@app.get("/admin/catalog")
+def admin_catalog_list(request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    with connect() as db:
+        return [dict(row) for row in db.execute(
+            "SELECT * FROM admin_catalog ORDER BY kind,value,id"
+        ).fetchall()]
+
+
+@app.post("/admin/catalog", status_code=201)
+def admin_catalog_create(payload: dict, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    kind = str(payload.get("kind", "")).strip().lower()
+    value = str(payload.get("value", "")).strip()
+    description = str(payload.get("description", "")).strip()
+    if kind not in {"institution", "category", "city", "position", "kpss"}:
+        raise HTTPException(422, "Geçersiz katalog türü")
+    if not value or len(value) > 180 or len(description) > 500:
+        raise HTTPException(422, "Değer zorunludur; açıklama en fazla 500 karakter olabilir")
+    with connect() as db:
+        try:
+            cur = db.execute("INSERT INTO admin_catalog(kind,value,description) VALUES(?,?,?)",
+                             (kind, value, description))
+        except Exception as exc:
+            if "unique" in str(exc).lower() or "duplicate" in str(exc).lower():
+                raise HTTPException(409, "Bu değer katalogda zaten var") from exc
+            raise
+        return dict(db.execute("SELECT * FROM admin_catalog WHERE id=?", (cur.lastrowid,)).fetchone())
+
+
+@app.put("/admin/catalog/{entry_id}")
+def admin_catalog_update(entry_id: int, payload: dict, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    value = str(payload.get("value", "")).strip()
+    description = str(payload.get("description", "")).strip()
+    active = bool(payload.get("active", True))
+    if not value or len(value) > 180 or len(description) > 500:
+        raise HTTPException(422, "Değer zorunludur; açıklama en fazla 500 karakter olabilir")
+    with connect() as db:
+        cur = db.execute("UPDATE admin_catalog SET value=?,description=?,active=? WHERE id=?",
+                         (value, description, active, entry_id))
+        if cur.rowcount == 0:
+            raise HTTPException(404, "Katalog kaydı bulunamadı")
+        return dict(db.execute("SELECT * FROM admin_catalog WHERE id=?", (entry_id,)).fetchone())
+
+
+@app.delete("/admin/catalog/{entry_id}")
+def admin_catalog_delete(entry_id: int, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    with connect() as db:
+        cur = db.execute("DELETE FROM admin_catalog WHERE id=?", (entry_id,))
+        if cur.rowcount == 0:
+            raise HTTPException(404, "Katalog kaydı bulunamadı")
+    return {"deleted": True, "id": entry_id}
+
+
+@app.get("/admin/content")
+def admin_content_list(request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    with connect() as db:
+        return [dict(row) for row in db.execute(
+            "SELECT * FROM admin_content ORDER BY content_type,title,id"
+        ).fetchall()]
+
+
+@app.post("/admin/content", status_code=201)
+def admin_content_create(payload: dict, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    content_type = str(payload.get("content_type", "")).strip().lower()
+    title = str(payload.get("title", "")).strip()
+    body = str(payload.get("body", "")).strip()
+    if content_type not in {"term", "faq", "onboarding"}:
+        raise HTTPException(422, "Geçersiz içerik türü")
+    if not title or len(title) > 180 or not body or len(body) > 10000:
+        raise HTTPException(422, "Başlık ve içerik zorunludur")
+    with connect() as db:
+        cur = db.execute("INSERT INTO admin_content(content_type,title,body) VALUES(?,?,?)",
+                         (content_type, title, body))
+        return dict(db.execute("SELECT * FROM admin_content WHERE id=?", (cur.lastrowid,)).fetchone())
+
+
+@app.put("/admin/content/{content_id}")
+def admin_content_update(content_id: int, payload: dict, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    title = str(payload.get("title", "")).strip()
+    body = str(payload.get("body", "")).strip()
+    active = bool(payload.get("active", True))
+    if not title or len(title) > 180 or not body or len(body) > 10000:
+        raise HTTPException(422, "Başlık ve içerik zorunludur")
+    with connect() as db:
+        cur = db.execute("UPDATE admin_content SET title=?,body=?,active=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                         (title, body, active, content_id))
+        if cur.rowcount == 0:
+            raise HTTPException(404, "İçerik kaydı bulunamadı")
+        return dict(db.execute("SELECT * FROM admin_content WHERE id=?", (content_id,)).fetchone())
+
+
+@app.delete("/admin/content/{content_id}")
+def admin_content_delete(content_id: int, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    with connect() as db:
+        cur = db.execute("DELETE FROM admin_content WHERE id=?", (content_id,))
+        if cur.rowcount == 0:
+            raise HTTPException(404, "İçerik kaydı bulunamadı")
+    return {"deleted": True, "id": content_id}
+
+
 @app.get("/admin/users")
 def admin_users(request: Request):
     require_admin(request, None)
