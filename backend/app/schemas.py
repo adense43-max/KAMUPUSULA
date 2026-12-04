@@ -27,6 +27,7 @@ class ListingOut(BaseModel):
     title: str
     institution: str
     description: str
+    ai_readable_content: str | None = None
     source_url: str
     last_checked_at: str
     deadline: str | None
