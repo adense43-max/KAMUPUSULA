@@ -61,7 +61,7 @@ async def lifespan(app: FastAPI):
                 pass
 
 
-app = FastAPI(title="KamuPusula API", version="0.2.0")
+app = FastAPI(title="KamuPusula API", version="0.2.0", lifespan=lifespan)
 app.add_middleware(SessionMiddleware, secret_key=SESSION_SECRET, session_cookie="kamupusula_admin", max_age=8*60*60, same_site="strict", https_only=True)
 
 
