@@ -364,6 +364,19 @@ class NewListingsWorker(context: Context, params: WorkerParameters) : Worker(con
 
 private const val REMINDER_CHANNEL = "kamupusula_reminders"
 
+private fun scheduleListingReminder(context: Context, listingId: Int, title: String, triggerAt: Long) {
+    val intent = Intent(context, ReminderReceiver::class.java).apply {
+        putExtra("listing_id", listingId)
+        putExtra("title", title)
+    }
+    val pending = PendingIntent.getBroadcast(
+        context, listingId, intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+    val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+    alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+}
+
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -1254,6 +1267,10 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
 
     val applicationPlace = listing.applicationPlace ?: extractListingField(sourceText, listOf("başvuru yeri", "başvurunun yapılacağı yer", "başvuruların yapılacağı yer"))
         ?: "Resmî ilanda"
+    val trackerKey = "application_status_${listing.id}"
+    var applicationStatus by remember(listing.id) { mutableStateOf(localPrefs.getString(trackerKey, "Takip edilmiyor") ?: "Takip edilmiyor") }
+    var showApplicationStatus by remember(listing.id) { mutableStateOf(false) }
+    val trackerStatuses = listOf("Takip edilmiyor", "Başvuruldu", "Sınav aşamasında", "Mülakata çağrıldım", "Sonuç bekleniyor", "Kabul edildi", "Reddedildi")
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp).semantics { contentDescription = "İlan detayları. Kurum: " + listing.institution + ". Pozisyon: " + listing.title },
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1262,6 +1279,58 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Özet","Şartlar","Belgeler","Tarihler","Tam metin").forEach{section->FilterChip(selected=detailSection==section,onClick={detailSection=section},label={Text(section)})}}
         if(detailSection=="Özet" || detailSection=="Şartlar") {
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Başvuru takibim", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(applicationStatus, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                        Text("Bu durum yalnızca cihazınızda saklanır.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    OutlinedButton(onClick={showApplicationStatus=true}) { Text("Durumu değiştir") }
+                }
+                if (deadline != null) {
+                    OutlinedButton(onClick={
+                        val now = Calendar.getInstance()
+                        DatePickerDialog(context, { _, year, month, day ->
+                            val chosen = Calendar.getInstance().apply {
+                                set(Calendar.YEAR, year); set(Calendar.MONTH, month); set(Calendar.DAY_OF_MONTH, day)
+                                set(Calendar.HOUR_OF_DAY, 9); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0)
+                            }
+                            TimePickerDialog(context, { _, hour, minute ->
+                                chosen.set(Calendar.HOUR_OF_DAY, hour); chosen.set(Calendar.MINUTE, minute)
+                                if (chosen.timeInMillis > System.currentTimeMillis()) {
+                                    scheduleListingReminder(context, listing.id, listing.title, chosen.timeInMillis)
+                                    Toast.makeText(context, "Hatırlatma planlandı.", Toast.LENGTH_SHORT).show()
+                                } else Toast.makeText(context, "Gelecekte bir saat seçin.", Toast.LENGTH_SHORT).show()
+                            }, 9, 0, true).show()
+                        }, now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH)).apply {
+                            datePicker.minDate = System.currentTimeMillis()
+                        }.show()
+                    }, modifier=Modifier.fillMaxWidth()) { Text("◷ Başvuru için hatırlatıcı kur") }
+                }
+            }
+        }
+        if (showApplicationStatus) {
+            AlertDialog(
+                onDismissRequest={showApplicationStatus=false},
+                title={Text("Başvuru durumunu seçin")},
+                text={
+                    Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                        trackerStatuses.forEach { status ->
+                            TextButton(onClick={
+                                applicationStatus=status
+                                localPrefs.edit().putString(trackerKey,status).apply()
+                                showApplicationStatus=false
+                            }, modifier=Modifier.fillMaxWidth()) {
+                                Text(if(applicationStatus==status) "✓ $status" else status, modifier=Modifier.fillMaxWidth())
+                            }
+                        }
+                    }
+                },
+                confirmButton={TextButton(onClick={showApplicationStatus=false}){Text("Kapat")}}
+            )
+        }
         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(listing.institution, style = MaterialTheme.typography.titleMedium,
@@ -1273,6 +1342,7 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
                     deadlineCountdown(deadline ?: "")?.let { DetailTag(if (it.contains("bugün")) "Son gün bugün" else it, true) }
                 }
                 DetailInfoCard("▣", "Son başvuru", deadline?.let { formatDateTurkish(it) } ?: "Resmî ilanda")
+                DetailInfoCard("✓", "Kaynak kontrolü", "Son kontrol: ${listing.lastCheckedAt}")
                 DetailInfoCard("◷", "Başvuru başlangıcı", listing.applicationStartDate?.let { formatDateTurkish(it) } ?: "Resmî ilanda")
                 DetailInfoCard("♟", "Kontenjan", listing.vacancyCount?.let { "$it kişi" } ?: "Resmî ilanda")
                 DetailInfoCard("▤", "Sınav türü", exam)
