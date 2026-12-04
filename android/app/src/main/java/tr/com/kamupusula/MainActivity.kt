@@ -920,7 +920,7 @@ private fun KamuPusulaApp() {
                         val appliedIds=prefs.getStringSet("applied_ids",emptySet()).orEmpty()
                         val waitingIds=prefs.getStringSet("waiting_ids",emptySet()).orEmpty()
                         val favorites=filtered.filter{favoriteIds.contains(it.id.toString())}
-                        val visibleFavorites=when(savedSegment){"Başvurduklarım"->allListings.filter{it.id.toString() in appliedIds};"Sonuç Bekleyen"->allListings.filter{it.id.toString() in waitingIds};else->favorites}
+                        val visibleFavorites=when(savedSegment){"Başvurduklarım"->listings.filter{it.id.toString() in appliedIds};"Sonuç Bekleyen"->listings.filter{it.id.toString() in waitingIds};else->favorites}
                         when(val current=state){ListingState.Loading->LinearProgressIndicator(Modifier.fillMaxWidth());ListingState.NotConfigured->InfoPanel("Bağlantı kurulamadı","Favori ilanlar sunucudan yüklenecek.");is ListingState.Failed->InfoPanel("Favoriler yüklenemedi",current.message);is ListingState.Loaded->if(visibleFavorites.isEmpty())InfoPanel("Bu listede ilan yok","İlan kartındaki kaydetme simgesiyle listenizi oluşturabilirsiniz.")else ListingFeedWithAds(visibleFavorites,city,education,department,kpssType,kpssScore){selected=it}}
                     } else if(tab=="Bildirimler") {
                         ScreenHeader("Bildirimler","Size uygun yeni ilanlardan haberdar olun")
@@ -1170,7 +1170,7 @@ private fun ListingPreviewCard(listing:JobListing,city:String,education:String,d
                 }
             }
             Text(listing.title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.onSurface,lineHeight=24.sp,maxLines=2)
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
                 Surface(color=MaterialTheme.colorScheme.surfaceVariant,shape=RoundedCornerShape(9.dp)){
                     Row(Modifier.padding(horizontal=9.dp,vertical=7.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
                         Icon(Icons.Filled.LocationOn,null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(14.dp))
