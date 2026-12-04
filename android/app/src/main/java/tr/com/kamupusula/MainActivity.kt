@@ -716,7 +716,7 @@ private fun KamuPusulaApp() {
                         Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                             Surface(color=brandDark,shape=RoundedCornerShape(16.dp),modifier=Modifier.size(48.dp)){Box(contentAlignment=androidx.compose.ui.Alignment.Center){Icon(Icons.Filled.Explore,null,tint=white,modifier=Modifier.size(30.dp))}}
                             Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)){Text("Günaydın Ayşe",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.ExtraBold,color=brandDark);Text("KamuPusula · Kariyerinin pusulası",style=MaterialTheme.typography.labelSmall,color=muted)}
+                            Column(Modifier.weight(1f)){Text("Günaydın",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.ExtraBold,color=brandDark);Text("KamuPusula · Kariyerinin pusulası",style=MaterialTheme.typography.labelSmall,color=muted)}
                             IconButton(onClick={tab="Bildirimler"}){Icon(Icons.Filled.Notifications,null,tint=brand)}
                             IconButton(onClick={refresh++}){Icon(Icons.Filled.Refresh,null,tint=brand)}
                         }
