@@ -4,72 +4,82 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>KamuPusula Yönetim</title>
 <style>
-:root{font-family:system-ui,sans-serif;color:#172033;background:#f4f6fa}*{box-sizing:border-box}body{margin:0;padding:22px;max-width:1180px;margin:auto}
-header,.panel,.item{background:#fff;border:1px solid #e1e6ef;border-radius:14px;padding:18px;margin-bottom:16px}
-h1{margin:0 0 6px;font-size:24px}p{color:#58657a}input,button{font:inherit;border-radius:9px;padding:10px 12px}
-input,textarea,select{border:1px solid #cbd3df;border-radius:9px;padding:10px 12px;font:inherit;width:min(100%,620px);background:#fff}label{display:block;font-size:13px;font-weight:650;margin:9px 0 4px}textarea{resize:vertical}button{border:0;background:#2456e5;color:white;cursor:pointer;margin:4px 6px 4px 0}button.secondary{background:#e8edf5;color:#172033}button.danger{background:#b42318}.muted{font-size:13px;color:#667085}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.status{margin:10px 0;min-height:1.4em}.item h3{margin:0 0 8px}.item a{overflow-wrap:anywhere}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.tabs button.active{background:#172033}.hidden{display:none!important}.login{max-width:460px;margin:9vh auto}.login input{width:100%;margin:8px 0}.pill{display:inline-block;background:#eef2ff;border-radius:30px;padding:3px 9px;font-size:12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
-.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:14px;margin:18px 0 24px}
-.stat-card{background:#fff;border:1px solid #e1e6ef;border-radius:16px;padding:20px;min-height:132px;box-shadow:0 5px 18px rgba(20,35,70,.04)}
-.stat-card .stat-label{font-size:13px;color:#667085;font-weight:650}
-.stat-card .stat-value{font-size:34px;line-height:1.2;font-weight:800;margin-top:10px;letter-spacing:-1px}
-.stat-card .stat-note{font-size:12px;color:#667085;margin-top:7px}
-.dashboard-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
-.dashboard-head h2{margin:0 0 6px}
-.quick-actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 22px}
-.tabs{padding:6px;background:#e9edf5;border-radius:13px}
-.tabs button{margin:0}
-.tabs button.active{background:#fff;color:#172033;box-shadow:0 2px 7px rgba(20,35,70,.1)}
-.section-title{margin-top:24px}
-@media(max-width:600px){body{padding:12px}.stat-card{min-height:112px;padding:16px}.stat-card .stat-value{font-size:29px}}
-<style>
-:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#15233b;background:#f3f6fc;font-synthesis:none}
+:root{color-scheme:light;--brand:#5b46d9;--brand-dark:#4532bd;--brand-soft:#f1eefd;--ink:#171a2e;--muted:#70758b;--line:#e9e8f2;--page:#f6f6fb;--surface:#fff;--green:#16845b;--green-bg:#e9f8f1;--amber:#a96809;--amber-bg:#fff5df;--red:#bd3c4b;--red-bg:#fff0f1;--shadow:0 12px 34px rgba(34,28,86,.07);font-family:"Plus Jakarta Sans",Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
 *{box-sizing:border-box}
-body{max-width:1440px;padding:24px 28px;margin:0 auto;background:linear-gradient(180deg,#edf3ff 0,#f6f8fc 280px,#f6f8fc 100%);min-height:100vh}
-header{background:linear-gradient(115deg,#071e49 0%,#123e83 58%,#1765d1 100%);color:#fff;border:0;border-radius:24px;padding:25px 26px 18px;box-shadow:0 16px 38px rgba(10,39,91,.18)}
-header p{color:#d5e5ff;margin:5px 0 0}
-header h1{font-size:26px;letter-spacing:-.5px}
-header .status{color:#e9f2ff}
-header .tabs{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.12);padding:7px;border-radius:15px;margin:22px 0 0}
-header .tabs button{background:transparent;color:#e7efff;border-radius:10px;padding:10px 13px;font-weight:650}
-header .tabs button.active{background:#fff;color:#10346e;box-shadow:0 4px 12px rgba(0,0,0,.12)}
-header button.secondary{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.22)}
-main{padding:8px 2px 30px}
-.panel,.item,.stat-card{background:#fff;border:1px solid #e4eaf4;border-radius:19px;box-shadow:0 8px 26px rgba(24,48,86,.055)}
-.panel{padding:22px;margin-bottom:18px}
-.item{padding:20px;margin:12px 0}
-.item h3{font-size:16px;line-height:1.45;color:#14294b}
-h2{font-size:21px;letter-spacing:-.3px;color:#102b54}
-h3{color:#102b54}
-p{color:#596a83;line-height:1.55}
-button,input,textarea,select{font:inherit;border-radius:11px}
-button{background:linear-gradient(120deg,#1456bd,#2879ed);color:white;padding:10px 15px;font-weight:700;box-shadow:0 3px 9px rgba(21,86,189,.13);transition:transform .15s,box-shadow .15s}
-button:hover{transform:translateY(-1px);box-shadow:0 7px 15px rgba(21,86,189,.18)}
-button.secondary{background:#edf3fc;color:#24466f;box-shadow:none;border:1px solid #dce6f5}
-button.danger{background:#fff0f0;color:#b42318;border:1px solid #ffd4d4;box-shadow:none}
-input,textarea,select{border:1px solid #d5deeb;padding:11px 13px;background:#fbfcff;color:#172b49;outline:none}
-input:focus,textarea:focus,select:focus{border-color:#4388e8;box-shadow:0 0 0 3px rgba(43,119,222,.12)}
-label{color:#405572}
-.muted{color:#78879d}
-.stat-grid{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:18px 0 22px}
-.stat-card{min-height:145px;padding:21px;position:relative;overflow:hidden}
-.stat-card:after{content:"";position:absolute;right:-28px;top:-35px;width:110px;height:110px;border-radius:50%;background:#edf4ff}
-.stat-card .stat-label{position:relative;z-index:1;color:#657791;font-weight:700}
-.stat-card .stat-value{position:relative;z-index:1;color:#123b7b;font-size:37px;font-weight:850;letter-spacing:-1.4px}
-.stat-card .stat-note{position:relative;z-index:1;color:#8794a8}
-.quick-actions{gap:9px;margin:16px 0}
-.dashboard-head{align-items:center}
-.grid{gap:14px}
-.tabs{gap:6px}
-.section-title{margin-top:25px}
+html{scroll-behavior:smooth}
+body{margin:0;max-width:1600px;padding:24px 30px 40px;margin-inline:auto;background:radial-gradient(ellipse at 85% 0%,#eeeaff 0,transparent 35%),var(--page);color:var(--ink);min-height:100vh}
+header{position:relative;overflow:hidden;background:linear-gradient(115deg,#302078 0%,#5140c2 56%,#7868ed 100%);color:#fff;border:0;border-radius:28px;padding:28px 30px 18px;box-shadow:0 20px 48px rgba(70,54,176,.2);margin-bottom:26px}
+header:after{content:"";position:absolute;width:300px;height:300px;border:1px solid rgba(255,255,255,.13);border-radius:50%;right:-80px;top:-160px;box-shadow:0 0 0 28px rgba(255,255,255,.035),0 0 0 58px rgba(255,255,255,.025);pointer-events:none}
+header h1{font-size:clamp(23px,3vw,31px);letter-spacing:-1px;margin:0;font-weight:850;color:#fff}
+header p{color:#e3dfff;margin:8px 0 0;line-height:1.55}
+header .row{position:relative;z-index:1}
+header .status{color:#fff!important;min-height:20px;margin-top:12px}
+main{padding:0 2px 30px}
+h2{font-size:22px;letter-spacing:-.55px;color:#211b46;margin:0 0 7px}
+h3{font-size:16px;letter-spacing:-.2px;color:#27214c;margin:0 0 8px}
+h4{color:#443b78;margin:22px 0 10px}
+p{color:#73768b;line-height:1.6;margin:6px 0}
+.muted{font-size:13px;color:#898ba0}
+.panel,.item,.stat-card{background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow)}
+.panel{padding:23px;margin-bottom:18px}
+.item{padding:20px;margin:13px 0;transition:transform .18s,box-shadow .18s,border-color .18s}
+.item:hover{transform:translateY(-2px);box-shadow:0 16px 38px rgba(34,28,86,.1);border-color:#d9d3fa}
+.item h3{font-size:16px;line-height:1.5;color:#211b46;margin:0 0 9px}
+.item a{color:var(--brand);font-weight:700;overflow-wrap:anywhere}
+.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+button,input,textarea,select{font:inherit;border-radius:12px}
+button{border:0;background:linear-gradient(120deg,var(--brand),#7968ec);color:#fff;cursor:pointer;padding:11px 16px;font-weight:750;box-shadow:0 5px 13px rgba(91,70,217,.16);transition:transform .16s,box-shadow .16s,opacity .16s}
+button:hover{transform:translateY(-1px);box-shadow:0 8px 18px rgba(91,70,217,.2)}
+button:disabled{opacity:.55;cursor:wait;transform:none}
+button.secondary{background:#f1effb;color:#5142a7;border:1px solid #e5e0fb;box-shadow:none}
+button.secondary:hover{background:#e9e5fb;box-shadow:none}
+button.danger{background:var(--red-bg);color:var(--red);border:1px solid #ffd9dd;box-shadow:none}
+button.danger:hover{background:#ffe4e7;box-shadow:none}
+input,textarea,select{width:min(100%,680px);border:1px solid #e1dfed;padding:12px 14px;background:#fcfbff;color:#25223b;outline:none;transition:border .15s,box-shadow .15s}
+input:focus,textarea:focus,select:focus{border-color:#8d7be9;box-shadow:0 0 0 4px rgba(91,70,217,.1)}
+textarea{resize:vertical}
+label{display:block;font-size:13px;font-weight:750;color:#514d69;margin:12px 0 6px}
+.tabs{display:flex;gap:7px;flex-wrap:wrap;margin:23px 0 0;padding:7px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.15);border-radius:16px;position:relative;z-index:2}
+.tabs button{margin:0;background:transparent;color:#e8e4ff;box-shadow:none;border:0;padding:10px 13px;font-size:13px;white-space:nowrap}
+.tabs button:hover{background:rgba(255,255,255,.12);box-shadow:none}
+.tabs button.active{background:#fff;color:#40318f;box-shadow:0 4px 14px rgba(30,20,90,.16)}
 .hidden{display:none!important}
-.login{max-width:440px;margin:10vh auto;padding:30px;border-radius:24px;box-shadow:0 18px 50px rgba(18,47,91,.12)}
-.login h1{color:#102e61}
-.login input{width:100%;margin:10px 0}
-.status{font-weight:650}
-.search-tools{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 18px}
-.search-tools input{flex:1;min-width:220px;max-width:560px}
-@media(max-width:700px){body{padding:12px}header{padding:19px 15px;border-radius:18px}header h1{font-size:21px}.tabs{overflow-x:auto;flex-wrap:nowrap;white-space:nowrap}.tabs button{flex:0 0 auto}.panel{padding:16px}.stat-card{min-height:120px;padding:16px}.stat-card .stat-value{font-size:30px}}
-</style></style></head>
+.login{max-width:460px;margin:10vh auto;padding:34px;border-radius:26px;box-shadow:0 22px 60px rgba(47,36,117,.13)}
+.login h1{font-size:26px;color:#302078;letter-spacing:-.8px}
+.login input{width:100%;margin:12px 0}
+.login button{width:100%;margin-top:5px}
+.status{margin:12px 0;min-height:20px;font-size:13px;font-weight:750}
+.dashboard-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:4px 0 12px}
+.dashboard-head h2{margin-bottom:4px}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:19px 0 23px}
+.stat-card{min-height:145px;padding:20px 21px;position:relative;overflow:hidden}
+.stat-card:after{content:"";position:absolute;right:-30px;top:-38px;width:118px;height:118px;border-radius:50%;background:var(--brand-soft)}
+.stat-card .stat-label,.stat-card .stat-value,.stat-card .stat-note{position:relative;z-index:1}
+.stat-card .stat-label{font-size:13px;color:#77758d;font-weight:750}
+.stat-card .stat-value{font-size:36px;line-height:1.25;color:#392b91;font-weight:900;letter-spacing:-1.5px;margin-top:11px}
+.stat-card .stat-note{font-size:12px;color:#9a98aa;margin-top:7px}
+.quick-actions{display:flex;gap:9px;flex-wrap:wrap;margin:16px 0 5px}
+.section-title{margin-top:25px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.search-tools{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 18px}
+.search-tools input{flex:1;min-width:220px;max-width:620px}
+.pill{display:inline-flex;align-items:center;gap:5px;background:var(--brand-soft);color:#5142a7;border-radius:30px;padding:5px 10px;font-size:11px;font-weight:800}
+.editor{background:#fbfaff;border:1px solid #e5e0fb;box-shadow:none;margin-top:16px}
+.editor input,.editor textarea{width:100%}
+.editor .grid>div{min-width:0}
+#tab-add input,#tab-add textarea{width:min(100%,680px);margin:5px 0}
+#tab-add .row{margin:8px 0}
+#source-status .item{margin:0}
+#source-status .item h3{font-size:15px}
+#system-health{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.health-tile{border:1px solid var(--line);background:#fbfaff;border-radius:15px;padding:15px}
+.health-tile strong{display:block;color:#302078;font-size:15px;margin-bottom:5px}
+.health-tile span{font-size:12px;color:#818096}
+.listing-meta{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0 12px}
+.listing-meta span{font-size:12px;color:#716d87;background:#f7f6fb;border:1px solid #eeedf5;padding:5px 9px;border-radius:8px}
+@media(max-width:760px){body{padding:12px 12px 28px}header{padding:22px 17px 15px;border-radius:21px}header h1{font-size:23px}.tabs{overflow-x:auto;flex-wrap:nowrap;white-space:nowrap;margin-top:17px}.tabs button{flex:0 0 auto;padding:10px 12px}.panel{padding:17px;border-radius:17px}.item{padding:16px}.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.stat-card{min-height:120px;padding:15px}.stat-card .stat-value{font-size:29px}.dashboard-head{align-items:flex-start}.login{margin:8vh auto;padding:24px}}
+@media(max-width:390px){.stat-grid{grid-template-columns:1fr}.stat-card{min-height:105px}}
+</style></head>
 <body>
 <section id="login" class="panel login">
 <h1>KamuPusula Yönetici Girişi</h1><p>Yönetim paneline erişmek için yönetici parolanızı girin.</p>
@@ -83,6 +93,7 @@ label{color:#405572}
 <section id="tab-dashboard">
  <div class="dashboard-head"><div><h2>Genel Bakış</h2><p class="muted">KamuPusula'nın güncel yönetim özeti.</p></div><button id="refresh-dashboard" class="secondary">İstatistikleri yenile</button></div>
  <div id="dashboard-stats" class="stat-grid"><div class="stat-card">İstatistikler yükleniyor…</div></div>
+ <section class="panel"><div class="row" style="justify-content:space-between"><div><h3>Sistem ve servis sağlığı</h3><p class="muted">API erişimi ve otomatik tarama yapılandırması.</p></div><button id="refresh-health" class="secondary">Kontrol et</button></div><div id="system-health"><div class="health-tile">Kontrol ediliyor…</div></div></section>
  <div class="panel"><h3>Hızlı işlemler</h3><div class="quick-actions"><button data-tab="pending">Bekleyen ilanları incele</button><button data-tab="approved" class="secondary">Onaylı ilanları gör</button><button data-tab="users" class="secondary">Kullanıcı profillerini gör</button><button id="dashboard-scan" class="secondary">Kaynakları tara</button></div><p class="muted">Kullanıcı sayısı profil kaydı üzerinden hesaplanır. Gerçek hesap kayıt/giriş altyapısı henüz bulunmadığından bu değer kayıtlı hesap sayısı değildir.</p></div>
  <section class="panel"><div class="row" style="justify-content:space-between"><div><h2>Kaynak durumu</h2><p class="muted">Son kontrol ve bulunan aday ilan sayısı. Başarılı kontrol, tüm ilanların yakalandığını garanti etmez.</p></div><button id="refresh-sources" class="secondary">Durumu yenile</button></div><div id="source-status" class="grid">Kaynak durumu yükleniyor…</div></section>
 </section>
@@ -101,7 +112,7 @@ label{color:#405572}
  const loginSay=(msg,error=false)=>{$('login-status').textContent=msg;$('login-status').style.color=error?'#a12622':'#185c37'};
  async function api(path,options={}){let r;try{r=await fetch(path,{...options,credentials:'same-origin',headers:{'Content-Type':'application/json',...(options.headers||{})}})}catch(e){throw new Error('Sunucuya ulaşılamadı: '+e.message)}const raw=await r.text();let b={};if(raw){try{b=JSON.parse(raw)}catch{b={detail:raw}}}if(!r.ok){const d=b?.detail??b;throw new Error(typeof d==='string'?d:JSON.stringify(d))}return b}
  function bindSearch(inputId,containerId){const input=$(inputId),container=$(containerId);if(!input||!container)return;input.addEventListener('input',()=>{const q=input.value.trim().toLocaleLowerCase('tr-TR');[...container.children].forEach(card=>{card.classList.toggle('hidden',!!q&&!card.textContent.toLocaleLowerCase('tr-TR').includes(q))})})}
- function showApp(){login.classList.add('hidden');app.classList.remove('hidden');loadDashboard();loadPending();loadApproved();loadAll();loadUsers();loadSources()}
+ function showApp(){login.classList.add('hidden');app.classList.remove('hidden');loadDashboard();loadPending();loadApproved();loadAll();loadUsers();loadSources();loadSystemHealth()}
  async function checkSession(){try{const s=await api('/admin/session');if(s.authenticated)showApp()}catch{}}
  $('login-form').addEventListener('submit',async e=>{e.preventDefault();try{await api('/admin/login',{method:'POST',body:JSON.stringify({password:$('password').value})});$('password').value='';loginSay('');showApp()}catch(err){loginSay(err.message,true)}});
  $('logout').addEventListener('click',async()=>{try{await api('/admin/logout',{method:'POST'})}finally{app.classList.add('hidden');login.classList.remove('hidden');loginSay('Oturum kapatıldı.')}});
@@ -109,6 +120,11 @@ label{color:#405572}
  function makeCard(row,withActions){
  const card=document.createElement('section');card.className='item';
  const h=document.createElement('h3');h.textContent=row.title;card.append(h);
+ const meta=document.createElement('div');meta.className='listing-meta';
+ const statusNames={pending:'İnceleme bekliyor',approved:'Yayında',rejected:'Reddedildi'};
+ [[statusNames[row.status]||row.status],[row.institution],[row.city],[row.recruitment_type],[row.vacancy_count?row.vacancy_count+' kadro':null],[row.deadline?'Son başvuru: '+row.deadline:null]].flat().filter(Boolean).forEach(value=>{const tag=document.createElement('span');tag.textContent=value;meta.append(tag)});
+ if(meta.childElementCount)card.append(meta);
+ if(row.description){const desc=document.createElement('p');desc.className='muted';desc.textContent=row.description.slice(0,240)+(row.description.length>240?'…':'');card.append(desc)}
  const actions=document.createElement('div');actions.className='row';
  if(withActions&&row.status==='pending'){const approve=document.createElement('button');approve.textContent='Onayla';approve.onclick=async()=>{try{await api('/admin/listings/'+row.id+'/decision?decision=approved',{method:'POST'});say('İlan onaylandı ve yayımlandı.');loadPending();loadApproved();loadAll()}catch(e){say(e.message,true)}};actions.append(approve)}
  const edit=document.createElement('button');edit.className='secondary';edit.textContent='Düzenle';edit.onclick=()=>openEditor(card,row);actions.append(edit);
@@ -192,6 +208,19 @@ label{color:#405572}
  };
  card.append(form);
  }
+ async function loadSystemHealth(){
+  const wrap=$('system-health');if(!wrap)return;
+  try{
+   const h=await api('/health');
+   wrap.replaceChildren();
+   const tiles=[
+    ['API durumu',h.status==='ok'?'Çalışıyor':'Kontrol gerekli',h.service||'KamuPusula API'],
+    ['Otomatik tarama',h.automatic_source_scan_enabled?'Etkin':'Kapalı','Sunucu yapılandırması'],
+    ['Tarama aralığı',Math.round((h.scan_interval_seconds||0)/3600)+' saat','Yapılandırılmış kontrol sıklığı']
+   ];
+   tiles.forEach(([label,value,note])=>{const tile=document.createElement('div');tile.className='health-tile';const strong=document.createElement('strong');strong.textContent=label+' · '+value;const span=document.createElement('span');span.textContent=note;tile.append(strong,span);wrap.append(tile)});
+  }catch(e){wrap.textContent='Sistem bilgisi alınamadı: '+e.message}
+ }
  async function loadDashboard(){
   try{
    const s=await api('/admin/dashboard/stats');
@@ -212,7 +241,8 @@ label{color:#405572}
  async function loadSources(){try{const rows=await api('/sources');$('source-status').replaceChildren();rows.forEach(s=>{const card=document.createElement('section');card.className='item';const h=document.createElement('h3');h.textContent=s.name;card.append(h);const mode=document.createElement('p');mode.textContent=s.mode;card.append(mode);const result=document.createElement('p');result.className='muted';const state=s.last_result==='success'?'Başarılı kontrol':s.last_result==='partial'?'Kısmi kontrol – ilan listesi doğrulanamadı':s.last_result==='error'?'Hata':s.last_result==='not_implemented'?'Otomatik aktarım hazır değil':'Henüz kontrol edilmedi';result.textContent=state+' · Bulunan: '+s.candidates_found+(s.total_count!==null&&s.total_count!==undefined?' / Kaynak toplamı: '+s.total_count:'')+(s.last_checked_at?' · '+new Date(s.last_checked_at).toLocaleString('tr-TR'):'');card.append(result);if(s.error){const err=document.createElement('p');err.className='muted';err.textContent='Açıklama: '+s.error;card.append(err)}const link=document.createElement('a');link.href=s.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Resmî kaynağı aç';card.append(link);$('source-status').append(card)})}catch(e){$('source-status').textContent=e.message;say(e.message,true)}}
  $('delete-all-pending').addEventListener('click',async()=>{if(!confirm('Onay bekleyen TÜM ilanlar kalıcı olarak silinsin mi? Bu işlem geri alınamaz.'))return;try{const result=await api('/admin/listings/pending',{method:'DELETE'});say('Bekleyen ilanlardan '+result.deleted+' kayıt silindi.');loadPending();loadApproved();loadAll()}catch(e){say(e.message,true)}});
  $('refresh-sources').addEventListener('click',loadSources);
- $('refresh-dashboard').addEventListener('click',loadDashboard);
+ $('refresh-dashboard').addEventListener('click',()=>{loadDashboard();loadSystemHealth()});
+ $('refresh-health').addEventListener('click',loadSystemHealth);
  $('dashboard-scan').addEventListener('click',()=>$('collect').click());
  async function loadUsers(){try{const rows=await api('/admin/users');$('users').replaceChildren();if(!rows.length){$('users').textContent='Henüz profil kaydı bulunmuyor.';return}rows.forEach(u=>{const c=document.createElement('section');c.className='item';const h=document.createElement('h3');h.textContent=u.user_id;c.append(h);const p=document.createElement('p');p.textContent=[u.city,u.education_level,u.department,u.kpss_score_type].filter(Boolean).join(' · ')||'Profil bilgisi girilmemiş';c.append(p);const m=document.createElement('p');m.className='muted';m.textContent='Favori: '+u.favorites_count+' · Başvuru: '+u.applications_count+' · Hatırlatma: '+u.reminders_count;c.append(m);$('users').append(c)})}catch(e){say(e.message,true)}}
  $('add-manual').addEventListener('click',async()=>{const title=$('new-title').value.trim(),institution=$('new-institution').value.trim(),source_url=$('new-url').value.trim(),deadline=$('new-deadline').value||null,description=$('new-description').value.trim();if(!title||!institution||!source_url){say('Başlık, kurum ve resmî bağlantı zorunludur.',true);return}try{await api('/admin/listings',{method:'POST',body:JSON.stringify({title,institution,source_url,description,deadline,last_checked_at:new Date().toISOString()})});say('İlan inceleme kuyruğuna eklendi.');['new-title','new-institution','new-url','new-deadline','new-description'].forEach(id=>$(id).value='');loadPending()}catch(e){say(e.message,true)}});
