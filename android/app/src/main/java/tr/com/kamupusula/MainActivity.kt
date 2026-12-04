@@ -555,17 +555,17 @@ private fun KamuPusulaApp() {
         (institution.isBlank() || item.institution.contains(institution, true)) &&
         profileCompatible(item, city, education, department, kpssType, kpssScore)
     }
-    val brand = androidx.compose.ui.graphics.Color(if(highContrast) 0xFF35208F else 0xFF5B46D9)
-    val brandDark = androidx.compose.ui.graphics.Color(0xFF2E1E8C)
-    val pale = androidx.compose.ui.graphics.Color(0xFFF1EEFD)
-    val page = androidx.compose.ui.graphics.Color(if(highContrast) 0xFFFFFFFF else 0xFFF6F6FB)
-    val ink = androidx.compose.ui.graphics.Color(0xFF171A2E)
-    val muted = androidx.compose.ui.graphics.Color(if(highContrast) 0xFF303030 else 0xFF65748B)
-    val white = androidx.compose.ui.graphics.Color.White
+    val brand = Color(0xFF1F3A5F)
+    val brandDark = Color(0xFF152A45)
+    val pale = Color(0xFFEAF0F6)
+    val page = Color(if(highContrast) 0xFFFFFFFF else 0xFFF7F8FA)
+    val ink = Color(0xFF182230)
+    val muted = Color(if(highContrast) 0xFF303030 else 0xFF667085)
+    val white = Color.White
     MaterialTheme(colorScheme = lightColorScheme(primary=brand,onPrimary=white,primaryContainer=pale,onPrimaryContainer=brandDark,
-        secondary=brandDark,onSecondary=white,secondaryContainer=pale,onSecondaryContainer=brandDark,background=page,surface=white,
-        surfaceVariant=androidx.compose.ui.graphics.Color(0xFFF4F4FB),onBackground=ink,onSurface=ink,onSurfaceVariant=muted,
-        outline=androidx.compose.ui.graphics.Color(0xFFECECF6),outlineVariant=androidx.compose.ui.graphics.Color(0xFFECECF6))) {
+        secondary=Color(0xFF16A6A1),onSecondary=white,secondaryContainer=Color(0xFFDDF4F2),onSecondaryContainer=brandDark,background=page,surface=white,
+        surfaceVariant=Color(0xFFF0F3F7),onBackground=ink,onSurface=ink,onSurfaceVariant=muted,
+        outline=Color(0xFFE1E7EF),outlineVariant=Color(0xFFE1E7EF))) {
         Scaffold(containerColor=page,bottomBar={
             if (selected == null) Column {
                 NavigationBar(containerColor=white) {
@@ -678,7 +678,7 @@ private fun KamuPusulaApp() {
                                     Box(contentAlignment=androidx.compose.ui.Alignment.Center){Icon(Icons.Filled.Explore,null,tint=brand,modifier=Modifier.size(27.dp))}
                                 }
                             }
-                            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xFF2E1E8C),Color(0xFF5B46D9),Color(0xFF8F80E0))))){
+                            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xFF152A45),Color(0xFF1F3A5F),Color(0xFF16A6A1))))){
                                 Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
                                     Text("YENİ FIRSATLAR",style=MaterialTheme.typography.labelSmall,color=Color.White.copy(alpha=.78f),fontWeight=FontWeight.Bold,letterSpacing=1.2.sp)
                                     Text("Hayalindeki kamu\nkariyerine bir adım daha.",style=MaterialTheme.typography.titleLarge,color=Color.White,fontWeight=FontWeight.ExtraBold,lineHeight=27.sp)
@@ -901,24 +901,30 @@ private fun FilterField(label:String,value:String,onChange:(String)->Unit,hint:S
 private fun ListingPreviewCard(listing:JobListing,city:String,education:String,department:String,kpssType:String,kpssScore:String,onClick:()->Unit){
     val deadline = (listing.applicationEndDate ?: listing.deadline)?.take(10)
     val daysLeft = remember(deadline) { runCatching { deadline?.let { ChronoUnit.DAYS.between(LocalDate.now(), LocalDate.parse(it)).toInt() } }.getOrNull() }
-    val urgencyColor = when { daysLeft == null -> Color(0xFF667085); daysLeft < 0 -> Color(0xFF667085); daysLeft <= 3 -> Color(0xFFB42318); daysLeft <= 7 -> Color(0xFF9A6700); else -> Color(0xFF18794E) }
+    val urgencyColor = when {
+        daysLeft == null || daysLeft < 0 -> Color(0xFF667085)
+        daysLeft == 0 -> Color(0xFFC62828)
+        daysLeft <= 3 -> Color(0xFFD96C1B)
+        daysLeft <= 7 -> Color(0xFF9A6700)
+        else -> Color(0xFF18794E)
+    }
     val match = profileMatchPercent(listing,city,education,department,kpssType,kpssScore)
     Card(
         Modifier.fillMaxWidth().padding(bottom=12.dp).clickable(onClick=onClick),
         shape=RoundedCornerShape(22.dp),
         colors=CardDefaults.cardColors(containerColor=Color.White),
-        border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFE8E4F7)),
+        border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFE1E7EF)),
         elevation=CardDefaults.cardElevation(defaultElevation=0.dp)
     ){
         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-                Surface(color=Color(0xFFF1EEFD),shape=RoundedCornerShape(13.dp),modifier=Modifier.size(46.dp)){
-                    Box(contentAlignment=androidx.compose.ui.Alignment.Center){Text(institutionInitials(listing.institution),fontWeight=FontWeight.ExtraBold,color=Color(0xFF5B46D9),style=MaterialTheme.typography.titleMedium)}
+                Surface(color=Color(0xFFEAF0F6),shape=RoundedCornerShape(13.dp),modifier=Modifier.size(46.dp)){
+                    Box(contentAlignment=androidx.compose.ui.Alignment.Center){Text(institutionInitials(listing.institution),fontWeight=FontWeight.ExtraBold,color=Color(0xFF1F3A5F),style=MaterialTheme.typography.titleMedium)}
                 }
                 Spacer(Modifier.width(11.dp))
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
-                    Text(listing.institution,style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.Bold,maxLines=2,color=Color(0xFF5F6378))
-                    Text(listing.recruitmentType?.takeIf{it.isNotBlank()} ?: "Kamu personel alımı",style=MaterialTheme.typography.labelSmall,color=Color(0xFF85869A))
+                    Text(listing.institution,style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.Bold,maxLines=2,color=Color(0xFF526174))
+                    Text(listing.recruitmentType?.takeIf{it.isNotBlank()} ?: "Kamu personel alımı",style=MaterialTheme.typography.labelSmall,color=Color(0xFF667085))
                 }
                 match?.let{
                     Surface(color=Color(0xFFEAF7F0),shape=RoundedCornerShape(50.dp)){
@@ -926,9 +932,9 @@ private fun ListingPreviewCard(listing:JobListing,city:String,education:String,d
                     }
                 }
             }
-            Text(listing.title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.ExtraBold,color=Color(0xFF171A2E),lineHeight=24.sp)
+            Text(listing.title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.ExtraBold,color=Color(0xFF182230),lineHeight=24.sp)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-                Surface(color=Color(0xFFF4F4FB),shape=RoundedCornerShape(9.dp)){
+                Surface(color=Color(0xFFF0F3F7),shape=RoundedCornerShape(9.dp)){
                     Row(Modifier.padding(horizontal=9.dp,vertical=7.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
                         Icon(Icons.Filled.LocationOn,null,tint=Color(0xFF5B46D9),modifier=Modifier.size(14.dp))
                         Spacer(Modifier.width(5.dp))
@@ -939,7 +945,7 @@ private fun ListingPreviewCard(listing:JobListing,city:String,education:String,d
                     Text(listing.vacancyCount?.let{"$it kişi"} ?: listing.recruitmentType?.takeIf{it.isNotBlank()} ?: "Kamu ilanı",Modifier.padding(horizontal=9.dp,vertical=7.dp),style=MaterialTheme.typography.labelSmall,color=Color(0xFF5F6378),maxLines=1)
                 }
             }
-            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFECECF6)))
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFE1E7EF)))
             Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
                     Text("SON BAŞVURU",style=MaterialTheme.typography.labelSmall,color=Color(0xFF85869A),fontWeight=FontWeight.Bold)
@@ -947,7 +953,17 @@ private fun ListingPreviewCard(listing:JobListing,city:String,education:String,d
                 }
                 if(daysLeft!=null && daysLeft>=0){
                     Surface(color=urgencyColor.copy(alpha=.10f),shape=RoundedCornerShape(10.dp)){
-                        Text(if(daysLeft==0)"Bugün son gün" else "$daysLeft gün kaldı",Modifier.padding(horizontal=10.dp,vertical=8.dp),style=MaterialTheme.typography.labelSmall,color=urgencyColor,fontWeight=FontWeight.Bold)
+                        Text(
+                            when {
+                                daysLeft == 0 -> "Son gün · Bugün"
+                                daysLeft in 1..3 -> "Son $daysLeft gün"
+                                daysLeft in 4..7 -> "$daysLeft gün kaldı"
+                                daysLeft != null && daysLeft > 7 -> "$daysLeft gün kaldı"
+                                else -> "Süre doldu"
+                            },
+                            Modifier.padding(horizontal=10.dp,vertical=8.dp),
+                            style=MaterialTheme.typography.labelSmall,color=urgencyColor,fontWeight=FontWeight.Bold
+                        )
                     }
                 }
                 Spacer(Modifier.width(8.dp))
@@ -1133,7 +1149,7 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
                 }
             }
         }
-        listing.applicationMethod?.let {
+        listing.applicationMethod?.takeIf { !it.startsWith("https://", true) }?.let {
             Text("Başvuru yöntemi", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             DetailInfoCard("✎", "Başvuru yöntemi", it)
         }
@@ -1162,8 +1178,28 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
         }
         Text("Başvuruyu yalnızca resmî kurum bağlantısından yapın. Ödeme isteyen şüpheli ilanlara dikkat edin.",
             color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        OutlinedButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(listing.sourceUrl))) } }, modifier = Modifier.fillMaxWidth()) {
-            Text("Kaynak ilanı aç")
+        listing.applicationMethod?.takeIf { raw ->
+            runCatching { Uri.parse(raw).let { it.scheme == "https" && !it.host.isNullOrBlank() } }.getOrDefault(false)
+        }?.let { applicationUrl ->
+            Button(
+                onClick = {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(applicationUrl))) }
+                        .onFailure { Toast.makeText(context, "Başvuru bağlantısı açılamadı.", Toast.LENGTH_SHORT).show() }
+                },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("Başvuruya Git  ↗", fontWeight = FontWeight.Bold)
+            }
+            Text("Başvuru adresi kaynak ilan sayfasından çıkarılmıştır. Başvuru koşullarını resmî ilanda tekrar kontrol edin.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } ?: Text("Bu ilan için doğrulanmış doğrudan başvuru bağlantısı bulunamadı. Kaynak ilanı inceleyin.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedButton(onClick = {
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(listing.sourceUrl))) }
+                .onFailure { Toast.makeText(context, "Kaynak bağlantısı açılamadı.", Toast.LENGTH_SHORT).show() }
+        }, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
+            Text("Kaynak ilanı incele")
         }
         val key = listing.id.toString()
         val favorites = localPrefs.getStringSet("favorite_ids", emptySet()) ?: emptySet()
