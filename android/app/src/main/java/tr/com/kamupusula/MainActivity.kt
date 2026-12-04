@@ -718,7 +718,7 @@ private fun KamuPusulaApp() {
                 AdMobBanner()
             }
         }) { padding ->
-            Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if(darkMode) listOf(Color(0xFF0B1120),Color(0xFF17223A)) else if(highContrast) listOf(Color.White,Color(0xFFF5F5F5)) else listOf(Color(0xFFF0F3FF),Color(0xFFF8FAFC),Color(0xFFEAF5F4))).padding(padding)) {
+            Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if(darkMode) listOf(Color(0xFF0B1120),Color(0xFF17223A)) else if(highContrast) listOf(Color.White,Color(0xFFF5F5F5)) else listOf(Color(0xFFF0F3FF),Color(0xFFF8FAFC),Color(0xFFEAF5F4)))).padding(padding)) {
                 if (onboardingStep >= 0) {
                     OnboardingFlow(step=onboardingStep, education=onboardingEducation, onEducation={onboardingEducation=it}, kpssType=onboardingKpss, onKpssType={onboardingKpss=it}, score=onboardingScore, onScore={onboardingScore=it}, cities=onboardingCities, onCities={onboardingCities=it}, interests=onboardingInterests, onInterests={onboardingInterests=it}, onNext={ next -> if(next<0){onboardingStep=-1;prefs.edit().putBoolean("onboarding_complete",true).apply()} else onboardingStep=next }, onFinish={ education=onboardingEducation;kpssType=onboardingKpss;kpssScore=onboardingScore;city=onboardingCities.joinToString(", ");prefs.edit().putString("profile_education",onboardingEducation).putString("profile_kpss_type",onboardingKpss).putString("profile_kpss_score",onboardingScore).putString("profile_city",city).putBoolean("profile_completed",true).putBoolean("onboarding_complete",true).apply();onboardingStep=-1 })
                 } else if (selected != null) {
@@ -1034,7 +1034,33 @@ private fun KamuPusulaApp() {
                 }
             }
         }
-        if(confirmClear)AlertDialog(onDismissRequest={confirmClear=false},title={Text("Telefondaki veriler silinsin mi?")},text={Text("Profil, tercihler ve favoriler bu cihazdan silinir.")},confirmButton={TextButton(onClick={prefs.edit().clear().apply();displayName="";city="";institution="";education="";department="";kpssType="";kpssYear="";kpssScore="";birthDate="";notifications=false;confirmClear=false;refresh++}){Text("Sil")}},dismissButton={TextButton(onClick={confirmClear=false}){Text("Vazgeç")}})
+        if (confirmClear) {
+            AlertDialog(
+                onDismissRequest = { confirmClear = false },
+                title = { Text("Telefondaki veriler silinsin mi?") },
+                text = { Text("Profil, tercihler ve favoriler bu cihazdan silinir.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        prefs.edit().clear().apply()
+                        displayName = ""
+                        city = ""
+                        institution = ""
+                        education = ""
+                        department = ""
+                        kpssType = ""
+                        kpssYear = ""
+                        kpssScore = ""
+                        birthDate = ""
+                        notifications = false
+                        confirmClear = false
+                        refresh++
+                    }) { Text("Sil") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmClear = false }) { Text("Vazgeç") }
+                }
+            )
+        }
     }
 }
 
