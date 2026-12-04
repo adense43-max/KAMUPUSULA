@@ -608,7 +608,7 @@ private fun KamuPusulaApp() {
                         Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                             Surface(color=brandDark,shape=RoundedCornerShape(16.dp),modifier=Modifier.size(48.dp)){Box(contentAlignment=androidx.compose.ui.Alignment.Center){Icon(Icons.Filled.Explore,null,tint=white,modifier=Modifier.size(30.dp))}}
                             Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)){Text("KamuPusula",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.ExtraBold,color=brandDark);Text("Kariyerinin pusulası",style=MaterialTheme.typography.labelSmall,color=muted)}
+                            Column(Modifier.weight(1f)){Text("Günaydın Ayşe",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.ExtraBold,color=brandDark);Text("KamuPusula · Kariyerinin pusulası",style=MaterialTheme.typography.labelSmall,color=muted)}
                             IconButton(onClick={tab="Bildirimler"}){Icon(Icons.Filled.Notifications,null,tint=brand)}
                             IconButton(onClick={refresh++}){Icon(Icons.Filled.Refresh,null,tint=brand)}
                         }
@@ -882,6 +882,10 @@ private fun KamuPusulaApp() {
                         }
                     } else {
                         ScreenHeader("Profilim","Tercihlerinizi tamamlayın, size uygun ilanları bulun")
+                        val completion= listOf(city,education,department,kpssType,kpssScore,birthDate).count{it.isNotBlank()}/6f
+                        Text("%"+(completion*100).toInt()+" tamamlandı",fontWeight=FontWeight.Bold,color=brand)
+                        LinearProgressIndicator(progress={completion},modifier=Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(50.dp)))
+                        Text(if(kpssScore.isBlank()) "KPSS puanı ekleyin" else "Profil bilgileriniz kaydedildi",style=MaterialTheme.typography.bodySmall,color=muted)
                         Card(shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=brand)){
                             Column(Modifier.fillMaxWidth().padding(18.dp)){Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Icon(Icons.Filled.Person,null,tint=white);Spacer(Modifier.width(8.dp));Text("KamuPusula Üyesi",color=white,fontWeight=FontWeight.Bold)};Spacer(Modifier.height(8.dp));Text("KPSS PROFİLİM",color=white.copy(alpha=.8f));Text(if(kpssScore.isBlank())"KPSS puanını ekle" else "Puan: $kpssScore",color=white,style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold);Text("$kpssYear KPSS  ·  $kpssType",color=white)}
                         }
@@ -1051,7 +1055,7 @@ private fun ListingPreviewCard(listing:JobListing,city:String,education:String,d
     ){
         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-                Surface(color=Color(0xFFEAF0F6),shape=RoundedCornerShape(13.dp),modifier=Modifier.size(46.dp)){
+                Surface(color=MaterialTheme.colorScheme.primaryContainer,shape=RoundedCornerShape(8.dp),modifier=Modifier.size(32.dp)){
                     Box(contentAlignment=androidx.compose.ui.Alignment.Center){Text(institutionInitials(listing.institution),fontWeight=FontWeight.ExtraBold,color=Color(0xFF1F3A5F),style=MaterialTheme.typography.titleMedium)}
                 }
                 Spacer(Modifier.width(11.dp))
@@ -1344,11 +1348,17 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
         val key = listing.id.toString()
         val favorites = localPrefs.getStringSet("favorite_ids", emptySet()) ?: emptySet()
         val favorite = favorites.contains(key)
+        val appliedIds = localPrefs.getStringSet("applied_ids", emptySet()) ?: emptySet()
+        val waitingIds = localPrefs.getStringSet("waiting_ids", emptySet()) ?: emptySet()
         OutlinedButton(onClick = {
             val updated = favorites.toMutableSet()
             if (favorite) updated.remove(key) else updated.add(key)
             localPrefs.edit().putStringSet("favorite_ids", updated).apply()
-        }, modifier = Modifier.fillMaxWidth()) { Text(if (favorite) "Kaydedilenlerden çıkar" else "İlanı kaydet") }
+        }, modifier = Modifier.fillMaxWidth().heightIn(min=48.dp)) { Text(if (favorite) "Kaydedilenlerden çıkar" else "İlanı kaydet") }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            OutlinedButton(onClick={val updated=appliedIds.toMutableSet();if(key in updated)updated.remove(key) else updated.add(key);localPrefs.edit().putStringSet("applied_ids",updated).apply()},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(if(key in appliedIds) "Başvurdum ✓" else "Başvurdum")}
+            OutlinedButton(onClick={val updated=waitingIds.toMutableSet();if(key in updated)updated.remove(key) else updated.add(key);localPrefs.edit().putStringSet("waiting_ids",updated).apply()},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(if(key in waitingIds) "Sonuç bekliyorum ✓" else "Sonuç bekliyorum")}
+        }
         Spacer(Modifier.height(24.dp))
     }
 }
