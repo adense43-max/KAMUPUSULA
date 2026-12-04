@@ -496,3 +496,98 @@ def test_public_guide_content_is_seeded():
         assert len([row for row in rows if row['content_type'] == 'onboarding']) >= 4
         assert client.get('/content?content_type=invalid').status_code == 422
         assert client.get('/admin/content').status_code == 401
+
+
+def test_memurobotu_rescan_keeps_rejected_status_and_matches_source_reference():
+    from app.main import _ingest_candidates
+    with TestClient(app) as client:
+        headers = {"X-Admin-Token": "test-secret"}
+        created = client.post("/admin/listings", headers=headers, json={
+            "title": "MemuRobotu örnek ilan",
+            "institution": "Örnek Belediye",
+            "description": "İlk açıklama",
+            "source_url": "https://memurobotu.com/ilan/ornek-ilan",
+            "last_checked_at": "2026-12-04T10:00:00+03:00",
+        })
+        assert created.status_code == 201
+        listing_id = created.json()["id"]
+        rejected = client.post(
+            f"/admin/listings/{listing_id}/status?status=rejected", headers=headers
+        )
+        assert rejected.status_code == 200
+        result = _ingest_candidates([{
+            "title": "MemuRobotu örnek ilan güncellendi",
+            "institution": "Örnek Belediye",
+            "description": "Güncel kaynak açıklaması",
+            "source_url": "https://kurum.gov.tr/basvuru/ornek",
+            "source_reference_url": "https://memurobotu.com/ilan/ornek-ilan",
+            "source_name": "MemuRobotu",
+            "eligibility_rules": {},
+            "positions": [],
+        }], "MemuRobotu")
+        rows = client.get("/admin/listings?limit=5000", headers=headers).json()
+        assert len(rows) == 1
+        assert rows[0]["id"] == listing_id
+        assert rows[0]["status"] == "rejected"
+        assert rows[0]["title"] == "MemuRobotu örnek ilan güncellendi"
+        assert result["inserted_pending"] == 0
+        assert result["refreshed_existing"] == 1
+        assert result["status_counts"]["rejected"] == 1
+
+
+def test_admin_notification_drafts_can_be_saved_sent_and_polled():
+    headers = {"X-Admin-Token": "test-secret"}
+    with TestClient(app) as client:
+        assert client.get("/admin/notifications").status_code == 401
+        draft = client.post("/admin/notifications", headers=headers, json={
+            "title": "Yeni kamu ilanları",
+            "body": "Yeni personel alımları KamuPusula'da yayında.",
+        })
+        assert draft.status_code == 201
+        notification_id = draft.json()["id"]
+        assert draft.json()["status"] == "draft"
+        assert client.get("/notifications").json() == []
+        changed = client.put(f"/admin/notifications/{notification_id}", headers=headers, json={
+            "title": "Güncel kamu ilanları",
+            "body": "Yeni ilanları şimdi inceleyin.",
+        })
+        assert changed.status_code == 200
+        sent = client.post(f"/admin/notifications/{notification_id}/send", headers=headers)
+        assert sent.status_code == 200
+        assert sent.json()["notification"]["status"] == "sent"
+        feed = client.get("/notifications?after_id=0").json()
+        assert len(feed) == 1
+        assert feed[0]["id"] == notification_id
+        assert feed[0]["title"] == "Güncel kamu ilanları"
+        assert client.put(f"/admin/notifications/{notification_id}", headers=headers, json={
+            "title": "Değiştirilmemeli", "body": "Yayınlanan mesaj değiştirilemez."
+        }).status_code == 404
+        assert client.get(f"/notifications?after_id={notification_id}").json() == []
+
+
+def test_admin_notification_length_validation():
+    with TestClient(app) as client:
+        response = client.post("/admin/notifications", headers={"X-Admin-Token": "test-secret"}, json={
+            "title": "x" * 51, "body": "Bildirim metni"
+        })
+        assert response.status_code == 422
+
+
+def test_admin_listing_filter_all_returns_each_review_state():
+    with TestClient(app) as client:
+        headers = {"X-Admin-Token": "test-secret"}
+        pending = client.post("/admin/listings", headers=headers, json={
+            "title": "Bekleyen", "institution": "Kurum", "source_url": "https://example.gov.tr/pending-state",
+            "last_checked_at": "2026-12-04T10:00:00+03:00",
+        }).json()
+        approved = approved_listing(client)
+        rejected = client.post("/admin/listings", headers=headers, json={
+            "title": "Reddedilen", "institution": "Kurum", "source_url": "https://example.gov.tr/rejected-state",
+            "last_checked_at": "2026-12-04T10:00:00+03:00",
+        }).json()
+        client.post(f"/admin/listings/{rejected['id']}/status?status=rejected", headers=headers)
+        rows = client.get("/admin/listings?limit=5000", headers=headers).json()
+        states = {row["id"]: row["status"] for row in rows}
+        assert states[pending["id"]] == "pending"
+        assert states[approved] == "approved"
+        assert states[rejected["id"]] == "rejected"
