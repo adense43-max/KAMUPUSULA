@@ -21,4 +21,4 @@ services:
       - key: KAMUPUSULA_ENABLE_UNAUTHENTICATED_USER_ROUTES
         value: "false"
       - key: KAMUPUSULA_AUTO_SCAN_ENABLED
-        value: "true"
+        value: "false"

@@ -29,7 +29,7 @@ class _PostgresConnection:
     def execute(self, sql, params=()):
         # Keep the API's existing qmark SQL portable across SQLite and PostgreSQL.
         statement = sql.replace("?", "%s")
-        insert_table = re.match(r"\s*INSERT\s+INTO\s+(listings|saved_searches|reminders)\b", statement, re.I)
+        insert_table = re.match(r"\s*INSERT\s+INTO\s+(listings|saved_searches|reminders|admin_catalog|admin_content)\b", statement, re.I)
         if insert_table and "RETURNING" not in statement.upper():
             statement = statement.rstrip().rstrip(";") + " RETURNING id"
         cursor = self._connection.execute(statement, params)
@@ -81,6 +81,10 @@ def init_db():
         # Additive, backwards-compatible metadata migration for existing production databases.
         with connect() as db:
             db.execute("SELECT 1")
+            db.execute("""CREATE TABLE IF NOT EXISTS admin_catalog (id BIGSERIAL PRIMARY KEY, kind TEXT NOT NULL, value TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', active BOOLEAN NOT NULL DEFAULT TRUE, created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(kind,value))""")
+            db.execute("""CREATE TABLE IF NOT EXISTS admin_content (id BIGSERIAL PRIMARY KEY, content_type TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', active BOOLEAN NOT NULL DEFAULT TRUE, updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, seed_key TEXT)""")
+            db.execute("ALTER TABLE admin_content ADD COLUMN IF NOT EXISTS seed_key TEXT")
+            db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_admin_content_seed_key ON admin_content(seed_key) WHERE seed_key IS NOT NULL")
             # Keep production PostgreSQL aligned with every metadata field used by
             # the API, including deployments created from the earlier minimal schema.
             for column, declaration in {
@@ -113,6 +117,10 @@ def init_db():
             source_name TEXT,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
+        CREATE TABLE IF NOT EXISTS admin_catalog (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, value TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(kind,value));
+        CREATE TABLE IF NOT EXISTS admin_content (id INTEGER PRIMARY KEY AUTOINCREMENT, content_type TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, seed_key TEXT UNIQUE);
+        CREATE INDEX IF NOT EXISTS idx_admin_catalog_kind ON admin_catalog(kind,active);
+        CREATE INDEX IF NOT EXISTS idx_admin_content_type ON admin_content(content_type,active);
         CREATE TABLE IF NOT EXISTS favorites (
             user_id TEXT NOT NULL,
             listing_id INTEGER NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
@@ -194,6 +202,10 @@ def init_db():
         }.items():
             if column not in columns:
                 db.execute(f"ALTER TABLE listings ADD COLUMN {column} {declaration}")
+        content_columns = {row["name"] for row in db.execute("PRAGMA table_info(admin_content)")}
+        if "seed_key" not in content_columns:
+            db.execute("ALTER TABLE admin_content ADD COLUMN seed_key TEXT")
+        db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_admin_content_seed_key ON admin_content(seed_key) WHERE seed_key IS NOT NULL")
         db.execute("CREATE INDEX IF NOT EXISTS idx_listings_source_url ON listings(source_url)")
         db.execute("""INSERT OR IGNORE INTO listing_sources(listing_id,source_url,source_name,last_checked_at)
             SELECT id,source_url,COALESCE(source_name,'Manuel'),last_checked_at FROM listings""")

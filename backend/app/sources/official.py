@@ -61,7 +61,7 @@ def page_url(page=1):
     return BASE_URL if page == 1 else BASE_URL + f"?sayfa={page}"
 
 
-def _get(url, timeout=25):
+def _get(url, timeout=18):
     p = urlparse(url)
     if p.scheme != "https" or p.hostname not in HOSTS:
         raise ValueError("Yalnızca MemuRobotu HTTPS adresleri okunabilir")
@@ -413,7 +413,7 @@ def fetch_memurobotu_announcements(progress_callback=None):
 
     rows = [None] * len(found)
     report("details", 20, 0, len(found), len(found))
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    with ThreadPoolExecutor(max_workers=6) as pool:
         tasks = {pool.submit(_detail, url, label): i for i,(url,label) in enumerate(found)}
         completed_details = 0
         for task in as_completed(tasks):

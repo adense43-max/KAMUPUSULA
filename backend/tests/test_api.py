@@ -13,7 +13,7 @@ from app.db import init_db, connect
 def setup_function():
     init_db()
     with connect() as db:
-        db.executescript("DELETE FROM reminders; DELETE FROM applications; DELETE FROM saved_searches; DELETE FROM user_profiles; DELETE FROM favorites; DELETE FROM listings;")
+        db.executescript("DELETE FROM reminders; DELETE FROM applications; DELETE FROM saved_searches; DELETE FROM user_profiles; DELETE FROM favorites; DELETE FROM admin_catalog; DELETE FROM admin_content; DELETE FROM listings;")
 
 
 def approved_listing(client, eligibility_rules=None):
@@ -440,4 +440,59 @@ def test_memurobotu_components_page_is_served_in_turkish():
         response = client.get("/admin/memurobotu-components")
         assert response.status_code == 200
         assert 'lang="tr"' in response.text
-        assert "MemuRobotu tarama bileşenleri" in response.text
+        assert "MemuRobotu canlı tarama ve ilan inceleme" in response.text
+        assert 'id="live-listings"' in response.text
+        assert "api('/admin/listings')" in response.text
+        assert "data-review" in response.text
+        assert "38 yeni ilan bulundu" not in response.text
+        assert "İzmir Büyükşehir Belediyesi" not in response.text
+
+
+
+def test_admin_catalog_and_content_crud_are_persistent_and_protected():
+    headers = {"X-Admin-Token": "test-secret"}
+    with TestClient(app) as client:
+        assert client.get("/admin/catalog").status_code == 401
+        created = client.post("/admin/catalog", headers=headers, json={
+            "kind": "institution", "value": "Sağlık Bakanlığı", "description": "Merkez teşkilatı"
+        })
+        assert created.status_code == 201
+        entry = created.json()
+        assert entry["value"] == "Sağlık Bakanlığı"
+        assert client.post("/admin/catalog", headers=headers, json={
+            "kind": "institution", "value": "Sağlık Bakanlığı"
+        }).status_code == 409
+        updated = client.put(f"/admin/catalog/{entry['id']}", headers=headers, json={
+            "value": "Türkiye Sağlık Bakanlığı", "description": "Güncel ad", "active": True
+        })
+        assert updated.status_code == 200
+        assert updated.json()["value"] == "Türkiye Sağlık Bakanlığı"
+        assert len(client.get("/admin/catalog", headers=headers).json()) == 1
+        assert client.delete(f"/admin/catalog/{entry['id']}", headers=headers).status_code == 200
+        assert client.get("/admin/catalog", headers=headers).json() == []
+
+        content = client.post("/admin/content", headers=headers, json={
+            "content_type": "faq", "title": "KPSS P3 nedir?", "body": "Lisans düzeyi puan türüdür."
+        })
+        assert content.status_code == 201
+        content_id = content.json()["id"]
+        assert content.json()["content_type"] == "faq"
+        changed = client.put(f"/admin/content/{content_id}", headers=headers, json={
+            "title": "KPSS P3 puanı nedir?", "body": "Güncellenmiş açıklama.", "active": True
+        })
+        assert changed.status_code == 200
+        assert changed.json()["body"] == "Güncellenmiş açıklama."
+        assert any(row["title"] == "KPSS P3 puanı nedir?" for row in client.get("/admin/content", headers=headers).json())
+        assert client.delete(f"/admin/content/{content_id}", headers=headers).status_code == 200
+        assert all(row["id"] != content_id for row in client.get("/admin/content", headers=headers).json())
+
+
+def test_public_guide_content_is_seeded():
+    with TestClient(app) as client:
+        rows = client.get('/content').json()
+        assert {row['content_type'] for row in rows} == {'term', 'faq', 'onboarding'}
+        assert len([row for row in rows if row['content_type'] == 'term']) >= 8
+        assert len([row for row in rows if row['content_type'] == 'faq']) >= 6
+        assert len([row for row in rows if row['content_type'] == 'onboarding']) >= 4
+        assert client.get('/content?content_type=invalid').status_code == 422
+        assert client.get('/admin/content').status_code == 401

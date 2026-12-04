@@ -31,36 +31,15 @@ def require_dev_user_routes():
 
 
 
-async def _scheduled_source_scan():
-    interval = max(3600, int(os.getenv("KAMUPUSULA_SCAN_INTERVAL_SECONDS", "21600")))
-    while True:
-        try:
-            candidates = await asyncio.to_thread(fetch_memurobotu_announcements)
-            await asyncio.to_thread(_ingest_candidates, candidates, "MemuRobotu")
-        except Exception:
-            # Source failures must never crash the API service.
-            pass
-        await asyncio.sleep(interval)
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Source scans are started only by an explicit administrator action.
     init_db()
-    scan_task = None
-    if os.getenv("KAMUPUSULA_AUTO_SCAN_ENABLED", "false").lower() == "true":
-        scan_task = asyncio.create_task(_scheduled_source_scan())
-    try:
-        yield
-    finally:
-        if scan_task:
-            scan_task.cancel()
-            try:
-                await scan_task
-            except asyncio.CancelledError:
-                pass
+    seed_default_guide_content()
+    yield
 
 
-app = FastAPI(title="KamuPusula API", version="0.2.0")
+app = FastAPI(title="KamuPusula API", version="0.2.0", lifespan=lifespan)
 app.add_middleware(SessionMiddleware, secret_key=SESSION_SECRET, session_cookie="kamupusula_admin", max_age=8*60*60, same_site="strict", https_only=True)
 
 
@@ -197,6 +176,174 @@ def admin_dashboard_stats(request: Request, x_admin_token: str | None = Header(d
     }
 
 
+
+@app.get("/admin/catalog")
+def admin_catalog_list(request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    with connect() as db:
+        return [dict(row) for row in db.execute(
+            "SELECT * FROM admin_catalog ORDER BY kind,value,id"
+        ).fetchall()]
+
+
+@app.post("/admin/catalog", status_code=201)
+def admin_catalog_create(payload: dict, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    kind = str(payload.get("kind", "")).strip().lower()
+    value = str(payload.get("value", "")).strip()
+    description = str(payload.get("description", "")).strip()
+    if kind not in {"institution", "category", "city", "position", "kpss"}:
+        raise HTTPException(422, "Geçersiz katalog türü")
+    if not value or len(value) > 180 or len(description) > 500:
+        raise HTTPException(422, "Değer zorunludur; açıklama en fazla 500 karakter olabilir")
+    with connect() as db:
+        try:
+            cur = db.execute("INSERT INTO admin_catalog(kind,value,description) VALUES(?,?,?)",
+                             (kind, value, description))
+        except Exception as exc:
+            if "unique" in str(exc).lower() or "duplicate" in str(exc).lower():
+                raise HTTPException(409, "Bu değer katalogda zaten var") from exc
+            raise
+        return dict(db.execute("SELECT * FROM admin_catalog WHERE id=?", (cur.lastrowid,)).fetchone())
+
+
+@app.put("/admin/catalog/{entry_id}")
+def admin_catalog_update(entry_id: int, payload: dict, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    value = str(payload.get("value", "")).strip()
+    description = str(payload.get("description", "")).strip()
+    active = bool(payload.get("active", True))
+    if not value or len(value) > 180 or len(description) > 500:
+        raise HTTPException(422, "Değer zorunludur; açıklama en fazla 500 karakter olabilir")
+    with connect() as db:
+        cur = db.execute("UPDATE admin_catalog SET value=?,description=?,active=? WHERE id=?",
+                         (value, description, active, entry_id))
+        if cur.rowcount == 0:
+            raise HTTPException(404, "Katalog kaydı bulunamadı")
+        return dict(db.execute("SELECT * FROM admin_catalog WHERE id=?", (entry_id,)).fetchone())
+
+
+@app.delete("/admin/catalog/{entry_id}")
+def admin_catalog_delete(entry_id: int, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    with connect() as db:
+        cur = db.execute("DELETE FROM admin_catalog WHERE id=?", (entry_id,))
+        if cur.rowcount == 0:
+            raise HTTPException(404, "Katalog kaydı bulunamadı")
+    return {"deleted": True, "id": entry_id}
+
+
+DEFAULT_GUIDE_CONTENT = [
+    ("term", "KPSS P3", "Lisans düzeyindeki Genel Yetenek–Genel Kültür oturumları üzerinden hesaplanan puan türüdür. Bir ilanın P3 istemesi, adayın diğer puan türleriyle başvurabileceği anlamına gelmez; ilandaki puan türünü ve sınav yılını esas alın."),
+    ("term", "KPSS P93", "Ön lisans düzeyindeki adaylar için kullanılan KPSS puan türüdür. Başvuru yapmadan önce ilanın mezuniyet düzeyi, puan türü, asgari puanı ve kabul ettiği sınav yılını birlikte kontrol edin."),
+    ("term", "KPSS P94", "Ortaöğretim mezunları için kullanılan KPSS puan türüdür. Her personel alımında P94 şartı bulunmaz; yalnızca ilanda açıkça belirtilen puan türü geçerlidir."),
+    ("term", "4/A – Kadrolu personel", "657 sayılı Devlet Memurları Kanunu kapsamındaki memur kadrolarını ifade eder. Atama, derece-kademe, görev ve diğer haklar ilgili mevzuat ile kurumun ilanındaki koşullara göre belirlenir."),
+    ("term", "4/B – Sözleşmeli personel", "Kamu kurumlarında sözleşme esasına göre istihdam edilen personel statüsüdür. Sözleşme süresi, ücret, görev yeri, yenileme ve diğer haklar için yürürlükteki mevzuat ve ilanın özel hükümleri dikkate alınır."),
+    ("term", "Nitelik kodu", "Bir kadroya başvurmak için gereken mezuniyet alanı, sertifika, ehliyet veya benzeri koşulları tanımlayan koddur. Kodun anlamını mutlaka ilgili ÖSYM tercih kılavuzundan veya kurumun resmî ilanından doğrulayın."),
+    ("term", "Asgari KPSS puanı", "Başvuru için gereken en düşük KPSS puanıdır. Bu puanı karşılamak tek başına yerleşme veya mülakata çağrılma garantisi vermez; diğer şartlar ve değerlendirme yöntemi de uygulanır."),
+    ("term", "Kadro / pozisyon", "Kurumun duyurduğu görev ve istihdam yerini ifade eder. Kadro unvanı benzer olsa bile görev tanımı, öğrenim şartı, çalışma yeri ve istihdam statüsü farklı olabilir."),
+    ("term", "Başvuru dönemi", "İlanda belirtilen başvuru başlangıç ve bitiş tarihleri arasındaki süredir. Saat bilgisi verilmişse son günün saatini de kontrol edin; son başvuruyu son dakikaya bırakmayın."),
+    ("term", "KPSS tercih kılavuzu", "ÖSYM tarafından yayımlanan, tercih işlemlerinin kurallarını, kadroları ve özel koşulları açıklayan resmî belgedir. Tercih yaparken kılavuzun ilgili dönem ve sürümünü kullanın."),
+    ("faq", "KamuPusula üzerinden doğrudan başvuru yapabilir miyim?", "Hayır. KamuPusula ilanları keşfetmenize, koşulları incelemenize ve son tarihleri takip etmenize yardımcı olur. Başvurunuzu yalnızca ilanda belirtilen kurumun veya ÖSYM'nin resmî başvuru sistemi üzerinden yapın."),
+    ("faq", "Bir ilana uygun olup olmadığımı nasıl anlarım?", "Profilinizdeki şehir, eğitim, bölüm ve KPSS bilgilerini tamamlayın. İlan kartındaki uygunluk göstergesi bir ön değerlendirmedir; kesin uygunluk için ilanın tüm genel ve özel şartlarını, mezuniyet ve belge koşullarını kontrol edin."),
+    ("faq", "KPSS puanım ilandaki puan türünden farklıysa başvurabilir miyim?", "Genellikle ilanda açıkça istenen puan türü aranır. P3, P93 ve P94 birbirinin yerine kullanılamaz. İstisna olup olmadığını yalnızca ilanın başvuru şartlarından doğrulayın."),
+    ("faq", "İlan bilgileri neden değişebilir?", "Kurumlar ilan metnini güncelleyebilir, başvuru tarihlerini değiştirebilir veya duyuruyu iptal edebilir. Başvuru öncesinde ilanın resmî kaynak bağlantısını yeniden açarak güncel metni kontrol edin."),
+    ("faq", "Son başvuru tarihini nasıl takip ederim?", "İlanı favorilerinize ekleyin ve cihazınızdaki takvim veya hatırlatıcıları kullanın. Uygulamada gösterilen tarihleri resmî ilanla karşılaştırın; kurumun güncellemesi önceliklidir."),
+    ("faq", "İlanda eksik veya hatalı bilgi görürsem ne yapmalıyım?", "İlanın resmî bağlantısını açıp kurum duyurusunu esas alın. KamuPusula'daki bilgiyi uygulama içindeki bildirim/geri bildirim kanalından iletebilirsiniz; eksik alanlar kesin bilgi olarak değerlendirilmemelidir."),
+    ("faq", "Başvuru için ücret ödemem gerekiyor mu?", "KamuPusula sizden başvuru ücreti istemez. Bir ilan ödeme talep ediyorsa yalnızca resmî kurum duyurusundaki açıklamayı doğrulayın; kişisel IBAN veya mesaj yoluyla ödeme isteyen şüpheli taleplere itibar etmeyin."),
+    ("faq", "Uygunluk yüzdesi kesin sonuç mudur?", "Hayır. Uygunluk göstergesi yalnızca profilinizdeki bilgiler ile ilanda yapılandırılmış alanları karşılaştırır. Belge, yaş, deneyim, güvenlik soruşturması ve diğer özel şartlar tam olarak modellenmemiş olabilir."),
+    ("onboarding", "KamuPusula'ya hoş geldiniz", "Kamu personel alımlarını tek yerde takip edin. Profilinizi tamamlayarak eğitim düzeyinizi, bölümünüzü, tercih ettiğiniz şehirleri ve KPSS bilgilerinizi kaydedin. Bu bilgiler ilanları size göre süzmek için kullanılır."),
+    ("onboarding", "Eğitim ve bölüm bilgilerinizi ekleyin", "Mezun olduğunuz eğitim düzeyini ve bölümünüzü doğru seçin. İlanlardaki öğrenim şartları ve nitelik kodları farklılık gösterebilir; başvuru öncesinde resmî metni kontrol edin."),
+    ("onboarding", "KPSS bilgilerinizi tamamlayın", "Puan türünüzü, sınav yılınızı ve puanınızı girin. P3, P93 ve P94 farklı aday grupları için kullanılır. İlanın istediği puan türü ve sınav yılıyla profilinizi karşılaştırın."),
+    ("onboarding", "Şehir ve ilgi alanı tercihlerinizi seçin", "Çalışmak istediğiniz şehirleri ve ilgi duyduğunuz pozisyonları belirleyin. Tercihleriniz ilanları filtrelemenize yardımcı olur; istediğiniz zaman profilinizden güncelleyebilirsiniz."),
+    ("onboarding", "Başvuru öncesi son kontrol", "Uygun görünen bir ilanı açıp tüm özel şartları, belgeleri, başvuru yöntemini ve son tarihi okuyun. Başvurunuzu yalnızca resmî kaynak üzerinden tamamlayın. KamuPusula bilgilendirme aracıdır; kurumun ilanı esastır.")
+]
+
+
+def seed_default_guide_content():
+    with connect() as db:
+        for index, (content_type, title, body) in enumerate(DEFAULT_GUIDE_CONTENT, start=1):
+            seed_key = f"guide-v1-{index:02d}"
+            exists = db.execute(
+                "SELECT id FROM admin_content WHERE seed_key=? LIMIT 1",
+                (seed_key,)
+            ).fetchone()
+            if not exists:
+                db.execute(
+                    "INSERT INTO admin_content(content_type,title,body,active,seed_key) VALUES(?,?,?,?,?)",
+                    (content_type, title, body, True, seed_key)
+                )
+
+
+@app.get("/content")
+def public_content(content_type: str | None = Query(default=None)):
+    if content_type and content_type not in {"term", "faq", "onboarding"}:
+        raise HTTPException(422, "Geçersiz içerik türü")
+    with connect() as db:
+        if content_type:
+            rows = db.execute(
+                "SELECT id,content_type,title,body FROM admin_content WHERE active=? AND content_type=? ORDER BY id",
+                (True, content_type)
+            ).fetchall()
+        else:
+            rows = db.execute(
+                "SELECT id,content_type,title,body FROM admin_content WHERE active=? ORDER BY content_type,id",
+                (True,)
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+
+@app.get("/admin/content")
+def admin_content_list(request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    with connect() as db:
+        return [dict(row) for row in db.execute(
+            "SELECT * FROM admin_content ORDER BY content_type,title,id"
+        ).fetchall()]
+
+
+@app.post("/admin/content", status_code=201)
+def admin_content_create(payload: dict, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    content_type = str(payload.get("content_type", "")).strip().lower()
+    title = str(payload.get("title", "")).strip()
+    body = str(payload.get("body", "")).strip()
+    if content_type not in {"term", "faq", "onboarding"}:
+        raise HTTPException(422, "Geçersiz içerik türü")
+    if not title or len(title) > 180 or not body or len(body) > 10000:
+        raise HTTPException(422, "Başlık ve içerik zorunludur")
+    with connect() as db:
+        cur = db.execute("INSERT INTO admin_content(content_type,title,body) VALUES(?,?,?)",
+                         (content_type, title, body))
+        return dict(db.execute("SELECT * FROM admin_content WHERE id=?", (cur.lastrowid,)).fetchone())
+
+
+@app.put("/admin/content/{content_id}")
+def admin_content_update(content_id: int, payload: dict, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    title = str(payload.get("title", "")).strip()
+    body = str(payload.get("body", "")).strip()
+    active = bool(payload.get("active", True))
+    if not title or len(title) > 180 or not body or len(body) > 10000:
+        raise HTTPException(422, "Başlık ve içerik zorunludur")
+    with connect() as db:
+        cur = db.execute("UPDATE admin_content SET title=?,body=?,active=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                         (title, body, active, content_id))
+        if cur.rowcount == 0:
+            raise HTTPException(404, "İçerik kaydı bulunamadı")
+        return dict(db.execute("SELECT * FROM admin_content WHERE id=?", (content_id,)).fetchone())
+
+
+@app.delete("/admin/content/{content_id}")
+def admin_content_delete(content_id: int, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    with connect() as db:
+        cur = db.execute("DELETE FROM admin_content WHERE id=?", (content_id,))
+        if cur.rowcount == 0:
+            raise HTTPException(404, "İçerik kaydı bulunamadı")
+    return {"deleted": True, "id": content_id}
+
+
 @app.get("/admin/users")
 def admin_users(request: Request):
     require_admin(request, None)
@@ -250,7 +397,7 @@ def health():
     return {
         "status": "ok",
         "service": "kamupusula-api",
-        "automatic_source_scan_enabled": os.getenv("KAMUPUSULA_AUTO_SCAN_ENABLED", "false").lower() == "true",
+        "automatic_source_scan_enabled": False,
         "scan_interval_seconds": max(3600, int(os.getenv("KAMUPUSULA_SCAN_INTERVAL_SECONDS", "21600"))),
     }
 
