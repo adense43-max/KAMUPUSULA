@@ -123,7 +123,7 @@ def test_eligibility_not_available_for_pending_listing():
 
 def test_memurobotu_ingestion_creates_pending_only_and_skips_duplicates(monkeypatch):
     from app import main
-    monkeypatch.setattr(main, "fetch_memurobotu_announcements", lambda: [{
+    monkeypatch.setattr(main, "fetch_memurobotu_announcements", lambda progress_callback=None: [{
         "title": "Kamu-Akademik Personel Alımı",
         "institution": "İlan sahibi kurum incelemede doğrulanacak",
         "description": "MemuRobotu ilan listesinden tespit edildi.",
@@ -144,6 +144,8 @@ def test_memurobotu_ingestion_creates_pending_only_and_skips_duplicates(monkeypa
         first_status = client.get("/admin/ingest/memurobotu/status", headers=headers)
         assert first_status.status_code == 200
         assert first_status.json()["status"] == "completed"
+        assert first_status.json()["progress"] == 100
+        assert first_status.json()["stage"] == "completed"
         assert first_status.json()["result"]["inserted_pending"] == 1
         assert first_status.json()["result"]["approval_required"] is True
         assert client.get("/listings").json() == []
@@ -154,7 +156,7 @@ def test_memurobotu_ingestion_creates_pending_only_and_skips_duplicates(monkeypa
         assert pending[0]["announcement_start_date"] is None
         assert pending[0]["positions"] == []
         assert pending[0]["eligibility_rules"]["kpss_min_score"] == 70
-        monkeypatch.setattr(main, "fetch_memurobotu_announcements", lambda: [{
+        monkeypatch.setattr(main, "fetch_memurobotu_announcements", lambda progress_callback=None: [{
             "title": "Kamu-Akademik Personel Alımı",
             "institution": "İlan sahibi kurum incelemede doğrulanacak",
             "description": "MemuRobotu ilan listesinden tespit edildi.",
