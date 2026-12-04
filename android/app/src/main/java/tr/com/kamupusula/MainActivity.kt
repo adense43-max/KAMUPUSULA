@@ -549,10 +549,10 @@ private fun KamuPusulaApp() {
         (institution.isBlank() || item.institution.contains(institution, true)) &&
         profileCompatible(item, city, education, department, kpssType, kpssScore)
     }
-    val brand = androidx.compose.ui.graphics.Color(0xFF1557D6)
-    val brandDark = androidx.compose.ui.graphics.Color(0xFF082F70)
-    val pale = androidx.compose.ui.graphics.Color(0xFFEAF2FF)
-    val page = androidx.compose.ui.graphics.Color(0xFFF4F7FC)
+    val brand = androidx.compose.ui.graphics.Color(0xFF5B46D9)
+    val brandDark = androidx.compose.ui.graphics.Color(0xFF2E1E8C)
+    val pale = androidx.compose.ui.graphics.Color(0xFFF1EEFD)
+    val page = androidx.compose.ui.graphics.Color(0xFFF6F6FB)
     val ink = androidx.compose.ui.graphics.Color(0xFF171A2E)
     val muted = androidx.compose.ui.graphics.Color(0xFF65748B)
     val white = androidx.compose.ui.graphics.Color.White
@@ -661,10 +661,57 @@ private fun KamuPusulaApp() {
                             }
                         }
                     } else if(tab=="İlanlar") {
-                        ScreenHeader("İlanlar","Kamu kurumlarının yayımladığı fırsatları keşfet")
-                        OutlinedTextField(search,{search=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Kurum veya pozisyon ara")},shape=RoundedCornerShape(16.dp))
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("${allListings.size} ilan bulundu",color=muted);TextButton(onClick={tab="Filtreler"}){Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Icon(Icons.Filled.Tune,null,tint=brand);Spacer(Modifier.width(4.dp));Text("Profil filtreleri")}}}
-                        when(val current=state){ListingState.Loading->LinearProgressIndicator(Modifier.fillMaxWidth());ListingState.NotConfigured->InfoPanel("Bağlantı kurulamadı","İlanlar sunucudan yüklenecek.");is ListingState.Failed->InfoPanel("İlanlar alınamadı",current.message){refresh++};is ListingState.Loaded->ListingFeedWithAds(allListings,city,education,department,kpssType,kpssScore){selected=it}}
+                        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(14.dp)){
+                            Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+                                    Text("KAMUPUSULA",style=MaterialTheme.typography.labelSmall,color=brand,fontWeight=FontWeight.ExtraBold,letterSpacing=1.4.sp)
+                                    Text("Kamu ilanlarını keşfet",style=MaterialTheme.typography.headlineSmall,color=ink,fontWeight=FontWeight.ExtraBold)
+                                    Text("Sana uygun fırsatları tek yerde bul.",style=MaterialTheme.typography.bodySmall,color=muted)
+                                }
+                                Surface(color=pale,shape=RoundedCornerShape(16.dp),modifier=Modifier.size(48.dp)){
+                                    Box(contentAlignment=androidx.compose.ui.Alignment.Center){Icon(Icons.Filled.Explore,null,tint=brand,modifier=Modifier.size(27.dp))}
+                                }
+                            }
+                            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xFF2E1E8C),Color(0xFF5B46D9),Color(0xFF8F80E0))))){
+                                Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                                    Text("YENİ FIRSATLAR",style=MaterialTheme.typography.labelSmall,color=Color.White.copy(alpha=.78f),fontWeight=FontWeight.Bold,letterSpacing=1.2.sp)
+                                    Text("Hayalindeki kamu\nkariyerine bir adım daha.",style=MaterialTheme.typography.titleLarge,color=Color.White,fontWeight=FontWeight.ExtraBold,lineHeight=27.sp)
+                                    Text("${allListings.size} ilan şu anda listeleniyor",style=MaterialTheme.typography.bodySmall,color=Color.White.copy(alpha=.86f))
+                                }
+                            }
+                            OutlinedTextField(
+                                search,{search=it},modifier=Modifier.fillMaxWidth(),
+                                singleLine=true,
+                                placeholder={Text("Kurum, unvan veya meslek ara")},
+                                leadingIcon={Icon(Icons.Filled.Search,null,tint=brand)},
+                                shape=RoundedCornerShape(16.dp),
+                                colors=androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor=brand,unfocusedBorderColor=Color(0xFFE3DDFB),
+                                    focusedContainerColor=Color.White,unfocusedContainerColor=Color.White
+                                )
+                            )
+                            Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
+                                    Text("Güncel ilanlar",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.ExtraBold,color=ink)
+                                    Text("${allListings.size} fırsat listeleniyor",style=MaterialTheme.typography.labelSmall,color=muted)
+                                }
+                                androidx.compose.material3.OutlinedButton(
+                                    onClick={tab="Filtreler"},
+                                    shape=RoundedCornerShape(12.dp),
+                                    border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFDED6FA))
+                                ){
+                                    Icon(Icons.Filled.Tune,null,tint=brand,modifier=Modifier.size(17.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Filtrele",color=brand,fontWeight=FontWeight.Bold)
+                                }
+                            }
+                            when(val current=state){
+                                ListingState.Loading->LinearProgressIndicator(Modifier.fillMaxWidth(),color=brand)
+                                ListingState.NotConfigured->InfoPanel("Bağlantı kurulamadı","İlanlar sunucudan yüklenecek.")
+                                is ListingState.Failed->InfoPanel("İlanlar alınamadı",current.message){refresh++}
+                                is ListingState.Loaded->ListingFeedWithAds(allListings,city,education,department,kpssType,kpssScore){selected=it}
+                            }
+                        }
                     } else if(tab=="Filtreler") {
                         ScreenHeader("Gelişmiş Filtreler","Aradığınız ilanları hassas şekilde filtreleyin")
                         FilterField("Şehir Seçin",city,{city=it},"Tüm Şehirler")
@@ -842,21 +889,64 @@ private fun FilterField(label:String,value:String,onChange:(String)->Unit,hint:S
 private fun ListingPreviewCard(listing:JobListing,city:String,education:String,department:String,kpssType:String,kpssScore:String,onClick:()->Unit){
     val deadline = (listing.applicationEndDate ?: listing.deadline)?.take(10)
     val daysLeft = remember(deadline) { runCatching { deadline?.let { ChronoUnit.DAYS.between(LocalDate.now(), LocalDate.parse(it)).toInt() } }.getOrNull() }
-    val urgencyColor = when { daysLeft == null -> Color(0xFF64748B); daysLeft < 0 -> Color(0xFF64748B); daysLeft <= 3 -> Color(0xFFB42318); daysLeft <= 7 -> Color(0xFFB66A08); else -> Color(0xFF18794E) }
-    Card(Modifier.fillMaxWidth().padding(bottom=12.dp).clickable(onClick=onClick),shape=RoundedCornerShape(21.dp),colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFE5ECF6)),elevation=CardDefaults.cardElevation(defaultElevation=2.dp)){
-        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+    val urgencyColor = when { daysLeft == null -> Color(0xFF667085); daysLeft < 0 -> Color(0xFF667085); daysLeft <= 3 -> Color(0xFFB42318); daysLeft <= 7 -> Color(0xFF9A6700); else -> Color(0xFF18794E) }
+    val match = profileMatchPercent(listing,city,education,department,kpssType,kpssScore)
+    Card(
+        Modifier.fillMaxWidth().padding(bottom=12.dp).clickable(onClick=onClick),
+        shape=RoundedCornerShape(22.dp),
+        colors=CardDefaults.cardColors(containerColor=Color.White),
+        border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFE8E4F7)),
+        elevation=CardDefaults.cardElevation(defaultElevation=0.dp)
+    ){
+        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-                Surface(color=MaterialTheme.colorScheme.primaryContainer,shape=RoundedCornerShape(13.dp),modifier=Modifier.size(42.dp)){Box(contentAlignment=androidx.compose.ui.Alignment.Center){Text(institutionInitials(listing.institution),fontWeight=FontWeight.ExtraBold,color=MaterialTheme.colorScheme.onPrimaryContainer)}}
-                Spacer(Modifier.width(10.dp));Text(listing.institution,modifier=Modifier.weight(1f),style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.SemiBold,maxLines=2,color=Color(0xFF53647D))
-                profileMatchPercent(listing,city,education,department,kpssType,kpssScore)?.let{Surface(color=Color(0xFFE6F7EE),shape=RoundedCornerShape(50.dp)){Text("%$it Eşleşme",Modifier.padding(horizontal=9.dp,vertical=6.dp),color=Color(0xFF176B3A),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)}}
+                Surface(color=Color(0xFFF1EEFD),shape=RoundedCornerShape(13.dp),modifier=Modifier.size(46.dp)){
+                    Box(contentAlignment=androidx.compose.ui.Alignment.Center){Text(institutionInitials(listing.institution),fontWeight=FontWeight.ExtraBold,color=Color(0xFF5B46D9),style=MaterialTheme.typography.titleMedium)}
+                }
+                Spacer(Modifier.width(11.dp))
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
+                    Text(listing.institution,style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.Bold,maxLines=2,color=Color(0xFF5F6378))
+                    Text(listing.recruitmentType?.takeIf{it.isNotBlank()} ?: "Kamu personel alımı",style=MaterialTheme.typography.labelSmall,color=Color(0xFF85869A))
+                }
+                match?.let{
+                    Surface(color=Color(0xFFEAF7F0),shape=RoundedCornerShape(50.dp)){
+                        Text("%$it Uyum",Modifier.padding(horizontal=9.dp,vertical=6.dp),color=Color(0xFF176B3A),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
+                    }
+                }
             }
-            Text(listing.title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=Color(0xFF132B50))
-            Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
-                Surface(color=Color(0xFFF0F5FC),shape=RoundedCornerShape(8.dp)){Row(Modifier.padding(horizontal=9.dp,vertical=6.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Icon(Icons.Filled.CalendarToday,null,tint=Color(0xFF245FAE),modifier=Modifier.size(14.dp));Spacer(Modifier.width(5.dp));Text("Son başvuru: ${deadline ?: "Belirtilmedi"}",style=MaterialTheme.typography.labelSmall,color=Color(0xFF385577))}}
-                if(daysLeft!=null&&daysLeft>=0) Surface(color=urgencyColor.copy(alpha=.10f),shape=RoundedCornerShape(8.dp)){Text(if(daysLeft==0)"Bugün bitiyor" else "${daysLeft} gün kaldı",Modifier.padding(horizontal=8.dp,vertical=6.dp),style=MaterialTheme.typography.labelSmall,color=urgencyColor,fontWeight=FontWeight.Bold)}
+            Text(listing.title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.ExtraBold,color=Color(0xFF171A2E),lineHeight=24.sp)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+                Surface(color=Color(0xFFF4F4FB),shape=RoundedCornerShape(9.dp)){
+                    Row(Modifier.padding(horizontal=9.dp,vertical=7.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+                        Icon(Icons.Filled.LocationOn,null,tint=Color(0xFF5B46D9),modifier=Modifier.size(14.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text(listing.city?.takeIf{it.isNotBlank()} ?: "Şehir belirtilmedi",style=MaterialTheme.typography.labelSmall,color=Color(0xFF5F6378),maxLines=1)
+                    }
+                }
+                Surface(color=Color(0xFFF4F4FB),shape=RoundedCornerShape(9.dp)){
+                    Text(listing.vacancyCount?.let{"$it kişi"} ?: listing.recruitmentType?.takeIf{it.isNotBlank()} ?: "Kamu ilanı",Modifier.padding(horizontal=9.dp,vertical=7.dp),style=MaterialTheme.typography.labelSmall,color=Color(0xFF5F6378),maxLines=1)
+                }
             }
-            Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Icon(Icons.Filled.LocationOn,null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(16.dp));Spacer(Modifier.width(6.dp));Text("${listing.city?:"Şehir belirtilmedi"}  ·  ${listing.vacancyCount?.let{"$it kişi"}?:listing.recruitmentType?:"Kamu ilanı"}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text("İlanı incele",color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium);Icon(Icons.Filled.ArrowForward,null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(16.dp))}}
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFECECF6)))
+            Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+                    Text("SON BAŞVURU",style=MaterialTheme.typography.labelSmall,color=Color(0xFF85869A),fontWeight=FontWeight.Bold)
+                    Text(deadline ?: "Tarih belirtilmedi",style=MaterialTheme.typography.labelLarge,color=Color(0xFF303047),fontWeight=FontWeight.Bold)
+                }
+                if(daysLeft!=null && daysLeft>=0){
+                    Surface(color=urgencyColor.copy(alpha=.10f),shape=RoundedCornerShape(10.dp)){
+                        Text(if(daysLeft==0)"Bugün son gün" else "$daysLeft gün kaldı",Modifier.padding(horizontal=10.dp,vertical=8.dp),style=MaterialTheme.typography.labelSmall,color=urgencyColor,fontWeight=FontWeight.Bold)
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                Surface(color=Color(0xFF5B46D9),shape=RoundedCornerShape(11.dp)){
+                    Row(Modifier.padding(horizontal=12.dp,vertical=9.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+                        Text("İncele",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium)
+                        Spacer(Modifier.width(5.dp))
+                        Icon(Icons.Filled.ArrowForward,null,tint=Color.White,modifier=Modifier.size(15.dp))
+                    }
+                }
+            }
         }
     }
 }
