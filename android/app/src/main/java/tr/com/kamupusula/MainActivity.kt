@@ -389,6 +389,8 @@ class ReminderReceiver : BroadcastReceiver() {
 }
 
 private fun pollAdminNotifications(context: Context, prefs: android.content.SharedPreferences) {
+    if (Build.VERSION.SDK_INT >= 33 &&
+        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
     var connection: HttpURLConnection? = null
     try {
         val afterId = prefs.getLong("last_admin_notification_id", 0L)
