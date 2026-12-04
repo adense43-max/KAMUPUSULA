@@ -166,11 +166,25 @@ private fun NativeAdCard() {
         Card(
             modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp),
             shape = RoundedCornerShape(17.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            elevation = CardDefaults.cardElevation(1.dp)
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            elevation = CardDefaults.cardElevation(0.dp)
         ) {
-            AndroidView(
-                modifier = Modifier.fillMaxWidth().padding(14.dp),
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shape = RoundedCornerShape(6.dp)
+                ) {
+                    Text(
+                        "SPONSORLU",
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                AndroidView(
+                modifier = Modifier.fillMaxWidth(),
                 factory = { ctx -> createKamuPusulaNativeAdView(ctx) },
                 update = { view ->
                     val nativeView = view as NativeAdView
@@ -185,7 +199,8 @@ private fun NativeAdCard() {
                     }
                     nativeView.setNativeAd(ad)
                 }
-            )
+                )
+            }
         }
     }
 }
@@ -197,7 +212,7 @@ private fun createKamuPusulaNativeAdView(context: Context): NativeAdView {
         setPadding(2, 2, 2, 2)
     }
     val label = TextView(context).apply {
-        text = "REKLAM"
+        text = "SPONSORLU"
         textSize = 10f
         setTextColor(android.graphics.Color.rgb(90, 105, 125))
     }
@@ -1491,7 +1506,7 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
                 modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                 shape = RoundedCornerShape(14.dp)
             ) {
-                Text("Başvuruya Git  ↗", fontWeight = FontWeight.Bold)
+                Text("Dış bağlantıyı aç  ↗", fontWeight = FontWeight.Bold)
             }
             Text("Başvuru adresi kaynak ilan sayfasından çıkarılmıştır. Başvuru koşullarını resmî ilanda tekrar kontrol edin.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1501,7 +1516,7 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(listing.sourceUrl))) }
                 .onFailure { Toast.makeText(context, "Kaynak bağlantısı açılamadı.", Toast.LENGTH_SHORT).show() }
         }, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
-            Text("Kaynak ilanı incele")
+            Text("Dış bağlantıyı aç  ↗")
         }
         val key = listing.id.toString()
         val favorites = localPrefs.getStringSet("favorite_ids", emptySet()) ?: emptySet()
