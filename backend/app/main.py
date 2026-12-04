@@ -7,12 +7,15 @@ from fastapi.responses import FileResponse
 from starlette.middleware.sessions import SessionMiddleware
 import hmac
 import uuid
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from .db import connect, init_db, USE_POSTGRES
 from .eligibility import evaluate_eligibility
 from .schemas import (EligibilityProfile, ListingCreate, ListingOut, FavoriteOut,
                       UserProfile, SavedSearchCreate, ApplicationCreate, ReminderCreate)
 from .sources.official import fetch_memurobotu_announcements, fetch_all_announcements, source_status, checked_at as source_checked_at
+from .ai_parser import ai_enabled, enrich_candidate, enrich_candidate_with_rules, max_ai_candidates
 
 ADMIN_TOKEN = os.getenv("KAMUPUSULA_ADMIN_TOKEN")
 ADMIN_PASSWORD = os.getenv("KAMUPUSULA_ADMIN_PASSWORD")
@@ -79,11 +82,12 @@ def admin_logout(request: Request):
 
 
 @app.get("/admin/listings", response_model=list[ListingOut])
-def admin_all_listings(request: Request, x_admin_token: str | None = Header(default=None)):
+def admin_all_listings(request: Request, limit: int = Query(default=500, ge=1, le=5000),
+                       x_admin_token: str | None = Header(default=None)):
     require_admin(request, x_admin_token)
     with connect() as db:
         return [listing_dict(row) for row in db.execute(
-            "SELECT * FROM listings ORDER BY id DESC LIMIT 500"
+            "SELECT * FROM listings ORDER BY id DESC LIMIT ?", (limit,)
         ).fetchall()]
 
 
@@ -344,6 +348,92 @@ def admin_content_delete(content_id: int, request: Request, x_admin_token: str |
     return {"deleted": True, "id": content_id}
 
 
+def _notification_dict(row):
+    item = dict(row)
+    return item
+
+
+@app.get("/admin/notifications")
+def admin_notifications(request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    with connect() as db:
+        rows = db.execute(
+            "SELECT * FROM admin_notifications ORDER BY id DESC LIMIT 100"
+        ).fetchall()
+    return [_notification_dict(row) for row in rows]
+
+
+@app.post("/admin/notifications", status_code=201)
+def create_notification_draft(payload: dict, request: Request,
+                               x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    title = str(payload.get("title", "")).strip()
+    body = str(payload.get("body", "")).strip()
+    if not title or len(title) > 50 or not body or len(body) > 150:
+        raise HTTPException(422, "Bildirim başlığı (1-50) ve metni (1-150) karakter olmalıdır.")
+    with connect() as db:
+        cur = db.execute(
+            "INSERT INTO admin_notifications(title,body,status) VALUES(?,?,'draft')",
+            (title, body)
+        )
+        return _notification_dict(db.execute(
+            "SELECT * FROM admin_notifications WHERE id=?", (cur.lastrowid,)
+        ).fetchone())
+
+
+@app.put("/admin/notifications/{notification_id}")
+def update_notification_draft(notification_id: int, payload: dict, request: Request,
+                               x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    title = str(payload.get("title", "")).strip()
+    body = str(payload.get("body", "")).strip()
+    if not title or len(title) > 50 or not body or len(body) > 150:
+        raise HTTPException(422, "Bildirim başlığı (1-50) ve metni (1-150) karakter olmalıdır.")
+    with connect() as db:
+        cur = db.execute(
+            "UPDATE admin_notifications SET title=?,body=? WHERE id=? AND status='draft'",
+            (title, body, notification_id)
+        )
+        if cur.rowcount == 0:
+            raise HTTPException(404, "Düzenlenebilir taslak bulunamadı.")
+        return _notification_dict(db.execute(
+            "SELECT * FROM admin_notifications WHERE id=?", (notification_id,)
+        ).fetchone())
+
+
+@app.post("/admin/notifications/{notification_id}/send")
+def send_notification_draft(notification_id: int, request: Request,
+                             x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    with connect() as db:
+        cur = db.execute(
+            "UPDATE admin_notifications SET status='sent',sent_at=CURRENT_TIMESTAMP "
+            "WHERE id=? AND status='draft'",
+            (notification_id,)
+        )
+        if cur.rowcount == 0:
+            raise HTTPException(404, "Gönderilmeye hazır taslak bulunamadı.")
+        row = db.execute(
+            "SELECT * FROM admin_notifications WHERE id=?", (notification_id,)
+        ).fetchone()
+    return {"notification": _notification_dict(row),
+            "delivery": "broadcast_polling",
+            "message": "Bildirim yayın kuyruğuna alındı. Uygulamalar arka plan kontrolünde alacaktır."}
+
+
+@app.get("/notifications")
+def public_notification_feed(after_id: int = Query(default=0, ge=0),
+                             limit: int = Query(default=20, ge=1, le=100)):
+    # This feed contains only administrator-approved broadcast messages.
+    with connect() as db:
+        rows = db.execute(
+            "SELECT id,title,body,sent_at FROM admin_notifications "
+            "WHERE status='sent' AND id>? ORDER BY id ASC LIMIT ?",
+            (after_id, limit)
+        ).fetchall()
+    return [_notification_dict(row) for row in rows]
+
+
 @app.get("/admin/users")
 def admin_users(request: Request):
     require_admin(request, None)
@@ -355,6 +445,15 @@ def admin_users(request: Request):
             (SELECT COUNT(*) FROM reminders r WHERE r.user_id=p.user_id) AS reminders_count
             FROM user_profiles p ORDER BY p.updated_at DESC LIMIT 500""").fetchall()
         return [dict(row) for row in rows]
+
+
+def _istanbul_today():
+    """Current calendar date in Türkiye; an end date remains active through 23:59:59."""
+    return datetime.now(ZoneInfo("Europe/Istanbul")).date().isoformat()
+
+
+_ACTIVE_DEADLINE_SQL = """(COALESCE(NULLIF(application_end_date,''),NULLIF(deadline,'')) IS NULL
+    OR substr(COALESCE(NULLIF(application_end_date,''),NULLIF(deadline,'')),1,10) >= ?)"""
 
 
 def listing_dict(row):
@@ -411,8 +510,8 @@ def list_listings(
     recruitment_type: str | None = Query(default=None, max_length=80),
 ):
     """Filter approved notices by text, city, institution and recruitment type."""
-    sql = "SELECT * FROM listings WHERE status='approved'"
-    args: list[str] = []
+    sql = f"SELECT * FROM listings WHERE status='approved' AND {_ACTIVE_DEADLINE_SQL}"
+    args: list[str] = [_istanbul_today()]
     for column, value in (("institution", institution), ("city", city),
                           ("institution_type", institution_type), ("recruitment_type", recruitment_type)):
         if value:
@@ -430,8 +529,8 @@ def check_listing_eligibility(listing_id: int, profile: EligibilityProfile):
     # Profile data is used only for this request and is never written to the database.
     with connect() as db:
         row = db.execute(
-            "SELECT eligibility_rules FROM listings WHERE id=? AND status='approved'",
-            (listing_id,),
+            f"SELECT eligibility_rules FROM listings WHERE id=? AND status='approved' AND {_ACTIVE_DEADLINE_SQL}",
+            (listing_id, _istanbul_today()),
         ).fetchone()
     if row is None:
         raise HTTPException(404, "Yayımlanmış ilan bulunamadı")
@@ -527,12 +626,18 @@ def _identity_text(value: str) -> str:
 
 def _find_duplicate(db, item):
     from difflib import SequenceMatcher
-    exact = db.execute("""SELECT l.id,l.title,l.institution,l.source_url,l.source_name
-        FROM listings l LEFT JOIN listing_sources s ON s.listing_id=l.id
-        WHERE l.id IS NOT NULL AND (l.source_url=? OR s.source_url=?) LIMIT 1""",
-        (item["source_url"],item["source_url"])).fetchone()
-    if exact:
-        return exact
+    # Match both the stable MemuRobotu detail URL and the external application URL.
+    # Rejected records are included deliberately: rescanning must never recreate them as pending.
+    candidate_urls = list(dict.fromkeys(
+        value for value in (item.get("source_reference_url"), item.get("source_url")) if value
+    ))
+    for candidate_url in candidate_urls:
+        exact = db.execute("""SELECT l.id,l.title,l.institution,l.source_url,l.source_name
+            FROM listings l LEFT JOIN listing_sources s ON s.listing_id=l.id
+            WHERE l.source_url=? OR s.source_url=? LIMIT 1""",
+            (candidate_url,candidate_url)).fetchone()
+        if exact:
+            return exact
     title = _identity_text(item["title"])
     institution = _identity_text(item["institution"])
     unknown_institution = " ".join(institution.split()) in {
@@ -541,7 +646,7 @@ def _find_duplicate(db, item):
     }
     if unknown_institution:
         return None
-    rows = db.execute("SELECT id,title,institution,source_url,source_name FROM listings WHERE status!='rejected'").fetchall()
+    rows = db.execute("SELECT id,title,institution,source_url,source_name FROM listings").fetchall()
     for row in rows:
         old_title = _identity_text(row["title"])
         old_institution = _identity_text(row["institution"])
@@ -566,6 +671,46 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
     refreshed_existing = 0
     failed = 0
     failure_samples = []
+    ai_enriched = 0
+    ai_attempted = 0
+    ai_limit = max_ai_candidates()
+    if ai_enabled() and ai_limit:
+        # Select records not yet AI-enriched so repeated scans gradually cover
+        # the entire source instead of spending tokens on the same first page.
+        ai_candidates = []
+        with connect() as lookup_db:
+            for item in candidates:
+                duplicate = _find_duplicate(lookup_db, item)
+                if duplicate:
+                    ai_row = lookup_db.execute(
+                        "SELECT ai_readable_content FROM listings WHERE id=?",
+                        (duplicate["id"],)
+                    ).fetchone()
+                    if ai_row and ai_row["ai_readable_content"]:
+                        continue
+                ai_candidates.append(item)
+                if len(ai_candidates) >= ai_limit:
+                    break
+        # Run network requests before opening the write transaction.
+        for item in ai_candidates:
+            ai_attempted += 1
+            try:
+                if enrich_candidate(item):
+                    ai_enriched += 1
+            except Exception:
+                # AI is an optional enrichment layer; source parsing must still ingest.
+                continue
+    # Always run the local deterministic parser; this path needs no API key or network.
+    rule_based_attempted = 0
+    rule_based_enriched = 0
+    for item in candidates:
+        rule_based_attempted += 1
+        try:
+            if enrich_candidate_with_rules(item):
+                rule_based_enriched += 1
+        except Exception:
+            # A malformed notice must not interrupt the source ingestion batch.
+            continue
     checked = source_checked_at()
     with connect() as db:
         # Remove source-link rows left behind by older databases where the FK did not cascade.
@@ -601,7 +746,11 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                     else:
                         positions_value = json.dumps(positions_value, ensure_ascii=False)
                     db.execute("""UPDATE listings SET
+                        title=COALESCE(NULLIF(?,''),title),
                         institution=CASE WHEN CAST(? AS TEXT) NOT LIKE 'Kurum bilgisi%%' THEN ? ELSE institution END,
+                        description=CASE WHEN ?<>'' THEN ? ELSE description END,
+                        source_url=COALESCE(?,source_url),
+                        last_checked_at=?,
                         city=COALESCE(?,city),
                         recruitment_type=COALESCE(?,recruitment_type),
                         announcement_start_date=COALESCE(?,announcement_start_date),
@@ -611,18 +760,21 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                         pdf_url=COALESCE(?,pdf_url),
                         application_method=COALESCE(?,application_method),
                         vacancy_count=COALESCE(?,vacancy_count),
-                        positions=CASE WHEN positions IS NULL OR positions='[]' THEN ? ELSE positions END
+                        positions=CASE WHEN positions IS NULL OR positions='[]' THEN ? ELSE positions END,
+                        ai_readable_content=COALESCE(?,ai_readable_content)
                         WHERE id=?""",
-                        (item.get("institution"),item.get("institution"),
+                        (item.get("title"),item.get("institution"),item.get("institution"),
+                         item.get("description") or "",item.get("description") or "",
+                         item.get("source_url"),checked,
                          item.get("city"),item.get("recruitment_type"),
                          item.get("announcement_start_date"),item.get("application_start_date"),
                          item.get("application_end_date"),item.get("deadline"),item.get("pdf_url"),
                          item.get("application_method"),item.get("vacancy_count"),
-                         positions_value,duplicate["id"]))
+                         positions_value,item.get("ai_readable_content"),duplicate["id"]))
                     cur_source = db.execute("""INSERT INTO listing_sources
                         (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
                         ON CONFLICT DO NOTHING""",
-                        (duplicate["id"],item["source_url"],item.get("source_name") or source_label,checked))
+                        (duplicate["id"],item.get("source_reference_url") or item["source_url"],item.get("source_name") or source_label,checked))
                     if cur_source.rowcount:
                         linked += 1
                     else:
@@ -640,17 +792,17 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                         rules_value = json.dumps(rules_value, ensure_ascii=False)
                         positions_value = json.dumps(positions_value, ensure_ascii=False)
                     cur = db.execute("""INSERT INTO listings
-                        (title,institution,description,source_url,last_checked_at,status,source_name,pdf_url,eligibility_rules,city,deadline,recruitment_type,vacancy_count,application_method,announcement_start_date,application_start_date,application_end_date,positions)
-                        VALUES(?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?)""",
+                        (title,institution,description,source_url,last_checked_at,status,source_name,pdf_url,eligibility_rules,city,deadline,recruitment_type,vacancy_count,application_method,announcement_start_date,application_start_date,application_end_date,positions,ai_readable_content)
+                        VALUES(?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                         (item["title"],item["institution"],item.get("description",""),item["source_url"],checked,
                          item.get("source_name") or source_label,item.get("pdf_url"),rules_value,item.get("city"),
                          item.get("deadline"),item.get("recruitment_type"),item.get("vacancy_count"),item.get("application_method"),
                          item.get("announcement_start_date"),item.get("application_start_date"),
-                         item.get("application_end_date"),positions_value))
+                         item.get("application_end_date"),positions_value,item.get("ai_readable_content")))
                     db.execute("""INSERT INTO listing_sources
                         (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
                         ON CONFLICT DO NOTHING""",
-                        (cur.lastrowid,item["source_url"],item.get("source_name") or source_label,checked))
+                        (cur.lastrowid,item.get("source_reference_url") or item["source_url"],item.get("source_name") or source_label,checked))
                     inserted += 1
                 db.execute(f"RELEASE SAVEPOINT {savepoint}")
             except Exception as exc:
@@ -675,10 +827,25 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                     })
                 except Exception:
                     pass
+    counts = _listing_status_counts()
     return {"found":len(candidates),"inserted_pending":inserted,
             "additional_sources_linked":linked,"duplicates_skipped":duplicates,
             "refreshed_existing":refreshed_existing,"failed_candidates":failed,"failure_samples":failure_samples,
-            "approval_required":True}
+            "ai_enabled":ai_enabled(),"ai_candidates_attempted":ai_attempted,"ai_candidates_enriched":ai_enriched,
+            "analysis_mode":"rule_based" + ("+optional_ai" if ai_enabled() else ""),
+            "rule_based_candidates_attempted":rule_based_attempted,
+            "rule_based_candidates_enriched":rule_based_enriched,
+            "status_counts":counts,"approval_required":True}
+
+def _listing_status_counts():
+    with connect() as db:
+        rows = db.execute("SELECT status,COUNT(*) AS total FROM listings GROUP BY status").fetchall()
+    counts = {"pending": 0, "approved": 0, "rejected": 0}
+    for row in rows:
+        counts[row["status"]] = int(row["total"])
+    counts["all"] = sum(counts.values())
+    return counts
+
 
 _MEMUROBOTU_JOB = {"status": "idle", "job_id": None, "started_at": None,
                      "finished_at": None, "result": None, "error": None,
@@ -696,13 +863,25 @@ def _run_memurobotu_scan(job_id: str):
     try:
         report_progress({"stage": "connecting", "progress": 1, "completed": 0, "total": 0})
         candidates = fetch_memurobotu_announcements(progress_callback=report_progress)
+        source_rows = source_status()
+        source_check = source_rows[0] if source_rows else {}
         report_progress({"stage": "saving", "progress": 85,
                          "completed": 0, "total": len(candidates), "found": len(candidates)})
         result = _ingest_candidates(candidates, "MemuRobotu", progress_callback=report_progress)
-        _MEMUROBOTU_JOB.update({"status": "completed", "finished_at": source_checked_at(),
-                                "result": result, "error": None, "progress": 100,
-                                "stage": "completed", "completed": len(candidates),
-                                "total": len(candidates)})
+        result["source_check"] = {
+            "result": source_check.get("last_result"),
+            "found": source_check.get("candidates_found"),
+            "expected": source_check.get("total_count"),
+            "pages_checked": source_check.get("pages_checked"),
+            "pages_expected": source_check.get("pages_expected"),
+            "error": source_check.get("error"),
+        }
+        partial = source_check.get("last_result") != "success"
+        _MEMUROBOTU_JOB.update({"status": "partial" if partial else "completed",
+                                "finished_at": source_checked_at(), "result": result,
+                                "error": source_check.get("error") if partial else None,
+                                "progress": 100, "stage": "partial" if partial else "completed",
+                                "completed": len(candidates), "total": len(candidates)})
     except Exception as exc:
         _MEMUROBOTU_JOB.update({"status": "failed", "finished_at": source_checked_at(),
                                 "result": None, "error": f"{type(exc).__name__}: {str(exc)[:1200]}",
@@ -805,7 +984,7 @@ def personalized_feed(user_id: str):
     require_dev_user_routes()
     with connect() as db:
         profile = db.execute("SELECT * FROM user_profiles WHERE user_id=?", (user_id,)).fetchone()
-        rows = db.execute("SELECT * FROM listings WHERE status='approved' ORDER BY deadline IS NULL,deadline ASC,id DESC LIMIT 300").fetchall()
+        rows = db.execute(f"SELECT * FROM listings WHERE status='approved' AND {_ACTIVE_DEADLINE_SQL} ORDER BY deadline IS NULL,deadline ASC,id DESC LIMIT 300", (_istanbul_today(),)).fetchall()
     if not profile:
         return {"profile_required": True, "listings": []}
     result = []
@@ -894,7 +1073,7 @@ def list_reminders(user_id: str):
 @app.get("/listings/{listing_id}/sources")
 def listing_source_links(listing_id: int):
     with connect() as db:
-        listing = db.execute("SELECT id FROM listings WHERE id=? AND status='approved'", (listing_id,)).fetchone()
+        listing = db.execute(f"SELECT id FROM listings WHERE id=? AND status='approved' AND {_ACTIVE_DEADLINE_SQL}", (listing_id, _istanbul_today())).fetchone()
         if not listing:
             raise HTTPException(404, "Yayımlanmış ilan bulunamadı")
         return [dict(r) for r in db.execute("SELECT source_name,source_url,last_checked_at FROM listing_sources WHERE listing_id=? ORDER BY id", (listing_id,)).fetchall()]
@@ -904,7 +1083,7 @@ def get_favorites(user_id: str):
     require_dev_user_routes()
     # Development scaffold only: replace path-based identity with verified auth before production.
     with connect() as db:
-        rows = db.execute("SELECT l.* FROM listings l JOIN favorites f ON f.listing_id=l.id WHERE f.user_id=? ORDER BY f.created_at DESC", (user_id,)).fetchall()
+        rows = db.execute(f"SELECT l.* FROM listings l JOIN favorites f ON f.listing_id=l.id WHERE f.user_id=? AND (COALESCE(NULLIF(l.application_end_date,''),NULLIF(l.deadline,'')) IS NULL OR substr(COALESCE(NULLIF(l.application_end_date,''),NULLIF(l.deadline,'')),1,10) >= ?) ORDER BY f.created_at DESC", (user_id, _istanbul_today())).fetchall()
         return [listing_dict(row) for row in rows]
 
 

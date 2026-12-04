@@ -29,7 +29,7 @@ class _PostgresConnection:
     def execute(self, sql, params=()):
         # Keep the API's existing qmark SQL portable across SQLite and PostgreSQL.
         statement = sql.replace("?", "%s")
-        insert_table = re.match(r"\s*INSERT\s+INTO\s+(listings|saved_searches|reminders|admin_catalog|admin_content)\b", statement, re.I)
+        insert_table = re.match(r"\s*INSERT\s+INTO\s+(listings|saved_searches|reminders|admin_catalog|admin_content|admin_notifications)\b", statement, re.I)
         if insert_table and "RETURNING" not in statement.upper():
             statement = statement.rstrip().rstrip(";") + " RETURNING id"
         cursor = self._connection.execute(statement, params)
@@ -85,6 +85,15 @@ def init_db():
             db.execute("""CREATE TABLE IF NOT EXISTS admin_content (id BIGSERIAL PRIMARY KEY, content_type TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', active BOOLEAN NOT NULL DEFAULT TRUE, updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, seed_key TEXT)""")
             db.execute("ALTER TABLE admin_content ADD COLUMN IF NOT EXISTS seed_key TEXT")
             db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_admin_content_seed_key ON admin_content(seed_key) WHERE seed_key IS NOT NULL")
+            db.execute("""CREATE TABLE IF NOT EXISTS admin_notifications (
+                id BIGSERIAL PRIMARY KEY,
+                title TEXT NOT NULL,
+                body TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'draft',
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                sent_at TIMESTAMPTZ
+            )""")
+            db.execute("CREATE INDEX IF NOT EXISTS idx_admin_notifications_status_id ON admin_notifications(status,id)")
             # Keep production PostgreSQL aligned with every metadata field used by
             # the API, including deployments created from the earlier minimal schema.
             for column, declaration in {
@@ -99,6 +108,7 @@ def init_db():
                 "application_start_date": "TEXT",
                 "application_end_date": "TEXT",
                 "positions": "JSONB NOT NULL DEFAULT '[]'::jsonb",
+                "ai_readable_content": "TEXT",
             }.items():
                 db.execute(f"ALTER TABLE listings ADD COLUMN IF NOT EXISTS {column} {declaration}")
         return
@@ -121,6 +131,15 @@ def init_db():
         CREATE TABLE IF NOT EXISTS admin_content (id INTEGER PRIMARY KEY AUTOINCREMENT, content_type TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, seed_key TEXT UNIQUE);
         CREATE INDEX IF NOT EXISTS idx_admin_catalog_kind ON admin_catalog(kind,active);
         CREATE INDEX IF NOT EXISTS idx_admin_content_type ON admin_content(content_type,active);
+        CREATE TABLE IF NOT EXISTS admin_notifications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            body TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','sent')),
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            sent_at TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_admin_notifications_status_id ON admin_notifications(status,id);
         CREATE TABLE IF NOT EXISTS favorites (
             user_id TEXT NOT NULL,
             listing_id INTEGER NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
@@ -199,6 +218,7 @@ def init_db():
             "application_start_date": "TEXT",
             "application_end_date": "TEXT",
             "positions": "TEXT NOT NULL DEFAULT '[]'",
+            "ai_readable_content": "TEXT",
         }.items():
             if column not in columns:
                 db.execute(f"ALTER TABLE listings ADD COLUMN {column} {declaration}")

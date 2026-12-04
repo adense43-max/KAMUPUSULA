@@ -107,7 +107,7 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 private data class JobListing(
-    val id: Int, val institution: String, val title: String, val description: String,
+    val id: Int, val institution: String, val title: String, val description: String, val aiReadableContent: String?,
     val deadline: String?, val announcementStartDate: String?, val applicationStartDate: String?, val applicationEndDate: String?,
     val positions: List<String>, val sourceUrl: String, val lastCheckedAt: String,
     val recruitmentType: String?, val vacancyCount: Int?, val applicationMethod: String?, val pdfUrl: String?,
@@ -328,30 +328,33 @@ class MainActivity : ComponentActivity() {
 class NewListingsWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
         val prefs = applicationContext.getSharedPreferences("kamupusula_local", Context.MODE_PRIVATE)
-        if (!prefs.getBoolean("new_listing_notifications", false)) return Result.success()
         var connection: HttpURLConnection? = null
         return try {
-            val base = BuildConfig.API_BASE_URL.trim().trimEnd('/')
-            connection = (URL("$base/listings").openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"; connectTimeout = 10000; readTimeout = 20000
-                setRequestProperty("Accept", "application/json")
+            if (prefs.getBoolean("new_listing_notifications", false)) {
+                val base = BuildConfig.API_BASE_URL.trim().trimEnd('/')
+                connection = (URL("$base/listings").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"; connectTimeout = 10000; readTimeout = 20000
+                    setRequestProperty("Accept", "application/json")
+                }
+                if (connection.responseCode !in 200..299) return Result.retry()
+                val array = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+                val currentIds = buildSet { for (i in 0 until array.length()) add(array.getJSONObject(i).optInt("id").toString()) }
+                val previousIds = prefs.getStringSet("known_listing_ids", emptySet())?.toSet().orEmpty()
+                val newIds = if (previousIds.isEmpty()) emptySet() else currentIds - previousIds
+                val keywords = prefs.getStringSet("saved_alerts", emptySet())?.toSet().orEmpty()
+                val matchingNewCount = (0 until array.length()).count { index ->
+                    val item = array.getJSONObject(index)
+                    item.optInt("id").toString() in newIds &&
+                        (keywords.isEmpty() || keywords.any { keyword ->
+                            item.optString("title").contains(keyword, true) ||
+                                item.optString("institution").contains(keyword, true)
+                        })
+                }
+                if (matchingNewCount > 0) notifyNewListings(applicationContext, matchingNewCount)
+                if (currentIds.isNotEmpty()) prefs.edit().putStringSet("known_listing_ids", currentIds).apply()
             }
-            if (connection.responseCode !in 200..299) return Result.retry()
-            val array = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
-            val currentIds = buildSet { for (i in 0 until array.length()) add(array.getJSONObject(i).optInt("id").toString()) }
-            val previousIds = prefs.getStringSet("known_listing_ids", emptySet())?.toSet().orEmpty()
-            val newIds = if (previousIds.isEmpty()) emptySet() else currentIds - previousIds
-            val keywords = prefs.getStringSet("saved_alerts", emptySet())?.toSet().orEmpty()
-            val matchingNewCount = (0 until array.length()).count { index ->
-                val item = array.getJSONObject(index)
-                item.optInt("id").toString() in newIds &&
-                    (keywords.isEmpty() || keywords.any { keyword ->
-                        item.optString("title").contains(keyword, true) ||
-                            item.optString("institution").contains(keyword, true)
-                    })
-            }
-            if (matchingNewCount > 0) notifyNewListings(applicationContext, matchingNewCount)
-            if (currentIds.isNotEmpty()) prefs.edit().putStringSet("known_listing_ids", currentIds).apply()
+            // Admin broadcasts are independent of the user's new-listing alert preference.
+            pollAdminNotifications(applicationContext, prefs)
             Result.success()
         } catch (_: Exception) {
             Result.retry()
@@ -362,6 +365,19 @@ class NewListingsWorker(context: Context, params: WorkerParameters) : Worker(con
 }
 
 private const val REMINDER_CHANNEL = "kamupusula_reminders"
+
+private fun scheduleListingReminder(context: Context, listingId: Int, title: String, triggerAt: Long) {
+    val intent = Intent(context, ReminderReceiver::class.java).apply {
+        putExtra("listing_id", listingId)
+        putExtra("title", title)
+    }
+    val pending = PendingIntent.getBroadcast(
+        context, listingId, intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+    val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+    alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+}
 
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -385,6 +401,62 @@ class ReminderReceiver : BroadcastReceiver() {
             .build()
         manager.notify(intent.getIntExtra("listing_id", 0), notification)
     }
+}
+
+private fun pollAdminNotifications(context: Context, prefs: android.content.SharedPreferences) {
+    if (Build.VERSION.SDK_INT >= 33 &&
+        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+    var connection: HttpURLConnection? = null
+    try {
+        val afterId = prefs.getLong("last_admin_notification_id", 0L)
+        val base = BuildConfig.API_BASE_URL.trim().trimEnd('/')
+        connection = (URL("$base/notifications?after_id=$afterId&limit=50").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 10000
+            readTimeout = 15000
+            setRequestProperty("Accept", "application/json")
+        }
+        if (connection.responseCode !in 200..299) return
+        val array = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+        var newestId = afterId
+        for (index in 0 until array.length()) {
+            val item = array.optJSONObject(index) ?: continue
+            val id = item.optLong("id", 0L)
+            if (id <= afterId) continue
+            val title = item.optString("title").takeIf { it.isNotBlank() && it != "null" } ?: "KamuPusula"
+            val body = item.optString("body").takeIf { it.isNotBlank() && it != "null" } ?: continue
+            notifyAdminBroadcast(context, id, title, body)
+            if (id > newestId) newestId = id
+        }
+        if (newestId > afterId) prefs.edit().putLong("last_admin_notification_id", newestId).apply()
+    } catch (_: Exception) {
+        // Broadcast polling is best-effort; it must not break new-listing checks.
+    } finally {
+        connection?.disconnect()
+    }
+}
+
+private fun notifyAdminBroadcast(context: Context, id: Long, title: String, body: String) {
+    if (Build.VERSION.SDK_INT >= 33 &&
+        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    val channelId = "kamupusula_admin_broadcasts"
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        manager.createNotificationChannel(NotificationChannel(
+            channelId, "KamuPusula duyuruları", NotificationManager.IMPORTANCE_DEFAULT
+        ))
+    }
+    val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        Notification.Builder(context, channelId)
+    } else {
+        Notification.Builder(context)
+    }
+    manager.notify((10000L + (id % 1000000L)).toInt(),
+        builder.setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setAutoCancel(true)
+            .build())
 }
 
 private fun notifyNewListings(context: Context, count: Int) {
@@ -452,6 +524,7 @@ private suspend fun fetchListings(query: String): ListingState = withContext(Dis
                     item.optString("institution", "Kamu kurumu"),
                     item.optString("title", "Başlıksız ilan"),
                     item.optString("description", ""),
+                    item.optString("ai_readable_content").takeIf { it.isNotBlank() && it != "null" },
                     item.optString("deadline").takeIf { it.isNotBlank() && it != "null" },
                     item.optString("announcement_start_date").takeIf { it.isNotBlank() && it != "null" },
                     item.optString("application_start_date").takeIf { it.isNotBlank() && it != "null" },
@@ -944,7 +1017,6 @@ private fun KamuPusulaApp() {
         if(confirmClear)AlertDialog(onDismissRequest={confirmClear=false},title={Text("Telefondaki veriler silinsin mi?")},text={Text("Profil, tercihler ve favoriler bu cihazdan silinir.")},confirmButton={TextButton(onClick={prefs.edit().clear().apply();city="";institution="";education="";department="";kpssType="";kpssYear="";kpssScore="";birthDate="";notifications=false;confirmClear=false;refresh++}){Text("Sil")}},dismissButton={TextButton(onClick={confirmClear=false}){Text("Vazgeç")}})
     }
 }
-}
 
 
 @Composable
@@ -1179,7 +1251,7 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
     var glossaryTerm by remember(listing.id) { mutableStateOf<String?>(null) }
     val tts = remember(context) { TextToSpeech(context) { } }
     DisposableEffect(tts) { onDispose { tts.stop(); tts.shutdown() } }
-    val sourceText = listing.description
+    val sourceText = listing.aiReadableContent ?: listing.description
     val deadline = listing.applicationEndDate ?: listing.deadline
     val exam = listing.examType ?: when {
         sourceText.contains("sözlü sınav", true) -> "Sözlü sınav"
@@ -1197,6 +1269,10 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
 
     val applicationPlace = listing.applicationPlace ?: extractListingField(sourceText, listOf("başvuru yeri", "başvurunun yapılacağı yer", "başvuruların yapılacağı yer"))
         ?: "Resmî ilanda"
+    val trackerKey = "application_status_${listing.id}"
+    var applicationStatus by remember(listing.id) { mutableStateOf(localPrefs.getString(trackerKey, "Takip edilmiyor") ?: "Takip edilmiyor") }
+    var showApplicationStatus by remember(listing.id) { mutableStateOf(false) }
+    val trackerStatuses = listOf("Takip edilmiyor", "Başvuruldu", "Sınav aşamasında", "Mülakata çağrıldım", "Sonuç bekleniyor", "Kabul edildi", "Reddedildi")
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp).semantics { contentDescription = "İlan detayları. Kurum: " + listing.institution + ". Pozisyon: " + listing.title },
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1205,6 +1281,64 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Özet","Şartlar","Belgeler","Tarihler","Tam metin").forEach{section->FilterChip(selected=detailSection==section,onClick={detailSection=section},label={Text(section)})}}
         if(detailSection=="Özet" || detailSection=="Şartlar") {
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Başvuru takibim", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(applicationStatus, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                        Text("Bu durum yalnızca cihazınızda saklanır.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    OutlinedButton(onClick={showApplicationStatus=true}) { Text("Durumu değiştir") }
+                }
+                if (deadline != null) {
+                    OutlinedButton(onClick={
+                        val now = Calendar.getInstance()
+                        DatePickerDialog(context, { _, year, month, day ->
+                            val chosen = Calendar.getInstance().apply {
+                                set(Calendar.YEAR, year); set(Calendar.MONTH, month); set(Calendar.DAY_OF_MONTH, day)
+                                set(Calendar.HOUR_OF_DAY, 9); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0)
+                            }
+                            TimePickerDialog(context, { _, hour, minute ->
+                                chosen.set(Calendar.HOUR_OF_DAY, hour); chosen.set(Calendar.MINUTE, minute)
+                                if (chosen.timeInMillis > System.currentTimeMillis()) {
+                                    if (Build.VERSION.SDK_INT >= 33 &&
+                                        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                                        (context as? Activity)?.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7402)
+                                        Toast.makeText(context, "Bildirim iznini verin, ardından hatırlatıcıyı yeniden kurun.", Toast.LENGTH_LONG).show()
+                                    } else {
+                                        scheduleListingReminder(context, listing.id, listing.title, chosen.timeInMillis)
+                                        Toast.makeText(context, "Hatırlatma planlandı.", Toast.LENGTH_SHORT).show()
+                                    }
+                                } else Toast.makeText(context, "Gelecekte bir saat seçin.", Toast.LENGTH_SHORT).show()
+                            }, 9, 0, true).show()
+                        }, now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH)).apply {
+                            datePicker.minDate = System.currentTimeMillis()
+                        }.show()
+                    }, modifier=Modifier.fillMaxWidth()) { Text("◷ Başvuru için hatırlatıcı kur") }
+                }
+            }
+        }
+        if (showApplicationStatus) {
+            AlertDialog(
+                onDismissRequest={showApplicationStatus=false},
+                title={Text("Başvuru durumunu seçin")},
+                text={
+                    Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                        trackerStatuses.forEach { status ->
+                            TextButton(onClick={
+                                applicationStatus=status
+                                localPrefs.edit().putString(trackerKey,status).apply()
+                                showApplicationStatus=false
+                            }, modifier=Modifier.fillMaxWidth()) {
+                                Text(if(applicationStatus==status) "✓ $status" else status, modifier=Modifier.fillMaxWidth())
+                            }
+                        }
+                    }
+                },
+                confirmButton={TextButton(onClick={showApplicationStatus=false}){Text("Kapat")}}
+            )
+        }
         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(listing.institution, style = MaterialTheme.typography.titleMedium,
@@ -1216,6 +1350,7 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
                     deadlineCountdown(deadline ?: "")?.let { DetailTag(if (it.contains("bugün")) "Son gün bugün" else it, true) }
                 }
                 DetailInfoCard("▣", "Son başvuru", deadline?.let { formatDateTurkish(it) } ?: "Resmî ilanda")
+                DetailInfoCard("✓", "Kaynak kontrolü", "Son kontrol: ${listing.lastCheckedAt}")
                 DetailInfoCard("◷", "Başvuru başlangıcı", listing.applicationStartDate?.let { formatDateTurkish(it) } ?: "Resmî ilanda")
                 DetailInfoCard("♟", "Kontenjan", listing.vacancyCount?.let { "$it kişi" } ?: "Resmî ilanda")
                 DetailInfoCard("▤", "Sınav türü", exam)
