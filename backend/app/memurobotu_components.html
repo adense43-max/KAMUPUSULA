@@ -45,4 +45,4 @@ async function reviewListing(id,status){const item=allListings.find(row=>row.id=
 async function editLiveListing(id){const item=allListings.find(row=>row.id===id);if(!item)return;const title=prompt('İlan başlığı',item.title);if(title===null)return;const institution=prompt('Kurum',item.institution||'');if(institution===null)return;const city=prompt('İl',item.city||'');if(city===null)return;try{await api('/admin/listings/'+id,{method:'PUT',body:JSON.stringify({...item,title,institution,city:city||null,last_checked_at:new Date().toISOString()})});await loadLiveListings()}catch(error){alert('İlan güncellenemedi: '+error.message)}}
 $('listing-refresh').onclick=loadLiveListings;$('listing-filter').onchange=renderLiveListings;$('listing-search').oninput=renderLiveListings;
 refreshScan();loadLiveListings();
-</script></body></html></body></html>
+</script></body></html>
