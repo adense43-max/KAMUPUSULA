@@ -352,6 +352,7 @@ class NewListingsWorker(context: Context, params: WorkerParameters) : Worker(con
             }
             if (matchingNewCount > 0) notifyNewListings(applicationContext, matchingNewCount)
             if (currentIds.isNotEmpty()) prefs.edit().putStringSet("known_listing_ids", currentIds).apply()
+            pollAdminNotifications(applicationContext, prefs)
             Result.success()
         } catch (_: Exception) {
             Result.retry()
@@ -385,6 +386,60 @@ class ReminderReceiver : BroadcastReceiver() {
             .build()
         manager.notify(intent.getIntExtra("listing_id", 0), notification)
     }
+}
+
+private fun pollAdminNotifications(context: Context, prefs: android.content.SharedPreferences) {
+    var connection: HttpURLConnection? = null
+    try {
+        val afterId = prefs.getLong("last_admin_notification_id", 0L)
+        val base = BuildConfig.API_BASE_URL.trim().trimEnd('/')
+        connection = (URL("$base/notifications?after_id=$afterId&limit=50").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 10000
+            readTimeout = 15000
+            setRequestProperty("Accept", "application/json")
+        }
+        if (connection.responseCode !in 200..299) return
+        val array = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+        var newestId = afterId
+        for (index in 0 until array.length()) {
+            val item = array.optJSONObject(index) ?: continue
+            val id = item.optLong("id", 0L)
+            if (id <= afterId) continue
+            val title = item.optString("title").takeIf { it.isNotBlank() && it != "null" } ?: "KamuPusula"
+            val body = item.optString("body").takeIf { it.isNotBlank() && it != "null" } ?: continue
+            notifyAdminBroadcast(context, id, title, body)
+            if (id > newestId) newestId = id
+        }
+        if (newestId > afterId) prefs.edit().putLong("last_admin_notification_id", newestId).apply()
+    } catch (_: Exception) {
+        // Broadcast polling is best-effort; it must not break new-listing checks.
+    } finally {
+        connection?.disconnect()
+    }
+}
+
+private fun notifyAdminBroadcast(context: Context, id: Long, title: String, body: String) {
+    if (Build.VERSION.SDK_INT >= 33 &&
+        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    val channelId = "kamupusula_admin_broadcasts"
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        manager.createNotificationChannel(NotificationChannel(
+            channelId, "KamuPusula duyuruları", NotificationManager.IMPORTANCE_DEFAULT
+        ))
+    }
+    val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        Notification.Builder(context, channelId)
+    } else {
+        Notification.Builder(context)
+    }
+    manager.notify((10000L + (id % 1000000L)).toInt(),
+        builder.setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setAutoCancel(true)
+            .build())
 }
 
 private fun notifyNewListings(context: Context, count: Int) {
