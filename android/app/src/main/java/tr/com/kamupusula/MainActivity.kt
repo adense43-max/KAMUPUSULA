@@ -2,6 +2,9 @@ package tr.com.kamupusula
 
 import tr.com.kamupusula.ui.components.ExternalLinkButton
 import tr.com.kamupusula.ui.theme.KamuPusulaTokens
+import tr.com.kamupusula.ui.theme.KamuPusulaDesign3Theme
+import tr.com.kamupusula.ui.theme.Design3Palette
+import tr.com.kamupusula.ui.components.HeroSummaryCard
 
 import android.os.Bundle
 import android.content.Intent
@@ -692,21 +695,14 @@ private fun KamuPusulaApp() {
     val today = LocalDate.now().toString()
     val publishedToday = listings.count { it.announcementStartDate?.take(10) == today }
     val closingToday = listings.count { (it.applicationEndDate ?: it.deadline)?.take(10) == today }
-    val brand = Color(if(darkMode) 0xFF8FB3E8 else 0xFF1F3A5F)
-    val brandDark = Color(if(darkMode) 0xFF8FB3E8 else 0xFF152A45)
-    val pale = Color(if(darkMode) 0xFF2A323D else 0xFFEAF0F6)
-    val page = Color(if(darkMode) 0xFF12161C else if(highContrast) 0xFFFFFFFF else 0xFFF7F8FA)
-    val ink = Color(if(darkMode) 0xFFE8ECF2 else 0xFF1A2230)
-    val muted = Color(if(darkMode) 0xFFA3ADBB else if(highContrast) 0xFF303030 else 0xFF5B6575)
-    val white = Color(if(darkMode) 0xFF1B2129 else 0xFFFFFFFF)
-    val scheme = if(darkMode) darkColorScheme(primary=brand,onPrimary=Color(0xFF12161C),primaryContainer=pale,onPrimaryContainer=ink,
-        secondary=Color(0xFF2DD4BF),onSecondary=Color(0xFF0B1F1D),secondaryContainer=Color(0xFF173B38),onSecondaryContainer=Color(0xFFB7F7EC),
-        background=page,surface=white,surfaceVariant=Color(0xFF2A323D),onBackground=ink,onSurface=ink,onSurfaceVariant=muted,outline=Color(0xFF2A323D),outlineVariant=Color(0xFF2A323D))
-    else lightColorScheme(primary=Color(0xFF0E7C74),onPrimary=Color.White,primaryContainer=pale,onPrimaryContainer=brandDark,
-        secondary=Color(0xFF1FB5A8),onSecondary=Color.White,secondaryContainer=Color(0xFFDDF4F2),onSecondaryContainer=brandDark,
-        background=page,surface=white,surfaceVariant=Color(0xFFF0F3F7),onBackground=ink,onSurface=ink,onSurfaceVariant=muted,
-        outline=Color(0xFFE3E7EE),outlineVariant=Color(0xFFE3E7EE))
-    MaterialTheme(colorScheme=scheme) {
+    val brand = Color(if(darkMode) 0xFF818CF8 else 0xFF4338CA)
+    val brandDark = Color(if(darkMode) 0xFFA5B4FC else 0xFF312E81)
+    val pale = Color(if(darkMode) 0xFF25304A else 0xFFE0E7FF)
+    val page = Color(if(darkMode) 0xFF0B1120 else if(highContrast) 0xFFFFFFFF else 0xFFF4F7FB)
+    val ink = Color(if(darkMode) 0xFFF8FAFC else 0xFF0F172A)
+    val muted = Color(if(darkMode) 0xFF94A3B8 else if(highContrast) 0xFF303030 else 0xFF475569)
+    val white = Color(if(darkMode) 0xFF162033 else 0xFFFFFFFF)
+    KamuPusulaDesign3Theme(darkTheme=darkMode, highContrast=highContrast) {
         Scaffold(containerColor=page,bottomBar={
             if (selected == null) Column {
                 NavigationBar(containerColor=white,contentColor=brand) {
@@ -735,18 +731,22 @@ private fun KamuPusulaApp() {
                             IconButton(onClick={refresh++}){Icon(Icons.Filled.Refresh,null,tint=brand)}
                         }
                         Spacer(Modifier.height(16.dp))
-                        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(brandDark)) {
-                            Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                                Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-                                    Surface(color=white.copy(alpha=.16f),shape=RoundedCornerShape(50.dp)){Text("  KAMU KARİYER REHBERİN  ",Modifier.padding(vertical=6.dp),color=white,style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)}
-                                    Spacer(Modifier.weight(1f));Icon(Icons.Filled.Explore,null,tint=white,modifier=Modifier.size(38.dp))
-                                }
-                                Text(if(prefs.getBoolean("profile_completed",false)) "Sana uygun fırsatları keşfet" else "Kariyerindeki yeni fırsatları kaçırma",color=white,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.ExtraBold)
-                                Text("Kamu ilanlarını tek yerde takip et. Şartlarını kontrol et, son başvuru tarihini kaçırma.",color=white.copy(alpha=.88f),style=MaterialTheme.typography.bodyMedium)
-                                Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-                                    Button(onClick={tab="Profil"},colors=ButtonDefaults.buttonColors(containerColor=white,contentColor=brandDark),shape=RoundedCornerShape(13.dp)){Text(if(prefs.getBoolean("profile_completed",false)) "Profilimi Güncelle" else "Profilini Oluştur")}
-                                    TextButton(onClick={tab="İlanlar"}){Text("İlanları keşfet  →",color=white,fontWeight=FontWeight.Bold)}
-                                }
+                        HeroSummaryCard(
+                            greeting = if(prefs.getBoolean("profile_completed",false)) "Profilinle eşleşen kamu fırsatlarını keşfet" else "Kamu kariyerindeki yeni fırsatları keşfet",
+                            kpssSummary = listOf(education, kpssType, kpssScore.takeIf { it.isNotBlank() }?.let { "Puan $it" }.orEmpty())
+                                .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "Kişisel profilini oluştur" },
+                            matchingCount = filtered.size,
+                            matchProgress = if(listings.isEmpty()) 0f else filtered.size.toFloat() / listings.size.toFloat()
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(8.dp), verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                            Button(onClick={tab="Profil"}, modifier=Modifier.weight(1f),
+                                colors=ButtonDefaults.buttonColors(containerColor=brandDark,contentColor=Color.White),
+                                shape=RoundedCornerShape(13.dp)) {
+                                Text(if(prefs.getBoolean("profile_completed",false)) "Profilimi Güncelle" else "Profilini Oluştur")
+                            }
+                            OutlinedButton(onClick={tab="İlanlar"}, modifier=Modifier.weight(1f), shape=RoundedCornerShape(13.dp)) {
+                                Text("İlanları keşfet")
                             }
                         }
                         Spacer(Modifier.height(14.dp))
