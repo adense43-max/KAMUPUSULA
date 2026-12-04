@@ -735,12 +735,14 @@ private fun KamuPusulaApp() {
                                     focusedContainerColor=Color.White,unfocusedContainerColor=Color.White
                                 )
                             )
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){ listOf("İl" to city,"Eğitim" to education,"KPSS" to kpssType,"Kurum" to institution).forEach{(label,value)->AssistChip(onClick={tab="Filtreler"},label={Text(label+" ▾"+if(value.isBlank()) "" else " · "+value, maxLines=1)})} }
                             Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
                                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
                                     Text("Güncel ilanlar",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.ExtraBold,color=ink)
                                     Text("${allListings.size} fırsat listeleniyor",style=MaterialTheme.typography.labelSmall,color=muted)
                                 }
                                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+                                androidx.compose.material3.OutlinedButton(onClick={tab="Harita"},shape=RoundedCornerShape(12.dp)){Text("Harita")}
                                 androidx.compose.material3.OutlinedButton(onClick={compareMode=!compareMode;compareIds=emptySet()},shape=RoundedCornerShape(12.dp)){Text(if(compareMode) "Seçimi bitir" else "Karşılaştır")}
                                 androidx.compose.material3.OutlinedButton(
                                     onClick={tab="Filtreler"},
