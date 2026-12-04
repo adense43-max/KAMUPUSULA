@@ -17,7 +17,7 @@ from .sources.official import fetch_memurobotu_announcements, fetch_all_announce
 ADMIN_TOKEN = os.getenv("KAMUPUSULA_ADMIN_TOKEN")
 ADMIN_PASSWORD = os.getenv("KAMUPUSULA_ADMIN_PASSWORD")
 ADMIN_EMAIL = os.getenv("KAMUPUSULA_ADMIN_EMAIL")
-SESSION_SECRET = os.getenv("KAMUPUSULA_SESSION_SECRET") or ADMIN_TOKEN or "CHANGE-ME-BEFORE-DEPLOYMENT"
+SESSION_SECRET = os.getenv("KAMUPUSULA_SESSION_SECRET") or os.urandom(32).hex()
 
 # User-owned records are identified by a path parameter in this prototype.
 # Keep these routes disabled by default so an accidental public deployment
@@ -77,9 +77,12 @@ def require_admin(request: Request, token: str | None):
 def admin_login(payload: dict, request: Request):
     if not ADMIN_PASSWORD:
         raise HTTPException(503, "Yönetici parolası sunucuda tanımlanmamış")
+    email = str(payload.get("email", "")).strip()
+    if ADMIN_EMAIL and not hmac.compare_digest(email.casefold(), ADMIN_EMAIL.strip().casefold()):
+        raise HTTPException(401, "E-posta veya parola hatalı")
     password = str(payload.get("password", ""))
     if not hmac.compare_digest(password, ADMIN_PASSWORD):
-        raise HTTPException(401, "Parola hatalı")
+        raise HTTPException(401, "E-posta veya parola hatalı")
     request.session.clear()
     request.session["admin_authenticated"] = True
     return {"authenticated": True}
