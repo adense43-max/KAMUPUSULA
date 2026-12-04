@@ -555,6 +555,9 @@ private fun KamuPusulaApp() {
         (institution.isBlank() || item.institution.contains(institution, true)) &&
         profileCompatible(item, city, education, department, kpssType, kpssScore)
     }
+    val today = LocalDate.now().toString()
+    val publishedToday = listings.count { it.announcementStartDate?.take(10) == today }
+    val closingToday = listings.count { (it.applicationEndDate ?: it.deadline)?.take(10) == today }
     val brand = Color(0xFF1F3A5F)
     val brandDark = Color(0xFF152A45)
     val pale = Color(0xFFEAF0F6)
@@ -607,6 +610,23 @@ private fun KamuPusulaApp() {
                         }
                         Spacer(Modifier.height(14.dp))
                         OutlinedTextField(search,{search=it},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Icon(Icons.Filled.Search,null,tint=muted);Spacer(Modifier.width(8.dp));Text("Kurum, unvan veya meslek ara")}},shape=RoundedCornerShape(17.dp))
+                        Spacer(Modifier.height(10.dp))
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                            Card(Modifier.weight(1f),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFFEAF0F6))) {
+                                Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                                    Text("BUGÜN YAYIMLANAN",style=MaterialTheme.typography.labelSmall,color=brandDark,fontWeight=FontWeight.Bold)
+                                    Text(publishedToday.toString(),style=MaterialTheme.typography.headlineSmall,color=brandDark,fontWeight=FontWeight.ExtraBold)
+                                    Text("ilan",style=MaterialTheme.typography.labelSmall,color=muted)
+                                }
+                            }
+                            Card(Modifier.weight(1f),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFFFFF0ED))) {
+                                Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                                    Text("BUGÜN BİTECEK",style=MaterialTheme.typography.labelSmall,color=Color(0xFF9E2929),fontWeight=FontWeight.Bold)
+                                    Text(closingToday.toString(),style=MaterialTheme.typography.headlineSmall,color=Color(0xFFC62828),fontWeight=FontWeight.ExtraBold)
+                                    Text("son başvuru",style=MaterialTheme.typography.labelSmall,color=Color(0xFF9E2929))
+                                }
+                            }
+                        }
                         Spacer(Modifier.height(12.dp))
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
                             listOf(Triple(Icons.Filled.Description,"${listings.size}","Yayındaki ilan"),Triple(Icons.Filled.Favorite,"${favoriteIds.size}","Favorim"),Triple(Icons.Filled.Notifications,"${savedAlerts.size}","Kayıtlı alarm")).forEach { item ->
