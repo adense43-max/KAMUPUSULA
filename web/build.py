@@ -364,6 +364,7 @@ def publish_preference_robot(jobs):
     <div class="robot-field"><label for="pr-department">Mezuniyet bölümün</label><input id="pr-department" maxlength="160" placeholder="Örn. Büro Yönetimi ve Yönetici Asistanlığı"></div>
     <div class="robot-field"><label for="pr-score-type">KPSS puan türün</label><select id="pr-score-type"><option value="">Belirtmek istemiyorum</option><option>KPSS P3</option><option>KPSS P93</option><option>KPSS P94</option></select></div>
     <div class="robot-field"><label for="pr-score">KPSS puanın</label><input id="pr-score" type="number" min="0" max="100" step="0.01" placeholder="Örn. 78.45"></div>
+    <div class="robot-field"><label for="pr-year">KPSS sınav yılın</label><input id="pr-year" type="number" min="2000" max="2100" placeholder="Örn. 2024"></div>
     <div class="robot-field"><label for="pr-city">Tercih ettiğin şehir</label><select id="pr-city"><option value="">Tüm şehirler</option>{city_options}</select></div>
     <div class="robot-field"><label for="pr-kind">Tercih ettiğin kadro türü</label><select id="pr-kind"><option value="">Tüm kadro türleri</option>{kind_options}</select></div>
   </div>
@@ -378,11 +379,11 @@ def publish_preference_robot(jobs):
  const jobs=JSON.parse(document.getElementById('preference-job-data').textContent||'[]');
  const form=document.getElementById('preference-form'),out=document.getElementById('pr-list'),count=document.getElementById('pr-count');
  const key='kp_preference_profile_v1';
- const norm=v=>String(v||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim();
+ const norm=v=>String(v||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim().replace(/^kpss\\s*/,'');
  const value=id=>document.getElementById(id).value.trim();
- const profile=()=>({{education:value('pr-education'),department:value('pr-department'),scoreType:value('pr-score-type'),score:value('pr-score')===''?null:Number(value('pr-score')),city:value('pr-city'),kind:value('pr-kind')}});
+ const profile=()=>({{education:value('pr-education'),department:value('pr-department'),scoreType:value('pr-score-type'),score:value('pr-score')===''?null:Number(value('pr-score')),year:value('pr-year')===''?null:Number(value('pr-year')),city:value('pr-city'),kind:value('pr-kind')}});
  const save=()=>{{try{{localStorage.setItem(key,JSON.stringify(profile()))}}catch(e){{}}}};
- try{{const p=JSON.parse(localStorage.getItem(key)||'null');if(p){{document.getElementById('pr-education').value=p.education||'';document.getElementById('pr-department').value=p.department||'';document.getElementById('pr-score-type').value=p.scoreType||'';document.getElementById('pr-score').value=p.score??'';document.getElementById('pr-city').value=p.city||'';document.getElementById('pr-kind').value=p.kind||''}}}}catch(e){{}}
+ try{{const p=JSON.parse(localStorage.getItem(key)||'null');if(p){{document.getElementById('pr-education').value=p.education||'';document.getElementById('pr-department').value=p.department||'';document.getElementById('pr-score-type').value=p.scoreType||'';document.getElementById('pr-score').value=p.score??'';document.getElementById('pr-year').value=p.year??'';document.getElementById('pr-city').value=p.city||'';document.getElementById('pr-kind').value=p.kind||''}}}}catch(e){{}}
  function arr(v){{if(Array.isArray(v))return v;if(typeof v==='string')return v.split(/[,;/|]/).map(x=>x.trim()).filter(Boolean);return []}}
  function evaluate(job,p){{
   const r=job.rules||{{}},reasons=[],unknown=[];let points=0,total=0,hardFail=false,checked=0;
@@ -399,9 +400,9 @@ def publish_preference_robot(jobs):
   const kt=arr(r.kpss_score_types),min=r.kpss_min_score,years=arr(r.kpss_exam_years);
   if(kt.length||min!==undefined&&min!==null||years.length){{
    if(!p.scoreType||p.score===null)unknown.push('KPSS puan türü ve puanı gerekli');
-   else{{total+=25;checked++;const typeOk=!kt.length||kt.some(x=>norm(x)===norm(p.scoreType));const scoreOk=min===undefined||min===null||p.score>=Number(min);const ok=typeOk&&scoreOk;if(ok){{points+=25;reasons.push('KPSS bilgisi yapılandırılmış koşulla uyumlu')}}else{{reasons.push('KPSS puan türü veya taban puan koşulu uyuşmuyor');hardFail=true}}}}
+   else{{total+=25;checked++;const typeOk=!kt.length||kt.some(x=>norm(x)===norm(p.scoreType));const scoreOk=min===undefined||min===null||p.score>=Number(min);const yearOk=!years.length||(p.year!==null&&years.some(x=>Number(x)===p.year));const ok=typeOk&&scoreOk&&yearOk;if(ok){{points+=25;reasons.push('KPSS bilgisi yapılandırılmış koşulla uyumlu')}}else{{reasons.push('KPSS puan türü, sınav yılı veya taban puan koşulu uyuşmuyor');hardFail=true}}}}
   }}
-  if(p.city){{total+=10;checked++;if(!job.city||norm(job.city).includes(norm(p.city))||norm(p.city).includes(norm(job.city))){{points+=10;reasons.push('Şehir tercihi uyumlu')}}else reasons.push('Farklı şehir (tercih filtresi)')}}
+  if(p.city){{total+=10;checked++;if(!job.city)unknown.push('İlanın şehir bilgisi belirtilmemiş');else if(norm(job.city).includes(norm(p.city))||norm(p.city).includes(norm(job.city))){{points+=10;reasons.push('Şehir tercihi uyumlu')}}else reasons.push('Farklı şehir (tercih filtresi)')}}
   if(p.kind){{total+=5;checked++;if(norm(job.kind)===norm(p.kind)){{points+=5;reasons.push('Kadro tercihi uyumlu')}}else reasons.push('Farklı kadro türü (tercih filtresi)')}}
   if(p.department&&!arr(r.departments).length){{
    const words=norm(p.department).split(' ').filter(x=>x.length>2),hay=norm(job.title+' '+job.text);
@@ -418,7 +419,7 @@ def publish_preference_robot(jobs):
   count.textContent=meaningful.length+' ilan değerlendirildi · '+ranked.filter(x=>!x.result.hardFail&&x.result.score>=60).length+' güçlü eşleşme adayı';
   out.replaceChildren();
   if(!meaningful.length){{out.append(node('div','robot-empty','Henüz değerlendirilebilecek yeterli ilan veya profil bilgisi yok.'));return}}
-  meaningful.forEach(({job,result})=>{{
+  meaningful.forEach(({{job,result}})=>{{
    const card=node('article','robot-card'),top=node('div','robot-card-meta');
    top.append(node('span','robot-badge'+(result.hardFail?' bad':result.unknown.length?' warn':''),result.status));
    top.append(node('span','',job.institution||'Kurum belirtilmemiş'));if(job.city)top.append(node('span','',job.city));if(job.kind)top.append(node('span','',job.kind));
@@ -437,13 +438,13 @@ def publish_preference_robot(jobs):
 }})();
 </script>
 """
-    page = shell("Yapay Zekâ Destekli Tercih Robotu | KamuPusula",
+    page = shell("Akıllı Tercih Robotu | KamuPusula",
                  "Eğitim, bölüm, KPSS puanı, şehir ve kadro tercihlerini ilanlarla karşılaştıran ücretsiz ve açıklanabilir kamu personel ilanı eşleştirme aracı.",
-                 "/tercih-robotu/", page_hero("Yapay Zekâ Destekli Tercih Robotu",
+                 "/tercih-robotu/", page_hero("Akıllı Tercih Robotu",
                  "Profilini oluştur; eğitim, bölüm, KPSS ve şehir tercihlerinle eşleşen kamu ilanlarını açıklamalarıyla keşfet.",
                  "/tercih-robotu/", "Tercih Robotu") + '<main class="container" style="padding:30px 0 60px"><div class="content-layout"><article class="prose">' + inner + '</article><aside class="side-stack"><div class="side-card"><h3>Nasıl eşleştiriyoruz?</h3><p>Önce ilanda yapılandırılmış zorunlu şartlar kontrol edilir. Ardından şehir ve kadro tercihleri puanlamaya katılır.</p></div><div class="side-card"><h3>Gizlilik</h3><p>Tercih profilin yalnızca bu tarayıcıda saklanır; harici AI API'sine gönderilmez.</p></div><div class="side-card"><h3>Başvuru güvenliği</h3><p>Son kararı vermeden önce kurumun resmî ilanını mutlaka oku.</p><a href="/ilan-dogrulama/">İlan doğrulama rehberi →</a></div></aside></div></main>',
                  "tercih", "index,follow",
-                 {"@context":"https://schema.org","@type":"WebPage","name":"KamuPusula Tercih Robotu","description":"Kamu personel ilanlarını adayın eğitim, bölüm, KPSS ve şehir tercihleriyle açıklanabilir şekilde eşleştiren ücretsiz araç.","url":BASE+"/tercih-robotu/","inLanguage":"tr-TR"})
+                 {"@context":"https://schema.org","@type":"WebPage","name":"KamuPusula Akıllı Tercih Robotu","description":"Kamu personel ilanlarını adayın eğitim, bölüm, KPSS ve şehir tercihleriyle açıklanabilir şekilde eşleştiren ücretsiz araç.","url":BASE+"/tercih-robotu/","inLanguage":"tr-TR"})
     dest = OUT / "tercih-robotu" / "index.html"
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(page, encoding="utf-8")
