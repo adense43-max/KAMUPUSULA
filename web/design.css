@@ -159,3 +159,8 @@ main{padding-top:38px}.section{margin-top:46px}.section-heading{align-items:cent
 .institution-jobs{grid-template-columns:1fr!important}
 @media(max-width:900px){.discovery-grid{grid-template-columns:minmax(0,1fr) 260px}}
 @media(max-width:700px){.deadline-ribbon{margin-top:16px}.deadline-ribbon-head b{font-size:12px}.deadline-tile{flex-basis:195px}.discovery-grid{grid-template-columns:1fr}.map-panel,.compass-panel{padding:14px}.turkey-map{max-height:270px}.compass-panel{display:grid;grid-template-columns:1fr 1fr;column-gap:14px;text-align:left;align-items:center}.compass-kicker{grid-column:1/-1;text-align:center}.compass-graphic{grid-column:1;grid-row:2/6;width:138px;height:138px;margin:6px auto}.compass-needle{transform-origin:50% 63px}.compass-select-label{grid-column:2;align-self:end}.compass-panel #kp-city-select,.compass-panel .compass-location-button,.compass-panel .compass-summary,.compass-panel .compass-results-link{grid-column:2}.compass-panel .compass-summary{min-height:0}.institution-profile-stats{gap:6px}.institution-profile-stats>div{padding:11px 5px}.institution-profile-stats strong{font-size:19px}.institution-type-list{grid-template-columns:1fr}}
+
+
+.deadline-ribbon-head{color:#17345f}
+.deadline-ribbon-head small{color:#65758f}
+.deadline-ribbon-head>a{color:#1746a2}
