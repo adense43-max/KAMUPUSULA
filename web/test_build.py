@@ -58,10 +58,6 @@ class WebBuildTests(unittest.TestCase):
         self.assertFalse(build.job_indexable(job))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_job_card_has_compare_control(self):
         card = build.job_card({
             "id": 19, "title": "Örnek İlan", "institution": "Örnek Kurum",
@@ -81,3 +77,7 @@ if __name__ == "__main__":
         self.assertIn("Öğrenim düzeyine göre fırsatlar", panel)
         self.assertIn('data-candidate-check="1"', panel)
         self.assertIn("Sözleşmeli Personel", panel)
+
+
+if __name__ == "__main__":
+    unittest.main()
