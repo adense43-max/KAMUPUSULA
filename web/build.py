@@ -215,7 +215,14 @@ def make_content_page(path, title, desc, active, inner, crumb=None, robots="inde
     body = page_hero(title, desc, path, crumb or title) + f'<main class="container"><div class="content-layout"><article class="prose">{inner}</article><aside class="side-stack"><div class="side-card"><h3>Güncel kamu ilanları</h3><p>Yeni personel alımlarını inceleyin, son başvuru tarihlerini kontrol edin.</p><a class="button-primary" href="/ilanlar/">İlanları görüntüle →</a></div>{ad_slot("guide-sidebar","rectangle")}<div class="side-card"><h3>Güvenli başvuru hatırlatması</h3><p>Başvurunuzu yalnızca ilgili kurumun resmî sistemi üzerinden yapın. KamuPusula sizden ücret veya başvuru bilgisi istemez.</p></div></aside></div></main>'
     if schema is None:
         schema = {"@context":"https://schema.org","@type":"WebPage","name":title,"description":desc,"url":BASE+path,"inLanguage":"tr-TR","breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Ana sayfa","item":BASE+"/"},{"@type":"ListItem","position":2,"name":title,"item":BASE+path}]}}
-    return shell(title+" | KamuPusula",desc,path,body,active,robots,schema)
+    page = shell(title+" | KamuPusula",desc,path,body,active,robots,schema)
+    # Every evergreen, legal, FAQ and SEO guide page must be written to the
+    # static publish directory. Returning HTML alone silently left these URLs
+    # in navigation and sitemap while the files themselves did not exist.
+    dest = OUT / path.strip("/") / "index.html"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(page, encoding="utf-8")
+    return path
 
 def main():
     fetched_jobs = fetch_listings()
