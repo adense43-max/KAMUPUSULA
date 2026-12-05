@@ -311,7 +311,7 @@ def main():
         urls.append(path)
     urls.extend(city_pages)
     unique=list(dict.fromkeys(urls))
-    sitemap='<?xml version="1.0" encoding="UTF-8"?>\\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\\n'+"".join(f'  <url><loc>{esc(BASE+u)}</loc></url>\\n' for u in unique)+"</urlset>\\n"
+    sitemap='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+"".join(f'  <url><loc>{esc(BASE+u)}</loc></url>\n' for u in unique)+"</urlset>\n"
     (OUT/"sitemap.xml").write_text(sitemap,encoding="utf-8")
     (OUT/"robots.txt").write_text("User-agent: *\nAllow: /\nDisallow: /*?q=\nDisallow: /*?city=\nSitemap: "+BASE+"/sitemap.xml\n",encoding="utf-8")
     (OUT/"404.html").write_text(shell("Sayfa bulunamadı | KamuPusula","Aradığınız sayfa bulunamadı. Güncel kamu personel ilanlarına göz atın.","/404.html",page_hero("Sayfa bulunamadı","Aradığınız sayfa kaldırılmış veya adresi değişmiş olabilir.","/404.html")+ '<main class="container"><div class="prose"><p>Güncel ilanlara dönerek aradığınız fırsatı bulabilirsiniz.</p><a class="button-primary" href="/ilanlar/">Güncel ilanlara git →</a></div></main>'),encoding="utf-8")
