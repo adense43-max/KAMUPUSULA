@@ -62,6 +62,24 @@ def job_education(job):
     if isinstance(vals, str): vals = [x.strip() for x in re.split(r"[,;/|]", vals) if x.strip()]
     return ", ".join(str(x) for x in vals if x) or "İlanda belirtilmemiş"
 
+def job_education_filter(job):
+    raw = fold(job_education(job))
+    levels = []
+    if any(x in raw for x in ("lise","ortaogretim")): levels.append("lise")
+    if "onlisans" in raw or "on lisans" in raw or "on egitim" in raw: levels.append("on lisans")
+    if "lisans" in raw and "on lisans" not in raw and "onlisans" not in raw: levels.append("lisans")
+    return " ".join(levels) or raw
+
+def timestamp_label(value):
+    if not value: return "Kontrol zamanı yok"
+    raw = str(value).strip()
+    try:
+        dt = datetime.fromisoformat(raw.replace("Z","+00:00"))
+        if dt.tzinfo is None: dt = dt.astimezone()
+        return dt.astimezone().strftime("%d.%m.%Y %H:%M")
+    except Exception:
+        return date_label(raw)
+
 def job_kpss(job):
     rules = job.get("eligibility_rules") or {}
     if isinstance(rules, str):
@@ -196,16 +214,17 @@ def job_card(job):
     education_raw = job_education(job)
     kpss_raw = job_kpss(job)
     education = esc(education_raw)
+    education_filter = esc(job_education_filter(job))
     kpss = esc(kpss_raw)
     vacancy = esc(job.get("vacancy_count") if job.get("vacancy_count") else "Kaynakta belirtilmemiş")
-    checked = date_label(job.get("last_checked_at")) if job.get("last_checked_at") else "Kontrol zamanı yok"
+    checked = timestamp_label(job.get("last_checked_at"))
     url = job_url(job)
     source = str(job.get("source_url") or "")
     source_html = f'<a class="source-mini" href="{esc(source)}" target="_blank" rel="noopener noreferrer">↗ Resmî kaynağa git</a>' if source else '<span class="source-mini muted">Resmî kaynak bağlantısı yok</span>'
     company_note = '<p class="company-note">Şirket tüzel kişiliği: kamu kurumu kadrosu ve işveren statüsünü resmî ilandan doğrulayın.</p>' if institution_type_raw == "Şirket tüzel kişiliği" else ""
     posted_date = parsed_date(job.get("announcement_start_date") or job.get("created_at"))
     deadline_date = parsed_date(deadline)
-    return f\'''<article class="job-card" data-job data-id="{esc(job.get("id"))}" data-search="{esc(fold(title_raw+" "+institution_raw+" "+str(job.get("description") or "")+" "+str(job.get("city") or "")+" "+education_raw+" "+kpss_raw))}" data-city="{esc(fold(job.get("city") or ""))}" data-kind="{esc(fold(kind))}" data-education="{esc(fold(education_raw))}" data-kpss="{esc(fold(kpss_raw))}" data-deadline="{esc(deadline_date.isoformat() if deadline_date else "")}" data-posted="{esc(posted_date.isoformat() if posted_date else "")}" data-vacancy="{esc(job.get("vacancy_count") or 0)}">
+    return f\'''<article class="job-card" data-job data-id="{esc(job.get("id"))}" data-search="{esc(fold(title_raw+" "+institution_raw+" "+str(job.get("description") or "")+" "+str(job.get("city") or "")+" "+education_raw+" "+kpss_raw))}" data-city="{esc(fold(job.get("city") or ""))}" data-kind="{esc(fold(kind))}" data-education="{education_filter}" data-kpss="{esc(fold(kpss_raw))}" data-deadline="{esc(deadline_date.isoformat() if deadline_date else "")}" data-posted="{esc(posted_date.isoformat() if posted_date else "")}" data-vacancy="{esc(job.get("vacancy_count") or 0)}">
       <div class="job-card-top"><span class="pill">{kind}</span><span class="posted-date">{esc(posted)}</span></div>
       <h3><a href="{url}">{title}</a></h3>
       <div class="institution" title="{institution}">{institution}</div>
@@ -332,7 +351,7 @@ def main():
   const alertBtn=$('#save-alert');if(alertBtn)alertBtn.addEventListener('click',async()=>{if(!('Notification'in window)){alert('Tarayıcı bildirimi desteklenmiyor.');return}let permission=Notification.permission;if(permission==='default')permission=await Notification.requestPermission();if(permission!=='granted'){alert('İlan alarmı için tarayıcı bildirim izni gerekli.');return}const f={q:form.elements.q.value,city:form.elements.city.value,kind:form.elements.kind.value,education:form.elements.education.value,kpss:form.elements.kpss.value};const ids=cards.filter(c=>matches(c,f)).map(c=>String(c.dataset.id));const alerts=read('kp_alerts',[]);alerts.push({filters:f,seen:ids,created:Date.now()});write('kp_alerts',alerts);alert('Bu tarayıcıda ilan alarmı kuruldu. Yeni eşleşmeleri görmek için KamuPusula açık olmalı.')});
  }
  const alertCards=[...document.querySelectorAll('[data-job]')],alerts=read('kp_alerts',[]);if(alertCards.length&&alerts.length&&'Notification'in window&&Notification.permission==='granted'){alerts.forEach(a=>{const fresh=alertCards.filter(c=>matches(c,a.filters)&&!a.seen.includes(String(c.dataset.id)));if(fresh.length)new Notification('KamuPusula: yeni uygun ilan',{body:fresh.length+' yeni ilan filtrelerinle eşleşiyor.',tag:'kp-new-jobs'});a.seen=[...new Set([...a.seen,...fresh.map(c=>String(c.dataset.id))])].slice(-300)});write('kp_alerts',alerts)}
- const CITY_CENTERS={"Adana":[37,35.32],"Adıyaman":[37.76,38.28],"Afyonkarahisar":[38.75,30.54],"Ağrı":[39.72,43.05],"Amasya":[40.65,35.83],"Ankara":[39.93,32.86],"Antalya":[36.9,30.7],"Artvin":[41.18,41.82],"Aydın":[37.85,27.84],"Balıkesir":[39.65,27.89],"Bilecik":[40.14,29.98],"Bingöl":[38.89,40.5],"Bitlis":[38.4,42.11],"Bolu":[40.74,31.61],"Burdur":[37.72,30.29],"Bursa":[40.19,29.06],"Çanakkale":[40.15,26.41],"Çankırı":[40.6,33.62],"Çorum":[40.55,34.96],"Denizli":[37.78,29.09],"Diyarbakır":[37.91,40.23],"Edirne":[41.68,26.56],"Elazığ":[38.67,39.22],"Erzincan":[39.75,39.49],"Erzurum":[39.9,41.27],"Eskişehir":[39.77,30.52],"Gaziantep":[37.07,37.38],"Giresun":[40.91,38.39],"Gümüşhane":[40.46,39.48],"Hakkâri":[37.57,43.74],"Hatay":[36.2,36.16],"Isparta":[37.76,30.56],"Mersin":[36.8,34.63],"İstanbul":[41.01,28.97],"İzmir":[38.42,27.14],"Kars":[40.6,43.1],"Kastamonu":[41.38,33.78],"Kayseri":[38.72,35.49],"Kırklareli":[41.74,27.23],"Kırşehir":[39.15,34.16],"Kocaeli":[40.77,29.92],"Konya":[37.87,32.48],"Kütahya":[39.42,29.98],"Malatya":[38.35,38.31],"Manisa":[38.62,27.43],"Kahramanmaraş":[37.58,36.93],"Mardin":[37.31,40.74],"Muğla":[37.22,28.36],"Muş":[38.73,41.49],"Nevşehir":[38.62,34.71],"Niğde":[37.97,34.68],"Ordu":[40.98,37.88],"Rize":[41.02,40.52],"Sakarya":[40.78,30.4],"Samsun":[41.29,36.33],"Siirt":[37.93,41.94],"Sinop":[42.03,35.15],"Sivas":[39.75,37.02],"Tekirdağ":[40.98,27.51],"Tokat":[40.31,36.55],"Trabzon":[41,39.72],"Tunceli":[39.11,39.55],"Şanlıurfa":[37.17,38.79],"Uşak":[38.68,29.41],"Van":[38.5,43.38],"Yozgat":[39.82,34.81],"Zonguldak":[41.45,31.79],"Aksaray":[38.37,34.03],"Bayburt":[40.26,40.23],"Karaman":[37.18,33.22],"Kırıkkale":[39.85,33.51],"Batman":[37.88,41.13],"Şırnak":[37.52,42.46],"Bartın":[41.63,32.34],"Ardahan":[41.11,42.7],"Iğdır":[39.92,44.04],"Yalova":[40.65,29.27],"Karabük":[41.2,32.62],"Kilis":[36.72,37.12],"Osmaniye":[37.07,36.25],"Düzce":[40.84,31.16]};
+\n const netInputs=['gy-correct','gy-wrong','gk-correct','gk-wrong'].map(id=>document.getElementById(id));if(netInputs.every(Boolean)){const calc=()=>{const v=netInputs.map(x=>Math.max(0,Math.min(120,Number(x.value)||0)));const net=(v[0]-v[1]/4)+(v[2]-v[3]/4);const out=document.getElementById('kpss-net-result');if(out)out.textContent='Toplam net: '+net.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' · GY: '+(v[0]-v[1]/4).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' · GK: '+(v[2]-v[3]/4).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})};netInputs.forEach(x=>x.addEventListener('input',calc));calc()}\n const CITY_CENTERS={"Adana":[37,35.32],"Adıyaman":[37.76,38.28],"Afyonkarahisar":[38.75,30.54],"Ağrı":[39.72,43.05],"Amasya":[40.65,35.83],"Ankara":[39.93,32.86],"Antalya":[36.9,30.7],"Artvin":[41.18,41.82],"Aydın":[37.85,27.84],"Balıkesir":[39.65,27.89],"Bilecik":[40.14,29.98],"Bingöl":[38.89,40.5],"Bitlis":[38.4,42.11],"Bolu":[40.74,31.61],"Burdur":[37.72,30.29],"Bursa":[40.19,29.06],"Çanakkale":[40.15,26.41],"Çankırı":[40.6,33.62],"Çorum":[40.55,34.96],"Denizli":[37.78,29.09],"Diyarbakır":[37.91,40.23],"Edirne":[41.68,26.56],"Elazığ":[38.67,39.22],"Erzincan":[39.75,39.49],"Erzurum":[39.9,41.27],"Eskişehir":[39.77,30.52],"Gaziantep":[37.07,37.38],"Giresun":[40.91,38.39],"Gümüşhane":[40.46,39.48],"Hakkâri":[37.57,43.74],"Hatay":[36.2,36.16],"Isparta":[37.76,30.56],"Mersin":[36.8,34.63],"İstanbul":[41.01,28.97],"İzmir":[38.42,27.14],"Kars":[40.6,43.1],"Kastamonu":[41.38,33.78],"Kayseri":[38.72,35.49],"Kırklareli":[41.74,27.23],"Kırşehir":[39.15,34.16],"Kocaeli":[40.77,29.92],"Konya":[37.87,32.48],"Kütahya":[39.42,29.98],"Malatya":[38.35,38.31],"Manisa":[38.62,27.43],"Kahramanmaraş":[37.58,36.93],"Mardin":[37.31,40.74],"Muğla":[37.22,28.36],"Muş":[38.73,41.49],"Nevşehir":[38.62,34.71],"Niğde":[37.97,34.68],"Ordu":[40.98,37.88],"Rize":[41.02,40.52],"Sakarya":[40.78,30.4],"Samsun":[41.29,36.33],"Siirt":[37.93,41.94],"Sinop":[42.03,35.15],"Sivas":[39.75,37.02],"Tekirdağ":[40.98,27.51],"Tokat":[40.31,36.55],"Trabzon":[41,39.72],"Tunceli":[39.11,39.55],"Şanlıurfa":[37.17,38.79],"Uşak":[38.68,29.41],"Van":[38.5,43.38],"Yozgat":[39.82,34.81],"Zonguldak":[41.45,31.79],"Aksaray":[38.37,34.03],"Bayburt":[40.26,40.23],"Karaman":[37.18,33.22],"Kırıkkale":[39.85,33.51],"Batman":[37.88,41.13],"Şırnak":[37.52,42.46],"Bartın":[41.63,32.34],"Ardahan":[41.11,42.7],"Iğdır":[39.92,44.04],"Yalova":[40.65,29.27],"Karabük":[41.2,32.62],"Kilis":[36.72,37.12],"Osmaniye":[37.07,36.25],"Düzce":[40.84,31.16]};
 })();
 """
     (OUT/"assets/site.js").write_text(js, encoding="utf-8")
@@ -417,7 +436,7 @@ def main():
         if isinstance(rules,str):
             try: rules=json.loads(rules)
             except Exception: rules={}
-        facts = f'''<div class="detail-facts"><div class="fact"><span>Kurum</span><strong>{esc(institution)}</strong></div><div class="fact"><span>Şehir</span><strong>{esc(city)}</strong></div><div class="fact"><span>Alım türü</span><strong>{esc(kind)}</strong></div><div class="fact"><span>Kontenjan</span><strong>{esc(j.get("vacancy_count") or "Belirtilmemiş")}</strong></div><div class="fact"><span>Duyuru tarihi</span><strong>{date_label(j.get("announcement_start_date"))}</strong></div><div class="fact"><span>Başvuru başlangıcı</span><strong>{date_label(j.get("application_start_date"))}</strong></div><div class="fact"><span>Son başvuru</span><strong>{date_label(deadline)}</strong></div><div class="fact"><span>Son kontrol</span><strong>{date_label(j.get("last_checked_at"))}</strong></div></div>'''
+        facts = f'''<div class="detail-facts"><div class="fact"><span>Kurum</span><strong>{esc(institution)}</strong></div><div class="fact"><span>Kurum türü</span><strong>{esc(job_institution_type(j))}</strong></div><div class="fact"><span>Şehir</span><strong>{esc(city)}</strong></div><div class="fact"><span>Alım türü</span><strong>{esc(kind)}</strong></div><div class="fact"><span>Kontenjan</span><strong>{esc(j.get("vacancy_count") or "Kaynakta belirtilmemiş")}</strong></div><div class="fact"><span>Öğrenim düzeyi</span><strong>{esc(job_education(j))}</strong></div><div class="fact"><span>KPSS puan türü</span><strong>{esc(job_kpss(j))}</strong></div><div class="fact"><span>Duyuru tarihi</span><strong>{date_label(j.get("announcement_start_date"))}</strong></div><div class="fact"><span>Başvuru başlangıcı</span><strong>{date_label(j.get("application_start_date"))}</strong></div><div class="fact"><span>Son başvuru</span><strong>{date_label(deadline)}</strong></div><div class="fact"><span>Son kontrol</span><strong>{timestamp_label(j.get("last_checked_at"))}</strong></div></div>'''
         positions_html = ""
         if positions:
             positions_html = "<h2>Pozisyonlar</h2><ul>" + "".join("<li>"+esc(x)+"</li>" for x in positions if x) + "</ul>"
@@ -431,7 +450,7 @@ def main():
         application = str(j.get("application_method") or "").strip()
         pdf = str(j.get("pdf_url") or "").strip()
         detail = f'''<section class="page-hero"><div class="container"><div class="breadcrumbs"><a href="/">Ana sayfa</a> › <a href="/ilanlar/">İlanlar</a> › İlan detayı</div><span class="pill">{esc(kind)}</span><h1 style="margin-top:12px">{esc(title)}</h1><p>{esc(institution)} · {esc(city)}</p></div></section>
-        <main class="container"><div class="content-layout"><article class="detail-panel"><div class="detail-topline"><span class="muted small">KamuPusula ilan no: {jid}</span><span class="muted small">Son kontrol: {date_label(j.get("last_checked_at"))}</span></div><h2 class="detail-title">{esc(title)}</h2><div class="detail-institution">{esc(institution)}</div>{facts}
+        <main class="container"><div class="content-layout"><article class="detail-panel"><div class="detail-topline"><span class="muted small">KamuPusula ilan no: {jid}</span><span class="muted small">Son kontrol: {timestamp_label(j.get("last_checked_at"))}</span></div><h2 class="detail-title">{esc(title)}</h2><div class="detail-institution">{esc(institution)}</div>{facts}
         <h2>İlan açıklaması</h2>{paragraphs(desc)}{positions_html}{rules_html}
         {('<h2>Başvuru yöntemi</h2>'+paragraphs(application)) if application else ''}
         {('<div class="source-box"><strong>Resmî ilan ve başvuru kaynağı</strong><p>Başvuru koşulları, belgeler ve güncel tarihler için kurumun yayımladığı duyuruyu açın.</p><a class="button-primary" href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Resmî kaynağı aç ↗</a></div>') if source else ''}
@@ -549,6 +568,8 @@ def main():
     for guide in guides:
         guide_paths.append(publish_guide(*guide))
 
+    institution_directory = '<div class="institution-directory">' + "".join(f'<a class="institution-row" href="/ilanlar/?q={slugify(name)}"><span><b>{esc(name)}</b></span><strong>{count} ilan →</strong></a>' for name,count in institutions.most_common()) + '</div><p class="notice">Kurum adları, ilan kaynaklarında yer alan işveren veya duyuruyu yayımlayan birim bilgilerine dayanır. Şirket tüzel kişilikleri için kamu kurumu statüsü ayrıca resmî ilandan doğrulanmalıdır.</p>'
+    make_content_page("/kurumlar/","Kamu kurumları ve personel alımı yapan işverenler","KamuPusula'da güncel ilanı bulunan kurumları ve her kurumun yayındaki ilan sayısını inceleyin.","kurumlar",institution_directory)
     privacy_inner = f'<h2>Gizlilik politikası</h2><p>KamuPusula web sitesi ve ilişkili hizmetlerin gizlilik ve veri işleme açıklamaları ayrı gizlilik politikası sayfasında yayımlanır.</p><p>Güncel metni okumak için aşağıdaki bağlantıyı kullanın.</p><p><a class="button-primary" href="{PRIVACY_URL}">Gizlilik politikasını aç →</a></p>'
     make_content_page("/gizlilik/","Gizlilik politikası","KamuPusula web sitesi ve ilişkili hizmetler için gizlilik politikası.","",privacy_inner)
 
@@ -557,7 +578,7 @@ def main():
     urls=[]
     for path in indexed_urls:
         urls.append(path)
-    for path in ["/hakkimizda/","/ilan-dogrulama/","/kullanim-kosullari/","/sss/","/kpss-rehberi/","/iletisim/","/gizlilik/"]:
+    for path in ["/hakkimizda/","/ilan-dogrulama/","/kullanim-kosullari/","/sss/","/kpss-rehberi/","/iletisim/","/gizlilik/","/kurumlar/"]:
         urls.append(path)
     urls.extend(city_pages)
     urls.extend(guide_paths)
