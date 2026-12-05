@@ -331,10 +331,10 @@ def main():
  const write=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
  const saved=()=>read('kp_favorites',[]);
  document.addEventListener('click',async e=>{
-  const fav=e.target.closest('[data-favorite]');if(fav){const id=String(fav.dataset.favorite),a=saved(),has=a.includes(id);write('kp_favorites',has?a.filter(x=>x!==id):[...a,id]);fav.classList.toggle('is-saved',!has);fav.textContent=has?'☆':'★';fav.title=has?'Favorilere ekle':'Favorilerden çıkar';return}
+  const fav=e.target.closest('[data-favorite]');if(fav){const id=String(fav.dataset.favorite),a=saved(),has=a.includes(id);write('kp_favorites',has?a.filter(x=>x!==id):[...a,id]);fav.classList.toggle('is-saved',!has);const label=fav.querySelector('span');if(label)label.textContent=has?'Kaydet':'Kaydedildi';else fav.textContent=has?'☆':'★';fav.title=has?'Favorilere ekle':'Favorilerden çıkar';return}
   const share=e.target.closest('[data-share-url]');if(share){const wa='https://wa.me/?text='+encodeURIComponent(share.dataset.shareTitle+' - '+share.dataset.shareUrl);window.open(wa,'_blank','noopener');return}
  });
- document.querySelectorAll('[data-favorite]').forEach(b=>{const yes=saved().includes(String(b.dataset.favorite));b.classList.toggle('is-saved',yes);b.textContent=yes?'★':'☆';b.title=yes?'Favorilerden çıkar':'Favorilere ekle'});
+ document.querySelectorAll('[data-favorite]').forEach(b=>{const yes=saved().includes(String(b.dataset.favorite));b.classList.toggle('is-saved',yes);const label=b.querySelector('span');if(label)label.textContent=yes?'Kaydedildi':(b.closest('.detail-share-actions')?'Favorilere ekle':'Kaydet');else b.textContent=yes?'★':'☆';b.title=yes?'Favorilerden çıkar':'Favorilere ekle'});
  function matches(card,f){const d=card.dataset;return (!norm(f.q)||d.search.includes(norm(f.q)))&&(!norm(f.city)||d.city.includes(norm(f.city)))&&(!norm(f.kind)||d.kind.includes(norm(f.kind)))&&(!norm(f.education)||d.education.includes(norm(f.education)))&&(!norm(f.kpss)||d.kpss.includes(norm(f.kpss)))}
  const form=$('#listing-search');
  if(form){
