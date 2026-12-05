@@ -58,3 +58,11 @@ main{padding-top:38px}.section{margin-top:46px}.section-heading{align-items:cent
 .feature{height:100%}
 .job-card[hidden],[data-job][hidden]{display:none!important}
 @media(max-width:700px){.home-updated{font-size:9px}.feature{padding:18px}}
+
+
+/* Responsive advertising inventory placeholders */
+.ad-slot{position:relative;display:flex;align-items:center;justify-content:center;min-height:90px;margin:22px auto;padding:12px;border:1px dashed #cbd5e1;border-radius:12px;background:#f8fafc;color:#94a3b8;overflow:hidden}
+.ad-slot span{position:absolute;top:6px;left:9px;font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8;font-weight:800}
+.ad-leaderboard{width:100%;min-height:100px;max-width:970px}
+.ad-rectangle{width:100%;min-height:250px;max-width:300px;margin:0 auto}
+@media(max-width:700px){.ad-leaderboard{min-height:90px}.ad-rectangle{min-height:180px;max-width:100%}}
