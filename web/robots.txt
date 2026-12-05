@@ -1,3 +1,4 @@
 User-agent: *
 Allow: /
-Sitemap: https://kamupusula-web.onrender.com/sitemap.xml
+Disallow: /*?*
+Sitemap: https://kamupusula.onrender.com/sitemap.xml
