@@ -1175,3 +1175,83 @@ def remove_favorite(user_id: str, listing_id: int):
     with connect() as db:
         db.execute("DELETE FROM favorites WHERE user_id=? AND listing_id=?", (user_id, listing_id))
         return {"removed": True}
+
+
+# Safe first-stage development center: audits and task tracking only.
+# Source-code modification and production deployment remain disabled.
+@app.get("/admin/ai-gelistirici", include_in_schema=False)
+def ai_developer_page():
+    return FileResponse(Path(__file__).with_name("ai_developer.html"))
+
+
+@app.get("/admin/ai-developer/dashboard")
+def ai_developer_dashboard(request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    with connect() as db:
+        counts = db.execute("""SELECT
+            (SELECT COUNT(*) FROM listings) AS total_listings,
+            (SELECT COUNT(*) FROM listings WHERE status='approved') AS approved_listings,
+            (SELECT COUNT(*) FROM listings WHERE status='pending') AS pending_listings,
+            (SELECT COUNT(*) FROM ai_dev_tasks WHERE status IN ('new','queued')) AS open_tasks""").fetchone()
+        tasks = db.execute("SELECT id,title,description,priority,status,created_at FROM ai_dev_tasks ORDER BY id DESC LIMIT 20").fetchall()
+        reports = db.execute("SELECT id,title,status,summary,details,created_at FROM ai_dev_reports ORDER BY id DESC LIMIT 10").fetchall()
+    labels = {"new":"Yeni","queued":"Kuyrukta","in_progress":"İşleniyor","completed":"Tamamlandı","rejected":"Reddedildi"}
+    return {
+        "total_listings": counts["total_listings"], "approved_listings": counts["approved_listings"],
+        "pending_listings": counts["pending_listings"], "open_tasks": counts["open_tasks"],
+        "model_status": "Açık kaynak model bağlantısı bekleniyor",
+        "code_changes_enabled": False,
+        "tasks": [{**dict(t), "status_label":labels.get(t["status"],t["status"])} for t in tasks],
+        "reports": [dict(r) for r in reports],
+    }
+
+
+@app.post("/admin/ai-developer/audit")
+def ai_developer_audit(request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    with connect() as db:
+        total = db.execute("SELECT COUNT(*) AS n FROM listings").fetchone()["n"]
+        approved = db.execute("SELECT COUNT(*) AS n FROM listings WHERE status='approved'").fetchone()["n"]
+        pending = db.execute("SELECT COUNT(*) AS n FROM listings WHERE status='pending'").fetchone()["n"]
+        rejected = db.execute("SELECT COUNT(*) AS n FROM listings WHERE status='rejected'").fetchone()["n"]
+        missing_source = db.execute("SELECT COUNT(*) AS n FROM listings WHERE source_url IS NULL OR TRIM(source_url)=''").fetchone()["n"]
+        missing_deadline = db.execute("SELECT COUNT(*) AS n FROM listings WHERE (application_end_date IS NULL OR TRIM(application_end_date)='') AND (deadline IS NULL OR TRIM(deadline)='')").fetchone()["n"]
+        short_content = db.execute("SELECT COUNT(*) AS n FROM listings WHERE LENGTH(COALESCE(description,'')) < 350 AND LENGTH(COALESCE(ai_readable_content,'')) < 350").fetchone()["n"]
+        event_count = db.execute("SELECT COUNT(*) AS n FROM analytics_events").fetchone()["n"]
+    checks = [
+        {"title":"Veritabanı bağlantısı","level":"good","detail":"Veritabanı sorguları başarıyla tamamlandı."},
+        {"title":"İlan kayıtları","level":"good" if total else "critical","detail":f"Toplam {total} ilan; {approved} yayında, {pending} incelemede, {rejected} reddedilmiş."},
+        {"title":"Resmî kaynak bağlantıları","level":"good" if not missing_source else "warning","detail":f"{missing_source} ilanda kaynak bağlantısı eksik."},
+        {"title":"Son başvuru tarihleri","level":"good" if not missing_deadline else "warning","detail":f"{missing_deadline} ilanda son başvuru tarihi belirtilmemiş."},
+        {"title":"İlan açıklaması kapsamı","level":"good" if not short_content else "warning","detail":f"{short_content} ilanda açıklama 350 karakterden kısa veya boş."},
+        {"title":"Kullanım analitiği","level":"good" if event_count else "warning","detail":f"Analitik tablosunda {event_count} olay kaydı var."},
+    ]
+    suggestions=[]
+    if missing_source: suggestions.append(f"{missing_source} ilanın resmî kaynak bağlantısını tamamla ve doğrula.")
+    if missing_deadline: suggestions.append(f"{missing_deadline} ilanın başvuru bitiş tarihini kaynak duyurudan kontrol et.")
+    if short_content: suggestions.append(f"{short_content} ilanın açıklama içeriğini zenginleştir; eksik bilgileri tahmin etme.")
+    if pending: suggestions.append(f"İnceleme bekleyen {pending} ilanı yönetici onay kuyruğunda değerlendir.")
+    if not event_count: suggestions.append("Kullanıcı davranışlarını ölçmek için analitik izleme akışını doğrula.")
+    if not suggestions: suggestions.append("Temel veri kontrollerinde belirgin eksik bulunmadı; mobil kullanılabilirlik ve kaynak güncelliği testlerine geç.")
+    details=json.dumps({"checks":checks,"suggestions":suggestions},ensure_ascii=False)
+    summary=f"{total} ilan incelendi. {sum(1 for x in checks if x['level']!='good')} kontrol uyarı verdi; {len(suggestions)} geliştirme önerisi üretildi."
+    with connect() as db:
+        cur=db.execute("INSERT INTO ai_dev_reports(title,status,summary,details) VALUES(?,?,?,?)",
+                       ("KamuPusula proje analiz raporu","completed",summary,details))
+        row=db.execute("SELECT id,title,status,summary,details,created_at FROM ai_dev_reports WHERE id=?",(cur.lastrowid,)).fetchone()
+    return dict(row)
+
+
+@app.post("/admin/ai-developer/tasks", status_code=201)
+def ai_developer_create_task(payload: dict, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    title=str(payload.get("title","")).strip()
+    description=str(payload.get("description","")).strip()
+    priority=str(payload.get("priority","normal")).lower()
+    if not title or len(title)>160 or not description or len(description)>3000:
+        raise HTTPException(422,"Başlık ve açıklama zorunludur; başlık en fazla 160, açıklama en fazla 3000 karakter olabilir.")
+    if priority not in {"low","normal","high"}: raise HTTPException(422,"Geçersiz öncelik.")
+    with connect() as db:
+        cur=db.execute("INSERT INTO ai_dev_tasks(title,description,priority,status) VALUES(?,?,?,'new')",(title,description,priority))
+        row=db.execute("SELECT id,title,description,priority,status,created_at FROM ai_dev_tasks WHERE id=?",(cur.lastrowid,)).fetchone()
+    return dict(row)

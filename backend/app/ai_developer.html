@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KamuPusula AI Geliştirici</title>
+<style>
+:root{--ink:#17243a;--muted:#64748b;--line:#e2e8f0;--blue:#175cd3;--bg:#f3f6fb}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:1080px;margin:auto;padding:26px 18px 60px}.top,.actions,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{font-weight:850;font-size:22px}.brand b{color:var(--blue)}a{color:var(--blue)}
+.card,.stat,.item{background:#fff;border:1px solid var(--line);border-radius:15px;padding:18px;box-shadow:0 4px 16px #18315308}
+.hero{margin:20px 0;background:linear-gradient(120deg,#102a56,#175cd3);color:white;padding:26px;border-radius:18px}.hero p{color:#dbeafe;max-width:720px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}.stat small{display:block;color:var(--muted)}.stat strong{font-size:28px}
+.cols{display:grid;grid-template-columns:1.15fr .85fr;gap:14px}.btn{border:0;border-radius:10px;background:var(--blue);color:white;font-weight:700;padding:11px 15px;cursor:pointer}.btn.alt{background:#eaf1ff;color:#174ea6}
+input,textarea,select{width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;font:inherit}textarea{min-height:95px}label{display:block;margin:12px 0 5px;font-weight:650}
+.item{padding:13px;margin:9px 0}.item h3{font-size:16px;margin:0 0 4px}.muted,.note{color:var(--muted)}.note{font-size:13px}.pill{display:inline-block;background:#edf4ff;color:#174ea6;border-radius:20px;padding:3px 9px;font-size:12px;font-weight:700}
+.good{color:#16803c}.warn{color:#a15c00}.bad{color:#b42318}.hidden{display:none}#login{max-width:430px;margin:60px auto}.empty{color:var(--muted);padding:15px}
+@media(max-width:720px){.grid{grid-template-columns:repeat(2,1fr)}.cols{grid-template-columns:1fr}}
+</style></head><body><main class="wrap">
+<div class="top"><div class="brand"><b>K</b> KamuPusula <span class="muted">AI Geliştirici</span></div><a href="https://kamupusula.onrender.com/">Siteye dön ↗</a></div>
+<section id="login" class="card"><h2>Yönetici girişi</h2><p class="muted">Mevcut yönetici hesabınızla giriş yapın.</p>
+<form id="loginForm"><label>E-posta</label><input name="email" type="email" autocomplete="username" required><label>Parola</label><input name="password" type="password" autocomplete="current-password" required><p id="loginError" class="bad"></p><button class="btn">Giriş yap</button></form></section>
+<section id="app" class="hidden">
+<div class="hero"><span class="pill">GÜVENLİ GELİŞTİRME MERKEZİ</span><h1>Projeyi incele. Eksikleri bul. Gelişimi raporla.</h1><p>Bu ilk sürüm ilan verilerini denetler, geliştirme görevlerini kaydeder ve öncesi/sonrası raporlarının temelini oluşturur. Kaynak kodunu kendiliğinden değiştirmez veya canlıya göndermez.</p></div>
+<div class="actions"><button id="audit" class="btn">Projeyi şimdi analiz et</button><button id="refresh" class="btn alt">Yenile</button><button id="logout" class="btn alt">Çıkış</button><span id="model" class="pill">Açık kaynak model bekleniyor</span></div>
+<div class="grid"><div class="stat"><small>Toplam ilan</small><strong id="total">—</strong></div><div class="stat"><small>Yayındaki ilan</small><strong id="approved">—</strong></div><div class="stat"><small>İnceleme bekleyen</small><strong id="pending">—</strong></div><div class="stat"><small>Açık görev</small><strong id="tasks">—</strong></div></div>
+<div class="cols"><section class="card"><h2>Son analiz raporu</h2><div id="latest" class="empty">Henüz analiz yapılmadı.</div><h3>Kontrol sonuçları</h3><div id="checks"></div><h3>Geliştirme önerileri</h3><div id="suggestions"></div></section>
+<aside class="card"><h2>Geliştirme talebi</h2><form id="taskForm"><label>Başlık</label><input name="title" maxlength="160" required placeholder="Örn. ilan filtrelerini iyileştir"><label>Açıklama</label><textarea name="description" maxlength="3000" required></textarea><label>Öncelik</label><select name="priority"><option value="normal">Normal</option><option value="high">Yüksek</option><option value="low">Düşük</option></select><button class="btn" style="margin-top:12px">Talebi kaydet</button></form><h3>Görev kuyruğu</h3><div id="taskList"></div></aside></div>
+<section class="card" style="margin-top:14px"><h2>Geliştirme geçmişi</h2><div id="history"></div></section>
+<p class="note">Güvenlik: Bu sürümde otomatik kod yazma ve yayınlama kapalıdır. Sonraki aşamada açık kaynak model, izole test ortamı ve onaylı GitHub dalı bağlantısı eklenecektir.</p>
+</section></main>
+<script>
+const $=s=>document.querySelector(s);
+async function api(path,opts){opts=opts||{};opts.credentials='same-origin';opts.headers=Object.assign({'Content-Type':'application/json'},opts.headers||{});const r=await fetch(path,opts);let d={};try{d=await r.json()}catch(e){}if(!r.ok)throw Error(d.detail||'İstek başarısız ('+r.status+')');return d}
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function enter(){ $('#login').classList.add('hidden');$('#app').classList.remove('hidden');load()}
+function report(r){$('#latest').innerHTML='<span class="pill">'+esc(r.status)+'</span><p>'+esc(r.summary)+'</p><div class="note">'+esc(r.created_at)+'</div>';let d={};try{d=JSON.parse(r.details||'{}')}catch(e){}$('#checks').innerHTML=(d.checks||[]).map(x=>'<div class="item"><b class="'+(x.level==='good'?'good':x.level==='warning'?'warn':'bad')+'">'+esc(x.title)+'</b><div>'+esc(x.detail)+'</div></div>').join('');$('#suggestions').innerHTML=(d.suggestions||[]).map(x=>'<div class="item">'+esc(x)+'</div>').join('')}
+async function load(){const d=await api('/admin/ai-developer/dashboard');$('#total').textContent=d.total_listings;$('#approved').textContent=d.approved_listings;$('#pending').textContent=d.pending_listings;$('#tasks').textContent=d.open_tasks;$('#model').textContent=d.model_status;$('#taskList').innerHTML=d.tasks.length?d.tasks.map(x=>'<div class="item"><b>'+esc(x.title)+'</b><div class="note">'+esc(x.description)+'</div><span class="pill">'+esc(x.priority)+' · '+esc(x.status_label)+'</span></div>').join(''):'<div class="empty">Görev yok.</div>';$('#history').innerHTML=d.reports.length?d.reports.map(x=>'<div class="item"><b>'+esc(x.title)+'</b><div>'+esc(x.summary)+'</div><div class="note">'+esc(x.created_at)+'</div></div>').join(''):'<div class="empty">Henüz rapor yok.</div>';if(d.reports.length)report(d.reports[0])}
+$('#loginForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);try{await api('/admin/login',{method:'POST',body:JSON.stringify({email:f.get('email'),password:f.get('password')})});enter()}catch(x){$('#loginError').textContent=x.message}};
+$('#audit').onclick=async()=>{const b=$('#audit');b.disabled=true;b.textContent='Analiz ediliyor...';try{const r=await api('/admin/ai-developer/audit',{method:'POST',body:'{}'});report(r);await load()}catch(e){alert(e.message)}finally{b.disabled=false;b.textContent='Projeyi şimdi analiz et'}};
+$('#refresh').onclick=()=>load().catch(e=>alert(e.message));
+$('#logout').onclick=async()=>{await api('/admin/logout',{method:'POST',body:'{}'});location.reload()};
+$('#taskForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);try{await api('/admin/ai-developer/tasks',{method:'POST',body:JSON.stringify({title:f.get('title'),description:f.get('description'),priority:f.get('priority')})});e.target.reset();await load()}catch(x){alert(x.message)}};
+api('/admin/session').then(x=>{if(x.authenticated)enter()}).catch(()=>{});
+</script></body></html>
