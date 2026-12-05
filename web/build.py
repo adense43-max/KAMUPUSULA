@@ -98,14 +98,14 @@ def job_card(job):
     </article>'''
 
 def nav(active=""):
-    links = [("İlanlar","/ilanlar/","ilanlar"),("KPSS Rehberi","/kpss-rehberi/","rehber"),("İlan doğrulama","/ilan-dogrulama/","dogrulama"),("Hakkımızda","/hakkimizda/","hakkimizda")]
+    links = [("İlanlar","/ilanlar/","ilanlar"),("KPSS Rehberi","/kpss-rehberi/","rehber"),("İlan doğrulama","/ilan-dogrulama/","dogrulama"),("SSS","/sss/","sss"),("Hakkımızda","/hakkimizda/","hakkimizda"),("İletişim","/iletisim/","iletisim")]
     items = "".join(f'<a class="nav-link {"active" if key==active else ""}" href="{url}">{label}</a>' for label,url,key in links)
     return f'''<header class="site-header"><div class="container nav-wrap">
       <a class="brand" href="/" aria-label="KamuPusula ana sayfa"><span class="brand-mark">K</span><span>KamuPusula<small>KAMU İLANLARI PLATFORMU</small></span></a>
       <nav class="desktop-nav" aria-label="Ana menü">{items}</nav>
       <a class="nav-button" href="/ilanlar/">İlanları keşfet <span aria-hidden="true">↗</span></a>
       <button class="menu-toggle" aria-label="Menüyü aç" aria-expanded="false" type="button" onclick="document.body.classList.toggle('menu-open');this.setAttribute('aria-expanded',document.body.classList.contains('menu-open'))">☰</button>
-    </div><nav class="mobile-nav container" aria-label="Mobil menü">{items}<a href="/sss/">Sık sorulan sorular</a><a href="/iletisim/">İletişim</a></nav></header>'''
+    </div><nav class="mobile-nav container" aria-label="Mobil menü">{items}</nav></header>'''
 
 def footer():
     return f'''<footer class="site-footer"><div class="container footer-grid">
@@ -145,7 +145,7 @@ def shell(title, description, path, body, active="", robots="index,follow", sche
     website = {"@context":"https://schema.org","@type":"WebSite","name":"KamuPusula","url":BASE+"/","inLanguage":"tr-TR","publisher":{"@type":"Organization","name":"KamuPusula"}}
     base_schema = '<script type="application/ld+json">'+json.dumps({"@context":"https://schema.org","@graph":[org,website]},ensure_ascii=False)+'</script>'
     return f'''<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#143b83">
-<title>{esc(title)}</title><meta name="description" content="{esc(description[:300])}"><meta name="robots" content="{robots}"><link rel="canonical" href="{esc(canonical)}">
+<title>{esc(title)}</title><meta name="description" content="{esc(description[:300])}"><meta name="robots" content="{robots}"><link rel="canonical" href="{esc(canonical)}"><meta name="google-site-verification" content="GIJa2Tz8vPWkI4FCe0dr02E5_u8LzdQHZkj0hGdly0k">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23143b83'/%3E%3Cpath d='M22 74V27h13l15 19 15-19h13v47H64V49L50 66 36 49v25z' fill='white'/%3E%3C/svg%3E">
 <meta property="og:type" content="website"><meta property="og:locale" content="tr_TR"><meta property="og:site_name" content="KamuPusula"><meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(description[:200])}"><meta property="og:url" content="{esc(canonical)}"><meta name="twitter:card" content="summary">
 {base_schema}{jsonld}<link rel="manifest" href="/site.webmanifest"><link rel="stylesheet" href="/assets/site.css"></head><body>{nav(active)}{body}{footer()}<script defer src="/assets/site.js"></script></body></html>'''
@@ -163,7 +163,7 @@ def main():
     jobs.sort(key=lambda j: int(j.get("id") or 0), reverse=True)
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT/"assets").mkdir(exist_ok=True)
-    (OUT/"assets/site.css").write_text(CSS, encoding="utf-8")
+    (OUT/"assets/site.css").write_text(CSS + "\n" + (ROOT/"design.css").read_text(encoding="utf-8"), encoding="utf-8")
     js = r"""
 (function(){
  const $=s=>document.querySelector(s);
