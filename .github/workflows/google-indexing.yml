@@ -1,0 +1,35 @@
+name: Google Job Posting Indexing API
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  notify-google:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Restore URL notification state
+        uses: actions/cache@v4
+        with:
+          path: .indexing_state.json
+          key: google-indexing-${{ github.run_id }}
+          restore-keys: |
+            google-indexing-
+      - name: Install Google authentication library
+        run: pip install google-auth
+      - name: Validate and notify Google
+        env:
+          GOOGLE_INDEXING_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_INDEXING_SERVICE_ACCOUNT_JSON }}
+          SITE_URL: https://kamupusula.onrender.com
+          INDEXING_STATE_PATH: .indexing_state.json
+        run: |
+          python -m py_compile web/google_indexing.py
+          python web/google_indexing.py
