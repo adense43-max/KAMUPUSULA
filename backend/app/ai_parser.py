@@ -269,8 +269,11 @@ def enrich_candidate_with_rules(candidate):
             if 1 <= count <= 100000:
                 fill("vacancy_count", count)
 
-    if not candidate.get("recruitment_type"):
-        kind = _first_match([r"\b(akademik personel|asker[iî] personel|sözleşmeli personel|memur|işçi)\b"], text)
+    contract_match = re.search(r"\b(sözleşmeli\s+personel|4\s*/\s*b|4-b)\b", text, re.I)
+    if contract_match and str(candidate.get("recruitment_type") or "").casefold() in ("", "memur"):
+        candidate["recruitment_type"] = "Sözleşmeli personel"
+    elif not candidate.get("recruitment_type"):
+        kind = _first_match([r"\b(akademik personel|asker[iî] personel|memur|işçi)\b"], text)
         if kind:
             fill("recruitment_type", kind.group(1).title())
 
