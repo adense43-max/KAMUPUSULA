@@ -79,5 +79,12 @@ class WebBuildTests(unittest.TestCase):
         self.assertIn("Sözleşmeli Personel", panel)
 
 
+    def test_application_checklist_and_accessibility_controls_are_rendered(self):
+        self.assertIn('data-candidate-checklist', build.application_checklist_markup())
+        self.assertIn('data-check-reset', build.application_checklist_markup())
+        self.assertIn('data-theme-toggle', build.nav())
+        self.assertIn('data-font="larger"', build.nav())
+
+
 if __name__ == "__main__":
     unittest.main()
