@@ -166,7 +166,8 @@ def main():
     (OUT/"assets/site.css").write_text(CSS, encoding="utf-8")
     js = r"""
 (function(){
- const $=s=>document.querySelector(s);\n const norm=s=>String(s||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim();
+ const $=s=>document.querySelector(s);
+ const norm=s=>String(s||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim();
  const form=$('#listing-search'); if(form){
   const params=new URLSearchParams(location.search);
   ['q','city','kind'].forEach(k=>{const el=form.elements[k];if(el&&params.get(k))el.value=params.get(k)});
