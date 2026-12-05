@@ -609,6 +609,90 @@ def main():
   }).catch(()=>{const note=document.querySelector('.map-footnote');if(note)note.textContent='Harita sınır verisi şu anda yüklenemedi. Şehir listesinden ilanlara ulaşabilirsiniz.'});
  }
  document.querySelectorAll('[data-deadline-ts]').forEach(tile=>{const stamp=Number(tile.dataset.deadlineTs)*1000;const out=tile.querySelector('.deadline-tile-time');if(!out)return;const tick=()=>{const ms=stamp-Date.now();if(ms<=0){out.textContent='Son gün sona erdi';tile.classList.add('deadline-passed');return}const days=Math.floor(ms/86400000),hours=Math.floor(ms%86400000/3600000);out.textContent=days?days+' gün '+hours+' saat kaldı':hours+' saatten az kaldı'};tick();setInterval(tick,60000)});
+
+ const candidateChecklistKey='kp_candidate_checklist_v1';
+ const candidateChecklist=read(candidateChecklistKey,{});
+ function refreshCandidateChecklist(){
+  document.querySelectorAll('[data-candidate-checklist]').forEach(panel=>{
+   let done=0;
+   panel.querySelectorAll('[data-candidate-check]').forEach(input=>{
+    input.checked=!!candidateChecklist[String(input.dataset.candidateCheck)];
+    if(input.checked)done++;
+   });
+   const progress=panel.parentElement.querySelector('[data-check-progress]');
+   if(progress)progress.textContent=done+' / 6 tamamlandı';
+  });
+ }
+ refreshCandidateChecklist();
+ document.addEventListener('change',e=>{
+  const input=e.target.closest('[data-candidate-check]');if(!input)return;
+  candidateChecklist[String(input.dataset.candidateCheck)]=input.checked;
+  write(candidateChecklistKey,candidateChecklist);refreshCandidateChecklist();
+ });
+ document.addEventListener('click',e=>{
+  const reset=e.target.closest('[data-check-reset]');if(!reset)return;
+  Object.keys(candidateChecklist).forEach(key=>delete candidateChecklist[key]);
+  write(candidateChecklistKey,candidateChecklist);refreshCandidateChecklist();
+ });
+ const comparedListings=new Map();
+ let compareTray=null,compareDialog=null;
+ function ensureCompareUI(){
+  if(compareTray)return;
+  compareTray=document.createElement('div');compareTray.className='compare-tray';compareTray.hidden=true;
+  const count=document.createElement('span');count.dataset.compareCount=true;
+  const open=document.createElement('button');open.type='button';open.textContent='Karşılaştır';open.dataset.compareOpen=true;
+  const clear=document.createElement('button');clear.type='button';clear.textContent='Temizle';clear.dataset.compareClear=true;
+  compareTray.append(count,open,clear);document.body.append(compareTray);
+  compareDialog=document.createElement('div');compareDialog.className='compare-dialog';compareDialog.hidden=true;
+  const panel=document.createElement('section');panel.className='compare-dialog-panel';panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','İlan karşılaştırma');
+  const heading=document.createElement('div');heading.className='compare-dialog-heading';
+  const title=document.createElement('h2');title.textContent='İlanları karşılaştır';
+  const close=document.createElement('button');close.type='button';close.textContent='Kapat';close.dataset.compareClose=true;
+  heading.append(title,close);
+  const table=document.createElement('div');table.dataset.compareTable=true;
+  panel.append(heading,table);compareDialog.append(panel);document.body.append(compareDialog);
+ }
+ function renderCompareUI(){
+  ensureCompareUI();compareTray.hidden=comparedListings.size===0;
+  compareTray.querySelector('[data-compare-count]').textContent=comparedListings.size+' / 3 ilan seçildi';
+  document.querySelectorAll('[data-compare]').forEach(button=>{
+   const selected=comparedListings.has(String(button.dataset.compare));
+   button.setAttribute('aria-pressed',String(selected));
+   button.textContent=selected?'✓ Seçildi':'＋ Karşılaştır';
+   button.classList.toggle('is-selected',selected);
+  });
+ }
+ function openCompareUI(){
+  if(!comparedListings.size)return;
+  ensureCompareUI();
+  const table=compareDialog.querySelector('[data-compare-table]');table.replaceChildren();
+  const fields=[['İlan','title'],['Kurum','institution'],['Şehir','city'],['Alım türü','kind'],['Öğrenim','education'],['KPSS','kpss'],['Kontenjan','vacancy'],['Son başvuru','deadline']];
+  fields.forEach(([label,key])=>{
+   const row=document.createElement('div');row.className='compare-row';
+   const heading=document.createElement('strong');heading.textContent=label;row.append(heading);
+   comparedListings.forEach(item=>{const cell=document.createElement('span');cell.textContent=item[key]||'Belirtilmemiş';row.append(cell)});
+   table.append(row);
+  });
+  compareDialog.hidden=false;
+ }
+ document.addEventListener('click',e=>{
+  const button=e.target.closest('[data-compare]');
+  if(button){
+   const id=String(button.dataset.compare);
+   if(comparedListings.has(id))comparedListings.delete(id);
+   else{
+    if(comparedListings.size>=3){window.alert('Aynı anda en fazla 3 ilan karşılaştırabilirsin.');return}
+    const card=button.closest('[data-job]');if(!card)return;
+    const get=selector=>card.querySelector(selector)?.textContent?.trim()||'';
+    comparedListings.set(id,{title:get('h3'),institution:get('.institution'),city:get('.job-meta span:nth-child(1)'),kind:get('.pill'),education:get('.job-meta span:nth-child(3)'),kpss:get('.job-meta span:nth-child(4)'),vacancy:get('.job-meta span:nth-child(2)'),deadline:get('.deadline')});
+   }
+   renderCompareUI();return;
+  }
+  if(e.target.closest('[data-compare-open]')){openCompareUI();return}
+  if(e.target.closest('[data-compare-clear]')){comparedListings.clear();renderCompareUI();return}
+  if(e.target.closest('[data-compare-close]')||e.target===compareDialog){compareDialog.hidden=true}
+ });
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&compareDialog&&!compareDialog.hidden)compareDialog.hidden=true});
 })();
 
 """
