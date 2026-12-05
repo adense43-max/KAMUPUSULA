@@ -2,6 +2,10 @@ name: Google Job Posting Indexing API
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - "web/google_indexing.py"
+      - ".github/workflows/google-indexing.yml"
   schedule:
     - cron: "17 3 * * *"
 
