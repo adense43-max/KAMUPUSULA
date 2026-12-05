@@ -234,14 +234,14 @@ def main():
         if isinstance(rules,str):
             try: rules=json.loads(rules)
             except Exception: rules={}
-        facts = f'''<div class="detail-facts"><div class="fact"><span>Kurum</span><strong>{esc(institution)}</strong></div><div class="fact"><span>Şehir</span><strong>{esc(city)}</strong></div><div class="fact"><span>Alım türü</span><strong>{esc(kind)}</strong></div><div class="fact"><span>Kontenjan</span><strong>{esc(j.get("vacancy_count") or "Belirtilmemiş")}</strong></div><div class="fact"><span>Son başvuru</span><strong>{date_label(deadline)}</strong></div><div class="fact"><span>Son kontrol</span><strong>{date_label(j.get("last_checked_at"))}</strong></div></div>'''
+        facts = f'''<div class="detail-facts"><div class="fact"><span>Kurum</span><strong>{esc(institution)}</strong></div><div class="fact"><span>Şehir</span><strong>{esc(city)}</strong></div><div class="fact"><span>Alım türü</span><strong>{esc(kind)}</strong></div><div class="fact"><span>Kontenjan</span><strong>{esc(j.get("vacancy_count") or "Belirtilmemiş")}</strong></div><div class="fact"><span>Duyuru tarihi</span><strong>{date_label(j.get("announcement_start_date"))}</strong></div><div class="fact"><span>Başvuru başlangıcı</span><strong>{date_label(j.get("application_start_date"))}</strong></div><div class="fact"><span>Son başvuru</span><strong>{date_label(deadline)}</strong></div><div class="fact"><span>Son kontrol</span><strong>{date_label(j.get("last_checked_at"))}</strong></div></div>'''
         positions_html = ""
         if positions:
             positions_html = "<h2>Pozisyonlar</h2><ul>" + "".join("<li>"+esc(x)+"</li>" for x in positions if x) + "</ul>"
         rules_html = ""
         if isinstance(rules,dict) and rules:
             bits=[]
-            for key,label in [("education_levels","Öğrenim düzeyi"),("departments","Bölüm"),("kpss_score_types","KPSS puan türü"),("min_kpss_score","Asgari KPSS puanı"),("age_limit","Yaş şartı")]:
+            for key,label in [("education_levels","Öğrenim düzeyi"),("departments","Bölüm"),("kpss_score_types","KPSS puan türü"),("min_kpss_score","Asgari KPSS puanı"),("age_limit","Yaş şartı"),("exam_type","Sınav türü")]:
                 val=rules.get(key)
                 if val: bits.append("<li><b>"+label+":</b> "+esc(", ".join(map(str,val)) if isinstance(val,list) else val)+"</li>")
             if bits: rules_html="<h2>Yapılandırılmış başvuru koşulları</h2><ul>"+"".join(bits)+"</ul><p>Bu alanlar yalnızca ilanda yapılandırılmış bilgilerden oluşur. İlanın bütün özel şartları için resmî metni okuyun.</p>"
@@ -317,7 +317,7 @@ def main():
     unique=list(dict.fromkeys(urls))
     sitemap='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+"".join(f'  <url><loc>{esc(BASE+u)}</loc></url>\n' for u in unique)+"</urlset>\n"
     (OUT/"sitemap.xml").write_text(sitemap,encoding="utf-8")
-    (OUT/"robots.txt").write_text("User-agent: *\nAllow: /\nDisallow: /*?q=\nDisallow: /*?city=\nSitemap: "+BASE+"/sitemap.xml\n",encoding="utf-8")
+    (OUT/"robots.txt").write_text("User-agent: *\nAllow: /\nDisallow: /*?*\nSitemap: "+BASE+"/sitemap.xml\n",encoding="utf-8")
     missing_body = page_hero("Sayfa bulunamadı","Aradığınız sayfa kaldırılmış veya adresi değişmiş olabilir.","/404.html") + '<main class="container"><div class="prose"><p>Güncel ilanlara dönerek aradığınız fırsatı bulabilirsiniz.</p><a class="button-primary" href="/ilanlar/">Güncel ilanlara git →</a></div></main>'
     (OUT/"404.html").write_text(shell("Sayfa bulunamadı | KamuPusula","Aradığınız sayfa bulunamadı. Güncel kamu personel ilanlarına göz atın.","/404.html",missing_body,robots="noindex,follow"),encoding="utf-8")
     manifest={"name":"KamuPusula","short_name":"KamuPusula","start_url":"/","display":"standalone","background_color":"#f5f7fb","theme_color":"#143b83","lang":"tr"}
