@@ -102,3 +102,60 @@ main{padding-top:38px}.section{margin-top:46px}.section-heading{align-items:cent
  .detail-share-actions>*{flex:1}
 }
 @media(prefers-reduced-motion:reduce){.nav-button,.button-primary,.filter-row button,.search-panel button,.icon-action,.share-action{transition:none}}
+
+
+/* Türkiye ilan haritası, şehir pusulası ve son başvuru şeridi */
+.deadline-ribbon{margin:20px auto 0;max-width:1160px;padding:0 0 4px}
+.deadline-ribbon-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:9px;color:#fff}
+.deadline-ribbon-head>div{display:grid;gap:1px}
+.deadline-ribbon-head b{font-size:14px;font-weight:900}
+.deadline-ribbon-head small{font-size:10px;color:#dbe8ff}
+.deadline-ribbon-head>a{font-size:11px;color:#fff;font-weight:850;white-space:nowrap}
+.deadline-ribbon-track{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 9px;scroll-snap-type:x mandatory;scrollbar-width:thin}
+.deadline-tile{flex:0 0 220px;min-width:0;display:flex;flex-direction:column;gap:5px;padding:12px 14px;background:#fff;color:#1a2d4d;border:1px solid #d8e5fb;border-radius:13px;box-shadow:0 6px 18px #071b3e20;scroll-snap-align:start}
+.deadline-tile-label{font-size:9px;color:#60728e;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.deadline-tile strong{font-size:11px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:31px}
+.deadline-tile-time{align-self:flex-start;padding:4px 8px;border-radius:20px;background:#fff0e8;color:#b33c18;font-size:10px;font-weight:900}
+.deadline-tile.deadline-passed{opacity:.55}
+.discovery-section{margin-top:28px}
+.discovery-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(250px,.75fr);gap:14px;align-items:stretch}
+.map-panel,.compass-panel{background:#fff;border:1px solid var(--border);border-radius:18px;padding:17px;min-width:0}
+.map-panel-top{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:12px;color:var(--text)}
+.map-panel-top span{font-size:10px;color:var(--text2)}
+.turkey-map{display:block;width:100%;height:auto;max-height:340px;margin:5px auto 0;overflow:visible}
+.turkey-land{fill:#eaf0f8;stroke:#cbd8e9;stroke-width:2;stroke-linejoin:round}
+.map-city-dot{stroke:#fff;stroke-width:2;cursor:pointer;transition:r .16s,filter .16s;filter:drop-shadow(0 2px 2px #243b5b30)}
+.turkey-map a:hover .map-city-dot{stroke:#102443;stroke-width:3;filter:brightness(1.08)}
+.map-city-count{font:700 9px system-ui;fill:#fff;pointer-events:none;paint-order:stroke;stroke:#1a355e;stroke-width:2px;stroke-linejoin:round}
+.map-footnote{font-size:9px;line-height:1.55;color:var(--text2);border-top:1px solid var(--border);padding-top:9px}
+.map-legend{font-size:10px;color:var(--text2);display:flex;align-items:center;gap:6px}
+.map-legend i{width:9px;height:9px;border-radius:50%;background:linear-gradient(135deg,#e8bd4d,#d83b4b)}
+.compass-panel{display:flex;flex-direction:column;align-items:center;text-align:center;background:linear-gradient(155deg,#f8faff,#eef4ff)}
+.compass-kicker{font-size:9px;letter-spacing:1.1px;font-weight:900;color:#56709a}
+.compass-graphic{position:relative;width:156px;height:156px;margin:10px auto 14px;border-radius:50%;border:7px solid #fff;background:radial-gradient(circle,#fff 0 48%,#e9f0fc 49% 51%,#d8e4f7 52% 100%);box-shadow:0 6px 22px #173f7c20,inset 0 0 0 1px #b9cbe8}
+.compass-graphic:before,.compass-graphic:after{content:"";position:absolute;background:#c4d2e7}
+.compass-graphic:before{width:1px;height:122px;left:50%;top:10px}
+.compass-graphic:after{height:1px;width:122px;top:50%;left:10px}
+.compass-n,.compass-e,.compass-s,.compass-w{position:absolute;font-size:9px;font-weight:900;color:#627794;z-index:2}
+.compass-n{top:5px;left:calc(50% - 4px)}.compass-e{right:7px;top:calc(50% - 6px)}.compass-s{bottom:5px;left:calc(50% - 4px)}.compass-w{left:7px;top:calc(50% - 6px)}
+.compass-needle{position:absolute;z-index:3;width:30px;height:112px;left:calc(50% - 15px);top:15px;transform-origin:50% 63px;transition:transform .55s cubic-bezier(.2,.8,.2,1)}
+.compass-needle:before{content:"";position:absolute;left:4px;top:0;border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:57px solid #df4354;filter:drop-shadow(0 2px 2px #8b263644)}
+.compass-needle:after{content:"";position:absolute;left:4px;top:57px;border-left:11px solid transparent;border-right:11px solid transparent;border-top:42px solid #2858a8}
+.compass-needle i{display:none}
+.compass-hub{position:absolute;z-index:4;width:15px;height:15px;border-radius:50%;background:#fff;border:4px solid #214f9e;left:calc(50% - 7.5px);top:calc(50% - 7.5px)}
+.compass-select-label{align-self:flex-start;font-size:10px;font-weight:850;color:#52647d;margin-bottom:4px}
+#kp-city-select{width:100%;min-height:41px;padding:8px 10px;border:1px solid #cbd8ea;border-radius:10px;background:#fff;color:#1d2d49;font-size:12px}
+.compass-location-button{width:100%;margin-top:8px;padding:10px;border:0;border-radius:10px;background:linear-gradient(135deg,#245fc7,#1746a2);color:#fff;font-size:11px;font-weight:850;cursor:pointer;box-shadow:0 5px 14px #245fc733}
+.compass-location-button:disabled{opacity:.65;cursor:wait}
+.compass-summary{min-height:52px;margin:11px 0 4px;color:#334a6d;font-size:11px;line-height:1.65;font-weight:750}
+.compass-results-link{font-size:11px;font-weight:900;color:#1d55b5}
+.institution-profile-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:12px 0 22px}
+.institution-profile-stats>div{padding:14px 10px;background:#f2f6fd;border:1px solid #e0e9f7;border-radius:12px;text-align:center}
+.institution-profile-stats strong{display:block;font-size:23px;line-height:1.25;color:#1746a2}
+.institution-profile-stats span{display:block;font-size:9px;line-height:1.4;color:#64748b;font-weight:800;margin-top:5px}
+.institution-type-list{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:22px}
+.institution-stat-row{display:flex;justify-content:space-between;gap:10px;padding:9px 11px;border:1px solid #e5ebf4;background:#f9fbfe;border-radius:9px;font-size:11px}
+.institution-stat-row b{color:#1746a2}
+.institution-jobs{grid-template-columns:1fr!important}
+@media(max-width:900px){.discovery-grid{grid-template-columns:minmax(0,1fr) 260px}}
+@media(max-width:700px){.deadline-ribbon{margin-top:16px}.deadline-ribbon-head b{font-size:12px}.deadline-tile{flex-basis:195px}.discovery-grid{grid-template-columns:1fr}.map-panel,.compass-panel{padding:14px}.turkey-map{max-height:270px}.compass-panel{display:grid;grid-template-columns:1fr 1fr;column-gap:14px;text-align:left;align-items:center}.compass-kicker{grid-column:1/-1;text-align:center}.compass-graphic{grid-column:1;grid-row:2/6;width:138px;height:138px;margin:6px auto}.compass-needle{transform-origin:50% 63px}.compass-select-label{grid-column:2;align-self:end}.compass-panel #kp-city-select,.compass-panel .compass-location-button,.compass-panel .compass-summary,.compass-panel .compass-results-link{grid-column:2}.compass-panel .compass-summary{min-height:0}.institution-profile-stats{gap:6px}.institution-profile-stats>div{padding:11px 5px}.institution-profile-stats strong{font-size:19px}.institution-type-list{grid-template-columns:1fr}}
