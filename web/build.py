@@ -262,7 +262,7 @@ def job_card(job):
       <div class="institution-kind"><span>▣ {institution_type}</span><span class="verified-mark">✓ Kaynak bağlantısı</span></div>
       {company_note}
       <div class="job-meta"><span>⌖ {city}</span><span>Kontenjan: {vacancy}</span><span>Öğrenim: {education}</span><span>KPSS: {kpss}</span></div>
-      <div class="job-card-bottom"><div><strong class="deadline">{esc("Son başvuru: "+date_label(deadline) if deadline else "Son başvuru tarihi belirtilmemiş")}</strong><div>{deadline_badge(deadline)}</div><small class="last-checked">Son kontrol: {esc(checked)}</small></div><div class="job-actions"><button type="button" class="icon-action favorite-action" data-favorite="{esc(job.get("id"))}" aria-label="Favorilere ekle" title="Favorilere ekle">{star_svg}<span>Kaydet</span></button><button type="button" class="share-action" data-share-title="{title}" data-share-url="{esc(BASE+url)}" title="WhatsApp'ta paylaş">{whatsapp_svg}<span>WhatsApp'ta paylaş</span></button><a class="text-link" href="{url}">İlan detayları <span aria-hidden="true">→</span></a></div></div>
+      <div class="job-card-bottom"><div><strong class="deadline">{esc("Son başvuru: "+date_label(deadline) if deadline else "Son başvuru tarihi belirtilmemiş")}</strong><div>{deadline_badge(deadline)}</div><small class="last-checked">Son kontrol: {esc(checked)}</small></div><div class="job-actions"><button type="button" class="icon-action favorite-action" data-favorite="{esc(job.get("id"))}" aria-label="Favorilere ekle" title="Favorilere ekle">{star_svg}<span>Kaydet</span></button><button type="button" class="share-action" data-share-title="{title}" data-share-url="{esc(BASE+url)}" title="WhatsApp'ta paylaş">{whatsapp_svg}<span>WhatsApp'ta paylaş</span></button><button type="button" class="compare-action" data-compare="{esc(job.get("id"))}" aria-pressed="false">＋ Karşılaştır</button><a class="text-link" href="{url}">İlan detayları <span aria-hidden="true">→</span></a></div></div>
       <div class="job-source-row">{source_html}</div>
     </article>''' 
 
@@ -489,6 +489,38 @@ def publish_preference_robot(jobs):
     return "/tercih-robotu/"
 
 
+
+def homepage_experience_panel(jobs):
+    """Create new visitor-facing career discovery panels from current listings."""
+    education_counts = Counter()
+    for job in jobs:
+        levels = job_education_filter(job)
+        for key, label in (("lise", "Lise"), ("on lisans", "Ön lisans"), ("lisans", "Lisans")):
+            if key in levels:
+                education_counts[label] += 1
+    kind_counts = Counter((str(j.get("recruitment_type") or "Türü belirtilmemiş").strip() or "Türü belirtilmemiş") for j in jobs)
+    max_education = max(education_counts.values(), default=1)
+    education_rows = "".join(f'<div class="career-bar-row"><span>{label}</span><div class="career-bar"><i style="width:{round(count/max_education*100)}%"></i></div><b>{count}</b></div>' for label, count in education_counts.most_common()) or '<p class="muted small">Öğrenim dağılımı bulunamadı.</p>'
+    max_kind = max((n for _, n in kind_counts.most_common(5)), default=1)
+    kind_rows = "".join(f'<div class="career-bar-row"><span>{esc(label[:32])}</span><div class="career-bar"><i style="width:{round(count/max_kind*100)}%"></i></div><b>{count}</b></div>' for label, count in kind_counts.most_common(5)) or '<p class="muted small">Alım türü verisi bulunamadı.</p>'
+    shortcuts = [("KPSS P3","Lisans mezunları","/kpss-p3-lisans/","P3"),("KPSS P93","Ön lisans mezunları","/kpss-p93-onlisans/","P93"),("KPSS P94","Lise mezunları","/kpss-p94-lise/","P94"),("Sözleşmeli","4/B ve diğer pozisyonlar","/sozlesmeli-personel-alimi/","4/B"),("Belediyeler","Memur, işçi ve diğer kadrolar","/belediye-personel-alimi/","81 il"),("Kurum rehberi","Kurumları ve ilan geçmişini keşfet","/kurumlar/","Kurumlar")]
+    cards = "".join(f'<a class="career-shortcut" href="{href}"><span>{esc(kicker)}</span><strong>{esc(title)}</strong><small>{esc(tag)} <b aria-hidden="true">→</b></small></a>' for kicker,title,href,tag in shortcuts)
+    checklist = ["Mezuniyet ve bölüm şartını kontrol ettim","KPSS puan türü, yılı ve taban puanını kontrol ettim","Yaş, sertifika, ehliyet ve özel şartları okudum","Gerekli belgeleri hazırladım","Son başvuru tarihini ve saatini doğruladım","Başvuruyu yalnızca resmî kurum kanalında yapacağım"]
+    checks = "".join(f'<label class="candidate-check"><input type="checkbox" data-candidate-check="{i}"><span>{esc(item)}</span></label>' for i,item in enumerate(checklist,1))
+    return f"""<section class="career-center section" aria-labelledby="career-center-title">
+<div class="section-heading"><div><span class="widget-kicker">KAMUPUSULA KARİYER MERKEZİ</span><h2 id="career-center-title">Kariyer yolunu keşfet</h2><p>Öğrenim düzeyine, KPSS puan türüne ve kamu istihdam alanına göre doğru başlangıç noktasını seç.</p></div><a class="section-link" href="/kpss-rehberi/">Rehberleri incele →</a></div>
+<div class="career-shortcuts">{cards}</div><div class="career-insights">
+<article class="career-insight-card"><div class="career-insight-head"><div><span class="widget-kicker">CANLI İLAN VERİSİ</span><h3>Öğrenim düzeyine göre fırsatlar</h3></div><strong>{len(jobs):,}<small> aktif ilan</small></strong></div>{education_rows}<p class="career-footnote">Dağılım yapılandırılmış öğrenim bilgilerinden hesaplanır; bir ilan birden fazla düzey içerebilir.</p></article>
+<article class="career-insight-card"><div class="career-insight-head"><div><span class="widget-kicker">İSTİHDAM PANOSU</span><h3>Alım türleri</h3></div><strong>{len(kind_counts):,}<small> tür</small></strong></div>{kind_rows}<p class="career-footnote">Sayılar KamuPusula'da listelenen ilan kayıtlarını gösterir.</p></article></div>
+<article class="candidate-checklist-panel"><div><span class="widget-kicker">BAŞVURUYA HAZIRLIK</span><h3>Başvuru öncesi kontrol listem</h3><p>İşaretlediklerin bu tarayıcıda saklanır. İlan şartlarını resmî duyurudan kontrol etmeyi unutma.</p></div><div class="candidate-checklist" data-candidate-checklist>{checks}</div><div class="candidate-progress"><span data-check-progress>0 / 6 tamamlandı</span><button type="button" data-check-reset>Listeyi sıfırla</button></div></article></section>"""
+
+
+def application_checklist_markup():
+    items = ["Mezuniyet ve bölüm şartını doğrula","KPSS puan türü, sınav yılı ve taban puanı kontrol et","Yaş, sertifika, ehliyet ve diğer özel şartları oku","İstenen belgeleri hazırla","Başvuru tarihini ve saatini resmî kaynaktan doğrula","Başvuruyu yalnızca kurumun resmî kanalında tamamla"]
+    rows = "".join(f'<label class="candidate-check"><input type="checkbox" data-candidate-check="{i}"><span>{esc(item)}</span></label>' for i,item in enumerate(items,1))
+    return f'<section class="candidate-checklist-panel detail-checklist"><div><span class="widget-kicker">BAŞVURU HAZIRLIĞI</span><h2>Başvuru öncesi kontrol listesi</h2><p>Kontrol ettiklerin bu tarayıcıda saklanır. Bu liste resmî uygunluk kararı değildir.</p></div><div class="candidate-checklist" data-candidate-checklist>{rows}</div><div class="candidate-progress"><span data-check-progress>0 / 6 tamamlandı</span><button type="button" data-check-reset>Listeyi sıfırla</button></div></section>'
+
+
 def main():
     fetched_jobs = fetch_listings()
     fetched_jobs = [j for j in fetched_jobs if j.get("id") is not None]
@@ -672,6 +704,7 @@ def main():
       <section class="cta-band"><div><h2>Kamu ilanlarını daha yakından takip et.</h2><p>KamuPusula Android uygulaması ve web sitesiyle duyuruları tek yerden keşfet.</p></div><a class="button-light" href="{app_store_url}" target="_blank" rel="noopener noreferrer">Google Play'de ara ↗</a></section>
       <div class="notice">KamuPusula bağımsız bir bilgilendirme platformudur; resmî kurum değildir. İlan koşulları ve başvuru süreçlerinde ilgili kurumun güncel duyurusu esastır.</div>
     </main>'''
+    home = home.replace('      <div class="home-layout">', homepage_experience_panel(jobs) + '\n      <div class="home-layout">', 1)
     (OUT/"index.html").write_text(shell("KamuPusula | Güncel Kamu Personel ve Memur İlanları","Türkiye'deki güncel kamu personel alımı, memur, sözleşmeli personel ve kamu iş ilanlarını kurum, şehir ve alım türüne göre keşfedin.","/",home),encoding="utf-8")
     # Main searchable directory: server-rendered cards, not JS-only content.
     cards = []
@@ -731,6 +764,7 @@ def main():
         posting_schema = job_posting_schema(j, title, desc, institution, path, deadline)
         if posting_schema:
             schema = {"@context":"https://schema.org","@graph":[schema,posting_schema]}
+        detail = detail.replace('<div class="notice">Önemli:', application_checklist_markup() + '<div class="notice">Önemli:')
         detail = detail.replace("</main>", ad_slot("job-detail-bottom","leaderboard") + "</main>")
         page = shell(title+" | "+institution+" | KamuPusula",f"{institution} tarafından yayımlanan {title} ilanı. {city}, {kind}, son başvuru: {date_label(deadline)}. Resmî kaynak ve başvuru koşulları.",path,detail,"ilanlar","index,follow" if job_indexable(j) else "noindex,follow",schema)
         dest=OUT/path.strip("/")/"index.html"
