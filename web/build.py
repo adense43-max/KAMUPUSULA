@@ -97,7 +97,7 @@ def job_institution_type(job):
     if "belediye" in text: return raw or "Belediye"
     if "bakanlik" in text: return raw or "Bakanlık"
     if "valilik" in text or "kaymakamlik" in text: return raw or "Mülki idare"
-    if re.search(r"\b(a\.?s\.?|anonim sirket|ltd|limited sirket)\b", text): return raw or "Şirket tüzel kişiliği"
+    if re.search(r"\b(a\.?s\.?|anonim sirket|ltd|limited sirket)\b", text) or " a s " in (" "+text+" "): return raw or "Şirket tüzel kişiliği"
     return raw or "Kurum türü belirtilmemiş"
 
 def deadline_badge(value):
