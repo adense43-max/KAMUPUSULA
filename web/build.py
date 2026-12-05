@@ -114,7 +114,10 @@ def job_indexable(job):
 def job_posting_schema(job, title, description, institution, path, deadline):
     # Google JobPosting is emitted only for a substantive individual job page with a real posting date.
     posted = parsed_date(job.get("announcement_start_date"))
-    if not posted or not job_indexable(job):
+    city = str(job.get("city") or "").strip()
+    # Avoid emitting a JobPosting rich-result payload when a required real-world
+    # workplace location is missing or the source only says "Türkiye geneli".
+    if not posted or not job_indexable(job) or not city or fold(city) in ("turkiye geneli", "turkiye", "genel"):
         return None
     data = {
         "@context": "https://schema.org",
@@ -129,9 +132,7 @@ def job_posting_schema(job, title, description, institution, path, deadline):
     end_date = parsed_date(deadline)
     if end_date:
         data["validThrough"] = end_date.isoformat() + "T23:59:59+03:00"
-    city = str(job.get("city") or "").strip()
-    if city and fold(city) not in ("turkiye geneli", "turkiye", "genel"):
-        data["jobLocation"] = {"@type": "Place", "address": {"@type": "PostalAddress", "addressLocality": city, "addressCountry": "TR"}}
+    data["jobLocation"] = {"@type": "Place", "address": {"@type": "PostalAddress", "addressLocality": city, "addressCountry": "TR"}}
     return data
 
 def job_card(job):
