@@ -275,6 +275,20 @@ def nav(active=""):
       <a class="nav-button" href="/ilanlar/">İlanları keşfet <span aria-hidden="true">↗</span></a>
       <button class="menu-toggle" aria-label="Menüyü aç" aria-expanded="false" type="button" onclick="document.body.classList.toggle('menu-open');this.setAttribute('aria-expanded',document.body.classList.contains('menu-open'))">☰</button>
     </div><nav class="mobile-nav container" aria-label="Mobil menü">{items}</nav></header>'''
+def mobile_quick_nav(active=""):
+    links = [
+        ("Keşfet", "/ilanlar/", "ilanlar", "⌕"),
+        ("Tercih", "/tercih-robotu/", "tercih", "◎"),
+        ("Kaydedilen", "/ilanlar/?favorites=1", "favoriler", "☆"),
+        ("Kurumlar", "/kurumlar/", "kurumlar", "▦"),
+    ]
+    items = ""
+    for label, url, key, icon in links:
+        current = ' aria-current="page"' if key == active else ""
+        selected = " active" if key == active else ""
+        items += f'<a class="mobile-quick-link{selected}" href="{url}"{current}><span class="mobile-quick-icon" aria-hidden="true">{icon}</span><span>{label}</span></a>'
+    return f'<nav class="mobile-quick-nav" aria-label="Hızlı gezinme">{items}</nav>'
+
 
 def footer():
     return f'''<footer class="site-footer"><div class="container footer-grid">
@@ -318,7 +332,7 @@ def shell(title, description, path, body, active="", robots="index,follow", sche
 <title>{esc(title)}</title><meta name="description" content="{esc(description[:300])}"><meta name="robots" content="{robots}"><link rel="canonical" href="{esc(canonical)}"><meta name="google-site-verification" content="NZGyJdZ85vSvgLttz_1owg21U26RekCiClDYCxZL9lc">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23143b83'/%3E%3Cpath d='M22 74V27h13l15 19 15-19h13v47H64V49L50 66 36 49v25z' fill='white'/%3E%3C/svg%3E">
 <meta property="og:type" content="website"><meta property="og:locale" content="tr_TR"><meta property="og:site_name" content="KamuPusula"><meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(description[:200])}"><meta property="og:url" content="{esc(canonical)}"><meta name="twitter:card" content="summary">
-{base_schema}{jsonld}<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={ADSENSE_CLIENT}" crossorigin="anonymous"></script><link rel="manifest" href="/site.webmanifest"><link rel="stylesheet" href="/assets/site.css"></head><body>{nav(active)}{body}{footer()}<script defer src="/assets/site.js"></script><script>(function(){{try{{var k="kp_analytics_sid",sid=sessionStorage.getItem(k);if(!sid){{sid=(crypto.randomUUID?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,function(z){{var q=Math.random()*16|0;return(z==="x"?q:(q&3|8)).toString(16)}}));sessionStorage.setItem(k,sid)}}var ua=navigator.userAgent||"",device=/tablet|ipad/i.test(ua)?"tablet":/mobile|android|iphone/i.test(ua)?"mobile":"desktop",ref="";try{{ref=document.referrer?new URL(document.referrer).hostname:""}}catch(e){{}}fetch("{API}/analytics/track",{{method:"POST",mode:"cors",headers:{{"Content-Type":"application/json"}},body:JSON.stringify({{visitor_id:sid,path:location.pathname,referrer:ref,device:device}}),keepalive:true}}).catch(function(){{}})}}catch(e){{}}}})();</script></body></html>'''
+{base_schema}{jsonld}<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={ADSENSE_CLIENT}" crossorigin="anonymous"></script><link rel="manifest" href="/site.webmanifest"><link rel="stylesheet" href="/assets/site.css"></head><body>{nav(active)}{body}{footer()}{mobile_quick_nav(active)}<script defer src="/assets/site.js"></script><script>(function(){{try{{var k="kp_analytics_sid",sid=sessionStorage.getItem(k);if(!sid){{sid=(crypto.randomUUID?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,function(z){{var q=Math.random()*16|0;return(z==="x"?q:(q&3|8)).toString(16)}}));sessionStorage.setItem(k,sid)}}var ua=navigator.userAgent||"",device=/tablet|ipad/i.test(ua)?"tablet":/mobile|android|iphone/i.test(ua)?"mobile":"desktop",ref="";try{{ref=document.referrer?new URL(document.referrer).hostname:""}}catch(e){{}}fetch("{API}/analytics/track",{{method:"POST",mode:"cors",headers:{{"Content-Type":"application/json"}},body:JSON.stringify({{visitor_id:sid,path:location.pathname,referrer:ref,device:device}}),keepalive:true}}).catch(function(){{}})}}catch(e){{}}}})();</script></body></html>'''
 
 def page_hero(title, subtitle, path, crumb="Ana sayfa"):
     return f'''<section class="page-hero"><div class="container"><div class="breadcrumbs"><a href="/">Ana sayfa</a> &nbsp;›&nbsp; {esc(crumb)}</div><h1>{esc(title)}</h1><p>{esc(subtitle)}</p></div></section>'''
