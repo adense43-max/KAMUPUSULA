@@ -30,6 +30,11 @@ def slugify(value):
     value = re.sub(r"[^a-z0-9]+", "-", value).strip("-")
     return value[:85] or "kamu-ilani"
 
+def fold(value):
+    value = unicodedata.normalize("NFKD", str(value or "").casefold())
+    value = "".join(ch for ch in value if not unicodedata.combining(ch)).replace("ı", "i")
+    return re.sub(r"[^a-z0-9]+", " ", value).strip()
+
 def date_label(value):
     if not value:
         return "Belirtilmemiş"
@@ -161,12 +166,12 @@ def main():
     (OUT/"assets/site.css").write_text(CSS, encoding="utf-8")
     js = r"""
 (function(){
- const $=s=>document.querySelector(s);
+ const $=s=>document.querySelector(s);\n const norm=s=>String(s||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim();
  const form=$('#listing-search'); if(form){
   const params=new URLSearchParams(location.search);
   ['q','city','kind'].forEach(k=>{const el=form.elements[k];if(el&&params.get(k))el.value=params.get(k)});
   const cards=[...document.querySelectorAll('[data-job]')];
-  const run=()=>{const q=(form.elements.q.value||'').toLocaleLowerCase('tr'),city=(form.elements.city.value||'').toLocaleLowerCase('tr'),kind=(form.elements.kind.value||'').toLocaleLowerCase('tr');let n=0;
+  const run=()=>{const q=norm(form.elements.q.value),city=norm(form.elements.city.value),kind=norm(form.elements.kind.value);let n=0;
    cards.forEach(card=>{const d=card.dataset;const ok=(!q||d.search.includes(q))&&(!city||d.city.includes(city))&&(!kind||d.kind.includes(kind));card.hidden=!ok;if(ok)n++});
    const out=$('#result-count');if(out)out.textContent=n+' ilan gösteriliyor';
   };
@@ -177,7 +182,7 @@ def main():
 """
     (OUT/"assets/site.js").write_text(js, encoding="utf-8")
     all_cards = "".join(job_card(j) for j in jobs[:8]) or '<div class="empty"><strong>Şu anda yayındaki ilan bulunmuyor.</strong>Yeni duyurular eklendikçe burada listelenecektir.</div>'
-    upcoming = [j for j in jobs if (j.get("application_end_date") or j.get("deadline"))][:4]
+    upcoming = sorted([j for j in jobs if (j.get("application_end_date") or j.get("deadline"))], key=lambda j: str(j.get("application_end_date") or j.get("deadline")) or "9999-99-99")[:4]
     upcoming_cards = "".join(job_card(j) for j in upcoming) or '<div class="empty"><strong>Yaklaşan son başvuru tarihi bulunamadı.</strong></div>'
     cities = Counter((j.get("city") or "").strip() for j in jobs if (j.get("city") or "").strip())
     kinds = Counter((j.get("recruitment_type") or j.get("institution_type") or "").strip() for j in jobs if (j.get("recruitment_type") or j.get("institution_type") or "").strip())
@@ -200,9 +205,9 @@ def main():
     cards = []
     for j in jobs:
         search = " ".join(str(j.get(k) or "") for k in ("title","institution","description","city","recruitment_type","institution_type")).casefold()
-        cards.append(f'<div data-job data-search="{esc(search)}" data-city="{esc(str(j.get("city") or "").casefold())}" data-kind="{esc(str(j.get("recruitment_type") or j.get("institution_type") or "").casefold())}">{job_card(j)}</div>')
+        cards.append(f'<div data-job data-search="{esc(fold(search))}" data-city="{esc(fold(j.get("city") or ""))}" data-kind="{esc(fold(j.get("recruitment_type") or j.get("institution_type") or ""))}">{job_card(j)}</div>')
     listing_body = page_hero("Güncel kamu personel ilanları","Memur, sözleşmeli personel, işçi ve diğer kamu personel alımlarını arayın. İlan ayrıntılarını ve resmî başvuru kaynağını kontrol edin.","/ilanlar/","İlanlar")
-    listing_body += f'''<main class="container"><div class="listing-page-grid"><div><form class="listing-filters" id="listing-search"><div class="filter-row"><input name="q" placeholder="Kurum, pozisyon veya ilan ara..." aria-label="İlan ara"><input name="city" placeholder="Şehir" aria-label="Şehir"><select name="kind" aria-label="Alım türü"><option value="">Tüm alım türleri</option>{''.join(f'<option value="{esc(k.casefold())}">{esc(k)}</option>' for k,n in kinds.most_common())}</select><button type="submit">Filtrele</button></div></form><p class="results-label" id="result-count">{len(jobs)} ilan listeleniyor</p><div class="job-grid" style="grid-template-columns:1fr">{''.join(cards) or '<div class="empty"><strong>Henüz yayındaki ilan bulunmuyor.</strong>Yeni duyurular eklendiğinde burada gösterilecektir.</div>'}</div></div><aside class="side-stack"><div class="side-card"><h3>İlanı nasıl değerlendirmelisin?</h3><p>Öğrenim düzeyi, bölüm, KPSS puan türü, özel şartlar, başvuru belgeleri ve son tarihi birlikte kontrol edin.</p><a class="text-link" href="/kpss-rehberi/">KPSS rehberini oku →</a></div><div class="side-card"><h3>Başvuru güvenliği</h3><p>Başvurularınızı yalnızca resmî kurum sistemlerinde tamamlayın. KamuPusula sizden ödeme almaz.</p><a class="text-link" href="/ilan-dogrulama/">İlan doğrulama ilkeleri →</a></div></aside></div></main>'''
+    listing_body += f'''<main class="container"><div class="listing-page-grid"><div><form class="listing-filters" id="listing-search"><div class="filter-row"><input name="q" placeholder="Kurum, pozisyon veya ilan ara..." aria-label="İlan ara"><input name="city" placeholder="Şehir" aria-label="Şehir"><select name="kind" aria-label="Alım türü"><option value="">Tüm alım türleri</option>{''.join(f'<option value="{esc(slugify(k))}">{esc(k)}</option>' for k,n in kinds.most_common())}</select><button type="submit">Filtrele</button></div></form><p class="results-label" id="result-count">{len(jobs)} ilan listeleniyor</p><div class="job-grid" style="grid-template-columns:1fr">{''.join(cards) or '<div class="empty"><strong>Henüz yayındaki ilan bulunmuyor.</strong>Yeni duyurular eklendiğinde burada gösterilecektir.</div>'}</div></div><aside class="side-stack"><div class="side-card"><h3>İlanı nasıl değerlendirmelisin?</h3><p>Öğrenim düzeyi, bölüm, KPSS puan türü, özel şartlar, başvuru belgeleri ve son tarihi birlikte kontrol edin.</p><a class="text-link" href="/kpss-rehberi/">KPSS rehberini oku →</a></div><div class="side-card"><h3>Başvuru güvenliği</h3><p>Başvurularınızı yalnızca resmî kurum sistemlerinde tamamlayın. KamuPusula sizden ödeme almaz.</p><a class="text-link" href="/ilan-dogrulama/">İlan doğrulama ilkeleri →</a></div></aside></div></main>'''
     (OUT/"ilanlar/index.html").parent.mkdir(parents=True,exist_ok=True)
     (OUT/"ilanlar/index.html").write_text(shell(f"Güncel Kamu Personel İlanları ({len(jobs)}) | KamuPusula","Güncel memur, kamu işçisi ve sözleşmeli personel alımlarını şehir, kurum ve alım türüne göre arayın.","/ilanlar/",listing_body,"ilanlar"),encoding="utf-8")
 
