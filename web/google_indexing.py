@@ -28,7 +28,7 @@ def request(url, data=None, headers=None, timeout=30):
 
 
 def has_job_posting(html):
-    scripts = re.findall(r"<script[^>]+type=['\\\"]application/ld\\+json['\\\"][^>]*>(.*?)</script>", html, re.I | re.S)
+    scripts = re.findall(r"<script[^>]+type=['\"]application/ld\+json['\"][^>]*>(.*?)</script>", html, re.I | re.S)
     for raw in scripts:
         try:
             obj = json.loads(raw.replace("<\\/", "</"))
