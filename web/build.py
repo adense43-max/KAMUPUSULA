@@ -489,6 +489,8 @@ def main():
             target = OUT / relative if relative else OUT / "index.html"
             if target.is_dir() or (not target.exists() and not Path(relative).suffix):
                 target = target / "index.html"
+            if route == "/site.webmanifest":
+                continue  # Generated immediately after this validation block.
             if not target.is_file():
                 broken_internal_links.add(route)
     if broken_internal_links:
