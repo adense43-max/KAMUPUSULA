@@ -631,8 +631,8 @@ def main():
         slug = slugify(institution_name)
         institution_path = "/kurum/" + slug + "/"
         institution_jobs = [j for j in jobs if str(j.get("institution") or "").strip() == institution_name]
-        recent_jobs = [j for j in institution_jobs if (parsed_date(j.get("announcement_start_date") or j.get("created_at")) or date.min) >= year_ago]
-        recent_jobs.sort(key=lambda j: parsed_date(j.get("announcement_start_date") or j.get("created_at")) or date.min, reverse=True)
+        recent_jobs = [j for j in institution_jobs if (parsed_date(j.get("announcement_start_date")) or date.min) >= year_ago]
+        recent_jobs.sort(key=lambda j: parsed_date(j.get("announcement_start_date")) or date.min, reverse=True)
         type_counts = Counter((str(j.get("recruitment_type") or "Türü belirtilmemiş").strip() or "Türü belirtilmemiş") for j in recent_jobs)
         type_html = "".join(f'<div class="institution-stat-row"><span>{esc(kind)}</span><b>{count}</b></div>' for kind,count in type_counts.most_common()) or '<p class="muted small">Erişilebilen son 12 aylık kayıtlarda alım türü dağılımı bulunamadı.</p>'
         recent_cards = "".join(job_card(j) for j in recent_jobs[:5])
