@@ -382,8 +382,6 @@ def main():
 })();
 
 """
-    js = js.replace("__CITY_COUNTS_JSON__", json.dumps(city_metrics, ensure_ascii=False, separators=(',', ':')))
-    (OUT/"assets/site.js").write_text(js, encoding="utf-8")
     all_cards = "".join(job_card(j) for j in jobs[:8]) or '<div class="empty"><strong>Şu anda yayındaki ilan bulunmuyor.</strong>Yeni duyurular eklendikçe burada listelenecektir.</div>'
     upcoming = sorted([j for j in jobs if (j.get("application_end_date") or j.get("deadline"))], key=lambda j: str(j.get("application_end_date") or j.get("deadline")) or "9999-99-99")[:4]
     upcoming_cards = "".join(job_card(j) for j in upcoming) or '<div class="empty"><strong>Yaklaşan son başvuru tarihi bulunamadı.</strong></div>'
@@ -417,6 +415,8 @@ def main():
         ending = sum(1 for j in province_jobs if parsed_date(j.get("application_end_date") or j.get("deadline")) and today_local() <= parsed_date(j.get("application_end_date") or j.get("deadline")) <= today_local() + timedelta(days=7))
         city_metrics[province] = {"count": len(province_jobs), "ending": ending}
     city_metrics_json = json.dumps(city_metrics, ensure_ascii=False, separators=(",", ":"))
+    js = js.replace("__CITY_COUNTS_JSON__", city_metrics_json)
+    (OUT/"assets/site.js").write_text(js, encoding="utf-8")
     # Horizontal countdown cards for deadlines in the coming seven days.
     now_local = datetime.now(ZoneInfo("Europe/Istanbul"))
     deadline_items = []
