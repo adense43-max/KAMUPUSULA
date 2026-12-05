@@ -19,6 +19,7 @@ BASE = os.getenv("SITE_URL", "https://kamupusula.onrender.com").rstrip("/")
 API = os.getenv("API_URL", "https://kamupusula-api.onrender.com").rstrip("/")
 PRIVACY_URL = os.getenv("PRIVACY_URL", "https://kamupusula-gizlilik.onrender.com/")
 APP_URL = os.getenv("APP_URL", "")
+ADSENSE_CLIENT = "ca-pub-6778423087693284"
 TODAY = date.today().isoformat()
 
 def today_local():
@@ -292,14 +293,14 @@ def shell(title, description, path, body, active="", robots="index,follow", sche
 <title>{esc(title)}</title><meta name="description" content="{esc(description[:300])}"><meta name="robots" content="{robots}"><link rel="canonical" href="{esc(canonical)}"><meta name="google-site-verification" content="NZGyJdZ85vSvgLttz_1owg21U26RekCiClDYCxZL9lc">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23143b83'/%3E%3Cpath d='M22 74V27h13l15 19 15-19h13v47H64V49L50 66 36 49v25z' fill='white'/%3E%3C/svg%3E">
 <meta property="og:type" content="website"><meta property="og:locale" content="tr_TR"><meta property="og:site_name" content="KamuPusula"><meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(description[:200])}"><meta property="og:url" content="{esc(canonical)}"><meta name="twitter:card" content="summary">
-{base_schema}{jsonld}<link rel="manifest" href="/site.webmanifest"><link rel="stylesheet" href="/assets/site.css"></head><body>{nav(active)}{body}{footer()}<script defer src="/assets/site.js"></script><script>(function(){{try{{var k="kp_analytics_sid",sid=sessionStorage.getItem(k);if(!sid){{sid=(crypto.randomUUID?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,function(z){{var q=Math.random()*16|0;return(z==="x"?q:(q&3|8)).toString(16)}}));sessionStorage.setItem(k,sid)}}var ua=navigator.userAgent||"",device=/tablet|ipad/i.test(ua)?"tablet":/mobile|android|iphone/i.test(ua)?"mobile":"desktop",ref="";try{{ref=document.referrer?new URL(document.referrer).hostname:""}}catch(e){{}}fetch("{API}/analytics/track",{{method:"POST",mode:"cors",headers:{{"Content-Type":"application/json"}},body:JSON.stringify({{visitor_id:sid,path:location.pathname,referrer:ref,device:device}}),keepalive:true}}).catch(function(){{}})}}catch(e){{}}}})();</script></body></html>'''
+{base_schema}{jsonld}<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={ADSENSE_CLIENT}" crossorigin="anonymous"></script><link rel="manifest" href="/site.webmanifest"><link rel="stylesheet" href="/assets/site.css"></head><body>{nav(active)}{body}{footer()}<script defer src="/assets/site.js"></script><script>(function(){{try{{var k="kp_analytics_sid",sid=sessionStorage.getItem(k);if(!sid){{sid=(crypto.randomUUID?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,function(z){{var q=Math.random()*16|0;return(z==="x"?q:(q&3|8)).toString(16)}}));sessionStorage.setItem(k,sid)}}var ua=navigator.userAgent||"",device=/tablet|ipad/i.test(ua)?"tablet":/mobile|android|iphone/i.test(ua)?"mobile":"desktop",ref="";try{{ref=document.referrer?new URL(document.referrer).hostname:""}}catch(e){{}}fetch("{API}/analytics/track",{{method:"POST",mode:"cors",headers:{{"Content-Type":"application/json"}},body:JSON.stringify({{visitor_id:sid,path:location.pathname,referrer:ref,device:device}}),keepalive:true}}).catch(function(){{}})}}catch(e){{}}}})();</script></body></html>'''
 
 def page_hero(title, subtitle, path, crumb="Ana sayfa"):
     return f'''<section class="page-hero"><div class="container"><div class="breadcrumbs"><a href="/">Ana sayfa</a> &nbsp;›&nbsp; {esc(crumb)}</div><h1>{esc(title)}</h1><p>{esc(subtitle)}</p></div></section>'''
 
 def ad_slot(name, placement="display"):
-    # Empty, responsive inventory slots; real ad delivery requires the publisher's approved ad code.
-    return f'<aside class="ad-slot ad-{esc(placement)}" data-ad-slot="{esc(name)}" aria-label="Reklam alanı"><span>Reklam</span></aside>'
+    # AdSense Auto ads chooses responsive placements automatically; do not render empty placeholders.
+    return ""
 
 def make_content_page(path, title, desc, active, inner, crumb=None, robots="index,follow", schema=None):
     body = page_hero(title, desc, path, crumb or title) + f'<main class="container"><div class="content-layout"><article class="prose">{inner}</article><aside class="side-stack"><div class="side-card"><h3>Güncel kamu ilanları</h3><p>Yeni personel alımlarını inceleyin, son başvuru tarihlerini kontrol edin.</p><a class="button-primary" href="/ilanlar/">İlanları görüntüle →</a></div>{ad_slot("guide-sidebar","rectangle")}<div class="side-card"><h3>Güvenli başvuru hatırlatması</h3><p>Başvurunuzu yalnızca ilgili kurumun resmî sistemi üzerinden yapın. KamuPusula sizden ücret veya başvuru bilgisi istemez.</p></div></aside></div></main>'
@@ -719,6 +720,7 @@ def main():
     )+"</urlset>\n"
     (OUT/"sitemap.xml").write_text(sitemap,encoding="utf-8")
     (OUT/"robots.txt").write_text("User-agent: *\nAllow: /\nDisallow: /*?*\nSitemap: "+BASE+"/sitemap.xml\n",encoding="utf-8")
+    (OUT/"ads.txt").write_text("google.com, pub-6778423087693284, DIRECT, f08c47fec0942fa0\n",encoding="utf-8")
     missing_body = page_hero("Sayfa bulunamadı","Aradığınız sayfa kaldırılmış veya adresi değişmiş olabilir.","/404.html") + '<main class="container"><div class="prose"><p>Güncel ilanlara dönerek aradığınız fırsatı bulabilirsiniz.</p><a class="button-primary" href="/ilanlar/">Güncel ilanlara git →</a></div></main>'
     (OUT/"404.html").write_text(shell("Sayfa bulunamadı | KamuPusula","Aradığınız sayfa bulunamadı. Güncel kamu personel ilanlarına göz atın.","/404.html",missing_body,robots="noindex,follow"),encoding="utf-8")
     manifest={"name":"KamuPusula","short_name":"KamuPusula","start_url":"/","display":"standalone","background_color":"#f5f7fb","theme_color":"#143b83","lang":"tr"}
