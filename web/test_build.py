@@ -40,6 +40,14 @@ class WebBuildTests(unittest.TestCase):
             with self.subTest(term=term):
                 self.assertIn(term, searchable)
 
+    def test_mobile_quick_nav_has_four_routes_and_active_state(self):
+        markup = build.mobile_quick_nav("ilanlar")
+        self.assertEqual(markup.count('class="mobile-quick-link'), 4)
+        self.assertIn('href="/tercih-robotu/"', markup)
+        self.assertIn('href="/ilanlar/?favorites=1"', markup)
+        self.assertIn('aria-current="page"', markup)
+        self.assertIn('class="mobile-quick-link active"', markup)
+
     def test_unsafe_source_url_is_not_indexable(self):
         job = {
             "title": "Personel Alımı",
