@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
+from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent
 OUT = Path(os.getenv("PUBLISH_DIR", ROOT.parent / "public"))
@@ -167,6 +168,22 @@ def job_modified_date(job):
                 return parsed
     return None
 
+def safe_http_url(value):
+    """Accept only absolute HTTP(S) links before rendering external source anchors."""
+    raw = str(value or "").strip()
+    if not raw or any(ord(ch) < 32 for ch in raw):
+        return ""
+    try:
+        parsed = urlparse(raw)
+        if parsed.scheme.lower() not in ("http", "https") or not parsed.hostname or not parsed.netloc:
+            return ""
+        if parsed.username or parsed.password:
+            return ""
+        return raw
+    except (TypeError, ValueError):
+        return ""
+
+
 def job_is_live(job):
     # Keep expired/cancelled announcements out of discovery pages and the sitemap.
     statuses = " ".join(str(job.get(k) or "") for k in ("status", "publication_status", "state"))
@@ -179,7 +196,7 @@ def job_is_live(job):
 def job_indexable(job):
     # Do not index thin, expired, or near-empty records.
     text = job_text(job)
-    return job_is_live(job) and len(text) >= 350 and bool(job.get("source_url")) and bool(job.get("institution")) and bool(job.get("title"))
+    return job_is_live(job) and len(text) >= 350 and bool(safe_http_url(job.get("source_url"))) and bool(job.get("institution")) and bool(job.get("title"))
 
 def job_posting_schema(job, title, description, institution, path, deadline):
     # Google JobPosting is emitted only for a substantive individual job page with a real posting date.
@@ -224,14 +241,21 @@ def job_card(job):
     vacancy = esc(job.get("vacancy_count") if job.get("vacancy_count") else "Kaynakta belirtilmemiş")
     checked = timestamp_label(job.get("last_checked_at"))
     url = job_url(job)
-    source = str(job.get("source_url") or "")
+    source = safe_http_url(job.get("source_url"))
     source_html = f'<a class="source-mini" href="{esc(source)}" target="_blank" rel="noopener noreferrer">↗ Resmî kaynağa git</a>' if source else '<span class="source-mini muted">Resmî kaynak bağlantısı yok</span>'
     company_note = '<p class="company-note">Şirket tüzel kişiliği: kamu kurumu kadrosu ve işveren statüsünü resmî ilandan doğrulayın.</p>' if institution_type_raw == "Şirket tüzel kişiliği" else ""
     posted_date = parsed_date(job.get("announcement_start_date") or job.get("created_at"))
     deadline_date = parsed_date(deadline)
     whatsapp_svg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.5 3.5A11.8 11.8 0 0 0 12.1 0C5.6 0 .3 5.3.3 11.8c0 2.1.5 4.1 1.6 5.9L.2 24l6.4-1.7a11.8 11.8 0 0 0 5.5 1.4h.1c6.5 0 11.8-5.3 11.8-11.8 0-3.2-1.2-6.2-3.5-8.4ZM12.1 21.7a9.8 9.8 0 0 1-5-1.4l-.4-.2-3.8 1 1-3.7-.2-.4a9.8 9.8 0 0 1-1.5-5.2c0-5.4 4.4-9.8 9.9-9.8a9.8 9.8 0 0 1 7 2.9 9.8 9.8 0 0 1 2.9 7c0 5.4-4.5 9.8-9.9 9.8Zm5.4-7.4c-.3-.1-1.8-.9-2-.9-.3-.1-.5-.2-.7.1-.2.3-.8 1-1 1.2-.1.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.2-.7-1.7-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.3-.7.3-1.3.2-1.4-.1-.1-.3-.2-.6-.4Z"/></svg>'
     star_svg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.7 2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.26l-5.7 3 1.09-6.35-4.62-4.5 6.38-.93L12 2.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>'
-    return f'''<article class="job-card" data-job data-id="{esc(job.get("id"))}" data-search="{esc(fold(title_raw+" "+institution_raw+" "+str(job.get("description") or "")+" "+str(job.get("city") or "")+" "+education_raw+" "+kpss_raw))}" data-city="{esc(fold(job.get("city") or ""))}" data-kind="{esc(fold(kind))}" data-education="{education_filter}" data-kpss="{esc(fold(kpss_raw))}" data-deadline="{esc(deadline_date.isoformat() if deadline_date else "")}" data-posted="{esc(posted_date.isoformat() if posted_date else "")}" data-vacancy="{esc(job.get("vacancy_count") or 0)}">
+    positions_raw = job.get("positions") or ""
+    search_text = " ".join(str(value or "") for value in (
+        title_raw, institution_raw, job.get("description"), job.get("ai_readable_content"),
+        job.get("city"), job.get("recruitment_type"), institution_type_raw,
+        positions_raw, education_raw, kpss_raw
+    ))
+    search_index = esc(fold(search_text)[:12000])
+    return f'''<article class="job-card" data-job data-id="{esc(job.get("id"))}" data-search="{search_index}" data-city="{esc(fold(job.get("city") or ""))}" data-kind="{esc(fold(kind))}" data-education="{education_filter}" data-kpss="{esc(fold(kpss_raw))}" data-deadline="{esc(deadline_date.isoformat() if deadline_date else "")}" data-posted="{esc(posted_date.isoformat() if posted_date else "")}" data-vacancy="{esc(job.get("vacancy_count") or 0)}">
       <div class="job-card-top"><span class="pill">{kind}</span><span class="posted-date">{esc(posted)}</span></div>
       <h3><a href="{url}">{title}</a></h3>
       <div class="institution" title="{institution}">{institution}</div>
@@ -331,7 +355,7 @@ def publish_preference_robot(jobs):
             "id": job.get("id"), "title": str(job.get("title") or "Kamu personel alımı"),
             "institution": str(job.get("institution") or ""), "city": str(job.get("city") or ""),
             "kind": str(job.get("recruitment_type") or ""), "deadline": str(job.get("application_end_date") or job.get("deadline") or ""),
-            "url": job_url(job), "source": str(job.get("source_url") or ""),
+            "url": job_url(job), "source": safe_http_url(job.get("source_url")),
             "rules": rules, "text": str(job_text(job) or "")[:5000]
         })
     data = json.dumps(records, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
@@ -658,7 +682,7 @@ def main():
         city = str(j.get("city") or "Türkiye geneli")
         kind = str(j.get("recruitment_type") or j.get("institution_type") or "Personel alımı")
         deadline = j.get("application_end_date") or j.get("deadline")
-        source = str(j.get("source_url") or "")
+        source = safe_http_url(j.get("source_url"))
         positions = j.get("positions") or []
         rules = j.get("eligibility_rules") or {}
         if isinstance(rules,str):
