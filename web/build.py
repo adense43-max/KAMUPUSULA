@@ -110,7 +110,7 @@ def job_posting_schema(job, title, description, institution, path, deadline):
         "@context": "https://schema.org",
         "@type": "JobPosting",
         "title": title,
-        "description": description,
+        "description": paragraphs(description),
         "datePosted": posted.isoformat(),
         "hiringOrganization": {"@type": "Organization", "name": institution},
         "url": BASE + path,
