@@ -19,7 +19,7 @@ BASE = os.getenv("SITE_URL", "https://kamupusula.onrender.com").rstrip("/")
 API = os.getenv("API_URL", "https://kamupusula-api.onrender.com").rstrip("/")
 PRIVACY_URL = os.getenv("PRIVACY_URL", "https://kamupusula-gizlilik.onrender.com/")
 APP_URL = os.getenv("APP_URL", "")
-TODAY = today_local().isoformat()
+TODAY = date.today().isoformat()
 
 def today_local():
     return datetime.now(ZoneInfo('Europe/Istanbul')).date()
