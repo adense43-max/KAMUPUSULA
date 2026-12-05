@@ -89,7 +89,7 @@ def parsed_date(value):
 
 def job_modified_date(job):
     # Only use source/content modification fields; never pretend a crawl/check date is a content update.
-    for key in ("content_updated_at", "source_updated_at", "updated_at", "modified_at", "last_modified_at"):
+    for key in ("content_updated_at", "source_updated_at", "updated_at", "modified_at", "last_modified_at", "created_at"):
         value = job.get(key)
         if value:
             parsed = parsed_date(value)
@@ -126,9 +126,6 @@ def job_posting_schema(job, title, description, institution, path, deadline):
         "url": BASE + path,
         "identifier": {"@type": "PropertyValue", "name": "KamuPusula ilan numarası", "value": str(job.get("id"))}
     }
-    employment_type = str(job.get("employment_type") or "").strip()
-    if employment_type:
-        data["employmentType"] = employment_type
     end_date = parsed_date(deadline)
     if end_date:
         data["validThrough"] = end_date.isoformat() + "T23:59:59+03:00"
