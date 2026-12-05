@@ -76,10 +76,53 @@ def job_url(job):
 def job_text(job):
     return max([str(job.get("ai_readable_content") or "").strip(), str(job.get("description") or "").strip()], key=len)
 
+def parsed_date(value):
+    if not value:
+        return None
+    raw = str(value).strip()[:10]
+    for fmt in ("%Y-%m-%d", "%d.%m.%Y", "%Y/%m/%d"):
+        try:
+            return datetime.strptime(raw, fmt).date()
+        except ValueError:
+            pass
+    return None
+
+def job_is_live(job):
+    # Keep expired/cancelled announcements out of discovery pages and the sitemap.
+    statuses = " ".join(str(job.get(k) or "") for k in ("status", "publication_status", "state"))
+    status = fold(statuses)
+    if any(term in status for term in ("expired", "inactive", "cancelled", "canceled", "pasif", "iptal", "kaldirildi", "yayindan kaldirildi")):
+        return False
+    deadline = parsed_date(job.get("application_end_date") or job.get("deadline"))
+    return not deadline or deadline >= date.today()
+
 def job_indexable(job):
-    # Do not index thin or near-empty records. They remain accessible but noindex.
+    # Do not index thin, expired, or near-empty records.
     text = job_text(job)
-    return len(text) >= 350 and bool(job.get("source_url")) and bool(job.get("institution")) and bool(job.get("title"))
+    return job_is_live(job) and len(text) >= 350 and bool(job.get("source_url")) and bool(job.get("institution")) and bool(job.get("title"))
+
+def job_posting_schema(job, title, description, institution, path, deadline):
+    # Google JobPosting is emitted only for a substantive individual job page with a real posting date.
+    posted = parsed_date(job.get("announcement_start_date"))
+    if not posted or not job_indexable(job):
+        return None
+    data = {
+        "@context": "https://schema.org",
+        "@type": "JobPosting",
+        "title": title,
+        "description": description,
+        "datePosted": posted.isoformat(),
+        "hiringOrganization": {"@type": "Organization", "name": institution},
+        "url": BASE + path,
+        "identifier": {"@type": "PropertyValue", "name": "KamuPusula ilan numarası", "value": str(job.get("id"))}
+    }
+    end_date = parsed_date(deadline)
+    if end_date:
+        data["validThrough"] = end_date.isoformat() + "T23:59:59+03:00"
+    city = str(job.get("city") or "").strip()
+    if city and fold(city) not in ("turkiye geneli", "turkiye", "genel"):
+        data["jobLocation"] = {"@type": "Place", "address": {"@type": "PostalAddress", "addressLocality": city, "addressCountry": "TR"}}
+    return data
 
 def job_card(job):
     title = esc(job.get("title") or "Kamu personel alımı")
@@ -158,8 +201,10 @@ def make_content_page(path, title, desc, active, inner, crumb=None, robots="inde
     return shell(title+" | KamuPusula",desc,path,body,active,robots)
 
 def main():
-    jobs = fetch_listings()
-    jobs = [j for j in jobs if j.get("id") is not None]
+    fetched_jobs = fetch_listings()
+    fetched_jobs = [j for j in fetched_jobs if j.get("id") is not None]
+    jobs = [j for j in fetched_jobs if job_is_live(j)]
+    excluded_jobs = len(fetched_jobs) - len(jobs)
     jobs.sort(key=lambda j: int(j.get("id") or 0), reverse=True)
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT/"assets").mkdir(exist_ok=True)
@@ -190,6 +235,8 @@ def main():
     city_chips = "".join(f'<a class="chip" href="/ilanlar/?city={slugify(c)}">{esc(c)} <b>{n}</b></a>' for c,n in cities.most_common(12))
     kind_chips = "".join(f'<a class="chip" href="/ilanlar/?kind={slugify(k)}">{esc(k)}</a>' for k,n in kinds.most_common(10))
     institutions = Counter((j.get("institution") or "").strip() for j in jobs if (j.get("institution") or "").strip())
+    source_linked_count = sum(1 for j in jobs if j.get("source_url"))
+    generated_at = datetime.now().astimezone().strftime("%d.%m.%Y %H:%M %Z")
     institution_chips = "".join(f'<a class="chip" href="/ilanlar/?q={slugify(name)}">{esc(name)}</a>' for name,n in institutions.most_common(12))
     kind_select_options = ''.join(f'<option value="{esc(slugify(k))}">{esc(k)}</option>' for k,n in kinds.most_common())
     home_faq_items = [
@@ -201,7 +248,7 @@ def main():
     home_faq_html = '<div class="home-faq">' + "".join(f'<details class="faq-item"><summary>{esc(q)}</summary><p>{esc(a)}</p></details>' for q,a in home_faq_items) + '</div>'
     home_faq_schema = {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":q,"acceptedAnswer":{"@type":"Answer","text":a}} for q,a in home_faq_items]}
     home = f'''<section class="hero"><div class="container hero-grid"><div><span class="eyebrow"><i class="pulse"></i> KAMU PERSONEL ALIMLARI TEK PLATFORMDA</span><h1>Kamu kariyerindeki<br>yeni fırsatı keşfet.</h1><p>Memur, sözleşmeli personel ve kamu işçisi alım ilanlarını tek yerde incele. Kurum, şehir ve alım türüne göre ara; başvuru öncesinde resmî kaynağı kontrol et.</p><form class="search-panel home-search" action="/ilanlar/" method="get" role="search" aria-label="Kamu personel ilanı ara"><input name="q" aria-label="Kurum veya pozisyon" placeholder="Kurum veya pozisyon (örn. zabıt katibi)"><div class="home-search-fields"><label><span>Şehir</span><input name="city" aria-label="Şehir" placeholder="Tüm şehirler"></label><label><span>İlan türü</span><select name="kind" aria-label="İlan türü"><option value="">Tüm ilan türleri</option>{kind_select_options}</select></label></div><button type="submit">İlan ara&nbsp; →</button></form><div class="hero-note">Ücretsiz ilan keşfi · Resmî kaynak bağlantıları · Türkiye geneli</div></div><aside class="hero-visual"><div class="hero-visual-head"><span><i class="live-dot"></i> YAYINDAKİ DUYURULAR</span><span>GÜNCEL</span></div><div class="hero-count">{len(jobs):,}</div><div class="hero-count-label">aktif ilan listeleniyor</div><div class="hero-mini-list"><div class="hero-mini-row"><span class="mini-icon">⌕</span> Kurum ve pozisyona göre arama</div><div class="hero-mini-row"><span class="mini-icon">⌖</span> Şehir ve alım türüne göre filtre</div><div class="hero-mini-row"><span class="mini-icon">✓</span> Resmî duyuruya doğrudan bağlantı</div></div></aside></div></section>
-    <div class="container stats-wrap"><div class="stats"><div class="stat"><strong>{len(jobs):,}</strong><span>AKTİF İLAN</span></div><div class="stat"><strong>{len(cities)}</strong><span>İLAN BULUNAN ŞEHİR</span></div><div class="stat"><strong>{len(kinds)}</strong><span>ALIM TÜRÜ</span></div><div class="stat"><strong>81</strong><span>TÜRKİYE GENELİ</span></div></div></div>
+    <div class="container stats-wrap"><div class="stats"><div class="stat"><strong>{len(jobs):,}</strong><span>AKTİF İLAN</span></div><div class="stat"><strong>{len(cities)}</strong><span>İLAN BULUNAN ŞEHİR</span></div><div class="stat"><strong>{len(kinds)}</strong><span>ALIM TÜRÜ</span></div><div class="stat"><strong>{source_linked_count:,}</strong><span>KAYNAK BAĞLANTILI İLAN</span></div></div><p class="home-updated">Sayfa son oluşturulma: {esc(generated_at)} · Süresi dolduğu bilinen ilanlar keşif listesinden çıkarılır.</p></div>
     <main class="container">
       <div class="home-layout">
         <section class="home-feed" aria-label="Güncel kamu ilanları">
@@ -215,7 +262,7 @@ def main():
         </aside>
       </div>
       <section class="section"><div class="section-heading"><div><h2>KPSS puan türünü tanı</h2><p>Başvuru yapmadan önce ilandaki puan türünü ve öğrenim düzeyini birlikte kontrol et.</p></div><a class="section-link" href="/kpss-rehberi/">KPSS rehberini oku →</a></div><div class="widget-grid"><article class="widget"><span class="widget-kicker">Lisans</span><h3>KPSS P3</h3><p class="muted small">Lisans düzeyindeki alımlarda sık kullanılan puan türü.</p></article><article class="widget"><span class="widget-kicker">Ön lisans</span><h3>KPSS P93</h3><p class="muted small">Ön lisans düzeyindeki alımlarda sık kullanılan puan türü.</p></article><article class="widget"><span class="widget-kicker">Ortaöğretim</span><h3>KPSS P94</h3><p class="muted small">Ortaöğretim düzeyindeki alımlarda sık kullanılan puan türü.</p></article></div><p class="muted small">Bu bilgiler genel rehber niteliğindedir. Her ilanın özel şartları ve istenen puan türü farklı olabilir.</p></section>
-      <section class="section"><div class="section-heading"><div><h2>KamuPusula nasıl yardımcı olur?</h2><p>Kamu personel ilanlarını daha kolay takip etmen için.</p></div></div><div class="feature-grid"><article class="feature"><span class="feature-icon">⌕</span><h3>Tek yerden keşfet</h3><p>Farklı kaynaklardaki kamu personel duyurularını tek listede keşfedin.</p></article><article class="feature"><span class="feature-icon">⌖</span><h3>İlanları filtrele</h3><p>Şehir, kurum ve alım türüne göre aradığınız ilanlara odaklanın.</p></article><article class="feature"><span class="feature-icon">✓</span><h3>Resmî kaynağı incele</h3><p>Başvuru koşullarını, belgeleri ve tarihleri ilanın yayımlandığı kurumdan doğrulayın.</p></article></div></section>
+      <section class="section"><div class="section-heading"><div><h2>Güncellik ve güvenilir bilgi</h2><p>İlanı keşfederken hangi bilgiyi nereden doğrulayacağını bil.</p></div><a class="section-link" href="/ilan-dogrulama/">Yayın ilkelerimizi oku →</a></div><div class="feature-grid"><article class="feature"><span class="feature-icon">↻</span><h3>Güncel duyuru takibi</h3><p>Başvuru son tarihi geçmiş veya iptal edildiği belirtilen ilanlar ana keşif listesinden çıkarılır. Kaynakta sonradan yapılan değişiklikler için resmî duyuruyu yeniden kontrol et.</p></article><article class="feature"><span class="feature-icon">◎</span><h3>Kaynağa dayalı bilgi</h3><p>İlan kartlarında kurum, şehir, tarih ve kaynak bağlantısı sunulur. Otomatik veri ayrıştırma hatasızlık garantisi vermez.</p></article><article class="feature"><span class="feature-icon">✓</span><h3>Başvuru kurumda yapılır</h3><p>KamuPusula bağımsız bilgilendirme platformudur. Başvuru şartları ve geçerli ilan metni için kurumun resmî duyurusu esastır.</p></article></div></section>
       <section class="section"><div class="section-heading"><div><h2>Sık sorulan sorular</h2><p>Kamu personel alımları hakkında kısa yanıtlar.</p></div><a class="section-link" href="/sss/">Tüm sorular →</a></div>{home_faq_html}</section>
       <section class="cta-band"><div><h2>Kamu ilanlarını daha yakından takip et.</h2><p>KamuPusula Android uygulaması ve web sitesiyle duyuruları tek yerden keşfet.</p></div><a class="button-light" href="/ilanlar/">İlanları keşfet →</a></section>
       <div class="notice">KamuPusula bağımsız bir bilgilendirme platformudur; resmî kurum değildir. İlan koşulları ve başvuru süreçlerinde ilgili kurumun güncel duyurusu esastır.</div>
@@ -271,6 +318,9 @@ def main():
         <div class="notice">Önemli: Bu sayfa bilgilendirme amacıyla hazırlanmıştır. Kurum ilanı güncelleyebilir veya iptal edebilir. Başvuru yapmadan önce resmî duyuruyu yeniden kontrol edin. KamuPusula resmî kurum değildir.</div>
         </article><aside class="side-stack"><div class="side-card"><h3>Başvuruya geçmeden önce</h3><p>Mezuniyet, bölüm, KPSS puan türü ve yılı, özel şartlar, belgeler ve son başvuru saatini resmî duyurudan kontrol edin.</p>{('<a class="button-primary" href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Resmî ilanı incele →</a>') if source else ''}</div><div class="side-card"><h3>İlgili sayfalar</h3><div class="side-links"><a href="/ilanlar/">Diğer güncel ilanlar →</a><a href="/kpss-rehberi/">KPSS puan türleri rehberi →</a><a href="/sss/">Sık sorulan sorular →</a></div></div></aside></div></main>'''
         schema = {"@context":"https://schema.org","@type":"WebPage","name":title,"description":(desc[:300] if desc else title),"url":BASE+path,"inLanguage":"tr-TR","breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Ana sayfa","item":BASE+"/"},{"@type":"ListItem","position":2,"name":"İlanlar","item":BASE+"/ilanlar/"},{"@type":"ListItem","position":3,"name":title,"item":BASE+path}]}}
+        posting_schema = job_posting_schema(j, title, desc, institution, path, deadline)
+        if posting_schema:
+            schema = {"@context":"https://schema.org","@graph":[schema,posting_schema]}
         page = shell(title+" | "+institution+" | KamuPusula",f"{institution} tarafından yayımlanan {title} ilanı. {city}, {kind}, son başvuru: {date_label(deadline)}. Resmî kaynak ve başvuru koşulları.",path,detail,"ilanlar","index,follow" if job_indexable(j) else "noindex,follow",schema)
         dest=OUT/path.strip("/")/"index.html"
         dest.parent.mkdir(parents=True,exist_ok=True)
@@ -337,7 +387,7 @@ def main():
     (OUT/"404.html").write_text(shell("Sayfa bulunamadı | KamuPusula","Aradığınız sayfa bulunamadı. Güncel kamu personel ilanlarına göz atın.","/404.html",missing_body,robots="noindex,follow"),encoding="utf-8")
     manifest={"name":"KamuPusula","short_name":"KamuPusula","start_url":"/","display":"standalone","background_color":"#f5f7fb","theme_color":"#143b83","lang":"tr"}
     (OUT/"site.webmanifest").write_text(json.dumps(manifest,ensure_ascii=False),encoding="utf-8")
-    print(json.dumps({"status":"ok","active_listings":len(jobs),"detail_pages":detail_count,"indexable_job_pages":sum(1 for j in jobs if job_indexable(j)),"city_pages":len(city_pages),"sitemap_urls":len(unique),"output":str(OUT)},ensure_ascii=False),flush=True)
+    print(json.dumps({"status":"ok","active_listings":len(jobs),"detail_pages":detail_count,"indexable_job_pages":sum(1 for j in jobs if job_indexable(j)),"city_pages":len(city_pages),"sitemap_urls":len(unique),"excluded_expired_or_cancelled":excluded_jobs,"output":str(OUT)},ensure_ascii=False),flush=True)
 
 if __name__=="__main__":
     main()
