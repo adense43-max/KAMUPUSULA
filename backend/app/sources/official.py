@@ -202,7 +202,7 @@ def _card_metadata(card_label):
     if not label:
         return {}
     result = {}
-    categories = ("Akademik personel", "Askeri personel", "İşçi", "Memur", "Sözleşmeli personel")
+    categories = ("Sözleşmeli personel", "Akademik personel", "Askeri personel", "İşçi", "Memur")
     category = next((x for x in categories if re.search(rf"\b{re.escape(x)}\b", label, re.I)), None)
     if category:
         result["recruitment_type"] = category
@@ -287,8 +287,13 @@ def _detail(url, card_label=""):
                 pdf_url = target
                 break
 
-    category = next((x for x in ("Akademik personel","Askeri personel","İşçi","Memur","Sözleşmeli personel")
-        if x.casefold() in text.casefold()), None)
+    category_text = text.casefold()
+    # Explicit contract status takes precedence over generic mentions of "memur".
+    if re.search(r"\b(sözleşmeli\s+personel|4\s*/\s*b|4-b)\b", category_text, re.I):
+        category = "Sözleşmeli personel"
+    else:
+        category = next((x for x in ("Akademik personel","Askeri personel","İşçi","Memur")
+            if x.casefold() in category_text), None)
     # Merge fields visible on the source listing card; detail-page values take priority.
     category = category or card.get("recruitment_type")
     education = [x for x in ("Ortaöğretim","Lise","Ön lisans","Önlisans","Lisans","Yüksek lisans","Doktora")
