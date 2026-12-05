@@ -87,6 +87,16 @@ def parsed_date(value):
             pass
     return None
 
+def job_modified_date(job):
+    # Only use source/content modification fields; never pretend a crawl/check date is a content update.
+    for key in ("content_updated_at", "source_updated_at", "updated_at", "modified_at", "last_modified_at"):
+        value = job.get(key)
+        if value:
+            parsed = parsed_date(value)
+            if parsed:
+                return parsed
+    return None
+
 def job_is_live(job):
     # Keep expired/cancelled announcements out of discovery pages and the sitemap.
     statuses = " ".join(str(job.get(k) or "") for k in ("status", "publication_status", "state"))
@@ -116,6 +126,9 @@ def job_posting_schema(job, title, description, institution, path, deadline):
         "url": BASE + path,
         "identifier": {"@type": "PropertyValue", "name": "KamuPusula ilan numarası", "value": str(job.get("id"))}
     }
+    employment_type = str(job.get("employment_type") or "").strip()
+    if employment_type:
+        data["employmentType"] = employment_type
     end_date = parsed_date(deadline)
     if end_date:
         data["validThrough"] = end_date.isoformat() + "T23:59:59+03:00"
@@ -246,7 +259,6 @@ def main():
         ("KamuPusula ücretsiz mi?","Web sitesindeki ilan keşif ve filtreleme özellikleri ücretsizdir. Başvuru işlemleri ilgili kurumun resmî kanallarında yapılır.")
     ]
     home_faq_html = '<div class="home-faq">' + "".join(f'<details class="faq-item"><summary>{esc(q)}</summary><p>{esc(a)}</p></details>' for q,a in home_faq_items) + '</div>'
-    home_faq_schema = {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":q,"acceptedAnswer":{"@type":"Answer","text":a}} for q,a in home_faq_items]}
     home = f'''<section class="hero"><div class="container hero-grid"><div><span class="eyebrow"><i class="pulse"></i> KAMU PERSONEL ALIMLARI TEK PLATFORMDA</span><h1>Kamu kariyerindeki<br>yeni fırsatı keşfet.</h1><p>Memur, sözleşmeli personel ve kamu işçisi alım ilanlarını tek yerde incele. Kurum, şehir ve alım türüne göre ara; başvuru öncesinde resmî kaynağı kontrol et.</p><form class="search-panel home-search" action="/ilanlar/" method="get" role="search" aria-label="Kamu personel ilanı ara"><input name="q" aria-label="Kurum veya pozisyon" placeholder="Kurum veya pozisyon (örn. zabıt katibi)"><div class="home-search-fields"><label><span>Şehir</span><input name="city" aria-label="Şehir" placeholder="Tüm şehirler"></label><label><span>İlan türü</span><select name="kind" aria-label="İlan türü"><option value="">Tüm ilan türleri</option>{kind_select_options}</select></label></div><button type="submit">İlan ara&nbsp; →</button></form><div class="hero-note">Ücretsiz ilan keşfi · Resmî kaynak bağlantıları · Türkiye geneli</div></div><aside class="hero-visual"><div class="hero-visual-head"><span><i class="live-dot"></i> YAYINDAKİ DUYURULAR</span><span>GÜNCEL</span></div><div class="hero-count">{len(jobs):,}</div><div class="hero-count-label">aktif ilan listeleniyor</div><div class="hero-mini-list"><div class="hero-mini-row"><span class="mini-icon">⌕</span> Kurum ve pozisyona göre arama</div><div class="hero-mini-row"><span class="mini-icon">⌖</span> Şehir ve alım türüne göre filtre</div><div class="hero-mini-row"><span class="mini-icon">✓</span> Resmî duyuruya doğrudan bağlantı</div></div></aside></div></section>
     <div class="container stats-wrap"><div class="stats"><div class="stat"><strong>{len(jobs):,}</strong><span>AKTİF İLAN</span></div><div class="stat"><strong>{len(cities)}</strong><span>İLAN BULUNAN ŞEHİR</span></div><div class="stat"><strong>{len(kinds)}</strong><span>ALIM TÜRÜ</span></div><div class="stat"><strong>{source_linked_count:,}</strong><span>KAYNAK BAĞLANTILI İLAN</span></div></div><p class="home-updated">Sayfa son oluşturulma: {esc(generated_at)} · Süresi dolduğu bilinen ilanlar keşif listesinden çıkarılır.</p></div>
     <main class="container">
@@ -267,7 +279,7 @@ def main():
       <section class="cta-band"><div><h2>Kamu ilanlarını daha yakından takip et.</h2><p>KamuPusula Android uygulaması ve web sitesiyle duyuruları tek yerden keşfet.</p></div><a class="button-light" href="/ilanlar/">İlanları keşfet →</a></section>
       <div class="notice">KamuPusula bağımsız bir bilgilendirme platformudur; resmî kurum değildir. İlan koşulları ve başvuru süreçlerinde ilgili kurumun güncel duyurusu esastır.</div>
     </main>'''
-    (OUT/"index.html").write_text(shell("KamuPusula | Güncel Kamu Personel ve Memur İlanları","Türkiye'deki güncel kamu personel alımı, memur, sözleşmeli personel ve kamu iş ilanlarını kurum, şehir ve alım türüne göre keşfedin.","/",home,schema=home_faq_schema),encoding="utf-8")
+    (OUT/"index.html").write_text(shell("KamuPusula | Güncel Kamu Personel ve Memur İlanları","Türkiye'deki güncel kamu personel alımı, memur, sözleşmeli personel ve kamu iş ilanlarını kurum, şehir ve alım türüne göre keşfedin.","/",home),encoding="utf-8")
     # Main searchable directory: server-rendered cards, not JS-only content.
     cards = []
     for j in jobs:
@@ -280,6 +292,7 @@ def main():
 
     # Detail pages: each URL has its own title, canonical, readable content and source.
     indexed_urls = ["/","/ilanlar/"]
+    url_lastmod = {}
     detail_count = 0
     for j in jobs:
         jid = int(j.get("id"))
@@ -318,6 +331,9 @@ def main():
         <div class="notice">Önemli: Bu sayfa bilgilendirme amacıyla hazırlanmıştır. Kurum ilanı güncelleyebilir veya iptal edebilir. Başvuru yapmadan önce resmî duyuruyu yeniden kontrol edin. KamuPusula resmî kurum değildir.</div>
         </article><aside class="side-stack"><div class="side-card"><h3>Başvuruya geçmeden önce</h3><p>Mezuniyet, bölüm, KPSS puan türü ve yılı, özel şartlar, belgeler ve son başvuru saatini resmî duyurudan kontrol edin.</p>{('<a class="button-primary" href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Resmî ilanı incele →</a>') if source else ''}</div><div class="side-card"><h3>İlgili sayfalar</h3><div class="side-links"><a href="/ilanlar/">Diğer güncel ilanlar →</a><a href="/kpss-rehberi/">KPSS puan türleri rehberi →</a><a href="/sss/">Sık sorulan sorular →</a></div></div></aside></div></main>'''
         schema = {"@context":"https://schema.org","@type":"WebPage","name":title,"description":(desc[:300] if desc else title),"url":BASE+path,"inLanguage":"tr-TR","breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Ana sayfa","item":BASE+"/"},{"@type":"ListItem","position":2,"name":"İlanlar","item":BASE+"/ilanlar/"},{"@type":"ListItem","position":3,"name":title,"item":BASE+path}]}}
+        modified = job_modified_date(j)
+        if modified:
+            schema["dateModified"] = modified.isoformat()
         posting_schema = job_posting_schema(j, title, desc, institution, path, deadline)
         if posting_schema:
             schema = {"@context":"https://schema.org","@graph":[schema,posting_schema]}
@@ -326,7 +342,11 @@ def main():
         dest.parent.mkdir(parents=True,exist_ok=True)
         dest.write_text(page,encoding="utf-8")
         detail_count += 1
-        if job_indexable(j): indexed_urls.append(path)
+        if job_indexable(j):
+            indexed_urls.append(path)
+            modified = job_modified_date(j)
+            if modified:
+                url_lastmod[path] = modified
 
     # City landing pages only when they contain enough live listings to be useful.
     city_groups=defaultdict(list)
@@ -344,6 +364,10 @@ def main():
         (OUT/path.strip("/")/"index.html").parent.mkdir(parents=True,exist_ok=True)
         (OUT/path.strip("/")/"index.html").write_text(shell(f"{city} Kamu Personel İlanları | KamuPusula",f"{city} ilindeki güncel memur, sözleşmeli personel ve kamu personel alım ilanları.",path,content,"ilanlar"),encoding="utf-8")
         city_pages.append(path); indexed_urls.append(path)
+        city_modified = [job_modified_date(j) for j in group]
+        city_modified = [d for d in city_modified if d]
+        if city_modified:
+            url_lastmod[path] = max(city_modified)
 
     # Evergreen trust and help pages.
     about = """<h2>KamuPusula nedir?</h2><p>KamuPusula, kamu kurumlarının personel alım duyurularını tek yerde keşfetmeye yardımcı olan bağımsız bir bilgilendirme platformudur. Amacımız; adayların farklı kaynaklarda yayımlanan duyuruları daha kolay bulmasına, temel bilgileri karşılaştırmasına ve resmî başvuru kaynağına ulaşmasına yardımcı olmaktır.</p><h2>Resmî kurum değiliz</h2><p>KamuPusula herhangi bir bakanlık, kamu kurumu, belediye, üniversite veya ÖSYM birimi değildir. İlgili kurumlarla resmî ortaklık veya onay ilişkisi olduğu izlenimini vermeyiz. Kurum logoları ve duyuru bağlantıları yalnızca kaynağı tanımlamak amacıyla kullanılır.</p><h2>Bilgilerin kullanımı</h2><p>İlan bilgileri kaynaklardan derlenebilir ve özetlenebilir. Kurumlar duyurularını güncelleyebilir, düzeltebilir veya iptal edebilir. Hukuken geçerli ve güncel bilgi her zaman kurumun resmî ilan metnidir. Başvuru öncesinde kaynak bağlantısını açıp tüm koşulları kontrol edin.</p><h2>Ücretsiz keşif</h2><p>Web sitesindeki ilan keşif ve filtreleme içeriği ücretsizdir. KamuPusula başvuru ücreti toplamaz ve adaylardan kişisel başvuru belgesi istemez.</p>"""
@@ -380,7 +404,16 @@ def main():
         urls.append(path)
     urls.extend(city_pages)
     unique=list(dict.fromkeys(urls))
-    sitemap='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+"".join(f'  <url><loc>{esc(BASE+u)}</loc></url>\n' for u in unique)+"</urlset>\n"
+    all_modified = [job_modified_date(j) for j in jobs]
+    all_modified = [d for d in all_modified if d]
+    if all_modified:
+        latest_modified = max(all_modified)
+        url_lastmod["/"] = latest_modified
+        url_lastmod["/ilanlar/"] = latest_modified
+    sitemap='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+"".join(
+        f'  <url><loc>{esc(BASE+u)}</loc>{("<lastmod>"+url_lastmod[u].isoformat()+"</lastmod>") if u in url_lastmod else ""}</url>\n'
+        for u in unique
+    )+"</urlset>\n"
     (OUT/"sitemap.xml").write_text(sitemap,encoding="utf-8")
     (OUT/"robots.txt").write_text("User-agent: *\nAllow: /\nDisallow: /*?*\nSitemap: "+BASE+"/sitemap.xml\n",encoding="utf-8")
     missing_body = page_hero("Sayfa bulunamadı","Aradığınız sayfa kaldırılmış veya adresi değişmiş olabilir.","/404.html") + '<main class="container"><div class="prose"><p>Güncel ilanlara dönerek aradığınız fırsatı bulabilirsiniz.</p><a class="button-primary" href="/ilanlar/">Güncel ilanlara git →</a></div></main>'
