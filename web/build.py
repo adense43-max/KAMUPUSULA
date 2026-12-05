@@ -262,7 +262,7 @@ def job_card(job):
       <div class="institution-kind"><span>▣ {institution_type}</span><span class="verified-mark">✓ Kaynak bağlantısı</span></div>
       {company_note}
       <div class="job-meta"><span>⌖ {city}</span><span>Kontenjan: {vacancy}</span><span>Öğrenim: {education}</span><span>KPSS: {kpss}</span></div>
-      <div class="job-card-bottom"><div><strong class="deadline">{esc("Son başvuru: "+date_label(deadline) if deadline else "Son başvuru tarihi belirtilmemiş")}</strong><div>{deadline_badge(deadline)}</div><small class="last-checked">Son kontrol: {esc(checked)}</small></div><div class="job-actions"><button type="button" class="icon-action favorite-action" data-favorite="{esc(job.get("id"))}" aria-label="Favorilere ekle" title="Favorilere ekle">{star_svg}<span>Kaydet</span></button><button type="button" class="share-action" data-share-title="{title}" data-share-url="{esc(BASE+url)}" title="WhatsApp'ta paylaş">{whatsapp_svg}<span>WhatsApp'ta paylaş</span></button><a class="text-link" href="{url}">İlan detayları <span aria-hidden="true">→</span></a></div></div>
+      <div class="job-card-bottom"><div><strong class="deadline">{esc("Son başvuru: "+date_label(deadline) if deadline else "Son başvuru tarihi belirtilmemiş")}</strong><div>{deadline_badge(deadline)}</div><small class="last-checked">Son kontrol: {esc(checked)}</small></div><div class="job-actions"><button type="button" class="icon-action favorite-action" data-favorite="{esc(job.get("id"))}" aria-label="Favorilere ekle" title="Favorilere ekle">{star_svg}<span>Kaydet</span></button><button type="button" class="share-action" data-share-title="{title}" data-share-url="{esc(BASE+url)}" title="WhatsApp'ta paylaş">{whatsapp_svg}<span>WhatsApp'ta paylaş</span></button><button type="button" class="compare-action" data-compare="{esc(job.get("id"))}" aria-pressed="false">＋ Karşılaştır</button><a class="text-link" href="{url}">İlan detayları <span aria-hidden="true">→</span></a></div></div>
       <div class="job-source-row">{source_html}</div>
     </article>''' 
 
@@ -272,7 +272,8 @@ def nav(active=""):
     return f'''<header class="site-header"><div class="container nav-wrap">
       <a class="brand" href="/" aria-label="KamuPusula ana sayfa"><span class="brand-mark">K</span><span>KamuPusula<small>KAMU İLANLARI PLATFORMU</small></span></a>
       <nav class="desktop-nav" aria-label="Ana menü">{items}</nav>
-      <a class="nav-button" href="/ilanlar/">İlanları keşfet <span aria-hidden="true">↗</span></a>
+<div class="site-tools"><button type="button" data-theme-toggle aria-label="Koyu temayı aç">◐ Tema</button><button type="button" data-font="smaller" aria-label="Yazıyı küçült">A−</button><button type="button" data-font="larger" aria-label="Yazıyı büyüt">A+</button></div>
+            <a class="nav-button" href="/ilanlar/">İlanları keşfet <span aria-hidden="true">↗</span></a>
       <button class="menu-toggle" aria-label="Menüyü aç" aria-expanded="false" type="button" onclick="document.body.classList.toggle('menu-open');this.setAttribute('aria-expanded',document.body.classList.contains('menu-open'))">☰</button>
     </div><nav class="mobile-nav container" aria-label="Mobil menü">{items}</nav></header>'''
 def mobile_quick_nav(active=""):
@@ -489,6 +490,38 @@ def publish_preference_robot(jobs):
     return "/tercih-robotu/"
 
 
+
+def homepage_experience_panel(jobs):
+    """Create new visitor-facing career discovery panels from current listings."""
+    education_counts = Counter()
+    for job in jobs:
+        levels = job_education_filter(job)
+        for key, label in (("lise", "Lise"), ("on lisans", "Ön lisans"), ("lisans", "Lisans")):
+            if key in levels:
+                education_counts[label] += 1
+    kind_counts = Counter((str(j.get("recruitment_type") or "Türü belirtilmemiş").strip() or "Türü belirtilmemiş") for j in jobs)
+    max_education = max(education_counts.values(), default=1)
+    education_rows = "".join(f'<div class="career-bar-row"><span>{label}</span><div class="career-bar"><i style="width:{round(count/max_education*100)}%"></i></div><b>{count}</b></div>' for label, count in education_counts.most_common()) or '<p class="muted small">Öğrenim dağılımı bulunamadı.</p>'
+    max_kind = max((n for _, n in kind_counts.most_common(5)), default=1)
+    kind_rows = "".join(f'<div class="career-bar-row"><span>{esc(label[:32])}</span><div class="career-bar"><i style="width:{round(count/max_kind*100)}%"></i></div><b>{count}</b></div>' for label, count in kind_counts.most_common(5)) or '<p class="muted small">Alım türü verisi bulunamadı.</p>'
+    shortcuts = [("KPSS P3","Lisans mezunları","/kpss-p3-lisans/","P3"),("KPSS P93","Ön lisans mezunları","/kpss-p93-onlisans/","P93"),("KPSS P94","Lise mezunları","/kpss-p94-lise/","P94"),("Sözleşmeli","4/B ve diğer pozisyonlar","/sozlesmeli-personel-alimi/","4/B"),("Belediyeler","Memur, işçi ve diğer kadrolar","/belediye-personel-alimi/","81 il"),("Kurum rehberi","Kurumları ve ilan geçmişini keşfet","/kurumlar/","Kurumlar")]
+    cards = "".join(f'<a class="career-shortcut" href="{href}"><span>{esc(kicker)}</span><strong>{esc(title)}</strong><small>{esc(tag)} <b aria-hidden="true">→</b></small></a>' for kicker,title,href,tag in shortcuts)
+    checklist = ["Mezuniyet ve bölüm şartını kontrol ettim","KPSS puan türü, yılı ve taban puanını kontrol ettim","Yaş, sertifika, ehliyet ve özel şartları okudum","Gerekli belgeleri hazırladım","Son başvuru tarihini ve saatini doğruladım","Başvuruyu yalnızca resmî kurum kanalında yapacağım"]
+    checks = "".join(f'<label class="candidate-check"><input type="checkbox" data-candidate-check="{i}"><span>{esc(item)}</span></label>' for i,item in enumerate(checklist,1))
+    return f"""<section class="career-center section" aria-labelledby="career-center-title">
+<div class="section-heading"><div><span class="widget-kicker">KAMUPUSULA KARİYER MERKEZİ</span><h2 id="career-center-title">Kariyer yolunu keşfet</h2><p>Öğrenim düzeyine, KPSS puan türüne ve kamu istihdam alanına göre doğru başlangıç noktasını seç.</p></div><a class="section-link" href="/kpss-rehberi/">Rehberleri incele →</a></div>
+<div class="career-shortcuts">{cards}</div><div class="career-insights">
+<article class="career-insight-card"><div class="career-insight-head"><div><span class="widget-kicker">CANLI İLAN VERİSİ</span><h3>Öğrenim düzeyine göre fırsatlar</h3></div><strong>{len(jobs):,}<small> aktif ilan</small></strong></div>{education_rows}<p class="career-footnote">Dağılım yapılandırılmış öğrenim bilgilerinden hesaplanır; bir ilan birden fazla düzey içerebilir.</p></article>
+<article class="career-insight-card"><div class="career-insight-head"><div><span class="widget-kicker">İSTİHDAM PANOSU</span><h3>Alım türleri</h3></div><strong>{len(kind_counts):,}<small> tür</small></strong></div>{kind_rows}<p class="career-footnote">Sayılar KamuPusula'da listelenen ilan kayıtlarını gösterir.</p></article></div>
+<article class="candidate-checklist-panel"><div><span class="widget-kicker">BAŞVURUYA HAZIRLIK</span><h3>Başvuru öncesi kontrol listem</h3><p>İşaretlediklerin bu tarayıcıda saklanır. İlan şartlarını resmî duyurudan kontrol etmeyi unutma.</p></div><div class="candidate-checklist" data-candidate-checklist>{checks}</div><div class="candidate-progress"><span data-check-progress>0 / 6 tamamlandı</span><button type="button" data-check-reset>Listeyi sıfırla</button></div></article></section>"""
+
+
+def application_checklist_markup():
+    items = ["Mezuniyet ve bölüm şartını doğrula","KPSS puan türü, sınav yılı ve taban puanı kontrol et","Yaş, sertifika, ehliyet ve diğer özel şartları oku","İstenen belgeleri hazırla","Başvuru tarihini ve saatini resmî kaynaktan doğrula","Başvuruyu yalnızca kurumun resmî kanalında tamamla"]
+    rows = "".join(f'<label class="candidate-check"><input type="checkbox" data-candidate-check="{i}"><span>{esc(item)}</span></label>' for i,item in enumerate(items,1))
+    return f'<section class="candidate-checklist-panel detail-checklist"><div><span class="widget-kicker">BAŞVURU HAZIRLIĞI</span><h2>Başvuru öncesi kontrol listesi</h2><p>Kontrol ettiklerin bu tarayıcıda saklanır. Bu liste resmî uygunluk kararı değildir.</p></div><div class="candidate-checklist" data-candidate-checklist>{rows}</div><div class="candidate-progress"><span data-check-progress>0 / 6 tamamlandı</span><button type="button" data-check-reset>Listeyi sıfırla</button></div></section>'
+
+
 def main():
     fetched_jobs = fetch_listings()
     fetched_jobs = [j for j in fetched_jobs if j.get("id") is not None]
@@ -577,6 +610,105 @@ def main():
   }).catch(()=>{const note=document.querySelector('.map-footnote');if(note)note.textContent='Harita sınır verisi şu anda yüklenemedi. Şehir listesinden ilanlara ulaşabilirsiniz.'});
  }
  document.querySelectorAll('[data-deadline-ts]').forEach(tile=>{const stamp=Number(tile.dataset.deadlineTs)*1000;const out=tile.querySelector('.deadline-tile-time');if(!out)return;const tick=()=>{const ms=stamp-Date.now();if(ms<=0){out.textContent='Son gün sona erdi';tile.classList.add('deadline-passed');return}const days=Math.floor(ms/86400000),hours=Math.floor(ms%86400000/3600000);out.textContent=days?days+' gün '+hours+' saat kaldı':hours+' saatten az kaldı'};tick();setInterval(tick,60000)});
+
+ const candidateChecklistKey='kp_candidate_checklist_v1';
+ const candidateChecklist=read(candidateChecklistKey,{});
+ function refreshCandidateChecklist(){
+  document.querySelectorAll('[data-candidate-checklist]').forEach(panel=>{
+   let done=0;
+   panel.querySelectorAll('[data-candidate-check]').forEach(input=>{
+    input.checked=!!candidateChecklist[String(input.dataset.candidateCheck)];
+    if(input.checked)done++;
+   });
+   const progress=panel.parentElement.querySelector('[data-check-progress]');
+   if(progress)progress.textContent=done+' / 6 tamamlandı';
+  });
+ }
+ refreshCandidateChecklist();
+ document.addEventListener('change',e=>{
+  const input=e.target.closest('[data-candidate-check]');if(!input)return;
+  candidateChecklist[String(input.dataset.candidateCheck)]=input.checked;
+  write(candidateChecklistKey,candidateChecklist);refreshCandidateChecklist();
+ });
+ document.addEventListener('click',e=>{
+  const reset=e.target.closest('[data-check-reset]');if(!reset)return;
+  Object.keys(candidateChecklist).forEach(key=>delete candidateChecklist[key]);
+  write(candidateChecklistKey,candidateChecklist);refreshCandidateChecklist();
+ });
+ const comparedListings=new Map();
+ let compareTray=null,compareDialog=null;
+ function ensureCompareUI(){
+  if(compareTray)return;
+  compareTray=document.createElement('div');compareTray.className='compare-tray';compareTray.hidden=true;
+  const count=document.createElement('span');count.dataset.compareCount=true;
+  const open=document.createElement('button');open.type='button';open.textContent='Karşılaştır';open.dataset.compareOpen=true;
+  const clear=document.createElement('button');clear.type='button';clear.textContent='Temizle';clear.dataset.compareClear=true;
+  compareTray.append(count,open,clear);document.body.append(compareTray);
+  compareDialog=document.createElement('div');compareDialog.className='compare-dialog';compareDialog.hidden=true;
+  const panel=document.createElement('section');panel.className='compare-dialog-panel';panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','İlan karşılaştırma');
+  const heading=document.createElement('div');heading.className='compare-dialog-heading';
+  const title=document.createElement('h2');title.textContent='İlanları karşılaştır';
+  const close=document.createElement('button');close.type='button';close.textContent='Kapat';close.dataset.compareClose=true;
+  heading.append(title,close);
+  const table=document.createElement('div');table.dataset.compareTable=true;
+  panel.append(heading,table);compareDialog.append(panel);document.body.append(compareDialog);
+ }
+ function renderCompareUI(){
+  ensureCompareUI();compareTray.hidden=comparedListings.size===0;
+  compareTray.querySelector('[data-compare-count]').textContent=comparedListings.size+' / 3 ilan seçildi';
+  document.querySelectorAll('[data-compare]').forEach(button=>{
+   const selected=comparedListings.has(String(button.dataset.compare));
+   button.setAttribute('aria-pressed',String(selected));
+   button.textContent=selected?'✓ Seçildi':'＋ Karşılaştır';
+   button.classList.toggle('is-selected',selected);
+  });
+ }
+ function openCompareUI(){
+  if(!comparedListings.size)return;
+  ensureCompareUI();
+  const table=compareDialog.querySelector('[data-compare-table]');table.replaceChildren();
+  const fields=[['İlan','title'],['Kurum','institution'],['Şehir','city'],['Alım türü','kind'],['Öğrenim','education'],['KPSS','kpss'],['Kontenjan','vacancy'],['Son başvuru','deadline']];
+  fields.forEach(([label,key])=>{
+   const row=document.createElement('div');row.className='compare-row';
+   const heading=document.createElement('strong');heading.textContent=label;row.append(heading);
+   comparedListings.forEach(item=>{const cell=document.createElement('span');cell.textContent=item[key]||'Belirtilmemiş';row.append(cell)});
+   table.append(row);
+  });
+  compareDialog.hidden=false;
+ }
+ document.addEventListener('click',e=>{
+  const button=e.target.closest('[data-compare]');
+  if(button){
+   const id=String(button.dataset.compare);
+   if(comparedListings.has(id))comparedListings.delete(id);
+   else{
+    if(comparedListings.size>=3){window.alert('Aynı anda en fazla 3 ilan karşılaştırabilirsin.');return}
+    const card=button.closest('[data-job]');if(!card)return;
+    const get=selector=>card.querySelector(selector)?.textContent?.trim()||'';
+    comparedListings.set(id,{title:get('h3'),institution:get('.institution'),city:get('.job-meta span:nth-child(1)'),kind:get('.pill'),education:get('.job-meta span:nth-child(3)'),kpss:get('.job-meta span:nth-child(4)'),vacancy:get('.job-meta span:nth-child(2)'),deadline:get('.deadline')});
+   }
+   renderCompareUI();return;
+  }
+  if(e.target.closest('[data-compare-open]')){openCompareUI();return}
+  if(e.target.closest('[data-compare-clear]')){comparedListings.clear();renderCompareUI();return}
+  if(e.target.closest('[data-compare-close]')||e.target===compareDialog){compareDialog.hidden=true}
+ });
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&compareDialog&&!compareDialog.hidden)compareDialog.hidden=true});
+
+ const displayRoot=document.documentElement;
+ const displayTheme=read('kp_display_theme','light');
+ if(displayTheme==='dark')displayRoot.classList.add('kp-dark');
+ const savedFont=Math.max(14,Math.min(20,Number(read('kp_display_font',16))||16));
+ displayRoot.style.setProperty('--kp-reading-size',savedFont+'px');
+ document.querySelectorAll('[data-theme-toggle]').forEach(button=>{button.textContent=displayRoot.classList.contains('kp-dark')?'☀ Açık tema':'◐ Koyu tema'});
+ document.addEventListener('click',e=>{
+  const theme=e.target.closest('[data-theme-toggle]');
+  if(theme){displayRoot.classList.toggle('kp-dark');const value=displayRoot.classList.contains('kp-dark')?'dark':'light';write('kp_display_theme',value);theme.textContent=value==='dark'?'☀ Açık tema':'◐ Koyu tema'}
+  const font=e.target.closest('[data-font]');
+  if(font){const current=parseFloat(getComputedStyle(displayRoot).getPropertyValue('--kp-reading-size'))||16;const next=Math.max(14,Math.min(20,current+(font.dataset.font==='larger'?1:-1)));displayRoot.style.setProperty('--kp-reading-size',next+'px');write('kp_display_font',next)}
+  if(e.target.closest('[data-reading-toggle]'))document.body.classList.toggle('kp-reading-mode');
+  if(e.target.closest('[data-print-page]'))window.print();
+ });
 })();
 
 """
@@ -672,6 +804,7 @@ def main():
       <section class="cta-band"><div><h2>Kamu ilanlarını daha yakından takip et.</h2><p>KamuPusula Android uygulaması ve web sitesiyle duyuruları tek yerden keşfet.</p></div><a class="button-light" href="{app_store_url}" target="_blank" rel="noopener noreferrer">Google Play'de ara ↗</a></section>
       <div class="notice">KamuPusula bağımsız bir bilgilendirme platformudur; resmî kurum değildir. İlan koşulları ve başvuru süreçlerinde ilgili kurumun güncel duyurusu esastır.</div>
     </main>'''
+    home = home.replace('      <div class="home-layout">', homepage_experience_panel(jobs) + '\n      <div class="home-layout">', 1)
     (OUT/"index.html").write_text(shell("KamuPusula | Güncel Kamu Personel ve Memur İlanları","Türkiye'deki güncel kamu personel alımı, memur, sözleşmeli personel ve kamu iş ilanlarını kurum, şehir ve alım türüne göre keşfedin.","/",home),encoding="utf-8")
     # Main searchable directory: server-rendered cards, not JS-only content.
     cards = []
@@ -717,7 +850,7 @@ def main():
         pdf = str(j.get("pdf_url") or "").strip()
         detail = f'''<section class="page-hero"><div class="container"><div class="breadcrumbs"><a href="/">Ana sayfa</a> › <a href="/ilanlar/">İlanlar</a> › İlan detayı</div><span class="pill">{esc(kind)}</span><h1 style="margin-top:12px">{esc(title)}</h1><p>{esc(institution)} · {esc(city)}</p></div></section>
         <main class="container"><div class="content-layout"><article class="detail-panel"><div class="detail-topline"><span class="muted small">Yayın: {esc(relative_date_label(j.get("announcement_start_date") or j.get("created_at")))}</span><span class="muted small">Son kontrol: {timestamp_label(j.get("last_checked_at"))}</span></div><h2 class="detail-title">{esc(title)}</h2><div class="detail-institution">{esc(institution)}</div>{facts}
-        <div class="detail-share-actions"><button type="button" class="icon-action favorite-action" data-favorite="{jid}" aria-label="Favorilere ekle" title="Favorilere ekle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.7 2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.26l-5.7 3 1.09-6.35-4.62-4.5 6.38-.93L12 2.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Favorilere ekle</span></button><button type="button" class="share-action" data-share-title="{esc(title)}" data-share-url="{esc(BASE+path)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.5 3.5A11.8 11.8 0 0 0 12.1 0C5.6 0 .3 5.3.3 11.8c0 2.1.5 4.1 1.6 5.9L.2 24l6.4-1.7a11.8 11.8 0 0 0 5.5 1.4h.1c6.5 0 11.8-5.3 11.8-11.8 0-3.2-1.2-6.2-3.5-8.4ZM12.1 21.7a9.8 9.8 0 0 1-5-1.4l-.4-.2-3.8 1 1-3.7-.2-.4a9.8 9.8 0 0 1-1.5-5.2c0-5.4 4.4-9.8 9.9-9.8a9.8 9.8 0 0 1 7 2.9 9.8 9.8 0 0 1 2.9 7c0 5.4-4.5 9.8-9.9 9.8Zm5.4-7.4c-.3-.1-1.8-.9-2-.9-.3-.1-.5-.2-.7.1-.2.3-.8 1-1 1.2-.1.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.2-.7-1.7-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.3-.7.3-1.3.2-1.4-.1-.1-.3-.2-.6-.4Z"/></svg><span>WhatsApp'ta paylaş</span></button></div>
+        <div class="detail-share-actions"><button type="button" class="icon-action favorite-action" data-favorite="{jid}" aria-label="Favorilere ekle" title="Favorilere ekle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.7 2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.26l-5.7 3 1.09-6.35-4.62-4.5 6.38-.93L12 2.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Favorilere ekle</span></button><button type="button" class="share-action" data-share-title="{esc(title)}" data-share-url="{esc(BASE+path)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.5 3.5A11.8 11.8 0 0 0 12.1 0C5.6 0 .3 5.3.3 11.8c0 2.1.5 4.1 1.6 5.9L.2 24l6.4-1.7a11.8 11.8 0 0 0 5.5 1.4h.1c6.5 0 11.8-5.3 11.8-11.8 0-3.2-1.2-6.2-3.5-8.4ZM12.1 21.7a9.8 9.8 0 0 1-5-1.4l-.4-.2-3.8 1 1-3.7-.2-.4a9.8 9.8 0 0 1-1.5-5.2c0-5.4 4.4-9.8 9.9-9.8a9.8 9.8 0 0 1 7 2.9 9.8 9.8 0 0 1 2.9 7c0 5.4-4.5 9.8-9.9 9.8Zm5.4-7.4c-.3-.1-1.8-.9-2-.9-.3-.1-.5-.2-.7.1-.2.3-.8 1-1 1.2-.1.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.2-.7-1.7-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.3-.7.3-1.3.2-1.4-.1-.1-.3-.2-.6-.4Z"/></svg><span>WhatsApp'ta paylaş</span></button><button type="button" class="reading-toggle" data-reading-toggle>Okuma modu</button><button type="button" class="reading-toggle" data-print-page>Yazdır</button></div>
         <h2>İlan açıklaması</h2>{paragraphs(desc)}{positions_html}{rules_html}
         {('<h2>Başvuru yöntemi</h2>'+paragraphs(application)) if application else ''}
         {('<div class="source-box"><strong>Resmî ilan ve başvuru kaynağı</strong><p>Başvuru koşulları, belgeler ve güncel tarihler için kurumun yayımladığı duyuruyu açın.</p><a class="button-primary" href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Resmî kaynağı aç ↗</a></div>') if source else ''}
@@ -731,6 +864,7 @@ def main():
         posting_schema = job_posting_schema(j, title, desc, institution, path, deadline)
         if posting_schema:
             schema = {"@context":"https://schema.org","@graph":[schema,posting_schema]}
+        detail = detail.replace('<div class="notice">Önemli:', application_checklist_markup() + '<div class="notice">Önemli:')
         detail = detail.replace("</main>", ad_slot("job-detail-bottom","leaderboard") + "</main>")
         page = shell(title+" | "+institution+" | KamuPusula",f"{institution} tarafından yayımlanan {title} ilanı. {city}, {kind}, son başvuru: {date_label(deadline)}. Resmî kaynak ve başvuru koşulları.",path,detail,"ilanlar","index,follow" if job_indexable(j) else "noindex,follow",schema)
         dest=OUT/path.strip("/")/"index.html"
