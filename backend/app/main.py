@@ -8,7 +8,8 @@ from fastapi.responses import FileResponse
 from starlette.middleware.sessions import SessionMiddleware
 import hmac
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 from pathlib import Path
 from .db import connect, init_db, USE_POSTGRES
@@ -482,6 +483,60 @@ def listing_dict(row):
         except (TypeError, ValueError):
             item[json_field] = fallback
     return item
+
+
+
+@app.post("/analytics/track", status_code=202)
+def track_website_visit(payload: dict):
+    """Record anonymous page views; never store IP addresses or full user-agent strings."""
+    path = str(payload.get("path", "/")).split("?", 1)[0].split("#", 1)[0].strip()
+    if not path.startswith("/") or path.startswith("//") or len(path) > 300:
+        raise HTTPException(422, "Geçersiz sayfa yolu")
+    if path.startswith("/admin") or path.startswith("/openapi") or path.startswith("/docs"):
+        return {"tracked": False}
+    visitor_id = str(payload.get("visitor_id", "")).strip()
+    try:
+        visitor_id = str(uuid.UUID(visitor_id))
+    except (ValueError, TypeError, AttributeError):
+        raise HTTPException(422, "Geçersiz ziyaretçi oturumu")
+    referrer = str(payload.get("referrer", "")).strip()[:120]
+    device = str(payload.get("device", "unknown")).lower()
+    if device not in {"mobile", "tablet", "desktop", "unknown"}:
+        device = "unknown"
+    now = datetime.now(timezone.utc)
+    with connect() as db:
+        duplicate = db.execute(
+            "SELECT id FROM analytics_events WHERE visitor_id=? AND path=? AND created_at>=?",
+            (visitor_id, path, now - timedelta(seconds=3))
+        ).fetchone()
+        if not duplicate:
+            db.execute(
+                "INSERT INTO analytics_events(visitor_id,path,referrer,device,created_at) VALUES(?,?,?,?,?)",
+                (visitor_id, path, referrer, device, now)
+            )
+    return {"tracked": True}
+
+
+@app.get("/admin/analytics")
+def admin_website_analytics(request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    now = datetime.now(timezone.utc)
+    day_ago = now - timedelta(hours=24)
+    five_minutes_ago = now - timedelta(minutes=5)
+    seven_days_ago = now - timedelta(days=7)
+    with connect() as db:
+        views = db.execute("SELECT COUNT(*) AS n FROM analytics_events WHERE created_at>=?", (day_ago,)).fetchone()["n"]
+        visitors = db.execute("SELECT COUNT(DISTINCT visitor_id) AS n FROM analytics_events WHERE created_at>=?", (day_ago,)).fetchone()["n"]
+        active = db.execute("SELECT COUNT(DISTINCT visitor_id) AS n FROM analytics_events WHERE created_at>=?", (five_minutes_ago,)).fetchone()["n"]
+        pages = [dict(r) for r in db.execute(
+            "SELECT path,COUNT(*) AS views FROM analytics_events WHERE created_at>=? GROUP BY path ORDER BY views DESC,path LIMIT 10",
+            (seven_days_ago,)
+        ).fetchall()]
+        recent = [dict(r) for r in db.execute(
+            "SELECT path,referrer,device,created_at FROM analytics_events ORDER BY id DESC LIMIT 100"
+        ).fetchall()]
+    return {"pageviews_24h": views, "visitors_24h": visitors, "active_visitors": active,
+            "top_pages_7d": pages, "recent_visits": recent, "updated_at": now.isoformat()}
 
 
 @app.get("/admin", include_in_schema=False)
