@@ -399,7 +399,7 @@ def publish_preference_robot(jobs):
   criterion('Bölüm',30,p.department,r.departments);
   const kt=arr(r.kpss_score_types),min=r.kpss_min_score,years=arr(r.kpss_exam_years);
   if(kt.length||min!==undefined&&min!==null||years.length){{
-   if(!p.scoreType||p.score===null)unknown.push('KPSS puan türü ve puanı gerekli');
+   if(!p.scoreType||p.score===null||years.length&&!p.year)unknown.push('KPSS puan türü, puanı ve gerekiyorsa sınav yılı gerekli');
    else{{total+=25;checked++;const typeOk=!kt.length||kt.some(x=>norm(x)===norm(p.scoreType));const scoreOk=min===undefined||min===null||p.score>=Number(min);const yearOk=!years.length||(p.year!==null&&years.some(x=>Number(x)===p.year));const ok=typeOk&&scoreOk&&yearOk;if(ok){{points+=25;reasons.push('KPSS bilgisi yapılandırılmış koşulla uyumlu')}}else{{reasons.push('KPSS puan türü, sınav yılı veya taban puan koşulu uyuşmuyor');hardFail=true}}}}
   }}
   if(p.city){{total+=10;checked++;if(!job.city)unknown.push('İlanın şehir bilgisi belirtilmemiş');else if(norm(job.city).includes(norm(p.city))||norm(p.city).includes(norm(job.city))){{points+=10;reasons.push('Şehir tercihi uyumlu')}}else reasons.push('Farklı şehir (tercih filtresi)')}}
