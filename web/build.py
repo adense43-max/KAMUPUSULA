@@ -282,14 +282,12 @@ def mobile_quick_nav(active=""):
         ("Kaydedilen", "/ilanlar/?favorites=1", "favoriler", "☆"),
         ("Kurumlar", "/kurumlar/", "kurumlar", "▦"),
     ]
-    items = "".join(
-        f'<a class="mobile-quick-link {"active" if key == active else ""}" href="{url}"'
-        f'{" aria-current=\\"page\\"" if key == active else ""}>'
-        f'<span class="mobile-quick-icon" aria-hidden="true">{icon}</span><span>{label}</span></a>'
-        for label, url, key, icon in links
-    )
+    items = ""
+    for label, url, key, icon in links:
+        current = ' aria-current="page"' if key == active else ""
+        selected = " active" if key == active else ""
+        items += f'<a class="mobile-quick-link{selected}" href="{url}"{current}><span class="mobile-quick-icon" aria-hidden="true">{icon}</span><span>{label}</span></a>'
     return f'<nav class="mobile-quick-nav" aria-label="Hızlı gezinme">{items}</nav>'
-
 
 
 def footer():
