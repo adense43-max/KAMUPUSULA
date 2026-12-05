@@ -50,3 +50,11 @@ main{padding-top:38px}.section{margin-top:46px}.section-heading{align-items:cent
 .home-faq .faq-item{margin:0;background:#fff}
 @media(max-width:900px){.home-layout{grid-template-columns:1fr}.home-side{grid-template-columns:repeat(2,minmax(0,1fr));padding-top:0}.home-side .widget:last-child{grid-column:1/-1}}
 @media(max-width:700px){.home-side{grid-template-columns:1fr}.home-side .widget:last-child{grid-column:auto}.home-faq{grid-template-columns:1fr}.home-search{grid-template-columns:1fr}.home-search>input,.home-search-fields,.home-search button{grid-column:1}}
+
+/* Trust, freshness and readable homepage metadata */
+.home-updated{margin:10px 2px 0;color:#64748b;font-size:10px;line-height:1.6}
+.home-side .widget .section-heading h2{font-size:18px}
+.feature p{line-height:1.75}
+.feature{height:100%}
+.job-card[hidden],[data-job][hidden]{display:none!important}
+@media(max-width:700px){.home-updated{font-size:9px}.feature{padding:18px}}
