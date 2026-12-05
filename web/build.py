@@ -74,7 +74,7 @@ def job_url(job):
     return "/ilan/" + slugify(job.get("title")) + "-" + str(job.get("id")) + "/"
 
 def job_text(job):
-    return str(job.get("ai_readable_content") or job.get("description") or "").strip()
+    return max([str(job.get("ai_readable_content") or "").strip(), str(job.get("description") or "").strip()], key=len)
 
 def job_indexable(job):
     # Do not index thin or near-empty records. They remain accessible but noindex.
@@ -187,7 +187,7 @@ def main():
     upcoming_cards = "".join(job_card(j) for j in upcoming) or '<div class="empty"><strong>Yaklaşan son başvuru tarihi bulunamadı.</strong></div>'
     cities = Counter((j.get("city") or "").strip() for j in jobs if (j.get("city") or "").strip())
     kinds = Counter((j.get("recruitment_type") or j.get("institution_type") or "").strip() for j in jobs if (j.get("recruitment_type") or j.get("institution_type") or "").strip())
-    city_chips = "".join(f'<a class="chip" href="/sehir/{slugify(c)}/">{esc(c)} <b>{n}</b></a>' for c,n in cities.most_common(12))
+    city_chips = "".join(f'<a class="chip" href="/ilanlar/?city={slugify(c)}">{esc(c)} <b>{n}</b></a>' for c,n in cities.most_common(12))
     kind_chips = "".join(f'<a class="chip" href="/ilanlar/?kind={slugify(k)}">{esc(k)}</a>' for k,n in kinds.most_common(10))
     home = f'''<section class="hero"><div class="container hero-grid"><div><span class="eyebrow"><i class="pulse"></i> KAMU PERSONEL ALIMLARI TEK PLATFORMDA</span><h1>Kamu kariyerindeki<br>yeni fırsatı bul.</h1><p>Memur, sözleşmeli personel ve kamu personel alım duyurularını tek yerde keşfet. Kurum, şehir ve alım türüne göre ara; başvuru öncesinde resmî kaynağı kontrol et.</p><form class="search-panel" action="/ilanlar/" method="get"><input name="q" aria-label="Kamu ilanı ara" placeholder="Kurum, pozisyon veya ilan adı yaz..."><button type="submit">İlan ara&nbsp; →</button></form><div class="hero-note">Ücretsiz ilan keşfi · Resmî kaynak bağlantıları · Türkiye geneli</div></div><aside class="hero-visual"><div class="hero-visual-head"><span><i class="live-dot"></i> YAYINDAKİ DUYURULAR</span><span>GÜNCEL</span></div><div class="hero-count">{len(jobs)}</div><div class="hero-count-label">aktif ilan listeleniyor</div><div class="hero-mini-list"><div class="hero-mini-row"><span class="mini-icon">⌕</span> Kurum ve pozisyona göre arama</div><div class="hero-mini-row"><span class="mini-icon">⌖</span> Şehir ve alım türüne göre filtre</div><div class="hero-mini-row"><span class="mini-icon">✓</span> Resmî duyuruya doğrudan bağlantı</div></div></aside></div></section>
     <div class="container stats-wrap"><div class="stats"><div class="stat"><strong>{len(jobs)}</strong><span>AKTİF İLAN</span></div><div class="stat"><strong>{len(cities)}</strong><span>İLAN BULUNAN ŞEHİR</span></div><div class="stat"><strong>{len(kinds)}</strong><span>ALIM TÜRÜ</span></div><div class="stat"><strong>81</strong><span>TÜRKİYE GENELİ</span></div></div></div>
@@ -205,7 +205,7 @@ def main():
     # Main searchable directory: server-rendered cards, not JS-only content.
     cards = []
     for j in jobs:
-        search = " ".join(str(j.get(k) or "") for k in ("title","institution","description","city","recruitment_type","institution_type")).casefold()
+        search = " ".join(str(j.get(k) or "") for k in ("title","institution","description","ai_readable_content","city","recruitment_type","institution_type","positions")).casefold()
         cards.append(f'<div data-job data-search="{esc(fold(search))}" data-city="{esc(fold(j.get("city") or ""))}" data-kind="{esc(fold(j.get("recruitment_type") or j.get("institution_type") or ""))}">{job_card(j)}</div>')
     listing_body = page_hero("Güncel kamu personel ilanları","Memur, sözleşmeli personel, işçi ve diğer kamu personel alımlarını arayın. İlan ayrıntılarını ve resmî başvuru kaynağını kontrol edin.","/ilanlar/","İlanlar")
     listing_body += f'''<main class="container"><div class="listing-page-grid"><div><form class="listing-filters" id="listing-search"><div class="filter-row"><input name="q" placeholder="Kurum, pozisyon veya ilan ara..." aria-label="İlan ara"><input name="city" placeholder="Şehir" aria-label="Şehir"><select name="kind" aria-label="Alım türü"><option value="">Tüm alım türleri</option>{''.join(f'<option value="{esc(slugify(k))}">{esc(k)}</option>' for k,n in kinds.most_common())}</select><button type="submit">Filtrele</button></div></form><p class="results-label" id="result-count">{len(jobs)} ilan listeleniyor</p><div class="job-grid" style="grid-template-columns:1fr">{''.join(cards) or '<div class="empty"><strong>Henüz yayındaki ilan bulunmuyor.</strong>Yeni duyurular eklendiğinde burada gösterilecektir.</div>'}</div></div><aside class="side-stack"><div class="side-card"><h3>İlanı nasıl değerlendirmelisin?</h3><p>Öğrenim düzeyi, bölüm, KPSS puan türü, özel şartlar, başvuru belgeleri ve son tarihi birlikte kontrol edin.</p><a class="text-link" href="/kpss-rehberi/">KPSS rehberini oku →</a></div><div class="side-card"><h3>Başvuru güvenliği</h3><p>Başvurularınızı yalnızca resmî kurum sistemlerinde tamamlayın. KamuPusula sizden ödeme almaz.</p><a class="text-link" href="/ilan-dogrulama/">İlan doğrulama ilkeleri →</a></div></aside></div></main>'''
