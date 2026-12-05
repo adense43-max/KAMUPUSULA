@@ -60,3 +60,24 @@ class WebBuildTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_job_card_has_compare_control(self):
+        card = build.job_card({
+            "id": 19, "title": "Örnek İlan", "institution": "Örnek Kurum",
+            "source_url": "https://example.gov.tr/ilan"
+        })
+        self.assertIn('data-compare="19"', card)
+        self.assertIn('class="compare-action"', card)
+
+    def test_homepage_experience_panel_is_data_driven_and_interactive(self):
+        panel = build.homepage_experience_panel([
+            {"title": "Büro Personeli", "institution": "Örnek Kurum", "city": "Ankara",
+             "recruitment_type": "Sözleşmeli Personel", "eligibility_rules": {"education_levels": ["Lisans"]}},
+            {"title": "Destek Personeli", "institution": "Diğer Kurum", "city": "İzmir",
+             "recruitment_type": "İşçi", "eligibility_rules": {"education_levels": ["Lise"]}},
+        ])
+        self.assertIn("Kariyer yolunu keşfet", panel)
+        self.assertIn("Öğrenim düzeyine göre fırsatlar", panel)
+        self.assertIn('data-candidate-check="1"', panel)
+        self.assertIn("Sözleşmeli Personel", panel)
