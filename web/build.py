@@ -224,7 +224,7 @@ def job_card(job):
     company_note = '<p class="company-note">Şirket tüzel kişiliği: kamu kurumu kadrosu ve işveren statüsünü resmî ilandan doğrulayın.</p>' if institution_type_raw == "Şirket tüzel kişiliği" else ""
     posted_date = parsed_date(job.get("announcement_start_date") or job.get("created_at"))
     deadline_date = parsed_date(deadline)
-    return f\'''<article class="job-card" data-job data-id="{esc(job.get("id"))}" data-search="{esc(fold(title_raw+" "+institution_raw+" "+str(job.get("description") or "")+" "+str(job.get("city") or "")+" "+education_raw+" "+kpss_raw))}" data-city="{esc(fold(job.get("city") or ""))}" data-kind="{esc(fold(kind))}" data-education="{education_filter}" data-kpss="{esc(fold(kpss_raw))}" data-deadline="{esc(deadline_date.isoformat() if deadline_date else "")}" data-posted="{esc(posted_date.isoformat() if posted_date else "")}" data-vacancy="{esc(job.get("vacancy_count") or 0)}">
+    return f'''<article class="job-card" data-job data-id="{esc(job.get("id"))}" data-search="{esc(fold(title_raw+" "+institution_raw+" "+str(job.get("description") or "")+" "+str(job.get("city") or "")+" "+education_raw+" "+kpss_raw))}" data-city="{esc(fold(job.get("city") or ""))}" data-kind="{esc(fold(kind))}" data-education="{education_filter}" data-kpss="{esc(fold(kpss_raw))}" data-deadline="{esc(deadline_date.isoformat() if deadline_date else "")}" data-posted="{esc(posted_date.isoformat() if posted_date else "")}" data-vacancy="{esc(job.get("vacancy_count") or 0)}">
       <div class="job-card-top"><span class="pill">{kind}</span><span class="posted-date">{esc(posted)}</span></div>
       <h3><a href="{url}">{title}</a></h3>
       <div class="institution" title="{institution}">{institution}</div>
@@ -233,7 +233,7 @@ def job_card(job):
       <div class="job-meta"><span>⌖ {city}</span><span>Kontenjan: {vacancy}</span><span>Öğrenim: {education}</span><span>KPSS: {kpss}</span></div>
       <div class="job-card-bottom"><div><strong class="deadline">{esc("Son başvuru: "+date_label(deadline) if deadline else "Son başvuru tarihi belirtilmemiş")}</strong><div>{deadline_badge(deadline)}</div><small class="last-checked">Son kontrol: {esc(checked)}</small></div><div class="job-actions"><button type="button" class="icon-action" data-favorite="{esc(job.get("id"))}" aria-label="Favorilere ekle" title="Favorilere ekle">☆</button><button type="button" class="icon-action" data-share-title="{title}" data-share-url="{esc(BASE+url)}" title="WhatsApp'ta paylaş">↗</button><a class="text-link" href="{url}">İlan detayları →</a></div></div>
       <div class="job-source-row">{source_html}</div>
-    </article>\''' 
+    </article>''' 
 
 def nav(active=""):
     links = [("İlanlar","/ilanlar/","ilanlar"),("Kurumlar","/kurumlar/","kurumlar"),("KPSS Rehberi","/kpss-rehberi/","rehber"),("İlan doğrulama","/ilan-dogrulama/","dogrulama"),("SSS","/sss/","sss"),("Hakkımızda","/hakkimizda/","hakkimizda"),("İletişim","/iletisim/","iletisim")]
