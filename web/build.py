@@ -80,7 +80,7 @@ def timestamp_label(value):
     try:
         dt = datetime.fromisoformat(raw.replace("Z","+00:00"))
         if dt.tzinfo is None: dt = dt.astimezone()
-        return dt.astimezone().strftime("%d.%m.%Y %H:%M")
+        return dt.astimezone(ZoneInfo("Europe/Istanbul")).strftime("%d.%m.%Y %H:%M")
     except Exception:
         return date_label(raw)
 
