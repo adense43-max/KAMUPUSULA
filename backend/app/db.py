@@ -94,6 +94,8 @@ def init_db():
                 sent_at TIMESTAMPTZ
             )""")
             db.execute("CREATE INDEX IF NOT EXISTS idx_admin_notifications_status_id ON admin_notifications(status,id)")
+            db.execute("""CREATE TABLE IF NOT EXISTS ai_dev_tasks (id BIGSERIAL PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL, priority TEXT NOT NULL DEFAULT 'normal', status TEXT NOT NULL DEFAULT 'new', created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+            db.execute("""CREATE TABLE IF NOT EXISTS ai_dev_reports (id BIGSERIAL PRIMARY KEY, title TEXT NOT NULL, status TEXT NOT NULL, summary TEXT NOT NULL, details TEXT NOT NULL DEFAULT '{}', created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
             db.execute("""CREATE TABLE IF NOT EXISTS analytics_events (id BIGSERIAL PRIMARY KEY, visitor_id TEXT NOT NULL, path TEXT NOT NULL, referrer TEXT NOT NULL DEFAULT '', device TEXT NOT NULL DEFAULT 'unknown', created_at TIMESTAMPTZ NOT NULL)""")
             db.execute("CREATE INDEX IF NOT EXISTS idx_analytics_events_created ON analytics_events(created_at)")
             db.execute("CREATE INDEX IF NOT EXISTS idx_analytics_events_visitor ON analytics_events(visitor_id,created_at)")
@@ -143,6 +145,8 @@ def init_db():
             sent_at TEXT
         );
         CREATE INDEX IF NOT EXISTS idx_admin_notifications_status_id ON admin_notifications(status,id);
+        CREATE TABLE IF NOT EXISTS ai_dev_tasks (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, description TEXT NOT NULL, priority TEXT NOT NULL DEFAULT 'normal', status TEXT NOT NULL DEFAULT 'new', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+        CREATE TABLE IF NOT EXISTS ai_dev_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, status TEXT NOT NULL, summary TEXT NOT NULL, details TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
         CREATE TABLE IF NOT EXISTS analytics_events (id INTEGER PRIMARY KEY AUTOINCREMENT, visitor_id TEXT NOT NULL, path TEXT NOT NULL, referrer TEXT NOT NULL DEFAULT '', device TEXT NOT NULL DEFAULT 'unknown', created_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_analytics_events_created ON analytics_events(created_at);
         CREATE INDEX IF NOT EXISTS idx_analytics_events_visitor ON analytics_events(visitor_id,created_at);
