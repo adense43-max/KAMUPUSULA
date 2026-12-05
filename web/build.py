@@ -8,6 +8,7 @@ from __future__ import annotations
 import html, json, os, re, sys, time, unicodedata
 from collections import Counter, defaultdict
 from datetime import datetime, date
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
@@ -18,7 +19,10 @@ BASE = os.getenv("SITE_URL", "https://kamupusula.onrender.com").rstrip("/")
 API = os.getenv("API_URL", "https://kamupusula-api.onrender.com").rstrip("/")
 PRIVACY_URL = os.getenv("PRIVACY_URL", "https://kamupusula-gizlilik.onrender.com/")
 APP_URL = os.getenv("APP_URL", "")
-TODAY = date.today().isoformat()
+TODAY = today_local().isoformat()
+
+def today_local():
+    return datetime.now(ZoneInfo('Europe/Istanbul')).date()
 
 def esc(value):
     return html.escape(str(value if value is not None else ""), quote=True)
