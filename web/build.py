@@ -468,6 +468,32 @@ def main():
     urls.extend(city_pages)
     urls.extend(guide_paths)
     unique=list(dict.fromkeys(urls))
+    # Fail the build rather than publish sitemap entries that point to missing files.
+    missing_sitemap_pages = []
+    for route in unique:
+        relative = route.strip("/")
+        target = (OUT / relative / "index.html") if (not relative or route.endswith("/")) else (OUT / relative)
+        if not target.is_file():
+            missing_sitemap_pages.append(route)
+    if missing_sitemap_pages:
+        raise RuntimeError("Sitemap içinde dosyası bulunmayan sayfalar var: " + ", ".join(missing_sitemap_pages[:30]))
+
+    # Audit every first-party link emitted in the generated HTML. Query strings
+    # are ignored because filtered searches resolve to their base route.
+    broken_internal_links = set()
+    for html_file in OUT.rglob("*.html"):
+        source_html = html_file.read_text(encoding="utf-8")
+        for match in re.finditer(r'''href=["'](/[^"']*)["']''', source_html, flags=re.I):
+            route = re.split(r"[?#]", match.group(1), maxsplit=1)[0]
+            relative = route.lstrip("/")
+            target = OUT / relative if relative else OUT / "index.html"
+            if target.is_dir() or (not target.exists() and not Path(relative).suffix):
+                target = target / "index.html"
+            if not target.is_file():
+                broken_internal_links.add(route)
+    if broken_internal_links:
+        raise RuntimeError("Bozuk site içi bağlantılar bulundu: " + ", ".join(sorted(broken_internal_links)[:40]))
+
     all_modified = [job_modified_date(j) for j in jobs]
     all_modified = [d for d in all_modified if d]
     if all_modified:
