@@ -301,18 +301,38 @@ def main():
     js = r"""
 (function(){
  const $=s=>document.querySelector(s);
- const norm=s=>String(s||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim();
- const form=$('#listing-search'); if(form){
+ const norm=s=>String(s||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim();
+ const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||JSON.stringify(d))}catch(e){return d}};
+ const write=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+ const saved=()=>read('kp_favorites',[]);
+ document.addEventListener('click',async e=>{
+  const fav=e.target.closest('[data-favorite]');if(fav){const id=String(fav.dataset.favorite),a=saved(),has=a.includes(id);write('kp_favorites',has?a.filter(x=>x!==id):[...a,id]);fav.classList.toggle('is-saved',!has);fav.textContent=has?'☆':'★';fav.title=has?'Favorilere ekle':'Favorilerden çıkar';return}
+  const share=e.target.closest('[data-share-url]');if(share){const wa='https://wa.me/?text='+encodeURIComponent(share.dataset.shareTitle+' - '+share.dataset.shareUrl);if(navigator.share){try{await navigator.share({title:'KamuPusula ilanı',text:share.dataset.shareTitle,url:share.dataset.shareUrl})}catch(err){}}else window.open(wa,'_blank','noopener');return}
+ });
+ document.querySelectorAll('[data-favorite]').forEach(b=>{const yes=saved().includes(String(b.dataset.favorite));b.classList.toggle('is-saved',yes);b.textContent=yes?'★':'☆';b.title=yes?'Favorilerden çıkar':'Favorilere ekle'});
+ function matches(card,f){const d=card.dataset;return (!norm(f.q)||d.search.includes(norm(f.q)))&&(!norm(f.city)||d.city.includes(norm(f.city)))&&(!norm(f.kind)||d.kind.includes(norm(f.kind)))&&(!norm(f.education)||d.education.includes(norm(f.education)))&&(!norm(f.kpss)||d.kpss.includes(norm(f.kpss)))}
+ const form=$('#listing-search');
+ if(form){
   const params=new URLSearchParams(location.search);
-  ['q','city','kind'].forEach(k=>{const el=form.elements[k];if(el&&params.get(k))el.value=params.get(k)});
-  const cards=[...document.querySelectorAll('[data-job]')];
-  const run=()=>{const q=norm(form.elements.q.value),city=norm(form.elements.city.value),kind=norm(form.elements.kind.value);let n=0;
-   cards.forEach(card=>{const d=card.dataset;const ok=(!q||d.search.includes(q))&&(!city||d.city.includes(city))&&(!kind||d.kind.includes(kind));card.hidden=!ok;if(ok)n++});
+  ['q','city','kind','education','kpss','sort'].forEach(k=>{const el=form.elements[k];if(el&&params.get(k))el.value=params.get(k)});
+  const cards=[...document.querySelectorAll('.job-grid [data-job]')],grid=cards[0]?.parentElement;
+  const empty=document.createElement('div');empty.className='empty';empty.hidden=true;empty.innerHTML='<strong>Bu filtrelerle eşleşen ilan bulunamadı.</strong>Yakın şehirleri deneyin veya filtreleri temizleyin.<div class="empty-actions"><button type="button" id="nearby-empty">Bana yakın ilanları bul</button><button type="button" id="clear-empty">Filtreleri temizle</button></div>';if(grid)grid.appendChild(empty);
+  const run=()=>{
+   const f={q:form.elements.q.value,city:form.elements.city.value,kind:form.elements.kind.value,education:form.elements.education.value,kpss:form.elements.kpss.value},sort=form.elements.sort.value,favs=saved(),onlyFav=params.get('favorites')==='1';let n=0;
+   cards.forEach(card=>{const ok=matches(card,f)&&(!onlyFav||favs.includes(String(card.dataset.id)));card.hidden=!ok;if(ok)n++});
+   const visible=cards.filter(x=>!x.hidden);
+   visible.sort((a,b)=>sort==='deadline'?(a.dataset.deadline||'9999').localeCompare(b.dataset.deadline||'9999'):sort==='vacancy'?Number(b.dataset.vacancy||0)-Number(a.dataset.vacancy||0):(b.dataset.posted||'').localeCompare(a.dataset.posted||''));
+   visible.forEach(x=>grid.insertBefore(x,empty));empty.hidden=n!==0;
    const out=$('#result-count');if(out)out.textContent=n+' ilan gösteriliyor';
   };
   form.addEventListener('submit',e=>{e.preventDefault();run();const p=new URLSearchParams(new FormData(form));history.replaceState({},'',location.pathname+'?'+p.toString())});
-  form.addEventListener('change',run);run();
+  form.addEventListener('change',run);form.addEventListener('input',e=>{if(e.target.name==='q'||e.target.name==='city')run()});run();
+  document.addEventListener('click',e=>{if(e.target.id==='clear-empty'){form.reset();params.delete('favorites');history.replaceState({},'',location.pathname);run()}if(e.target.id==='nearby-empty')$('#nearby-button')?.click()});
+  const near=$('#nearby-button');if(near)near.addEventListener('click',()=>{if(!navigator.geolocation){alert('Bu tarayıcı konum bilgisini desteklemiyor.');return}near.disabled=true;near.textContent='Konum alınıyor…';navigator.geolocation.getCurrentPosition(pos=>{let best=null,dist=Infinity;Object.entries(CITY_CENTERS).forEach(([name,p])=>{const d=Math.hypot((p[0]-pos.coords.latitude)*111,(p[1]-pos.coords.longitude)*85);if(d<dist){dist=d;best=name}});form.elements.city.value=best||'';near.disabled=false;near.textContent='⌖ Bana yakın';run()},()=>{near.disabled=false;near.textContent='⌖ Bana yakın';alert('Konum izni alınamadı. Şehir alanından il seçebilirsiniz.')},{timeout:9000,maximumAge:600000})});
+  const alertBtn=$('#save-alert');if(alertBtn)alertBtn.addEventListener('click',async()=>{if(!('Notification'in window)){alert('Tarayıcı bildirimi desteklenmiyor.');return}let permission=Notification.permission;if(permission==='default')permission=await Notification.requestPermission();if(permission!=='granted'){alert('İlan alarmı için tarayıcı bildirim izni gerekli.');return}const f={q:form.elements.q.value,city:form.elements.city.value,kind:form.elements.kind.value,education:form.elements.education.value,kpss:form.elements.kpss.value};const ids=cards.filter(c=>matches(c,f)).map(c=>String(c.dataset.id));const alerts=read('kp_alerts',[]);alerts.push({filters:f,seen:ids,created:Date.now()});write('kp_alerts',alerts);alert('Bu tarayıcıda ilan alarmı kuruldu. Yeni eşleşmeleri görmek için KamuPusula açık olmalı.')});
  }
+ const alertCards=[...document.querySelectorAll('[data-job]')],alerts=read('kp_alerts',[]);if(alertCards.length&&alerts.length&&'Notification'in window&&Notification.permission==='granted'){alerts.forEach(a=>{const fresh=alertCards.filter(c=>matches(c,a.filters)&&!a.seen.includes(String(c.dataset.id)));if(fresh.length)new Notification('KamuPusula: yeni uygun ilan',{body:fresh.length+' yeni ilan filtrelerinle eşleşiyor.',tag:'kp-new-jobs'});a.seen=[...new Set([...a.seen,...fresh.map(c=>String(c.dataset.id))])].slice(-300)});write('kp_alerts',alerts)}
+ const CITY_CENTERS={"Adana":[37,35.32],"Adıyaman":[37.76,38.28],"Afyonkarahisar":[38.75,30.54],"Ağrı":[39.72,43.05],"Amasya":[40.65,35.83],"Ankara":[39.93,32.86],"Antalya":[36.9,30.7],"Artvin":[41.18,41.82],"Aydın":[37.85,27.84],"Balıkesir":[39.65,27.89],"Bilecik":[40.14,29.98],"Bingöl":[38.89,40.5],"Bitlis":[38.4,42.11],"Bolu":[40.74,31.61],"Burdur":[37.72,30.29],"Bursa":[40.19,29.06],"Çanakkale":[40.15,26.41],"Çankırı":[40.6,33.62],"Çorum":[40.55,34.96],"Denizli":[37.78,29.09],"Diyarbakır":[37.91,40.23],"Edirne":[41.68,26.56],"Elazığ":[38.67,39.22],"Erzincan":[39.75,39.49],"Erzurum":[39.9,41.27],"Eskişehir":[39.77,30.52],"Gaziantep":[37.07,37.38],"Giresun":[40.91,38.39],"Gümüşhane":[40.46,39.48],"Hakkâri":[37.57,43.74],"Hatay":[36.2,36.16],"Isparta":[37.76,30.56],"Mersin":[36.8,34.63],"İstanbul":[41.01,28.97],"İzmir":[38.42,27.14],"Kars":[40.6,43.1],"Kastamonu":[41.38,33.78],"Kayseri":[38.72,35.49],"Kırklareli":[41.74,27.23],"Kırşehir":[39.15,34.16],"Kocaeli":[40.77,29.92],"Konya":[37.87,32.48],"Kütahya":[39.42,29.98],"Malatya":[38.35,38.31],"Manisa":[38.62,27.43],"Kahramanmaraş":[37.58,36.93],"Mardin":[37.31,40.74],"Muğla":[37.22,28.36],"Muş":[38.73,41.49],"Nevşehir":[38.62,34.71],"Niğde":[37.97,34.68],"Ordu":[40.98,37.88],"Rize":[41.02,40.52],"Sakarya":[40.78,30.4],"Samsun":[41.29,36.33],"Siirt":[37.93,41.94],"Sinop":[42.03,35.15],"Sivas":[39.75,37.02],"Tekirdağ":[40.98,27.51],"Tokat":[40.31,36.55],"Trabzon":[41,39.72],"Tunceli":[39.11,39.55],"Şanlıurfa":[37.17,38.79],"Uşak":[38.68,29.41],"Van":[38.5,43.38],"Yozgat":[39.82,34.81],"Zonguldak":[41.45,31.79],"Aksaray":[38.37,34.03],"Bayburt":[40.26,40.23],"Karaman":[37.18,33.22],"Kırıkkale":[39.85,33.51],"Batman":[37.88,41.13],"Şırnak":[37.52,42.46],"Bartın":[41.63,32.34],"Ardahan":[41.11,42.7],"Iğdır":[39.92,44.04],"Yalova":[40.65,29.27],"Karabük":[41.2,32.62],"Kilis":[36.72,37.12],"Osmaniye":[37.07,36.25],"Düzce":[40.84,31.16]};
 })();
 """
     (OUT/"assets/site.js").write_text(js, encoding="utf-8")
@@ -321,12 +341,14 @@ def main():
     upcoming_cards = "".join(job_card(j) for j in upcoming) or '<div class="empty"><strong>Yaklaşan son başvuru tarihi bulunamadı.</strong></div>'
     cities = Counter((j.get("city") or "").strip() for j in jobs if (j.get("city") or "").strip())
     kinds = Counter((j.get("recruitment_type") or j.get("institution_type") or "").strip() for j in jobs if (j.get("recruitment_type") or j.get("institution_type") or "").strip())
-    city_chips = "".join(f'<a class="chip" href="/ilanlar/?city={slugify(c)}">{esc(c)} <b>{n}</b></a>' for c,n in cities.most_common(12))
+    city_chips = "".join(f'<a class="chip" href="/ilanlar/?city={slugify(c)}">{esc(c)} <b>{n}</b></a>' for c,n in cities.most_common(8))
     kind_chips = "".join(f'<a class="chip" href="/ilanlar/?kind={slugify(k)}">{esc(k)}</a>' for k,n in kinds.most_common(10))
     institutions = Counter((j.get("institution") or "").strip() for j in jobs if (j.get("institution") or "").strip())
-    source_linked_count = sum(1 for j in jobs if j.get("source_url"))
-    generated_at = datetime.now().astimezone().strftime("%d.%m.%Y %H:%M %Z")
-    institution_chips = "".join(f'<a class="chip" href="/ilanlar/?q={slugify(name)}">{esc(name)}</a>' for name,n in institutions.most_common(12))
+    today = date.today()
+    from datetime import timedelta
+    today_added = sum(1 for j in jobs if parsed_date(j.get("announcement_start_date") or j.get("created_at")) == today)
+    week_deadlines = sum(1 for j in jobs if parsed_date(j.get("application_end_date") or j.get("deadline")) and today <= parsed_date(j.get("application_end_date") or j.get("deadline")) <= today + timedelta(days=7))
+    institution_chips = "".join(f'<a class="chip institution-chip" href="/ilanlar/?q={slugify(name)}"><span class="institution-icon">▣</span><span title="{esc(name)}">{esc(name[:42] + ("…" if len(name)>42 else ""))}</span><b>{n}</b></a>' for name,n in institutions.most_common(8))
     kind_select_options = ''.join(f'<option value="{esc(slugify(k))}">{esc(k)}</option>' for k,n in kinds.most_common())
     home_faq_items = [
         ("KamuPusula üzerinden doğrudan başvuru yapabilir miyim?","Hayır. KamuPusula ilanları keşfetmenize yardımcı olur. Başvurunuzu yalnızca ilanda belirtilen kurumun veya ÖSYM'nin resmî sistemi üzerinden yapın."),
@@ -336,7 +358,7 @@ def main():
     ]
     home_faq_html = '<div class="home-faq">' + "".join(f'<details class="faq-item"><summary>{esc(q)}</summary><p>{esc(a)}</p></details>' for q,a in home_faq_items) + '</div>'
     home = f'''<section class="hero"><div class="container hero-grid"><div><span class="eyebrow"><i class="pulse"></i> KAMU PERSONEL ALIMLARI TEK PLATFORMDA</span><h1>Kamu kariyerindeki<br>yeni fırsatı keşfet.</h1><p>Memur, sözleşmeli personel ve kamu işçisi alım ilanlarını tek yerde incele. Kurum, şehir ve alım türüne göre ara; başvuru öncesinde resmî kaynağı kontrol et.</p><form class="search-panel home-search" action="/ilanlar/" method="get" role="search" aria-label="Kamu personel ilanı ara"><input name="q" aria-label="Kurum veya pozisyon" placeholder="Kurum veya pozisyon (örn. zabıt katibi)"><div class="home-search-fields"><label><span>Şehir</span><input name="city" aria-label="Şehir" placeholder="Tüm şehirler"></label><label><span>İlan türü</span><select name="kind" aria-label="İlan türü"><option value="">Tüm ilan türleri</option>{kind_select_options}</select></label></div><button type="submit">İlan ara&nbsp; →</button></form><div class="hero-note">Ücretsiz ilan keşfi · Resmî kaynak bağlantıları · Türkiye geneli</div></div><aside class="hero-visual"><div class="hero-visual-head"><span><i class="live-dot"></i> YAYINDAKİ DUYURULAR</span><span>GÜNCEL</span></div><div class="hero-count">{len(jobs):,}</div><div class="hero-count-label">aktif ilan listeleniyor</div><div class="hero-mini-list"><div class="hero-mini-row"><span class="mini-icon">⌕</span> Kurum ve pozisyona göre arama</div><div class="hero-mini-row"><span class="mini-icon">⌖</span> Şehir ve alım türüne göre filtre</div><div class="hero-mini-row"><span class="mini-icon">✓</span> Resmî duyuruya doğrudan bağlantı</div></div></aside></div></section>
-    <div class="container stats-wrap"><div class="stats"><div class="stat"><strong>{len(jobs):,}</strong><span>AKTİF İLAN</span></div><div class="stat"><strong>{len(cities)}</strong><span>İLAN BULUNAN ŞEHİR</span></div><div class="stat"><strong>{len(kinds)}</strong><span>ALIM TÜRÜ</span></div><div class="stat"><strong>{source_linked_count:,}</strong><span>KAYNAK BAĞLANTILI İLAN</span></div></div><p class="home-updated">Sayfa son oluşturulma: {esc(generated_at)} · Süresi dolduğu bilinen ilanlar keşif listesinden çıkarılır.</p></div>
+    <div class="container stats-wrap"><div class="stats"><div class="stat"><strong>{len(jobs):,}</strong><span>AKTİF İLAN</span></div><div class="stat"><strong>{today_added:,}</strong><span>BUGÜN EKLENEN</span></div><div class="stat"><strong>{week_deadlines:,}</strong><span>7 GÜN İÇİNDE BİTECEK</span></div><div class="stat"><strong>{len(cities):,}</strong><span>İLAN BULUNAN ŞEHİR</span></div></div><p class="home-updated">İlan tarihleri ve başvuru koşulları düzenli kaynak kontrolleriyle güncellenir. Başvuru öncesinde resmî duyuruyu doğrulayın.</p></div>
     <main class="container">
       {ad_slot("home-top","leaderboard")}
       <div class="home-layout">
@@ -347,7 +369,7 @@ def main():
         <aside class="home-side" aria-label="İlan keşif bağlantıları">
           <section class="widget"><div class="section-heading"><div><h2>Şehre göre ilanlar</h2><p>İlan bulunan şehirleri keşfedin.</p></div></div><div class="chip-list">{city_chips or '<span class="muted small">Şehir bilgileri ilanlarla birlikte listelenecek.</span>'}</div><a class="section-link home-side-link" href="/ilanlar/">Tüm ilanlar →</a></section>
           <section class="widget"><div class="section-heading"><div><h2>İlan türleri</h2><p>Alım türüne göre göz atın.</p></div></div><div class="chip-list">{kind_chips or '<span class="muted small">Alım türleri ilan verileriyle birlikte listelenecek.</span>'}</div></section>
-          <section class="widget"><div class="section-heading"><div><h2>Kurumlara göre</h2><p>İlan yayımlayan kurumları bulun.</p></div></div><div class="chip-list">{institution_chips or '<span class="muted small">Kurum bilgileri ilanlarla birlikte listelenecek.</span>'}</div></section>
+          <section class="widget"><div class="section-heading"><div><h2>Öne çıkan kurumlar</h2><p>İlan sayısına göre en çok duyuru yayımlayan kurumlar.</p></div><a class="section-link" href="/kurumlar/">Tüm kurumlar →</a></div><div class="chip-list">{institution_chips or '<span class="muted small">Kurum bilgileri ilanlarla birlikte listelenecek.</span>'}</div></section>
         </aside>
       </div>
       {ad_slot("home-middle","leaderboard")}
