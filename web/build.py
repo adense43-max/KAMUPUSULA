@@ -148,7 +148,7 @@ def shell(title, description, path, body, active="", robots="index,follow", sche
 <title>{esc(title)}</title><meta name="description" content="{esc(description[:300])}"><meta name="robots" content="{robots}"><link rel="canonical" href="{esc(canonical)}">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23143b83'/%3E%3Cpath d='M22 74V27h13l15 19 15-19h13v47H64V49L50 66 36 49v25z' fill='white'/%3E%3C/svg%3E">
 <meta property="og:type" content="website"><meta property="og:locale" content="tr_TR"><meta property="og:site_name" content="KamuPusula"><meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(description[:200])}"><meta property="og:url" content="{esc(canonical)}"><meta name="twitter:card" content="summary">
-{base_schema}{jsonld}<link rel="stylesheet" href="/assets/site.css"></head><body>{nav(active)}{body}{footer()}<script defer src="/assets/site.js"></script></body></html>'''
+{base_schema}{jsonld}<link rel="manifest" href="/site.webmanifest"><link rel="stylesheet" href="/assets/site.css"></head><body>{nav(active)}{body}{footer()}<script defer src="/assets/site.js"></script></body></html>'''
 
 def page_hero(title, subtitle, path, crumb="Ana sayfa"):
     return f'''<section class="page-hero"><div class="container"><div class="breadcrumbs"><a href="/">Ana sayfa</a> &nbsp;›&nbsp; {esc(crumb)}</div><h1>{esc(title)}</h1><p>{esc(subtitle)}</p></div></section>'''
@@ -314,7 +314,7 @@ def main():
     sitemap='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+"".join(f'  <url><loc>{esc(BASE+u)}</loc></url>\n' for u in unique)+"</urlset>\n"
     (OUT/"sitemap.xml").write_text(sitemap,encoding="utf-8")
     (OUT/"robots.txt").write_text("User-agent: *\nAllow: /\nDisallow: /*?q=\nDisallow: /*?city=\nSitemap: "+BASE+"/sitemap.xml\n",encoding="utf-8")
-    (OUT/"404.html").write_text(shell("Sayfa bulunamadı | KamuPusula","Aradığınız sayfa bulunamadı. Güncel kamu personel ilanlarına göz atın.","/404.html",page_hero("Sayfa bulunamadı","Aradığınız sayfa kaldırılmış veya adresi değişmiş olabilir.","/404.html")+ '<main class="container"><div class="prose"><p>Güncel ilanlara dönerek aradığınız fırsatı bulabilirsiniz.</p><a class="button-primary" href="/ilanlar/">Güncel ilanlara git →</a></div></main>'),encoding="utf-8")
+    (OUT/"404.html").write_text(shell("Sayfa bulunamadı | KamuPusula","Aradığınız sayfa bulunamadı. Güncel kamu personel ilanlarına göz atın.","/404.html",page_hero("Sayfa bulunamadı","Aradığınız sayfa kaldırılmış veya adresi değişmiş olabilir.","/404.html")+ '<main class="container"><div class="prose"><p>Güncel ilanlara dönerek aradığınız fırsatı bulabilirsiniz.</p><a class="button-primary" href="/ilanlar/">Güncel ilanlara git →</a></div></main>'),robots="noindex,follow"),encoding="utf-8")
     manifest={"name":"KamuPusula","short_name":"KamuPusula","start_url":"/","display":"standalone","background_color":"#f5f7fb","theme_color":"#143b83","lang":"tr"}
     (OUT/"site.webmanifest").write_text(json.dumps(manifest,ensure_ascii=False),encoding="utf-8")
     print(json.dumps({"status":"ok","active_listings":len(jobs),"detail_pages":detail_count,"indexable_job_pages":sum(1 for j in jobs if job_indexable(j)),"city_pages":len(city_pages),"sitemap_urls":len(unique),"output":str(OUT)},ensure_ascii=False),flush=True)
