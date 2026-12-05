@@ -14,7 +14,7 @@ from urllib.error import URLError, HTTPError
 
 ROOT = Path(__file__).resolve().parent
 OUT = Path(os.getenv("PUBLISH_DIR", ROOT.parent / "public"))
-BASE = os.getenv("SITE_URL", "https://kamupusula-portal.onrender.com").rstrip("/")
+BASE = os.getenv("SITE_URL", "https://kamupusula.onrender.com").rstrip("/")
 API = os.getenv("API_URL", "https://kamupusula-api.onrender.com").rstrip("/")
 PRIVACY_URL = os.getenv("PRIVACY_URL", "https://kamupusula-gizlilik.onrender.com/")
 APP_URL = os.getenv("APP_URL", "")
@@ -74,7 +74,7 @@ def job_text(job):
 def job_indexable(job):
     # Do not index thin or near-empty records. They remain accessible but noindex.
     text = job_text(job)
-    return len(text) >= 220 and bool(job.get("source_url")) and bool(job.get("institution")) and bool(job.get("title"))
+    return len(text) >= 350 and bool(job.get("source_url")) and bool(job.get("institution")) and bool(job.get("title"))
 
 def job_card(job):
     title = esc(job.get("title") or "Kamu personel alımı")
@@ -277,7 +277,7 @@ def main():
     make_content_page("/ilan-dogrulama/","İlan doğrulama ve yayın ilkeleri","KamuPusula'daki kamu personel ilanlarını değerlendirirken izlediğimiz yaklaşım ve adaylar için kontrol listesi.","dogrulama",verify)
     terms = """<h2>1. Hizmetin niteliği</h2><p>KamuPusula, kamu personel alım duyurularını keşfetmeye yardımcı olan bağımsız bir bilgilendirme hizmetidir. İşe alım yapan kurum veya resmî başvuru mercii değildir.</p><h2>2. Bilgilerin doğruluğu</h2><p>İlan verileri kaynaklardan derlenebilir, özetlenebilir veya otomatik işlenebilir. Hata, eksiklik ve güncelleme gecikmesi yaşanabilir. Başvuru kararında kurumun resmî ilanı ve yürürlükteki mevzuat esas alınmalıdır.</p><h2>3. Başvuru ve ödeme</h2><p>KamuPusula üzerinden kamu kadrosuna başvuru yapılmaz, başvuru ücreti tahsil edilmez ve işe yerleşme garantisi verilmez. Başvuru yalnızca ilgili kurumun resmî kanalında yapılmalıdır.</p><h2>4. Üçüncü taraf bağlantılar</h2><p>Site, kamu kurumlarına ve diğer kaynaklara bağlantı verebilir. Bu sitelerin içeriği, erişilebilirliği ve gizlilik uygulamaları ilgili işletmecilerin sorumluluğundadır.</p><h2>5. Kullanım sorumluluğu</h2><p>Kullanıcı, başvuru öncesinde koşulları ve tarihleri kontrol etmekle yükümlüdür. Siteyi hukuka aykırı amaçlarla, yanıltıcı veri yaymak veya hizmeti bozmak için kullanmamalıdır.</p><h2>6. Değişiklikler</h2><p>Bu koşullar hizmetin kapsamı değiştikçe güncellenebilir. Güncel metin bu sayfada yayımlanır.</p>"""
     make_content_page("/kullanim-kosullari/","Kullanım koşulları","KamuPusula web sitesinin kullanım koşulları, bilgilendirme kapsamı ve kullanıcı sorumlulukları.","",terms)
-    contact = """<h2>İlanla ilgili sorular</h2><p>Başvuru koşulları, kontenjan, tarih, belge ve değerlendirme süreci hakkında kesin bilgi için ilanın yayımlandığı kurumla iletişime geçin. KamuPusula ilgili kurum adına yanıt vermez ve başvuru dosyası kabul etmez.</p><h2>Hatalı veya güncel olmayan ilan</h2><p>Bir ilan sayfasında yanlış ya da güncel olmayan bilgi görürseniz öncelikle ilanın resmî kaynağını kontrol edin. Bildirim hazırlarken ilan başlığını, KamuPusula ilan numarasını ve resmî kaynak URL'sini not edin.</p><h2>Gizlilik ve kişisel veriler</h2><p>KamuPusula üzerinden başvuru belgesi, kimlik numarası, şifre veya ödeme bilgisi göndermeyin. Gizlilik uygulamalarımız için <a href="{PRIVACY_URL}">Gizlilik Politikası</a> sayfasını inceleyin.</p><div class="notice">KamuPusula destek e-posta adresi henüz bu sayfaya eklenmedi. İletişim adresi tanımlandığında bu sayfa güncellenecektir.</div>"""
+    contact = f"""<h2>İlanla ilgili sorular</h2><p>Başvuru koşulları, kontenjan, tarih, belge ve değerlendirme süreci hakkında kesin bilgi için ilanın yayımlandığı kurumla iletişime geçin. KamuPusula ilgili kurum adına yanıt vermez ve başvuru dosyası kabul etmez.</p><h2>Hatalı veya güncel olmayan ilan</h2><p>Bir ilan sayfasında yanlış ya da güncel olmayan bilgi görürseniz öncelikle ilanın resmî kaynağını kontrol edin. Bildirim hazırlarken ilan başlığını, KamuPusula ilan numarasını ve resmî kaynak URL'sini not edin.</p><h2>Gizlilik ve kişisel veriler</h2><p>KamuPusula üzerinden başvuru belgesi, kimlik numarası, şifre veya ödeme bilgisi göndermeyin. Gizlilik uygulamalarımız için <a href="{PRIVACY_URL}">Gizlilik Politikası</a> sayfasını inceleyin.</p><div class="notice">KamuPusula destek e-posta adresi henüz bu sayfaya eklenmedi. İletişim adresi tanımlandığında bu sayfa güncellenecektir.</div>"""
     make_content_page("/iletisim/","İletişim ve geri bildirim","KamuPusula ilanları hakkında bilgi, düzeltme ve geri bildirim için doğru kanallar.","",contact)
     faq_items = [
       ("KamuPusula resmî kurum mu?","Hayır. KamuPusula bağımsız bir bilgilendirme platformudur; herhangi bir kamu kurumunun resmî sitesi değildir."),
@@ -305,8 +305,7 @@ def main():
         urls.append(path)
     urls.extend(city_pages)
     unique=list(dict.fromkeys(urls))
-    now=datetime.utcnow().replace(microsecond=0).isoformat()+"Z"
-    sitemap='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+"".join(f'  <url><loc>{esc(BASE+u)}</loc><lastmod>{now}</lastmod></url>\n' for u in unique)+"</urlset>\n"
+    sitemap='<?xml version="1.0" encoding="UTF-8"?>\\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\\n'+"".join(f'  <url><loc>{esc(BASE+u)}</loc></url>\\n' for u in unique)+"</urlset>\\n"
     (OUT/"sitemap.xml").write_text(sitemap,encoding="utf-8")
     (OUT/"robots.txt").write_text("User-agent: *\nAllow: /\nDisallow: /*?q=\nDisallow: /*?city=\nSitemap: "+BASE+"/sitemap.xml\n",encoding="utf-8")
     (OUT/"404.html").write_text(shell("Sayfa bulunamadı | KamuPusula","Aradığınız sayfa bulunamadı. Güncel kamu personel ilanlarına göz atın.","/404.html",page_hero("Sayfa bulunamadı","Aradığınız sayfa kaldırılmış veya adresi değişmiş olabilir.","/404.html")+ '<main class="container"><div class="prose"><p>Güncel ilanlara dönerek aradığınız fırsatı bulabilirsiniz.</p><a class="button-primary" href="/ilanlar/">Güncel ilanlara git →</a></div></main>'),encoding="utf-8")
