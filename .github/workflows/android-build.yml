@@ -8,6 +8,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   build:
@@ -43,7 +44,7 @@ jobs:
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' }}
         working-directory: android
         env:
-          ANDROID_KEYSTORE_FILE: app/upload-key.p12
+          ANDROID_KEYSTORE_FILE: upload-key.p12
         run: gradle assembleRelease bundleRelease
       - name: Publish signed release files
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' }}
