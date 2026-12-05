@@ -122,11 +122,13 @@ main{padding-top:38px}.section{margin-top:46px}.section-heading{align-items:cent
 .map-panel,.compass-panel{background:#fff;border:1px solid var(--border);border-radius:18px;padding:17px;min-width:0}
 .map-panel-top{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:12px;color:var(--text)}
 .map-panel-top span{font-size:10px;color:var(--text2)}
-.turkey-map{display:block;width:100%;height:auto;max-height:340px;margin:5px auto 0;overflow:visible}
-.turkey-land{fill:#eaf0f8;stroke:#cbd8e9;stroke-width:2;stroke-linejoin:round}
-.map-city-dot{stroke:#fff;stroke-width:2;cursor:pointer;transition:r .16s,filter .16s;filter:drop-shadow(0 2px 2px #243b5b30)}
-.turkey-map a:hover .map-city-dot{stroke:#102443;stroke-width:3;filter:brightness(1.08)}
-.map-city-count{font:700 9px system-ui;fill:#fff;pointer-events:none;paint-order:stroke;stroke:#1a355e;stroke-width:2px;stroke-linejoin:round}
+.map-canvas-scroll{width:100%;overflow:visible}
+.turkey-map{display:block;width:100%;height:auto;margin:5px auto 0;overflow:visible}
+.province-shape{stroke:#fff;stroke-width:1.25;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .16s,filter .16s}
+.turkey-map a:hover .province-shape{fill:#c7dafa!important;stroke:#315b91;stroke-width:2;filter:drop-shadow(0 1px 2px #17365b35)}
+.province-center-dot{stroke:#fff;stroke-width:1;vector-effect:non-scaling-stroke;pointer-events:none}
+.province-label{font:700 11px system-ui,-apple-system,"Segoe UI",sans-serif;fill:#263b59;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round;pointer-events:none}
+.province-label-leader{stroke:#60748e;stroke-width:.8;stroke-dasharray:2 2;fill:none;pointer-events:none}
 .map-footnote{font-size:9px;line-height:1.55;color:var(--text2);border-top:1px solid var(--border);padding-top:9px}
 .map-legend{font-size:10px;color:var(--text2);display:flex;align-items:center;gap:6px}
 .map-legend i{width:9px;height:9px;border-radius:50%;background:linear-gradient(135deg,#e8bd4d,#d83b4b)}
@@ -158,7 +160,7 @@ main{padding-top:38px}.section{margin-top:46px}.section-heading{align-items:cent
 .institution-stat-row b{color:#1746a2}
 .institution-jobs{grid-template-columns:1fr!important}
 @media(max-width:900px){.discovery-grid{grid-template-columns:minmax(0,1fr) 260px}}
-@media(max-width:700px){.deadline-ribbon{margin-top:16px}.deadline-ribbon-head b{font-size:12px}.deadline-tile{flex-basis:195px}.discovery-grid{grid-template-columns:1fr}.map-panel,.compass-panel{padding:14px}.turkey-map{max-height:270px}.compass-panel{display:grid;grid-template-columns:1fr 1fr;column-gap:14px;text-align:left;align-items:center}.compass-kicker{grid-column:1/-1;text-align:center}.compass-graphic{grid-column:1;grid-row:2/6;width:138px;height:138px;margin:6px auto}.compass-needle{transform-origin:50% 63px}.compass-select-label{grid-column:2;align-self:end}.compass-panel #kp-city-select,.compass-panel .compass-location-button,.compass-panel .compass-summary,.compass-panel .compass-results-link{grid-column:2}.compass-panel .compass-summary{min-height:0}.institution-profile-stats{gap:6px}.institution-profile-stats>div{padding:11px 5px}.institution-profile-stats strong{font-size:19px}.institution-type-list{grid-template-columns:1fr}}
+@media(max-width:700px){.map-canvas-scroll{overflow-x:auto;overscroll-behavior-x:contain}.turkey-map{min-width:700px}.deadline-ribbon{margin-top:16px}.deadline-ribbon-head b{font-size:12px}.deadline-tile{flex-basis:195px}.discovery-grid{grid-template-columns:1fr}.map-panel,.compass-panel{padding:14px}.turkey-map{max-height:270px}.compass-panel{display:grid;grid-template-columns:1fr 1fr;column-gap:14px;text-align:left;align-items:center}.compass-kicker{grid-column:1/-1;text-align:center}.compass-graphic{grid-column:1;grid-row:2/6;width:138px;height:138px;margin:6px auto}.compass-needle{transform-origin:50% 63px}.compass-select-label{grid-column:2;align-self:end}.compass-panel #kp-city-select,.compass-panel .compass-location-button,.compass-panel .compass-summary,.compass-panel .compass-results-link{grid-column:2}.compass-panel .compass-summary{min-height:0}.institution-profile-stats{gap:6px}.institution-profile-stats>div{padding:11px 5px}.institution-profile-stats strong{font-size:19px}.institution-type-list{grid-template-columns:1fr}}
 
 
 .deadline-ribbon-head{color:#17345f}
