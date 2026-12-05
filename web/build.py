@@ -1,0 +1,318 @@
+#!/usr/bin/env python3
+"""Build a server-rendered, SEO-friendly KamuPusula site from the public API.
+
+The build intentionally fails if the live listings API cannot be read. This prevents
+an API outage from silently publishing an empty sitemap and deleting job pages.
+"""
+from __future__ import annotations
+import html, json, os, re, sys, time, unicodedata
+from collections import Counter, defaultdict
+from datetime import datetime, date
+from pathlib import Path
+from urllib.request import Request, urlopen
+from urllib.error import URLError, HTTPError
+
+ROOT = Path(__file__).resolve().parent
+OUT = Path(os.getenv("PUBLISH_DIR", ROOT.parent / "public"))
+BASE = os.getenv("SITE_URL", "https://kamupusula-portal.onrender.com").rstrip("/")
+API = os.getenv("API_URL", "https://kamupusula-api.onrender.com").rstrip("/")
+PRIVACY_URL = os.getenv("PRIVACY_URL", "https://kamupusula-gizlilik.onrender.com/")
+APP_URL = os.getenv("APP_URL", "")
+TODAY = date.today().isoformat()
+
+def esc(value):
+    return html.escape(str(value if value is not None else ""), quote=True)
+
+def slugify(value):
+    value = unicodedata.normalize("NFKD", str(value or "").casefold())
+    value = "".join(ch for ch in value if not unicodedata.combining(ch))
+    value = value.replace("ı", "i")
+    value = re.sub(r"[^a-z0-9]+", "-", value).strip("-")
+    return value[:85] or "kamu-ilani"
+
+def date_label(value):
+    if not value:
+        return "Belirtilmemiş"
+    s = str(value)[:10]
+    try:
+        return datetime.strptime(s, "%Y-%m-%d").strftime("%d.%m.%Y")
+    except ValueError:
+        return esc(value)
+
+def paragraphs(value):
+    text = str(value or "").strip()
+    if not text:
+        return "<p>İlanın ayrıntılı açıklaması kaynak sayfada yer almaktadır. Başvuru öncesinde resmî duyuruyu mutlaka inceleyin.</p>"
+    chunks = re.split(r"\n\s*\n|\r\n", text)
+    return "".join("<p>" + esc(x).replace("\n", "<br>") + "</p>" for x in chunks if x.strip())
+
+def fetch_listings():
+    last = None
+    for attempt in range(8):
+        try:
+            req = Request(API + "/listings", headers={"Accept": "application/json", "User-Agent": "KamuPusulaSiteBuilder/1.0"})
+            with urlopen(req, timeout=35) as response:
+                if response.status != 200:
+                    raise RuntimeError(f"API HTTP {response.status}")
+                data = json.loads(response.read().decode("utf-8"))
+                if not isinstance(data, list):
+                    raise RuntimeError("API /listings yanıtı liste değil")
+                return data
+        except Exception as exc:
+            last = exc
+            print(f"API bağlantısı {attempt+1}/8 başarısız: {exc}", flush=True)
+            if attempt < 7:
+                time.sleep(min(12, 3 + attempt * 2))
+    raise RuntimeError(f"Yayın güvenliği için derleme durduruldu; ilan API'sine erişilemiyor: {last}")
+
+def job_url(job):
+    return "/ilan/" + slugify(job.get("title")) + "-" + str(job.get("id")) + "/"
+
+def job_text(job):
+    return str(job.get("ai_readable_content") or job.get("description") or "").strip()
+
+def job_indexable(job):
+    # Do not index thin or near-empty records. They remain accessible but noindex.
+    text = job_text(job)
+    return len(text) >= 220 and bool(job.get("source_url")) and bool(job.get("institution")) and bool(job.get("title"))
+
+def job_card(job):
+    title = esc(job.get("title") or "Kamu personel alımı")
+    institution = esc(job.get("institution") or "Kurum bilgisi")
+    city = esc(job.get("city") or "Türkiye geneli")
+    kind = esc(job.get("recruitment_type") or job.get("institution_type") or "Personel alımı")
+    deadline = job.get("application_end_date") or job.get("deadline")
+    deadline_html = ("Son başvuru: " + date_label(deadline)) if deadline else "Başvuru tarihini kontrol edin"
+    url = job_url(job)
+    return f'''<article class="job-card">
+      <div class="job-card-top"><span class="pill">{kind}</span><span class="muted small">İlan #{esc(job.get("id"))}</span></div>
+      <h3><a href="{url}">{title}</a></h3>
+      <div class="institution">{institution}</div>
+      <div class="job-meta"><span>⌖ {city}</span>{('<span>Kontenjan: '+esc(job.get("vacancy_count"))+'</span>') if job.get("vacancy_count") else ''}</div>
+      <div class="job-card-bottom"><span class="deadline">{esc(deadline_html)}</span><a class="text-link" href="{url}">İlan detayları <span aria-hidden="true">→</span></a></div>
+    </article>'''
+
+def nav(active=""):
+    links = [("İlanlar","/ilanlar/","ilanlar"),("KPSS Rehberi","/kpss-rehberi/","rehber"),("İlan doğrulama","/ilan-dogrulama/","dogrulama"),("Hakkımızda","/hakkimizda/","hakkimizda")]
+    items = "".join(f'<a class="nav-link {"active" if key==active else ""}" href="{url}">{label}</a>' for label,url,key in links)
+    return f'''<header class="site-header"><div class="container nav-wrap">
+      <a class="brand" href="/" aria-label="KamuPusula ana sayfa"><span class="brand-mark">K</span><span>KamuPusula<small>KAMU İLANLARI PLATFORMU</small></span></a>
+      <nav class="desktop-nav" aria-label="Ana menü">{items}</nav>
+      <a class="nav-button" href="/ilanlar/">İlanları keşfet <span aria-hidden="true">↗</span></a>
+      <button class="menu-toggle" aria-label="Menüyü aç" aria-expanded="false" type="button" onclick="document.body.classList.toggle('menu-open');this.setAttribute('aria-expanded',document.body.classList.contains('menu-open'))">☰</button>
+    </div><nav class="mobile-nav container" aria-label="Mobil menü">{items}<a href="/sss/">Sık sorulan sorular</a><a href="/iletisim/">İletişim</a></nav></header>'''
+
+def footer():
+    return f'''<footer class="site-footer"><div class="container footer-grid">
+      <div class="footer-brand"><a class="brand brand-light" href="/"><span class="brand-mark">K</span><span>KamuPusula<small>KAMU İLANLARI PLATFORMU</small></span></a><p>Kamu personel alım duyurularını keşfetmenize yardımcı olan bağımsız bilgilendirme platformu. Başvuru öncesinde daima kurumun resmî duyurusunu esas alın.</p></div>
+      <div><h3>Keşfet</h3><a href="/ilanlar/">Güncel ilanlar</a><a href="/kpss-rehberi/">KPSS rehberi</a><a href="/ilan-dogrulama/">İlanlar nasıl doğrulanır?</a><a href="/sss/">Sık sorulan sorular</a></div>
+      <div><h3>KamuPusula</h3><a href="/hakkimizda/">Hakkımızda</a><a href="/iletisim/">İletişim</a><a href="/kullanim-kosullari/">Kullanım koşulları</a><a href="{PRIVACY_URL}">Gizlilik politikası</a></div>
+      <div><h3>Önemli bilgi</h3><p>KamuPusula resmî kurum veya işe alım mercii değildir. İlan koşulları, tarihler ve başvuru işlemlerinde yalnızca ilgili kurumun güncel duyurusu geçerlidir.</p></div>
+    </div><div class="container footer-bottom"><span>© {datetime.now().year} KamuPusula</span><span>Bağımsız kamu ilanı bilgilendirme platformu</span></div></footer>'''
+
+CSS = r"""
+:root{--navy:#102443;--blue:#2155b5;--blue2:#3477e6;--cyan:#dceaff;--ink:#17243a;--muted:#68778d;--bg:#f5f7fb;--line:#e5eaf2;--white:#fff;--green:#117d58;--gold:#a76814;--shadow:0 14px 40px rgba(22,44,82,.08);--radius:18px}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.65}a{color:inherit;text-decoration:none}a:hover{color:var(--blue)}button,input,select{font:inherit}.container{width:min(1160px,calc(100% - 40px));margin:auto}
+.site-header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}.nav-wrap{height:78px;display:flex;align-items:center;justify-content:space-between;gap:26px}.brand{display:flex;align-items:center;gap:11px;font-size:20px;font-weight:900;letter-spacing:-.7px;line-height:1.1}.brand small{display:block;font-size:8px;letter-spacing:1.4px;color:#7b8799;margin-top:5px;font-weight:800}.brand-mark{width:43px;height:43px;display:grid;place-items:center;border-radius:13px;background:linear-gradient(145deg,#143b83,#3577e6);color:white;font-size:24px;font-weight:950;box-shadow:0 7px 18px #2155b533}.desktop-nav{display:flex;align-items:center;gap:25px}.nav-link{font-size:13px;font-weight:750;color:#53627a}.nav-link.active,.nav-link:hover{color:var(--blue)}.nav-button,.button-primary{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:12px 17px;border-radius:11px;background:var(--blue);color:#fff;font-size:13px;font-weight:800;box-shadow:0 7px 18px #2155b526}.nav-button:hover,.button-primary:hover{color:#fff;background:#17428f}.menu-toggle,.mobile-nav{display:none}
+.hero{background:radial-gradient(ellipse at 85% 15%,#3b76d7 0,transparent 30%),linear-gradient(115deg,#0d2345 0%,#173e82 58%,#235dbb 100%);color:#fff;padding:76px 0 88px;position:relative;overflow:hidden}.hero:after{content:"";position:absolute;width:440px;height:440px;border:1px solid #ffffff18;border-radius:50%;right:-100px;bottom:-310px;box-shadow:0 0 0 45px #ffffff08,0 0 0 90px #ffffff05}.hero-grid{display:grid;grid-template-columns:1.25fr .75fr;gap:55px;align-items:center;position:relative;z-index:1}.eyebrow{display:inline-flex;align-items:center;gap:9px;border:1px solid #ffffff40;background:#ffffff12;border-radius:40px;padding:7px 12px;font-size:10px;font-weight:850;letter-spacing:1.1px;color:#dbe8ff}.pulse{width:7px;height:7px;background:#6fe0b0;border-radius:50%;box-shadow:0 0 0 5px #6fe0b025}.hero h1{font-size:clamp(38px,5vw,61px);line-height:1.06;letter-spacing:-2.5px;margin:21px 0 17px;max-width:720px}.hero p{font-size:16px;line-height:1.8;color:#dbe6f8;max-width:620px;margin:0 0 27px}.search-panel{max-width:690px;background:white;border-radius:15px;padding:7px;display:flex;gap:8px;box-shadow:0 18px 42px #071b3e55}.search-panel input{flex:1;min-width:0;border:0;outline:0;padding:12px 14px;color:var(--ink);font-size:14px}.search-panel button{border:0;border-radius:10px;background:#1c55b7;color:white;padding:0 22px;font-weight:850;cursor:pointer}.hero-note{font-size:11px;color:#b8c9e4;margin-top:13px}.hero-visual{justify-self:end;width:min(100%,370px);background:linear-gradient(150deg,#ffffff1c,#ffffff09);border:1px solid #ffffff35;border-radius:24px;padding:23px;box-shadow:0 25px 60px #071b3e35;backdrop-filter:blur(10px)}.hero-visual-head{display:flex;align-items:center;justify-content:space-between;color:#d8e7ff;font-size:11px;font-weight:800}.live-dot{width:8px;height:8px;background:#65d6a5;border-radius:50%;display:inline-block;margin-right:6px}.hero-count{font-size:47px;font-weight:900;line-height:1.2;margin:20px 0 0}.hero-count-label{color:#d4e2f8;font-size:13px}.hero-mini-list{margin-top:23px;border-top:1px solid #ffffff30;padding-top:15px;display:grid;gap:13px}.hero-mini-row{display:flex;align-items:center;gap:11px;font-size:12px;color:#e7effd}.mini-icon{width:29px;height:29px;display:grid;place-items:center;border-radius:9px;background:#ffffff17}
+.stats-wrap{margin-top:-36px;position:relative;z-index:2}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:13px}.stat{background:white;border:1px solid var(--line);border-radius:15px;padding:18px 20px;box-shadow:var(--shadow)}.stat strong{display:block;font-size:25px;color:var(--blue);line-height:1.25}.stat span{font-size:10px;letter-spacing:.8px;color:var(--muted);font-weight:850}
+main{padding:38px 0 75px}.section{margin-top:52px}.section:first-child{margin-top:0}.section-heading{display:flex;align-items:end;justify-content:space-between;gap:20px;margin-bottom:19px}.section-heading h2{margin:0;font-size:25px;line-height:1.2;letter-spacing:-.7px}.section-heading p{margin:7px 0 0;color:var(--muted);font-size:13px}.section-link{font-size:12px;font-weight:850;color:var(--blue);white-space:nowrap}.job-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.job-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:19px 20px;transition:transform .18s,box-shadow .18s,border-color .18s}.job-card:hover{transform:translateY(-2px);box-shadow:var(--shadow);border-color:#cbd9f0}.job-card-top{display:flex;justify-content:space-between;align-items:center;gap:12px}.pill{display:inline-flex;background:#edf3ff;color:#1d54b3;padding:5px 9px;border-radius:7px;font-size:10px;font-weight:850}.small{font-size:10px}.muted{color:var(--muted)}.job-card h3{font-size:16px;line-height:1.4;letter-spacing:-.2px;margin:13px 0 5px}.institution{font-size:12px;color:#53647b;font-weight:700}.job-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}.job-meta span{font-size:10px;background:#f3f6fa;color:#5e6e83;border-radius:7px;padding:5px 8px}.job-card-bottom{border-top:1px solid var(--line);margin-top:15px;padding-top:13px;display:flex;justify-content:space-between;gap:10px;align-items:center}.deadline{font-size:10px;color:var(--gold);font-weight:800}.text-link{font-size:11px;color:var(--blue);font-weight:850;white-space:nowrap}
+.widget-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}.widget{background:white;border:1px solid var(--line);border-radius:16px;padding:20px}.widget-kicker{font-size:10px;letter-spacing:.9px;text-transform:uppercase;color:var(--muted);font-weight:850}.widget h3{font-size:17px;margin:7px 0 12px}.chip-list{display:flex;flex-wrap:wrap;gap:8px}.chip{display:inline-flex;padding:7px 10px;border-radius:9px;background:#f0f4fa;color:#38506f;font-size:11px;font-weight:750}.chip:hover{background:#e5efff;color:var(--blue)}
+.feature-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.feature{background:white;border:1px solid var(--line);border-radius:16px;padding:21px}.feature-icon{width:39px;height:39px;border-radius:12px;background:#edf3ff;color:var(--blue);display:grid;place-items:center;font-weight:900;font-size:17px}.feature h3{font-size:15px;margin:13px 0 6px}.feature p{font-size:12px;color:var(--muted);margin:0}
+.cta-band{margin-top:54px;background:linear-gradient(115deg,#102c5e,#1f58b2);border-radius:20px;padding:28px 31px;color:white;display:flex;justify-content:space-between;align-items:center;gap:22px}.cta-band h2{font-size:22px;margin:0 0 6px}.cta-band p{font-size:12px;color:#d4e2f8;margin:0}.cta-band .button-light{background:white;color:#17458f;border-radius:10px;padding:12px 16px;font-size:12px;font-weight:850;white-space:nowrap}
+.page-hero{background:linear-gradient(115deg,#102443,#1d4e9f);color:#fff;padding:45px 0 48px}.breadcrumbs{font-size:11px;color:#d3e1f6;margin-bottom:14px}.breadcrumbs a{color:#fff}.page-hero h1{font-size:clamp(30px,4vw,43px);line-height:1.15;letter-spacing:-1.3px;margin:0 0 10px}.page-hero p{max-width:760px;color:#d9e5f7;font-size:14px;margin:0}.content-layout{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:26px;align-items:start}.prose,.detail-panel,.side-card{background:white;border:1px solid var(--line);border-radius:16px;padding:25px;box-shadow:0 5px 20px #19365d06}.prose h2{font-size:20px;line-height:1.3;margin:28px 0 9px}.prose h2:first-child{margin-top:0}.prose h3{font-size:16px;margin:22px 0 8px}.prose p,.prose li{font-size:13px;color:#4c5d73;line-height:1.85}.prose ul{padding-left:20px}.prose a{color:var(--blue);text-decoration:underline}.side-stack{display:grid;gap:13px}.side-card h3{font-size:14px;margin:0 0 11px}.side-card p{font-size:12px;color:var(--muted);margin:0 0 13px}.side-card .button-primary{width:100%;text-align:center}.side-links{display:grid;gap:9px}.side-links a{font-size:12px;color:#435875;font-weight:700}
+.listing-page-grid{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:24px}.listing-filters{background:white;border:1px solid var(--line);border-radius:15px;padding:15px;display:grid;gap:10px;margin-bottom:15px}.filter-row{display:grid;grid-template-columns:1.4fr 1fr 1fr auto;gap:9px}.filter-row input,.filter-row select{min-width:0;width:100%;border:1px solid var(--line);border-radius:9px;padding:10px 11px;font-size:12px;background:#fff;color:var(--ink)}.filter-row button{border:0;border-radius:9px;background:var(--blue);color:white;font-size:12px;font-weight:800;padding:0 17px;cursor:pointer}.results-label{font-size:11px;color:var(--muted);margin:0 0 12px}
+.detail-topline{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}.detail-title{font-size:clamp(26px,4vw,38px);line-height:1.2;letter-spacing:-1px;margin:0 0 10px}.detail-institution{font-size:15px;font-weight:750;color:#53647b}.detail-facts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:23px 0}.fact{background:#f4f7fb;border-radius:11px;padding:13px}.fact span{display:block;font-size:9px;color:var(--muted);letter-spacing:.7px;font-weight:850;text-transform:uppercase}.fact strong{display:block;font-size:12px;margin-top:5px}.detail-panel h2{font-size:18px;margin:25px 0 10px}.detail-panel p{font-size:13px;line-height:1.85;color:#4d5d72}.detail-panel ul{font-size:13px;color:#4d5d72;padding-left:19px}.source-box{border:1px solid #d9e5f6;background:#f3f7ff;border-radius:12px;padding:15px;margin-top:20px}.source-box strong{font-size:13px}.source-box p{font-size:11px;margin:4px 0 12px}
+.faq-list{display:grid;gap:10px}.faq-item{background:white;border:1px solid var(--line);border-radius:13px;padding:16px 18px}.faq-item summary{cursor:pointer;font-size:13px;font-weight:850}.faq-item p{font-size:12px;color:var(--muted);line-height:1.8;margin:10px 0 0}
+.notice{border-left:3px solid #d79b39;background:#fff9ee;padding:14px 16px;border-radius:0 10px 10px 0;color:#77551d;font-size:11px;margin-top:18px}
+.site-footer{background:#0e1d35;color:#dbe5f4;padding:45px 0 20px}.footer-grid{display:grid;grid-template-columns:1.5fr 1fr 1fr 1.2fr;gap:30px}.brand-light{color:#fff}.brand-light small{color:#a9bad4}.footer-brand p,.footer-grid p{font-size:11px;line-height:1.8;color:#aebbd0;max-width:340px}.footer-grid h3{font-size:12px;color:#fff;margin:0 0 13px}.footer-grid>div:not(:first-child){display:flex;flex-direction:column;align-items:flex-start;gap:9px}.footer-grid a:not(.brand){font-size:11px;color:#bac8dc}.footer-grid a:hover{color:#fff}.footer-bottom{border-top:1px solid #ffffff1c;margin-top:30px;padding-top:16px;display:flex;justify-content:space-between;gap:12px;color:#91a2bc;font-size:10px}
+.empty{background:white;border:1px dashed #ccd7e7;border-radius:14px;padding:35px;text-align:center;color:var(--muted);font-size:13px;grid-column:1/-1}.empty strong{display:block;color:var(--ink);margin-bottom:4px}
+@media(max-width:900px){.desktop-nav{gap:13px}.nav-link{font-size:11px}.hero-grid{gap:25px}.footer-grid{grid-template-columns:1.3fr 1fr 1fr}.footer-grid>div:last-child{display:none}.widget-grid{grid-template-columns:1fr 1fr}.content-layout,.listing-page-grid{grid-template-columns:minmax(0,1fr) 250px}}
+@media(max-width:700px){.container{width:min(100% - 30px,600px)}.nav-wrap{height:67px}.desktop-nav,.nav-button{display:none}.menu-toggle{display:block;border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 11px;color:var(--ink);font-size:17px}.mobile-nav{display:none;padding:0 0 14px;gap:7px;flex-direction:column}.menu-open .mobile-nav{display:flex}.mobile-nav a{padding:9px 11px;border-radius:8px;background:#f4f7fb;font-size:12px;font-weight:750}.hero{padding:48px 0 65px}.hero-grid{grid-template-columns:1fr}.hero-visual{display:none}.hero h1{font-size:41px}.hero p{font-size:14px}.search-panel button{padding:0 14px;font-size:12px}.stats{grid-template-columns:repeat(2,1fr);gap:8px}.stat{padding:14px}.stat strong{font-size:21px}.stat span{font-size:9px}.section-heading{align-items:flex-start;flex-direction:column;gap:8px}.section-heading h2{font-size:22px}.job-grid,.feature-grid,.widget-grid{grid-template-columns:1fr}.job-card{padding:16px}.cta-band{padding:22px;align-items:flex-start;flex-direction:column}.page-hero{padding:34px 0}.content-layout,.listing-page-grid{grid-template-columns:1fr}.side-stack{order:2}.filter-row{grid-template-columns:1fr 1fr}.filter-row input:first-child{grid-column:1/-1}.filter-row button{min-height:41px}.detail-facts{grid-template-columns:1fr 1fr}.detail-panel,.prose,.side-card{padding:19px}.footer-grid{grid-template-columns:1fr 1fr;gap:22px}.footer-brand{grid-column:1/-1}.footer-grid>div:last-child{display:none}.footer-bottom{flex-direction:column}.job-card-bottom{align-items:flex-start;flex-direction:column}}
+"""
+
+def shell(title, description, path, body, active="", robots="index,follow", schema=None):
+    canonical = BASE + path
+    jsonld = ""
+    if schema:
+        jsonld = '<script type="application/ld+json">' + json.dumps(schema, ensure_ascii=False).replace("</", "<\\/") + "</script>"
+    org = {"@context":"https://schema.org","@type":"Organization","name":"KamuPusula","url":BASE+"/","description":"Kamu personel alım ilanlarını keşfetmeye yardımcı olan bağımsız bilgilendirme platformu."}
+    website = {"@context":"https://schema.org","@type":"WebSite","name":"KamuPusula","url":BASE+"/","inLanguage":"tr-TR","publisher":{"@type":"Organization","name":"KamuPusula"}}
+    base_schema = '<script type="application/ld+json">'+json.dumps({"@context":"https://schema.org","@graph":[org,website]},ensure_ascii=False)+'</script>'
+    return f'''<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#143b83">
+<title>{esc(title)}</title><meta name="description" content="{esc(description[:300])}"><meta name="robots" content="{robots}"><link rel="canonical" href="{esc(canonical)}">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23143b83'/%3E%3Cpath d='M22 74V27h13l15 19 15-19h13v47H64V49L50 66 36 49v25z' fill='white'/%3E%3C/svg%3E">
+<meta property="og:type" content="website"><meta property="og:locale" content="tr_TR"><meta property="og:site_name" content="KamuPusula"><meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(description[:200])}"><meta property="og:url" content="{esc(canonical)}"><meta name="twitter:card" content="summary">
+{base_schema}{jsonld}<link rel="stylesheet" href="/assets/site.css"></head><body>{nav(active)}{body}{footer()}<script defer src="/assets/site.js"></script></body></html>'''
+
+def page_hero(title, subtitle, path, crumb="Ana sayfa"):
+    return f'''<section class="page-hero"><div class="container"><div class="breadcrumbs"><a href="/">Ana sayfa</a> &nbsp;›&nbsp; {esc(crumb)}</div><h1>{esc(title)}</h1><p>{esc(subtitle)}</p></div></section>'''
+
+def make_content_page(path, title, desc, active, inner, crumb=None, robots="index,follow"):
+    body = page_hero(title, desc, path, crumb or title) + f'<main class="container"><div class="content-layout"><article class="prose">{inner}</article><aside class="side-stack"><div class="side-card"><h3>Güncel kamu ilanları</h3><p>Yeni personel alımlarını inceleyin, son başvuru tarihlerini kontrol edin.</p><a class="button-primary" href="/ilanlar/">İlanları görüntüle →</a></div><div class="side-card"><h3>Güvenli başvuru hatırlatması</h3><p>Başvurunuzu yalnızca ilgili kurumun resmî sistemi üzerinden yapın. KamuPusula sizden ücret veya başvuru bilgisi istemez.</p></div></aside></div></main>'
+    return shell(title+" | KamuPusula",desc,path,body,active,robots)
+
+def main():
+    jobs = fetch_listings()
+    jobs = [j for j in jobs if j.get("id") is not None]
+    jobs.sort(key=lambda j: int(j.get("id") or 0), reverse=True)
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT/"assets").mkdir(exist_ok=True)
+    (OUT/"assets/site.css").write_text(CSS, encoding="utf-8")
+    js = r"""
+(function(){
+ const $=s=>document.querySelector(s);
+ const form=$('#listing-search'); if(form){
+  const params=new URLSearchParams(location.search);
+  ['q','city','kind'].forEach(k=>{const el=form.elements[k];if(el&&params.get(k))el.value=params.get(k)});
+  const cards=[...document.querySelectorAll('[data-job]')];
+  const run=()=>{const q=(form.elements.q.value||'').toLocaleLowerCase('tr'),city=(form.elements.city.value||'').toLocaleLowerCase('tr'),kind=(form.elements.kind.value||'').toLocaleLowerCase('tr');let n=0;
+   cards.forEach(card=>{const d=card.dataset;const ok=(!q||d.search.includes(q))&&(!city||d.city.includes(city))&&(!kind||d.kind.includes(kind));card.hidden=!ok;if(ok)n++});
+   const out=$('#result-count');if(out)out.textContent=n+' ilan gösteriliyor';
+  };
+  form.addEventListener('submit',e=>{e.preventDefault();run();const p=new URLSearchParams(new FormData(form));history.replaceState({},'',location.pathname+'?'+p.toString())});
+  form.addEventListener('change',run);run();
+ }
+})();
+"""
+    (OUT/"assets/site.js").write_text(js, encoding="utf-8")
+    all_cards = "".join(job_card(j) for j in jobs[:8]) or '<div class="empty"><strong>Şu anda yayındaki ilan bulunmuyor.</strong>Yeni duyurular eklendikçe burada listelenecektir.</div>'
+    upcoming = [j for j in jobs if (j.get("application_end_date") or j.get("deadline"))][:4]
+    upcoming_cards = "".join(job_card(j) for j in upcoming) or '<div class="empty"><strong>Yaklaşan son başvuru tarihi bulunamadı.</strong></div>'
+    cities = Counter((j.get("city") or "").strip() for j in jobs if (j.get("city") or "").strip())
+    kinds = Counter((j.get("recruitment_type") or j.get("institution_type") or "").strip() for j in jobs if (j.get("recruitment_type") or j.get("institution_type") or "").strip())
+    city_chips = "".join(f'<a class="chip" href="/sehir/{slugify(c)}/">{esc(c)} <b>{n}</b></a>' for c,n in cities.most_common(12))
+    kind_chips = "".join(f'<a class="chip" href="/ilanlar/?kind={slugify(k)}">{esc(k)}</a>' for k,n in kinds.most_common(10))
+    home = f'''<section class="hero"><div class="container hero-grid"><div><span class="eyebrow"><i class="pulse"></i> KAMU PERSONEL ALIMLARI TEK PLATFORMDA</span><h1>Kamu kariyerindeki<br>yeni fırsatı bul.</h1><p>Memur, sözleşmeli personel ve kamu personel alım duyurularını tek yerde keşfet. Kurum, şehir ve alım türüne göre ara; başvuru öncesinde resmî kaynağı kontrol et.</p><form class="search-panel" action="/ilanlar/" method="get"><input name="q" aria-label="Kamu ilanı ara" placeholder="Kurum, pozisyon veya ilan adı yaz..."><button type="submit">İlan ara&nbsp; →</button></form><div class="hero-note">Ücretsiz ilan keşfi · Resmî kaynak bağlantıları · Türkiye geneli</div></div><aside class="hero-visual"><div class="hero-visual-head"><span><i class="live-dot"></i> YAYINDAKİ DUYURULAR</span><span>GÜNCEL</span></div><div class="hero-count">{len(jobs)}</div><div class="hero-count-label">aktif ilan listeleniyor</div><div class="hero-mini-list"><div class="hero-mini-row"><span class="mini-icon">⌕</span> Kurum ve pozisyona göre arama</div><div class="hero-mini-row"><span class="mini-icon">⌖</span> Şehir ve alım türüne göre filtre</div><div class="hero-mini-row"><span class="mini-icon">✓</span> Resmî duyuruya doğrudan bağlantı</div></div></aside></div></section>
+    <div class="container stats-wrap"><div class="stats"><div class="stat"><strong>{len(jobs)}</strong><span>AKTİF İLAN</span></div><div class="stat"><strong>{len(cities)}</strong><span>İLAN BULUNAN ŞEHİR</span></div><div class="stat"><strong>{len(kinds)}</strong><span>ALIM TÜRÜ</span></div><div class="stat"><strong>81</strong><span>TÜRKİYE GENELİ</span></div></div></div>
+    <main class="container">
+      <section class="section"><div class="section-heading"><div><h2>Yeni yayımlanan kamu ilanları</h2><p>Yayındaki duyurular arasından en son eklenenler.</p></div><a class="section-link" href="/ilanlar/">Tüm ilanları gör →</a></div><div class="job-grid">{all_cards}</div></section>
+      <section class="section"><div class="section-heading"><div><h2>Başvuru takvimini kaçırma</h2><p>Son başvuru tarihi bilgisi bulunan ilanlar. Tarihi resmî kaynaktan doğrulayın.</p></div><a class="section-link" href="/ilanlar/">İlan takvimine git →</a></div><div class="job-grid">{upcoming_cards}</div></section>
+      <section class="section"><div class="section-heading"><div><h2>Şehre göre kamu ilanları</h2><p>İlan bulunan şehirleri keşfedin.</p></div></div><div class="widget"><div class="chip-list">{city_chips or '<span class="muted small">Şehir bilgileri geldikçe burada listelenecek.</span>'}</div></div></section>
+      <section class="section"><div class="section-heading"><div><h2>Alım türüne göre keşfet</h2><p>Aradığınız istihdam türüne göre ilanları inceleyin.</p></div></div><div class="widget"><div class="chip-list">{kind_chips or '<span class="muted small">Alım türleri ilan verileriyle birlikte listelenecek.</span>'}</div></div></section>
+      <section class="section"><div class="section-heading"><div><h2>KamuPusula ile daha bilinçli takip</h2><p>İlanı bulmaktan resmî şartları kontrol etmeye kadar.</p></div></div><div class="feature-grid"><article class="feature"><span class="feature-icon">⌕</span><h3>Tek yerde arama</h3><p>Farklı kaynaklardaki kamu personel duyurularını tek listede keşfedin.</p></article><article class="feature"><span class="feature-icon">⌖</span><h3>İhtiyacına göre filtrele</h3><p>Şehir, kurum ve alım türüne göre aradığınız ilanlara odaklanın.</p></article><article class="feature"><span class="feature-icon">✓</span><h3>Resmî kaynağı incele</h3><p>Başvuru koşullarını, belgeleri ve tarihleri ilanın yayımlandığı kurumdan doğrulayın.</p></article></div></section>
+      <section class="cta-band"><div><h2>Kamu ilanlarını daha yakından takip et.</h2><p>KamuPusula Android uygulaması ve web sitesiyle duyuruları tek yerden keşfet.</p></div><a class="button-light" href="/ilanlar/">İlanları keşfet →</a></section>
+      <div class="notice">KamuPusula bağımsız bir bilgilendirme platformudur; resmî kurum değildir. İlan koşulları ve başvuru süreçlerinde ilgili kurumun güncel duyurusu esastır.</div>
+    </main>'''
+    (OUT/"index.html").write_text(shell("KamuPusula | Güncel Kamu Personel ve Memur İlanları","Türkiye'deki güncel kamu personel alımı, memur, sözleşmeli personel ve kamu iş ilanlarını kurum, şehir ve alım türüne göre keşfedin.","/",home),encoding="utf-8")
+
+    # Main searchable directory: server-rendered cards, not JS-only content.
+    cards = []
+    for j in jobs:
+        search = " ".join(str(j.get(k) or "") for k in ("title","institution","description","city","recruitment_type","institution_type")).casefold()
+        cards.append(f'<div data-job data-search="{esc(search)}" data-city="{esc(str(j.get("city") or "").casefold())}" data-kind="{esc(str(j.get("recruitment_type") or j.get("institution_type") or "").casefold())}">{job_card(j)}</div>')
+    listing_body = page_hero("Güncel kamu personel ilanları","Memur, sözleşmeli personel, işçi ve diğer kamu personel alımlarını arayın. İlan ayrıntılarını ve resmî başvuru kaynağını kontrol edin.","/ilanlar/","İlanlar")
+    listing_body += f'''<main class="container"><div class="listing-page-grid"><div><form class="listing-filters" id="listing-search"><div class="filter-row"><input name="q" placeholder="Kurum, pozisyon veya ilan ara..." aria-label="İlan ara"><input name="city" placeholder="Şehir" aria-label="Şehir"><select name="kind" aria-label="Alım türü"><option value="">Tüm alım türleri</option>{''.join(f'<option value="{esc(k.casefold())}">{esc(k)}</option>' for k,n in kinds.most_common())}</select><button type="submit">Filtrele</button></div></form><p class="results-label" id="result-count">{len(jobs)} ilan listeleniyor</p><div class="job-grid" style="grid-template-columns:1fr">{''.join(cards) or '<div class="empty"><strong>Henüz yayındaki ilan bulunmuyor.</strong>Yeni duyurular eklendiğinde burada gösterilecektir.</div>'}</div></div><aside class="side-stack"><div class="side-card"><h3>İlanı nasıl değerlendirmelisin?</h3><p>Öğrenim düzeyi, bölüm, KPSS puan türü, özel şartlar, başvuru belgeleri ve son tarihi birlikte kontrol edin.</p><a class="text-link" href="/kpss-rehberi/">KPSS rehberini oku →</a></div><div class="side-card"><h3>Başvuru güvenliği</h3><p>Başvurularınızı yalnızca resmî kurum sistemlerinde tamamlayın. KamuPusula sizden ödeme almaz.</p><a class="text-link" href="/ilan-dogrulama/">İlan doğrulama ilkeleri →</a></div></aside></div></main>'''
+    (OUT/"ilanlar/index.html").parent.mkdir(parents=True,exist_ok=True)
+    (OUT/"ilanlar/index.html").write_text(shell(f"Güncel Kamu Personel İlanları ({len(jobs)}) | KamuPusula","Güncel memur, kamu işçisi ve sözleşmeli personel alımlarını şehir, kurum ve alım türüne göre arayın.","/ilanlar/",listing_body,"ilanlar"),encoding="utf-8")
+
+    # Detail pages: each URL has its own title, canonical, readable content and source.
+    indexed_urls = ["/","/ilanlar/"]
+    detail_count = 0
+    for j in jobs:
+        jid = int(j.get("id"))
+        path = job_url(j)
+        title = str(j.get("title") or "Kamu personel alımı")
+        institution = str(j.get("institution") or "Kurum bilgisi")
+        desc = job_text(j)
+        city = str(j.get("city") or "Türkiye geneli")
+        kind = str(j.get("recruitment_type") or j.get("institution_type") or "Personel alımı")
+        deadline = j.get("application_end_date") or j.get("deadline")
+        source = str(j.get("source_url") or "")
+        positions = j.get("positions") or []
+        rules = j.get("eligibility_rules") or {}
+        if isinstance(rules,str):
+            try: rules=json.loads(rules)
+            except Exception: rules={}
+        facts = f'''<div class="detail-facts"><div class="fact"><span>Kurum</span><strong>{esc(institution)}</strong></div><div class="fact"><span>Şehir</span><strong>{esc(city)}</strong></div><div class="fact"><span>Alım türü</span><strong>{esc(kind)}</strong></div><div class="fact"><span>Kontenjan</span><strong>{esc(j.get("vacancy_count") or "Belirtilmemiş")}</strong></div><div class="fact"><span>Son başvuru</span><strong>{date_label(deadline)}</strong></div><div class="fact"><span>Son kontrol</span><strong>{date_label(j.get("last_checked_at"))}</strong></div></div>'''
+        positions_html = ""
+        if positions:
+            positions_html = "<h2>Pozisyonlar</h2><ul>" + "".join("<li>"+esc(x)+"</li>" for x in positions if x) + "</ul>"
+        rules_html = ""
+        if isinstance(rules,dict) and rules:
+            bits=[]
+            for key,label in [("education_levels","Öğrenim düzeyi"),("departments","Bölüm"),("kpss_score_types","KPSS puan türü"),("min_kpss_score","Asgari KPSS puanı"),("age_limit","Yaş şartı")]:
+                val=rules.get(key)
+                if val: bits.append("<li><b>"+label+":</b> "+esc(", ".join(map(str,val)) if isinstance(val,list) else val)+"</li>")
+            if bits: rules_html="<h2>Yapılandırılmış başvuru koşulları</h2><ul>"+"".join(bits)+"</ul><p>Bu alanlar yalnızca ilanda yapılandırılmış bilgilerden oluşur. İlanın bütün özel şartları için resmî metni okuyun.</p>"
+        application = str(j.get("application_method") or "").strip()
+        pdf = str(j.get("pdf_url") or "").strip()
+        detail = f'''<section class="page-hero"><div class="container"><div class="breadcrumbs"><a href="/">Ana sayfa</a> › <a href="/ilanlar/">İlanlar</a> › İlan detayı</div><span class="pill">{esc(kind)}</span><h1 style="margin-top:12px">{esc(title)}</h1><p>{esc(institution)} · {esc(city)}</p></div></section>
+        <main class="container"><div class="content-layout"><article class="detail-panel"><div class="detail-topline"><span class="muted small">KamuPusula ilan no: {jid}</span><span class="muted small">Son kontrol: {date_label(j.get("last_checked_at"))}</span></div><h2 class="detail-title">{esc(title)}</h2><div class="detail-institution">{esc(institution)}</div>{facts}
+        <h2>İlan açıklaması</h2>{paragraphs(desc)}{positions_html}{rules_html}
+        {('<h2>Başvuru yöntemi</h2>'+paragraphs(application)) if application else ''}
+        {('<div class="source-box"><strong>Resmî ilan ve başvuru kaynağı</strong><p>Başvuru koşulları, belgeler ve güncel tarihler için kurumun yayımladığı duyuruyu açın.</p><a class="button-primary" href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Resmî kaynağı aç ↗</a></div>') if source else ''}
+        {('<p><a class="text-link" href="'+esc(pdf)+'" target="_blank" rel="noopener noreferrer">İlan PDF dosyasını aç ↗</a></p>') if pdf else ''}
+        <div class="notice">Önemli: Bu sayfa bilgilendirme amacıyla hazırlanmıştır. Kurum ilanı güncelleyebilir veya iptal edebilir. Başvuru yapmadan önce resmî duyuruyu yeniden kontrol edin. KamuPusula resmî kurum değildir.</div>
+        </article><aside class="side-stack"><div class="side-card"><h3>Başvuruya geçmeden önce</h3><p>Mezuniyet, bölüm, KPSS puan türü ve yılı, özel şartlar, belgeler ve son başvuru saatini resmî duyurudan kontrol edin.</p>{('<a class="button-primary" href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Resmî ilanı incele →</a>') if source else ''}</div><div class="side-card"><h3>İlgili sayfalar</h3><div class="side-links"><a href="/ilanlar/">Diğer güncel ilanlar →</a><a href="/kpss-rehberi/">KPSS puan türleri rehberi →</a><a href="/sss/">Sık sorulan sorular →</a></div></div></aside></div></main>'''
+        schema = {"@context":"https://schema.org","@type":"WebPage","name":title,"description":(desc[:300] if desc else title),"url":BASE+path,"inLanguage":"tr-TR","breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Ana sayfa","item":BASE+"/"},{"@type":"ListItem","position":2,"name":"İlanlar","item":BASE+"/ilanlar/"},{"@type":"ListItem","position":3,"name":title,"item":BASE+path}]}}
+        page = shell(title+" | "+institution+" | KamuPusula",f"{institution} tarafından yayımlanan {title} ilanı. {city}, {kind}, son başvuru: {date_label(deadline)}. Resmî kaynak ve başvuru koşulları.",path,detail,"ilanlar","index,follow" if job_indexable(j) else "noindex,follow",schema)
+        dest=OUT/path.strip("/")/"index.html"
+        dest.parent.mkdir(parents=True,exist_ok=True)
+        dest.write_text(page,encoding="utf-8")
+        detail_count += 1
+        if job_indexable(j): indexed_urls.append(path)
+
+    # City landing pages only when they contain enough live listings to be useful.
+    city_groups=defaultdict(list)
+    for j in jobs:
+        c=(j.get("city") or "").strip()
+        if c and c.casefold() not in ("türkiye","türkiye geneli","genel"):
+            city_groups[c].append(j)
+    city_pages=[]
+    for city, group in city_groups.items():
+        if len(group)<3: continue
+        path="/sehir/"+slugify(city)+"/"
+        cards_html="".join(job_card(j) for j in group)
+        content=page_hero(city+" kamu personel ilanları",f"{city} için yayındaki kamu personel alım duyuruları. İlanların resmî başvuru şartlarını ve tarihlerini kurum kaynaklarından doğrulayın.",path,"Şehirler")
+        content+=f'<main class="container"><section class="section"><div class="section-heading"><div><h2>{esc(city)} için yayındaki ilanlar</h2><p>{len(group)} ilan listeleniyor.</p></div><a class="section-link" href="/ilanlar/">Tüm ilanlar →</a></div><div class="job-grid">{cards_html}</div></section></main>'
+        (OUT/path.strip("/")/"index.html").parent.mkdir(parents=True,exist_ok=True)
+        (OUT/path.strip("/")/"index.html").write_text(shell(f"{city} Kamu Personel İlanları | KamuPusula",f"{city} ilindeki güncel memur, sözleşmeli personel ve kamu personel alım ilanları.",path,content,"ilanlar"),encoding="utf-8")
+        city_pages.append(path); indexed_urls.append(path)
+
+    # Evergreen trust and help pages.
+    about = """<h2>KamuPusula nedir?</h2><p>KamuPusula, kamu kurumlarının personel alım duyurularını tek yerde keşfetmeye yardımcı olan bağımsız bir bilgilendirme platformudur. Amacımız; adayların farklı kaynaklarda yayımlanan duyuruları daha kolay bulmasına, temel bilgileri karşılaştırmasına ve resmî başvuru kaynağına ulaşmasına yardımcı olmaktır.</p><h2>Resmî kurum değiliz</h2><p>KamuPusula herhangi bir bakanlık, kamu kurumu, belediye, üniversite veya ÖSYM birimi değildir. İlgili kurumlarla resmî ortaklık veya onay ilişkisi olduğu izlenimini vermeyiz. Kurum logoları ve duyuru bağlantıları yalnızca kaynağı tanımlamak amacıyla kullanılır.</p><h2>Bilgilerin kullanımı</h2><p>İlan bilgileri kaynaklardan derlenebilir ve özetlenebilir. Kurumlar duyurularını güncelleyebilir, düzeltebilir veya iptal edebilir. Hukuken geçerli ve güncel bilgi her zaman kurumun resmî ilan metnidir. Başvuru öncesinde kaynak bağlantısını açıp tüm koşulları kontrol edin.</p><h2>Ücretsiz keşif</h2><p>Web sitesindeki ilan keşif ve filtreleme içeriği ücretsizdir. KamuPusula başvuru ücreti toplamaz ve adaylardan kişisel başvuru belgesi istemez.</p>"""
+    make_content_page("/hakkimizda/","Hakkımızda","KamuPusula'nın amacı, bağımsız yayın ilkeleri ve kamu ilanlarını sunma yaklaşımı.","hakkimizda",about)
+    verify = """<h2>İlanları nasıl kontrol ediyoruz?</h2><p>KamuPusula'da yer alan duyuruların kaynak bağlantısını, kurum adını ve erişilebilen ilan bilgilerini kontrol etmeye çalışırız. Otomatik veri toplama ve metin ayrıştırma süreçleri yardımcı araçlardır; her alanın eksiksiz veya hatasız olduğu anlamına gelmez.</p><h2>Başvuru öncesi kontrol listesi</h2><ul><li>İlanın kurumun resmî internet sitesinde veya yetkili başvuru sisteminde yayımlandığını doğrulayın.</li><li>İlanın güncel sürümünü, düzeltme ve iptal duyurularını kontrol edin.</li><li>Öğrenim düzeyi, bölüm, KPSS puan türü ve sınav yılı şartlarını birlikte okuyun.</li><li>Yaş, deneyim, sertifika, ehliyet, ikamet ve diğer özel koşulları kontrol edin.</li><li>Başvuru başlangıç ve bitiş tarihlerini, saat ve belge yükleme kurallarını kontrol edin.</li><li>Başvuruyu yalnızca kurumun resmî sistemi üzerinden tamamlayın.</li></ul><h2>Eksik veya hatalı bilgi</h2><p>KamuPusula sayfasındaki bir bilginin kaynak duyuruyla uyuşmadığını fark ederseniz, resmî duyuruyu esas alın. Düzeltme talebinizde ilan başlığını, ilan numarasını ve resmî kaynak bağlantısını belirtmeniz gerekir. Kaynak metni değiştiğinde platformdaki bilgilerin güncellenmesi zaman alabilir.</p><h2>Bağımsızlık ve şeffaflık</h2><p>İlanların görünmesi, ilgili kurumun KamuPusula'yı onayladığı veya platformla iş birliği yaptığı anlamına gelmez. Başvuru garantisi, işe yerleşme garantisi veya hukuki uygunluk kararı vermeyiz.</p>"""
+    make_content_page("/ilan-dogrulama/","İlan doğrulama ve yayın ilkeleri","KamuPusula'daki kamu personel ilanlarını değerlendirirken izlediğimiz yaklaşım ve adaylar için kontrol listesi.","dogrulama",verify)
+    terms = """<h2>1. Hizmetin niteliği</h2><p>KamuPusula, kamu personel alım duyurularını keşfetmeye yardımcı olan bağımsız bir bilgilendirme hizmetidir. İşe alım yapan kurum veya resmî başvuru mercii değildir.</p><h2>2. Bilgilerin doğruluğu</h2><p>İlan verileri kaynaklardan derlenebilir, özetlenebilir veya otomatik işlenebilir. Hata, eksiklik ve güncelleme gecikmesi yaşanabilir. Başvuru kararında kurumun resmî ilanı ve yürürlükteki mevzuat esas alınmalıdır.</p><h2>3. Başvuru ve ödeme</h2><p>KamuPusula üzerinden kamu kadrosuna başvuru yapılmaz, başvuru ücreti tahsil edilmez ve işe yerleşme garantisi verilmez. Başvuru yalnızca ilgili kurumun resmî kanalında yapılmalıdır.</p><h2>4. Üçüncü taraf bağlantılar</h2><p>Site, kamu kurumlarına ve diğer kaynaklara bağlantı verebilir. Bu sitelerin içeriği, erişilebilirliği ve gizlilik uygulamaları ilgili işletmecilerin sorumluluğundadır.</p><h2>5. Kullanım sorumluluğu</h2><p>Kullanıcı, başvuru öncesinde koşulları ve tarihleri kontrol etmekle yükümlüdür. Siteyi hukuka aykırı amaçlarla, yanıltıcı veri yaymak veya hizmeti bozmak için kullanmamalıdır.</p><h2>6. Değişiklikler</h2><p>Bu koşullar hizmetin kapsamı değiştikçe güncellenebilir. Güncel metin bu sayfada yayımlanır.</p>"""
+    make_content_page("/kullanim-kosullari/","Kullanım koşulları","KamuPusula web sitesinin kullanım koşulları, bilgilendirme kapsamı ve kullanıcı sorumlulukları.","",terms)
+    contact = """<h2>İlanla ilgili sorular</h2><p>Başvuru koşulları, kontenjan, tarih, belge ve değerlendirme süreci hakkında kesin bilgi için ilanın yayımlandığı kurumla iletişime geçin. KamuPusula ilgili kurum adına yanıt vermez ve başvuru dosyası kabul etmez.</p><h2>Hatalı veya güncel olmayan ilan</h2><p>Bir ilan sayfasında yanlış ya da güncel olmayan bilgi görürseniz öncelikle ilanın resmî kaynağını kontrol edin. Bildirim hazırlarken ilan başlığını, KamuPusula ilan numarasını ve resmî kaynak URL'sini not edin.</p><h2>Gizlilik ve kişisel veriler</h2><p>KamuPusula üzerinden başvuru belgesi, kimlik numarası, şifre veya ödeme bilgisi göndermeyin. Gizlilik uygulamalarımız için <a href="{PRIVACY_URL}">Gizlilik Politikası</a> sayfasını inceleyin.</p><div class="notice">KamuPusula destek e-posta adresi henüz bu sayfaya eklenmedi. İletişim adresi tanımlandığında bu sayfa güncellenecektir.</div>"""
+    make_content_page("/iletisim/","İletişim ve geri bildirim","KamuPusula ilanları hakkında bilgi, düzeltme ve geri bildirim için doğru kanallar.","",contact)
+    faq_items = [
+      ("KamuPusula resmî kurum mu?","Hayır. KamuPusula bağımsız bir bilgilendirme platformudur; herhangi bir kamu kurumunun resmî sitesi değildir."),
+      ("KamuPusula üzerinden başvuru yapabilir miyim?","Hayır. İlanı keşfetmek için KamuPusula'yı kullanın; başvurunuzu ilanda belirtilen kurumun resmî sistemi üzerinden yapın."),
+      ("İlanlar ücretsiz mi görüntülenir?","Evet. Web sitesindeki ilan arama ve keşif özellikleri ücretsizdir. KamuPusula başvuru ücreti tahsil etmez."),
+      ("İlanın son başvuru tarihi kesin midir?","Platformda gösterilen tarih kaynaklardan alınan bilgidir. Kurum duyuruyu değiştirebileceği için son tarihi ve saatini resmî kaynaktan tekrar kontrol edin."),
+      ("Her ilana başvurabilir miyim?","Hayır. Her ilanın öğrenim, bölüm, KPSS puan türü ve yılı, yaş, deneyim, belge ve diğer özel koşulları farklı olabilir. İlanın tamamını inceleyin."),
+      ("KPSS P3, P93 ve P94 aynı mı?","Hayır. Bunlar farklı öğrenim düzeyleri için kullanılan puan türleridir. İlanda belirtilen puan türü ve sınav yılına uyulmalıdır."),
+      ("İlan neden kaldırıldı?","İlanın başvuru süresi dolmuş, kurum tarafından iptal edilmiş veya güncel kaynak kontrolünde artık aktif olmadığı anlaşılmış olabilir."),
+      ("KamuPusula işe yerleşme garantisi verir mi?","Hayır. Platform yalnızca duyuruları keşfetmenize yardımcı olur; atama, mülakat veya işe yerleşme garantisi vermez.")
+    ]
+    faq_html = '<div class="faq-list">' + "".join(f'<details class="faq-item"><summary>{esc(q)}</summary><p>{esc(a)}</p></details>' for q,a in faq_items) + '</div>'
+    make_content_page("/sss/","Sık sorulan sorular","Kamu personel ilanları, KPSS şartları, başvuru tarihleri ve KamuPusula kullanımı hakkında yanıtlar.","",faq_html)
+    kpss = """<h2>KPSS puan türleri neden önemlidir?</h2><p>Kamu personel alımlarında istenen KPSS puan türü, öğrenim düzeyine ve alımın niteliğine göre değişebilir. Bir ilanın puan türünü başka bir puan türüyle eşdeğer kabul etmeyin.</p><h2>P3, P93 ve P94 hakkında</h2><ul><li><b>KPSS P3:</b> Lisans düzeyindeki alımlarda sık karşılaşılan puan türüdür.</li><li><b>KPSS P93:</b> Ön lisans düzeyindeki alımlarda sık karşılaşılan puan türüdür.</li><li><b>KPSS P94:</b> Ortaöğretim düzeyindeki alımlarda sık karşılaşılan puan türüdür.</li></ul><p>Bu genel bilgilendirme, her ilanın bu puan türlerini istediği anlamına gelmez. İlanın özel koşullarında farklı puan türü, sınav yılı, taban puan veya ek şart bulunabilir.</p><h2>Başvuru öncesi hangi bilgileri karşılaştırmalısınız?</h2><ul><li>Mezuniyet düzeyiniz ve bölümünüz</li><li>İlanda belirtilen KPSS puan türü ve sınav yılı</li><li>Varsa taban puan ve puan hesaplama koşulu</li><li>Nitelik kodları, sertifika, ehliyet ve deneyim şartları</li><li>Başvuru yöntemi, gerekli belgeler ve son başvuru saati</li></ul><h2>Resmî kaynak neden esas alınmalı?</h2><p>İlanlar ve tercih kılavuzları güncellenebilir. Bu nedenle başvuruda ilgili kurumun güncel duyurusu, ÖSYM kılavuzu ve yürürlükteki mevzuat esas alınmalıdır. Bu rehber genel bilgilendirme amaçlıdır; resmî kılavuzun yerine geçmez.</p>"""
+    make_content_page("/kpss-rehberi/","KPSS P3, P93 ve P94 rehberi","Kamu personel alımlarında KPSS puan türlerini, öğrenim düzeyini ve başvuru şartlarını kontrol etme rehberi.","rehber",kpss)
+    privacy_inner = f'<h2>Gizlilik politikası</h2><p>KamuPusula web sitesi ve ilişkili hizmetlerin gizlilik ve veri işleme açıklamaları ayrı gizlilik politikası sayfasında yayımlanır.</p><p>Güncel metni okumak için aşağıdaki bağlantıyı kullanın.</p><p><a class="button-primary" href="{PRIVACY_URL}">Gizlilik politikasını aç →</a></p>'
+    make_content_page("/gizlilik/","Gizlilik politikası","KamuPusula web sitesi ve ilişkili hizmetler için gizlilik politikası.","",privacy_inner)
+
+    # Only useful, sufficiently populated city pages are indexable.
+    # Sitemap is kept focused: no search query URLs, no thin job pages.
+    urls=[]
+    for path in indexed_urls:
+        urls.append(path)
+    for path in ["/hakkimizda/","/ilan-dogrulama/","/kullanim-kosullari/","/sss/","/kpss-rehberi/","/iletisim/","/gizlilik/"]:
+        urls.append(path)
+    urls.extend(city_pages)
+    unique=list(dict.fromkeys(urls))
+    now=datetime.utcnow().replace(microsecond=0).isoformat()+"Z"
+    sitemap='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+"".join(f'  <url><loc>{esc(BASE+u)}</loc><lastmod>{now}</lastmod></url>\n' for u in unique)+"</urlset>\n"
+    (OUT/"sitemap.xml").write_text(sitemap,encoding="utf-8")
+    (OUT/"robots.txt").write_text("User-agent: *\nAllow: /\nDisallow: /*?q=\nDisallow: /*?city=\nSitemap: "+BASE+"/sitemap.xml\n",encoding="utf-8")
+    (OUT/"404.html").write_text(shell("Sayfa bulunamadı | KamuPusula","Aradığınız sayfa bulunamadı. Güncel kamu personel ilanlarına göz atın.","/404.html",page_hero("Sayfa bulunamadı","Aradığınız sayfa kaldırılmış veya adresi değişmiş olabilir.","/404.html")+ '<main class="container"><div class="prose"><p>Güncel ilanlara dönerek aradığınız fırsatı bulabilirsiniz.</p><a class="button-primary" href="/ilanlar/">Güncel ilanlara git →</a></div></main>'),encoding="utf-8")
+    manifest={"name":"KamuPusula","short_name":"KamuPusula","start_url":"/","display":"standalone","background_color":"#f5f7fb","theme_color":"#143b83","lang":"tr"}
+    (OUT/"site.webmanifest").write_text(json.dumps(manifest,ensure_ascii=False),encoding="utf-8")
+    print(json.dumps({"status":"ok","active_listings":len(jobs),"detail_pages":detail_count,"indexable_job_pages":sum(1 for j in jobs if job_indexable(j)),"city_pages":len(city_pages),"sitemap_urls":len(unique),"output":str(OUT)},ensure_ascii=False),flush=True)
+
+if __name__=="__main__":
+    main()
