@@ -44,6 +44,53 @@ def date_label(value):
     except ValueError:
         return esc(value)
 
+def relative_date_label(value):
+    d = parsed_date(value)
+    if not d: return "Yayın tarihi belirtilmemiş"
+    delta = (date.today() - d).days
+    if delta == 0: return "Bugün yayımlandı"
+    if delta == 1: return "Dün yayımlandı"
+    if delta > 1: return f"{delta} gün önce"
+    return date_label(value)
+
+def job_education(job):
+    rules = job.get("eligibility_rules") or {}
+    if isinstance(rules, str):
+        try: rules = json.loads(rules)
+        except Exception: rules = {}
+    vals = rules.get("education_levels") or job.get("education_levels") or []
+    if isinstance(vals, str): vals = [x.strip() for x in re.split(r"[,;/|]", vals) if x.strip()]
+    return ", ".join(str(x) for x in vals if x) or "İlanda belirtilmemiş"
+
+def job_kpss(job):
+    rules = job.get("eligibility_rules") or {}
+    if isinstance(rules, str):
+        try: rules = json.loads(rules)
+        except Exception: rules = {}
+    vals = rules.get("kpss_score_types") or job.get("kpss_score_types") or []
+    if isinstance(vals, str): vals = [x.strip() for x in re.split(r"[,;/|]", vals) if x.strip()]
+    return ", ".join(str(x) for x in vals if x) or "Belirtilmemiş"
+
+def job_institution_type(job):
+    raw = str(job.get("institution_type") or "").strip()
+    text = fold(raw + " " + str(job.get("institution") or ""))
+    if "belediye sirket" in text or "belediye as" in text: return raw or "Belediye şirketi"
+    if "universite" in text: return raw or "Üniversite"
+    if "belediye" in text: return raw or "Belediye"
+    if "bakanlik" in text: return raw or "Bakanlık"
+    if "valilik" in text or "kaymakamlik" in text: return raw or "Mülki idare"
+    if re.search(r"\b(a\.?s\.?|anonim sirket|ltd|limited sirket)\b", text): return raw or "Şirket tüzel kişiliği"
+    return raw or "Kurum türü belirtilmemiş"
+
+def deadline_badge(value):
+    d = parsed_date(value)
+    if not d: return '<span class="deadline-badge neutral">Son tarih belirtilmemiş</span>'
+    days = (d - date.today()).days
+    if days < 0: return '<span class="deadline-badge neutral">Süresi dolmuş olabilir</span>'
+    if days == 0: return '<span class="deadline-badge urgent">Bugün son gün</span>'
+    if days == 1: return '<span class="deadline-badge urgent">1 gün kaldı</span>'
+    return f'<span class="deadline-badge">{days} gün kaldı</span>'
+
 def paragraphs(value):
     text = str(value or "").strip()
     if not text:
@@ -136,23 +183,41 @@ def job_posting_schema(job, title, description, institution, path, deadline):
     return data
 
 def job_card(job):
-    title = esc(job.get("title") or "Kamu personel alımı")
-    institution = esc(job.get("institution") or "Kurum bilgisi")
+    title_raw = str(job.get("title") or "Kamu personel alımı")
+    title = esc(title_raw)
+    institution_raw = str(job.get("institution") or "Kurum bilgisi")
+    institution = esc(institution_raw)
     city = esc(job.get("city") or "Türkiye geneli")
-    kind = esc(job.get("recruitment_type") or job.get("institution_type") or "Personel alımı")
+    kind = esc(job.get("recruitment_type") or "Personel alımı")
+    institution_type_raw = job_institution_type(job)
+    institution_type = esc(institution_type_raw)
     deadline = job.get("application_end_date") or job.get("deadline")
-    deadline_html = ("Son başvuru: " + date_label(deadline)) if deadline else "Başvuru tarihini kontrol edin"
+    posted = relative_date_label(job.get("announcement_start_date") or job.get("created_at"))
+    education_raw = job_education(job)
+    kpss_raw = job_kpss(job)
+    education = esc(education_raw)
+    kpss = esc(kpss_raw)
+    vacancy = esc(job.get("vacancy_count") if job.get("vacancy_count") else "Kaynakta belirtilmemiş")
+    checked = date_label(job.get("last_checked_at")) if job.get("last_checked_at") else "Kontrol zamanı yok"
     url = job_url(job)
-    return f'''<article class="job-card">
-      <div class="job-card-top"><span class="pill">{kind}</span><span class="muted small">İlan #{esc(job.get("id"))}</span></div>
+    source = str(job.get("source_url") or "")
+    source_html = f'<a class="source-mini" href="{esc(source)}" target="_blank" rel="noopener noreferrer">↗ Resmî kaynağa git</a>' if source else '<span class="source-mini muted">Resmî kaynak bağlantısı yok</span>'
+    company_note = '<p class="company-note">Şirket tüzel kişiliği: kamu kurumu kadrosu ve işveren statüsünü resmî ilandan doğrulayın.</p>' if institution_type_raw == "Şirket tüzel kişiliği" else ""
+    posted_date = parsed_date(job.get("announcement_start_date") or job.get("created_at"))
+    deadline_date = parsed_date(deadline)
+    return f\'''<article class="job-card" data-job data-id="{esc(job.get("id"))}" data-search="{esc(fold(title_raw+" "+institution_raw+" "+str(job.get("description") or "")+" "+str(job.get("city") or "")+" "+education_raw+" "+kpss_raw))}" data-city="{esc(fold(job.get("city") or ""))}" data-kind="{esc(fold(kind))}" data-education="{esc(fold(education_raw))}" data-kpss="{esc(fold(kpss_raw))}" data-deadline="{esc(deadline_date.isoformat() if deadline_date else "")}" data-posted="{esc(posted_date.isoformat() if posted_date else "")}" data-vacancy="{esc(job.get("vacancy_count") or 0)}">
+      <div class="job-card-top"><span class="pill">{kind}</span><span class="posted-date">{esc(posted)}</span></div>
       <h3><a href="{url}">{title}</a></h3>
-      <div class="institution">{institution}</div>
-      <div class="job-meta"><span>⌖ {city}</span>{('<span>Kontenjan: '+esc(job.get("vacancy_count"))+'</span>') if job.get("vacancy_count") else ''}</div>
-      <div class="job-card-bottom"><span class="deadline">{esc(deadline_html)}</span><a class="text-link" href="{url}">İlan detayları <span aria-hidden="true">→</span></a></div>
-    </article>'''
+      <div class="institution" title="{institution}">{institution}</div>
+      <div class="institution-kind"><span>▣ {institution_type}</span><span class="verified-mark">✓ Kaynak bağlantısı</span></div>
+      {company_note}
+      <div class="job-meta"><span>⌖ {city}</span><span>Kontenjan: {vacancy}</span><span>Öğrenim: {education}</span><span>KPSS: {kpss}</span></div>
+      <div class="job-card-bottom"><div><strong class="deadline">{esc("Son başvuru: "+date_label(deadline) if deadline else "Son başvuru tarihi belirtilmemiş")}</strong><div>{deadline_badge(deadline)}</div><small class="last-checked">Son kontrol: {esc(checked)}</small></div><div class="job-actions"><button type="button" class="icon-action" data-favorite="{esc(job.get("id"))}" aria-label="Favorilere ekle" title="Favorilere ekle">☆</button><button type="button" class="icon-action" data-share-title="{title}" data-share-url="{esc(BASE+url)}" title="WhatsApp'ta paylaş">↗</button><a class="text-link" href="{url}">İlan detayları →</a></div></div>
+      <div class="job-source-row">{source_html}</div>
+    </article>\''' 
 
 def nav(active=""):
-    links = [("İlanlar","/ilanlar/","ilanlar"),("KPSS Rehberi","/kpss-rehberi/","rehber"),("İlan doğrulama","/ilan-dogrulama/","dogrulama"),("SSS","/sss/","sss"),("Hakkımızda","/hakkimizda/","hakkimizda"),("İletişim","/iletisim/","iletisim")]
+    links = [("İlanlar","/ilanlar/","ilanlar"),("Kurumlar","/kurumlar/","kurumlar"),("KPSS Rehberi","/kpss-rehberi/","rehber"),("İlan doğrulama","/ilan-dogrulama/","dogrulama"),("SSS","/sss/","sss"),("Hakkımızda","/hakkimizda/","hakkimizda"),("İletişim","/iletisim/","iletisim")]
     items = "".join(f'<a class="nav-link {"active" if key==active else ""}" href="{url}">{label}</a>' for label,url,key in links)
     return f'''<header class="site-header"><div class="container nav-wrap">
       <a class="brand" href="/" aria-label="KamuPusula ana sayfa"><span class="brand-mark">K</span><span>KamuPusula<small>KAMU İLANLARI PLATFORMU</small></span></a>
@@ -175,7 +240,7 @@ CSS = r"""
 .site-header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}.nav-wrap{height:78px;display:flex;align-items:center;justify-content:space-between;gap:26px}.brand{display:flex;align-items:center;gap:11px;font-size:20px;font-weight:900;letter-spacing:-.7px;line-height:1.1}.brand small{display:block;font-size:8px;letter-spacing:1.4px;color:#7b8799;margin-top:5px;font-weight:800}.brand-mark{width:43px;height:43px;display:grid;place-items:center;border-radius:13px;background:linear-gradient(145deg,#143b83,#3577e6);color:white;font-size:24px;font-weight:950;box-shadow:0 7px 18px #2155b533}.desktop-nav{display:flex;align-items:center;gap:25px}.nav-link{font-size:13px;font-weight:750;color:#53627a}.nav-link.active,.nav-link:hover{color:var(--blue)}.nav-button,.button-primary{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:12px 17px;border-radius:11px;background:var(--blue);color:#fff;font-size:13px;font-weight:800;box-shadow:0 7px 18px #2155b526}.nav-button:hover,.button-primary:hover{color:#fff;background:#17428f}.menu-toggle,.mobile-nav{display:none}
 .hero{background:radial-gradient(ellipse at 85% 15%,#3b76d7 0,transparent 30%),linear-gradient(115deg,#0d2345 0%,#173e82 58%,#235dbb 100%);color:#fff;padding:76px 0 88px;position:relative;overflow:hidden}.hero:after{content:"";position:absolute;width:440px;height:440px;border:1px solid #ffffff18;border-radius:50%;right:-100px;bottom:-310px;box-shadow:0 0 0 45px #ffffff08,0 0 0 90px #ffffff05}.hero-grid{display:grid;grid-template-columns:1.25fr .75fr;gap:55px;align-items:center;position:relative;z-index:1}.eyebrow{display:inline-flex;align-items:center;gap:9px;border:1px solid #ffffff40;background:#ffffff12;border-radius:40px;padding:7px 12px;font-size:10px;font-weight:850;letter-spacing:1.1px;color:#dbe8ff}.pulse{width:7px;height:7px;background:#6fe0b0;border-radius:50%;box-shadow:0 0 0 5px #6fe0b025}.hero h1{font-size:clamp(38px,5vw,61px);line-height:1.06;letter-spacing:-2.5px;margin:21px 0 17px;max-width:720px}.hero p{font-size:16px;line-height:1.8;color:#dbe6f8;max-width:620px;margin:0 0 27px}.search-panel{max-width:690px;background:white;border-radius:15px;padding:7px;display:flex;gap:8px;box-shadow:0 18px 42px #071b3e55}.search-panel input{flex:1;min-width:0;border:0;outline:0;padding:12px 14px;color:var(--ink);font-size:14px}.search-panel button{border:0;border-radius:10px;background:#1c55b7;color:white;padding:0 22px;font-weight:850;cursor:pointer}.hero-note{font-size:11px;color:#b8c9e4;margin-top:13px}.hero-visual{justify-self:end;width:min(100%,370px);background:linear-gradient(150deg,#ffffff1c,#ffffff09);border:1px solid #ffffff35;border-radius:24px;padding:23px;box-shadow:0 25px 60px #071b3e35;backdrop-filter:blur(10px)}.hero-visual-head{display:flex;align-items:center;justify-content:space-between;color:#d8e7ff;font-size:11px;font-weight:800}.live-dot{width:8px;height:8px;background:#65d6a5;border-radius:50%;display:inline-block;margin-right:6px}.hero-count{font-size:47px;font-weight:900;line-height:1.2;margin:20px 0 0}.hero-count-label{color:#d4e2f8;font-size:13px}.hero-mini-list{margin-top:23px;border-top:1px solid #ffffff30;padding-top:15px;display:grid;gap:13px}.hero-mini-row{display:flex;align-items:center;gap:11px;font-size:12px;color:#e7effd}.mini-icon{width:29px;height:29px;display:grid;place-items:center;border-radius:9px;background:#ffffff17}
 .stats-wrap{margin-top:-36px;position:relative;z-index:2}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:13px}.stat{background:white;border:1px solid var(--line);border-radius:15px;padding:18px 20px;box-shadow:var(--shadow)}.stat strong{display:block;font-size:25px;color:var(--blue);line-height:1.25}.stat span{font-size:10px;letter-spacing:.8px;color:var(--muted);font-weight:850}
-main{padding:38px 0 75px}.section{margin-top:52px}.section:first-child{margin-top:0}.section-heading{display:flex;align-items:end;justify-content:space-between;gap:20px;margin-bottom:19px}.section-heading h2{margin:0;font-size:25px;line-height:1.2;letter-spacing:-.7px}.section-heading p{margin:7px 0 0;color:var(--muted);font-size:13px}.section-link{font-size:12px;font-weight:850;color:var(--blue);white-space:nowrap}.job-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.job-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:19px 20px;transition:transform .18s,box-shadow .18s,border-color .18s}.job-card:hover{transform:translateY(-2px);box-shadow:var(--shadow);border-color:#cbd9f0}.job-card-top{display:flex;justify-content:space-between;align-items:center;gap:12px}.pill{display:inline-flex;background:#edf3ff;color:#1d54b3;padding:5px 9px;border-radius:7px;font-size:10px;font-weight:850}.small{font-size:10px}.muted{color:var(--muted)}.job-card h3{font-size:16px;line-height:1.4;letter-spacing:-.2px;margin:13px 0 5px}.institution{font-size:12px;color:#53647b;font-weight:700}.job-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}.job-meta span{font-size:10px;background:#f3f6fa;color:#5e6e83;border-radius:7px;padding:5px 8px}.job-card-bottom{border-top:1px solid var(--line);margin-top:15px;padding-top:13px;display:flex;justify-content:space-between;gap:10px;align-items:center}.deadline{font-size:10px;color:var(--gold);font-weight:800}.text-link{font-size:11px;color:var(--blue);font-weight:850;white-space:nowrap}
+main{padding:38px 0 75px}.section{margin-top:52px}.section:first-child{margin-top:0}.section-heading{display:flex;align-items:end;justify-content:space-between;gap:20px;margin-bottom:19px}.section-heading h2{margin:0;font-size:25px;line-height:1.2;letter-spacing:-.7px}.section-heading p{margin:7px 0 0;color:var(--muted);font-size:13px}.section-link{font-size:12px;font-weight:850;color:var(--blue);white-space:nowrap}.job-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.job-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:19px 20px;transition:transform .18s,box-shadow .18s,border-color .18s}.job-card:hover{transform:translateY(-2px);box-shadow:var(--shadow);border-color:#cbd9f0}.job-card-top{display:flex;justify-content:space-between;align-items:center;gap:12px}.pill{display:inline-flex;background:#edf3ff;color:#1d54b3;padding:5px 9px;border-radius:7px;font-size:10px;font-weight:850}.small{font-size:10px}.muted{color:var(--muted)}.job-card h3{font-size:16px;line-height:1.4;letter-spacing:-.2px;margin:13px 0 5px}.institution{font-size:12px;color:#53647b;font-weight:700}.job-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}.job-meta span{font-size:10px;background:#f3f6fa;color:#5e6e83;border-radius:7px;padding:5px 8px}.job-card-bottom{border-top:1px solid var(--line);margin-top:15px;padding-top:13px;display:flex;justify-content:space-between;gap:10px;align-items:center}.posted-date{font-size:10px;color:var(--muted);font-weight:750}.institution{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.institution-kind{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;font-size:10px;color:#52647d}.verified-mark{color:#117d58;font-weight:800}.company-note{font-size:10px;color:#9a5a12;background:#fff7e8;border-radius:7px;padding:6px 8px;margin:8px 0 0}.deadline-badge{display:inline-flex;margin-top:5px;padding:4px 7px;border-radius:6px;background:#eaf7f0;color:#117d58;font-size:10px;font-weight:850}.deadline-badge.urgent{background:#fff0e9;color:#b33c18}.deadline-badge.neutral{background:#f0f2f5;color:#68778d}.last-checked{display:block;color:#7b8799;font-size:9px;margin-top:5px}.job-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}.icon-action{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 9px;color:var(--blue);font-size:15px;cursor:pointer}.icon-action.is-saved{background:#fff5d9;border-color:#f2d27b;color:#9a6500}.job-source-row{margin-top:9px}.source-mini{font-size:10px;font-weight:850;color:var(--blue)}.listing-filters .filter-row{grid-template-columns:1.2fr 1fr 1fr 1fr 1fr auto}.filter-extra{display:flex;flex-wrap:wrap;gap:9px;align-items:center}.filter-extra select,.filter-extra button{border:1px solid var(--line);border-radius:9px;padding:9px 11px;background:#fff;color:var(--ink);font-size:12px}.filter-extra button{cursor:pointer}.filter-extra .alert-button{background:#fff8e8;border-color:#f0d9a7;color:#81520b;font-weight:800}.empty-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:13px}.institution-row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:12px}.institution-row span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.calculator-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.calculator-grid label{display:grid;gap:5px;font-size:11px;color:var(--muted)}.calculator-grid input{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px}.calc-result{font-size:24px;font-weight:900;color:var(--blue);margin-top:12px}.deadline{font-size:10px;color:var(--gold);font-weight:800}.text-link{font-size:11px;color:var(--blue);font-weight:850;white-space:nowrap}
 .widget-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}.widget{background:white;border:1px solid var(--line);border-radius:16px;padding:20px}.widget-kicker{font-size:10px;letter-spacing:.9px;text-transform:uppercase;color:var(--muted);font-weight:850}.widget h3{font-size:17px;margin:7px 0 12px}.chip-list{display:flex;flex-wrap:wrap;gap:8px}.chip{display:inline-flex;padding:7px 10px;border-radius:9px;background:#f0f4fa;color:#38506f;font-size:11px;font-weight:750}.chip:hover{background:#e5efff;color:var(--blue)}
 .feature-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.feature{background:white;border:1px solid var(--line);border-radius:16px;padding:21px}.feature-icon{width:39px;height:39px;border-radius:12px;background:#edf3ff;color:var(--blue);display:grid;place-items:center;font-weight:900;font-size:17px}.feature h3{font-size:15px;margin:13px 0 6px}.feature p{font-size:12px;color:var(--muted);margin:0}
 .cta-band{margin-top:54px;background:linear-gradient(115deg,#102c5e,#1f58b2);border-radius:20px;padding:28px 31px;color:white;display:flex;justify-content:space-between;align-items:center;gap:22px}.cta-band h2{font-size:22px;margin:0 0 6px}.cta-band p{font-size:12px;color:#d4e2f8;margin:0}.cta-band .button-light{background:white;color:#17458f;border-radius:10px;padding:12px 16px;font-size:12px;font-weight:850;white-space:nowrap}
