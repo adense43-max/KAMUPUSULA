@@ -189,3 +189,43 @@ main{padding-top:38px}.section{margin-top:46px}.section-heading{align-items:cent
   .mobile-quick-icon{font-size:19px;line-height:1.1;font-weight:700}
 }
 @media(prefers-reduced-motion:reduce){.mobile-quick-link{transition:none}}
+
+
+/* KamuPusula career discovery, candidate checklist and listing comparison */
+.career-center{margin:26px 0 34px;padding:22px;background:linear-gradient(145deg,#f6f9ff,#fff);border:1px solid #dfe8f5;border-radius:22px}
+.career-shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.career-shortcut{display:flex;flex-direction:column;gap:7px;min-height:112px;padding:15px;border:1px solid #e0e8f3;border-radius:14px;background:#fff;box-shadow:0 5px 16px #17243a08;transition:transform .18s,border-color .18s}
+.career-shortcut:hover{transform:translateY(-2px);border-color:#8eaddc}
+.career-shortcut>span,.widget-kicker{font-size:10px;font-weight:900;letter-spacing:.08em;color:#52709b}
+.career-shortcut strong{font-size:17px;color:#17345f}
+.career-shortcut small{margin-top:auto;color:#64748b;font-size:11px}.career-shortcut small b{float:right;color:#1d55b5}
+.career-insights{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.career-insight-card{padding:17px;border:1px solid #e1e9f4;border-radius:15px;background:#fff}
+.career-insight-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.career-insight-head h3{margin:4px 0 0;font-size:16px;color:#18365f}
+.career-insight-head>strong{font-size:22px;color:#1e55a5;white-space:nowrap}.career-insight-head>strong small{font-size:10px;color:#718096}
+.career-bar-row{display:grid;grid-template-columns:minmax(70px,110px) 1fr 34px;align-items:center;gap:8px;margin:10px 0;font-size:11px;color:#4a5d79}
+.career-bar{height:8px;background:#edf2f8;border-radius:20px;overflow:hidden}.career-bar i{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#245fc7,#51a1df)}
+.career-bar-row>b{text-align:right;color:#183d76;font-variant-numeric:tabular-nums}
+.career-footnote{margin:12px 0 0;font-size:10px;line-height:1.5;color:#78869a}
+.candidate-checklist-panel{display:grid;grid-template-columns:minmax(190px,.75fr) minmax(0,1.5fr);gap:16px;margin-top:13px;padding:18px;border:1px solid #dfe7f2;border-radius:16px;background:#fff}
+.candidate-checklist-panel h3,.candidate-checklist-panel h2{margin:5px 0;font-size:18px;color:#17345f}
+.candidate-checklist-panel p{margin:5px 0;color:#718096;font-size:11px;line-height:1.6}
+.candidate-checklist{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.candidate-check{display:flex;align-items:flex-start;gap:8px;padding:9px;border:1px solid #e7edf5;border-radius:10px;background:#fbfcfe;font-size:11px;line-height:1.45;color:#40536f;cursor:pointer}
+.candidate-check input{flex:0 0 auto;margin-top:2px;accent-color:#245fc7}
+.candidate-check input:checked+span{text-decoration:line-through;color:#8390a2}
+.candidate-progress{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px solid #edf1f6;font-size:11px;font-weight:800;color:#52647d}
+.candidate-progress button{border:0;background:transparent;color:#245fc7;font-weight:800;cursor:pointer}
+.detail-checklist{margin:20px 0}.detail-checklist .candidate-checklist{grid-column:1/-1}
+.compare-action{border:1px solid #cdd9eb;background:#f5f8fd;color:#31527e;border-radius:9px;padding:7px 10px;font-size:11px;font-weight:800;cursor:pointer}
+.compare-action.is-selected{background:#e7f1ff;border-color:#77a1df;color:#1746a2}
+.compare-tray{position:fixed;z-index:70;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:11px 14px;border:1px solid #d4e0f1;border-radius:15px;background:#fff;box-shadow:0 12px 40px #102b5630;color:#17345f;font-size:12px;font-weight:850}
+.compare-tray[hidden],.compare-dialog[hidden]{display:none}
+.compare-tray button{border:0;border-radius:8px;padding:9px 12px;background:#245fc7;color:#fff;font-weight:850;cursor:pointer}.compare-tray button+button{background:#edf2f8;color:#4d5d75}
+.compare-dialog{position:fixed;z-index:90;inset:0;display:grid;place-items:center;padding:18px;background:#0d1d35a8}
+.compare-dialog-panel{width:min(900px,100%);max-height:85vh;overflow:auto;padding:20px;border-radius:18px;background:#fff;box-shadow:0 20px 70px #08162c66}
+.compare-dialog-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}.compare-dialog-heading h2{margin:0;color:#17345f}.compare-dialog-heading button{border:0;border-radius:8px;padding:9px 12px;background:#edf2f8;color:#40536f;font-weight:800}
+.compare-row{display:grid;grid-template-columns:120px repeat(3,minmax(0,1fr));gap:10px;padding:11px 8px;border-top:1px solid #e7edf5;font-size:12px;color:#40536f}.compare-row strong{color:#17345f}.compare-row span{overflow-wrap:anywhere}
+@media(max-width:760px){.career-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}.career-insights{grid-template-columns:1fr}.candidate-checklist-panel{grid-template-columns:1fr}.candidate-checklist{grid-template-columns:1fr}.compare-tray{bottom:calc(78px + env(safe-area-inset-bottom));width:calc(100% - 24px);justify-content:space-between}.compare-row{grid-template-columns:85px repeat(3,minmax(110px,1fr));min-width:450px}.compare-dialog-panel{overflow-x:auto}}
+@media(prefers-reduced-motion:reduce){.career-shortcut{transition:none}.career-shortcut:hover{transform:none}}
