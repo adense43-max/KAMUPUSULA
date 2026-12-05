@@ -322,6 +322,7 @@ def main():
     jobs.sort(key=lambda j: int(j.get("id") or 0), reverse=True)
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT/"assets").mkdir(exist_ok=True)
+    (OUT/"assets/turkiye_iller.geojson").write_text((ROOT/"turkiye_iller.geojson").read_text(encoding="utf-8"), encoding="utf-8")
     (OUT/"assets/site.css").write_text(CSS + "\n" + (ROOT/"design.css").read_text(encoding="utf-8"), encoding="utf-8")
     js = r"""
 (function(){
