@@ -1,7 +1,9 @@
 """MemuRobotu collector. Listings are always queued as pending for admin review."""
+import io
 import re
 import time
 from datetime import datetime, timezone
+from pypdf import PdfReader
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlparse, parse_qs
 from urllib.request import Request, build_opener
@@ -76,6 +78,58 @@ def _get(url, timeout=18):
             raise RuntimeError("Kaynak yanıtı HTML değil")
         return response.read(5_000_000).decode("utf-8", "replace")
 
+
+def _get_pdf(url, timeout=22):
+    """Download a bounded HTTPS PDF and extract its selectable text."""
+    parsed = urlparse(str(url or ""))
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+        raise ValueError("PDF bağlantısı güvenli bir HTTPS adresi olmalı")
+    req = Request(url, headers={
+        "User-Agent": "KamuPusula/1.0 (+public listing integration)",
+        "Accept": "application/pdf,application/octet-stream;q=0.9,*/*;q=0.5",
+    })
+    with _SESSION.open(req, timeout=timeout) as response:
+        final = urlparse(response.geturl())
+        if response.status != 200 or final.scheme != "https" or not final.hostname:
+            raise RuntimeError("Resmî PDF indirilemedi")
+        raw = response.read(12_000_001)
+    if len(raw) > 12_000_000 or not raw.startswith(b"%PDF-"):
+        raise ValueError("PDF dosyası geçersiz veya izin verilen boyutu aşıyor")
+    reader = PdfReader(io.BytesIO(raw), strict=False)
+    pages = []
+    for page in reader.pages[:30]:
+        value = page.extract_text() or ""
+        if value.strip():
+            pages.append(value)
+    return "\\n".join(pages)[:80000].strip()
+
+
+def _pdf_publication_date(pdf_text):
+    """Read only an explicitly labelled publication/announcement date from PDF text."""
+    if not pdf_text:
+        return None
+    lines = [re.sub(r"\\s+", " ", line).strip() for line in pdf_text.splitlines()]
+    label = re.compile(
+        r"(?:yay\\s*[ıi]n(?:lanma|lanma)?|yay[ıi]mlanma|ilan|duyuru)\\s*"
+        r"(?:tarihi|tarihinde|tarih)\\s*[:：-]?",
+        re.I,
+    )
+    for index, line in enumerate(lines):
+        match = label.search(line)
+        if not match:
+            continue
+        candidate = _date(line[match.end():])
+        if not candidate and index + 1 < len(lines):
+            candidate = _date(lines[index + 1])
+        if candidate:
+            return candidate
+    match = re.search(
+        r"((?:\\d{1,2}[./-]\\d{1,2}[./-]20\\d{2})|(?:\\d{1,2}\\s+[A-Za-zÇĞİÖŞÜçğıöşü]+\\s+20\\d{2}))"
+        r"\\s+(?:tarihinde\\s+)?(?:yayımlanmış|yayınlanmış|ilan\\s+edilmiş)",
+        pdf_text,
+        re.I,
+    )
+    return _date(match.group(1)) if match else None
 
 def _listing_url(url):
     p = urlparse(url)
@@ -290,23 +344,39 @@ def _detail(url, card_label=""):
     if official_candidates:
         official = sorted(official_candidates, key=lambda item: (-item[0], item[1]))[0][1]
 
-    announcement_start = _labeled_date(p.blocks, text, ("İlan başlangıç tarihi", "İlan başlangıç", "İlan başlangıcı", "Yayın tarihi", "Yayımlanma tarihi"))
-    application_start = _labeled_date(p.blocks, text, ("Başvuru başlangıç tarihi", "Başvuru başlangıcı", "Başvuruların başlangıç tarihi", "Başvuruların başlangıcı", "Başlangıç tarihi"))
-    application_end = _labeled_date(p.blocks, text, ("Başvuru bitiş tarihi", "Başvuru bitiş", "İlan bitiş tarihi", "İlan bitiş", "Son başvuru tarihi", "Son başvuru"))
+    pdf_url = None
+    for href, label in p.links:
+        if href:
+            target = urljoin(url, href)
+            context = html[max(0, html.find(href)-900):html.find(href)+len(href)+500].casefold()
+            if urlparse(target).scheme == "https" and ("pdf" in label.casefold() or urlparse(target).path.casefold().endswith(".pdf") or ("ilan belgeleri" in context and "pdf" in context)):
+                pdf_url = target
+                break
+
+    pdf_text = ""
+    if pdf_url:
+        try:
+            pdf_text = _get_pdf(pdf_url)
+        except Exception:
+            # A broken/scanned PDF must not stop the rest of the source scan.
+            pdf_text = ""
+    html_text = text
+    html_blocks = p.blocks
+    notice_blocks = [("p", line.strip()) for line in pdf_text.splitlines() if line.strip()] if pdf_text else html_blocks
+    text = pdf_text or html_text
+    announcement_start = (
+        _pdf_publication_date(pdf_text) if pdf_text else
+        _labeled_date(html_blocks, html_text, ("İlan başlangıç tarihi", "İlan başlangıç", "İlan başlangıcı", "Yayın tarihi", "Yayımlanma tarihi", "İlan tarihi", "Duyuru tarihi"))
+    )
+    application_start = _labeled_date(notice_blocks, text, ("Başvuru başlangıç tarihi", "Başvuru başlangıcı", "Başvuruların başlangıç tarihi", "Başvuruların başlangıcı", "Başlangıç tarihi"))
+    application_end = _labeled_date(notice_blocks, text, ("Başvuru bitiş tarihi", "Başvuru bitiş", "İlan bitiş tarihi", "İlan bitiş", "Son başvuru tarihi", "Son başvuru"))
     deadline = application_end or card.get("deadline")
     if not deadline:
         m = re.search(r"Son başvuru\s*(?:tarihi)?\s*(\d{1,2}\s+[A-Za-zÇĞİÖŞÜçğıöşü]+\s+20\d{2})", text, re.I)
         if m: deadline = _date(m.group(1))
     m = re.search(r"Kontenjan\s*[:：-]?\s*(\d[\d.]*)\s*(?:kişi|adet)?", text, re.I)
     count = int(m.group(1).replace(".", "")) if m else card.get("vacancy_count")
-    positions = _extract_positions(p.blocks)
-    pdf_url = None
-    for href, label in p.links:
-        if href:
-            target = urljoin(url, href)
-            if urlparse(target).scheme == "https" and ("pdf" in label.casefold() or urlparse(target).path.casefold().endswith(".pdf") or ("ilan belgeleri" in html[max(0,html.find(href)-900):html.find(href)+len(href)+500].casefold() and "pdf" in html[max(0,html.find(href)-900):html.find(href)+len(href)+500].casefold())):
-                pdf_url = target
-                break
+    positions = _extract_positions(notice_blocks)
 
     category_text = text.casefold()
     # Explicit contract status takes precedence over generic mentions of "memur".
@@ -354,7 +424,7 @@ def _detail(url, card_label=""):
         ("exam_type", ("Sınav türü", "Sınav şekli")),
         ("application_place", ("Başvuru yeri", "Başvuru adresi")),
     ):
-        value = _labeled_value(p.blocks, text, labels)
+        value = _labeled_value(notice_blocks, text, labels)
         if value: rules[key] = value[:500]
     if not multi_position_notice:
         scores = sorted(set(x.upper() for x in re.findall(r"\bKPSS\s*(P\d{1,3})\b", text, re.I)))
@@ -411,23 +481,33 @@ def _detail(url, card_label=""):
     if institution.startswith("Kurum bilgisi"):
         institution_match = re.search(r"([A-ZÇĞİÖŞÜ][^|.]{2,100}(?:Belediye Başkanlığı|Belediyesi|Üniversitesi|Genel Müdürlüğü|Bakanlığı))", text)
         if institution_match: institution = institution_match.group(1).strip()[:180]
-    # Keep the scraped text as readable paragraphs instead of a single pipe-delimited blob.
-    desc = []
-    if category: desc.append("İlan türü: "+category)
-    if deadline: desc.append("Son başvuru: "+deadline)
-    if count: desc.append("Kontenjan: "+str(count))
-    seen_blocks = set()
-    ignored = {"ana sayfa", "ilanlar", "ilan ara", "giriş yap", "üye ol", "devamını oku"}
-    for value in blocks:
-        clean = re.sub(r"\s+", " ", value).strip()
-        key = clean.casefold()
-        if len(clean) < 3 or key == title.casefold() or key in ignored or key in seen_blocks:
-            continue
-        seen_blocks.add(key)
-        desc.append(clean)
-        if len(desc) >= 100:
-            break
-    description = clean_listing_text("\n\n".join(desc)[:10000])
+    # Prefer the official PDF's notice text; never mix source-site controls into it.
+    if pdf_text:
+        description = clean_listing_text(pdf_text[:10000])
+    else:
+        desc = []
+        if category: desc.append("İlan türü: "+category)
+        if deadline: desc.append("Son başvuru: "+deadline)
+        if count: desc.append("Kontenjan: "+str(count))
+        seen_blocks = set()
+        ignored = {
+            "ana sayfa", "ilanlar", "ilan ara", "giriş yap", "üye ol", "devamını oku",
+            "paylaş", "yazdır", "favorilere ekle", "karşılaştır", "ilanı paylaş",
+            "başvur", "başvuru yap", "ilanı incele", "ilan detayları", "pdf indir",
+            "önceki ilan", "sonraki ilan", "filtrele", "tüm ilanlar",
+        }
+        for value in blocks:
+            clean = re.sub(r"\\s+", " ", value).strip()
+            key = clean.casefold()
+            if len(clean) < 3 or key == title.casefold() or key in ignored or key in seen_blocks:
+                continue
+            if re.search(r"^(?:paylaş|yazdır|favori|karşılaştır|başvur|filtrele|giriş yap|üye ol)\\b", clean, re.I):
+                continue
+            seen_blocks.add(key)
+            desc.append(clean)
+            if len(desc) >= 100:
+                break
+        description = clean_listing_text("\\n\\n".join(desc)[:10000])
     # Contradictory chronology is not repaired by guessing a likely month.
     invalid_announcement_start = bool(announcement_start and application_end and announcement_start > application_end)
     if invalid_announcement_start:
@@ -435,9 +515,9 @@ def _detail(url, card_label=""):
     if application_start and application_end and application_start > application_end:
         application_start = None
     checked = checked_at()
-    source_url = official or pdf_url or url
-    source_name = ("Resmî kurum duyurusu" if official else
-                   "Resmî ilan PDF'i" if pdf_url else "MemuRobotu (ikincil kaynak)")
+    source_url = pdf_url or official or url
+    source_name = ("Resmî ilan PDF'i" if pdf_url else
+                   "Resmî kurum duyurusu" if official else "MemuRobotu (ikincil kaynak)")
     return {"title":title[:240], "institution":institution, "description":description,
       "source_url":source_url, "source_reference_url":url, "source_name":source_name, "pdf_url":pdf_url, "eligibility_rules":rules,
       "city":city, "deadline":deadline,
