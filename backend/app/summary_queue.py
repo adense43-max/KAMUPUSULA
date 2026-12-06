@@ -24,7 +24,7 @@ RELEVANT_WORDS = (
 APPLICATION_WORDS = ("başvuru yap", "online başvuru", "başvuru sistemi", "e-başvuru", "basvuru yap")
 
 ANALYSIS_PROMPT = """Sen KamuPusula için kamu personel ilanlarını doğrulanabilir verilere dönüştüren kıdemli bir bilgi çıkarım uzmanısın.
-Sana bir ilan ve ilgili resmî kurum web sayfalarından, resmî eklerden/PDF'lerden toplanmış kaynak metinleri verilecek.
+Sana bir ilan ve ilgili resmî kurum web sayfalarından taranmış HTML duyuru metinleri verilecek. Yalnızca resmî web sayfası içeriğini esas al; PDF dosyaları işleme alınmaz.
 Yalnızca kaynaklarda açıkça yazan bilgileri çıkar. Tahmin etme, boşlukları genel mevzuat bilgisiyle doldurma. Kaynakta bulunmayan alanı null veya boş liste/nesne yap.
 İlanın birden fazla kadrosu varsa kadro şartlarını birbirine karıştırma; kadroya özel şartları position_details içinde ayrı ayrı tut. Toplam kontenjanı yalnızca açıkça toplam olarak belirtilmişse vacancy_count yap.
 Tarihleri YYYY-MM-DD biçiminde döndür. Başvuru başlangıç/bitiş tarihlerini yayın tarihiyle karıştırma.
