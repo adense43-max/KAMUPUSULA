@@ -182,17 +182,20 @@ def enrich_candidate_with_rules(candidate):
                 rules[key] = value
                 changed = True
 
+    position_specific = (len(candidate.get("positions") or []) > 1
+        or bool(rules.get("position_details"))
+        or (isinstance(candidate.get("vacancy_count"), int) and candidate.get("vacancy_count") > 1))
     score_types = sorted(set(x.upper() for x in re.findall(r"\bKPSS\s*(P\d{1,3})\b", text, re.I)))
-    if score_types:
+    if score_types and not position_specific:
         fill_rule("kpss_score_types", score_types)
     year = _first_match([r"KPSS.{0,100}?(20\d{2})\s*yılı", r"(20\d{2})\s+KPSS(?: sınavı)?\s+yılı"], text)
-    if year:
+    if year and not position_specific:
         fill_rule("kpss_year", int(year.group(1)))
     minimum = _first_match([
         r"KPSS\s*P\d{1,3}.{0,70}?(?:en az|asgari)\s*(\d{2,3})(?:\s*puan)?",
         r"(?:en az|asgari)\s*(\d{2,3})\s*puan",
     ], text)
-    if minimum and 0 <= int(minimum.group(1)) <= 100:
+    if minimum and not position_specific and 0 <= int(minimum.group(1)) <= 100:
         fill_rule("minimum_kpss_score", int(minimum.group(1)))
 
     education_terms = (
