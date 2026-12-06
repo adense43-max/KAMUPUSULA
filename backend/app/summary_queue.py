@@ -11,7 +11,7 @@ from urllib.parse import quote, urldefrag, urljoin, urlparse, urlsplit, urlunspl
 from urllib.request import Request, urlopen, build_opener, HTTPRedirectHandler
 
 from .db import connect, USE_POSTGRES
-from .ai_parser import enrich_candidate_with_rules
+from .ai_parser import ai_enabled, enrich_candidate_with_rules
 from .ai_providers import configured_providers, generate_json
 from .listing_ai_schema import LISTING_EXTRACTION_SCHEMA
 from .official_web_search import discover_official_urls, discover_official_sources
