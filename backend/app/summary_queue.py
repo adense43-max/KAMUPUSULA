@@ -5,6 +5,7 @@ import logging
 import re
 import time
 from collections import deque
+from http.client import IncompleteRead
 from datetime import date, datetime, timezone
 from urllib.parse import quote, urldefrag, urljoin, urlparse, urlsplit, urlunsplit
 from urllib.request import Request, urlopen, build_opener, HTTPRedirectHandler
@@ -192,8 +193,12 @@ def _fetch_official_html(url, expected_host, timeout=14):
             raise ValueError("Yönlendirme resmî kurum alan adı dışına çıktı")
         if "html" not in response.headers.get("Content-Type","").lower():
             raise ValueError("Yanıt HTML değil")
-        raw=response.read(3_000_001)
+        try:
+            raw=response.read(3_000_001)
+        except IncompleteRead as exc:
+            raw=exc.partial or b""
         if len(raw)>3_000_000: raw=raw[:3_000_000]
+        if not raw: raise ValueError("Resmî HTML yanıtı boş veya kesilmiş")
         return raw.decode("utf-8","replace")
 
 def _collect_official_sources(listing):
