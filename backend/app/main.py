@@ -665,6 +665,14 @@ def list_listings(
     with connect() as db:
         rows = db.execute(sql, args).fetchall()
         items = [listing_dict(row) for row in rows]
+        # Listing cards need only a few short evidence excerpts; full evidence is served by /listings/{id}.
+        for item in items:
+            evidence=item.get("ai_evidence") if isinstance(item.get("ai_evidence"),list) else []
+            item["ai_evidence"]=[{
+                "field":str(entry.get("field") or ""),
+                "quote":str(entry.get("quote") or "")[:240],
+                "source_url":str(entry.get("source_url") or ""),
+            } for entry in evidence[:3] if isinstance(entry,dict)]
         ids = [item["id"] for item in items]
         sources_by_listing = {}
         if ids:
