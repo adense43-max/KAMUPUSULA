@@ -409,7 +409,7 @@ def page_hero(title, subtitle, path, crumb="Ana sayfa"):
     return f'''<section class="page-hero"><div class="container"><div class="breadcrumbs"><a href="/">Ana sayfa</a> &nbsp;›&nbsp; {esc(crumb)}</div><h1>{esc(title)}</h1><p>{esc(subtitle)}</p></div></section>'''
 
 def ad_slot(name, placement="display"):
-    # AdSense Auto ads chooses responsive placements automatically; do not render empty placeholders.
+    # Reserved, clearly labelled slots prevent layout shifts when an ad is served.
     return '<div class="ad-slot ad-slot-' + esc(placement) + '" data-ad-placement="' + esc(name) + '"><span class="ad-label">Reklam</span></div>'
 
 def make_content_page(path, title, desc, active, inner, crumb=None, robots="index,follow", schema=None):
@@ -601,6 +601,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT/"assets").mkdir(exist_ok=True)
     (OUT/"assets/turkiye_iller.geojson").write_text((ROOT/"turkiye_iller.geojson").read_text(encoding="utf-8"), encoding="utf-8")
+    (OUT/"assets/og-kamupusula.svg").write_text((ROOT/"og-kamupusula.svg").read_text(encoding="utf-8"), encoding="utf-8")
     (OUT/"assets/site.css").write_text(CSS + "\n" + (ROOT/"design.css").read_text(encoding="utf-8"), encoding="utf-8")
     preference_robot_path = publish_preference_robot(jobs)
     js = r"""
@@ -631,7 +632,7 @@ def main():
    let uncertain=false,wrong=false;
    const wantedEdu=fitFields.education?.value||'',wantedScore=fitFields.kpss?.value||'',wantedCity=fitFields.city?.value||'';
    if(wantedEdu){if(!edu||edu.includes('belirtilmemis'))uncertain=true;else if(!edu.includes(norm(wantedEdu)))wrong=true}
-   if(wantedScore){if(score.includes('belirtilmemis'))uncertain=true;else if(wantedScore==='kpsssiz'){if(!score.includes('kpsssiz'))wrong=true}else if(!score.includes(norm(wantedScore))&&!score.includes('kpsssiz'))wrong=true}
+   if(wantedScore){if(score.includes('belirtilmemis'))uncertain=true;else if(wantedScore==='kpsssiz'){if(!score.includes('kpss siz'))wrong=true}else if(!score.includes(norm(wantedScore))&&!score.includes('kpss siz'))wrong=true}
    if(wantedCity){if(!city||city.includes('belirtilmemis'))uncertain=true;else if(!city.includes(norm(wantedCity))&&!city.includes('turkiye geneli'))wrong=true}
    return wrong?'bad':uncertain?'unknown':'good';
   };
@@ -763,7 +764,7 @@ def main():
   if(!comparedListings.size)return;
   ensureCompareUI();
   const table=compareDialog.querySelector('[data-compare-table]');table.replaceChildren();
-  const fields=[['İlan','title'],['Kurum','institution'],['Şehir','city'],['Alım türü','kind'],['Öğrenim','education'],['KPSS','kpss'],['Kontenjan','vacancy'],['Son başvuru','deadline']];
+  const fields=[['İlan','title'],['Kurum','institution'],['Şehir','city'],['Alım türü','kind'],['Öğrenim','education'],['KPSS','kpss'],['İkamet','residency'],['Yaş','age'],['Kontenjan','vacancy'],['Son başvuru','deadline']];
   fields.forEach(([label,key])=>{
    const row=document.createElement('div');row.className='compare-row';
    const heading=document.createElement('strong');heading.textContent=label;row.append(heading);
@@ -781,7 +782,7 @@ def main():
     if(comparedListings.size>=3){window.alert('Aynı anda en fazla 3 ilan karşılaştırabilirsin.');return}
     const card=button.closest('[data-job]');if(!card)return;
     const get=selector=>card.querySelector(selector)?.textContent?.trim()||'';
-    comparedListings.set(id,{title:get('h3'),institution:get('.institution'),city:get('.job-meta span:nth-child(1)'),kind:get('.pill'),education:get('.job-meta span:nth-child(3)'),kpss:get('.job-meta span:nth-child(4)'),vacancy:get('.job-meta span:nth-child(2)'),deadline:get('.deadline')});
+    comparedListings.set(id,{title:get('h3'),institution:get('.institution'),city:get('.job-meta span:nth-child(1)'),kind:get('.pill'),education:get('.decision-badge:nth-child(2)'),kpss:get('.decision-badge:nth-child(1)'),residency:get('.decision-badge:nth-child(3)'),age:get('.decision-badge:nth-child(4)'),vacancy:get('.job-meta span:nth-child(2)'),deadline:get('.deadline')});
    }
    renderCompareUI();return;
   }
@@ -791,6 +792,8 @@ def main():
  });
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&compareDialog&&!compareDialog.hidden)compareDialog.hidden=true});
 
+ const filterSheet=document.querySelector('.filter-sheet');
+ document.addEventListener('click',e=>{const toggle=e.target.closest('[data-filter-toggle]');if(toggle&&filterSheet){const open=filterSheet.classList.toggle('is-open');toggle.setAttribute('aria-expanded',String(open));toggle.innerHTML=open?'Filtreleri kapat <span aria-hidden="true">⌄</span>':'Filtreleri aç <span aria-hidden="true">⌃</span>'}});
  const displayRoot=document.documentElement;
  const displayTheme=read('kp_display_theme','light');
  if(displayTheme==='dark')displayRoot.classList.add('kp-dark');
