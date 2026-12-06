@@ -49,6 +49,13 @@ def configured_providers():
     # Groq currently returns HTTP 403 from production. Keep it opt-in.
     groq_enabled = os.getenv("KAMUPUSULA_ENABLE_GROQ", "").strip().lower() in {"1", "true", "yes"}
     order = [name for name in requested if name in configured]
+    # Keep Cloudflare strictly behind Gemini even if an older Render setting
+    # still contains only "gemini" in KAMUPUSULA_AI_PROVIDER_ORDER.
+    if "cloudflare" in configured and "cloudflare" not in order:
+        if "gemini" in order:
+            order.insert(order.index("gemini") + 1, "cloudflare")
+        else:
+            order.append("cloudflare")
     if not groq_enabled:
         order = [name for name in order if name != "groq"]
     return keys, order
