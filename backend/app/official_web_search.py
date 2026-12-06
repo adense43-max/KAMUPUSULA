@@ -75,21 +75,21 @@ def _generic_search_html(base_url, query, parameter, provider_name, timeout=8):
 def _google_candidates(listing, timeout=8):
     title = str(listing.get("title") or "").strip()[:250]
     institution = str(listing.get("institution") or "").strip()[:180]
-    query = f'"{title}" "{institution}" (site:gov.tr OR site:edu.tr OR site:bel.tr OR site:k12.tr)'
+    query = f'"{title}" {institution} (site:gov.tr OR site:edu.tr OR site:bel.tr OR site:k12.tr)'
     return _generic_search_html("https://www.google.com/search", query, "q", "Google", timeout)
 
 
 def _yahoo_candidates(listing, timeout=8):
     title = str(listing.get("title") or "").strip()[:250]
     institution = str(listing.get("institution") or "").strip()[:180]
-    query = f'"{title}" "{institution}" (site:gov.tr OR site:edu.tr OR site:bel.tr OR site:k12.tr)'
+    query = f'"{title}" {institution} (site:gov.tr OR site:edu.tr OR site:bel.tr OR site:k12.tr)'
     return _generic_search_html("https://search.yahoo.com/search", query, "p", "Yahoo", timeout)
 
 
 def _bing_rss_candidates(listing, timeout=12):
     title = str(listing.get("title") or "").strip()[:250]
     institution = str(listing.get("institution") or "").strip()[:180]
-    query = f'"{title}" "{institution}" (site:gov.tr OR site:edu.tr OR site:bel.tr OR site:k12.tr)'
+    query = f'"{title}" {institution} (site:gov.tr OR site:edu.tr OR site:bel.tr OR site:k12.tr)'
     url = "https://www.bing.com/search?" + urlencode({"q": query, "format": "rss", "count": 10})
     request = Request(
         url,
@@ -118,7 +118,7 @@ def _bing_rss_candidates(listing, timeout=12):
 def _bing_candidates(listing, timeout=12):
     title = str(listing.get("title") or "").strip()[:250]
     institution = str(listing.get("institution") or "").strip()[:180]
-    query = f'"{title}" "{institution}" (site:gov.tr OR site:edu.tr OR site:bel.tr OR site:k12.tr)'
+    query = f'"{title}" {institution} (site:gov.tr OR site:edu.tr OR site:bel.tr OR site:k12.tr)'
     url = "https://www.bing.com/search?" + urlencode({"q": query, "count": 10})
     request = Request(
         url,
@@ -151,7 +151,7 @@ def _bing_candidates(listing, timeout=12):
 def _duckduckgo_candidates(listing, timeout=12):
     title = str(listing.get("title") or "").strip()[:250]
     institution = str(listing.get("institution") or "").strip()[:180]
-    query = f'"{title}" "{institution}" (site:gov.tr OR site:edu.tr OR site:bel.tr OR site:k12.tr)'
+    query = f'"{title}" {institution} (site:gov.tr OR site:edu.tr OR site:bel.tr OR site:k12.tr)'
     request = Request(
         "https://html.duckduckgo.com/html/",
         data=urlencode({"q": query, "kl": "tr-tr"}).encode("utf-8"),
