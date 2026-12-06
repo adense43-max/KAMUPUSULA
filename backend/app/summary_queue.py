@@ -568,17 +568,17 @@ def _local_fallback_facts(listing, source_text, source_urls):
     for name, _terms in categories:
         entries = grouped.get(name) or []
         if entries:
-            summary_parts.append("\\n## " + name)
+            summary_parts.append("\n## " + name)
             summary_parts.extend("• " + sentence for sentence, _url in entries)
     if grouped.get("Diğer önemli bilgiler"):
-        summary_parts.append("\\n## Diğer önemli bilgiler")
+        summary_parts.append("\n## Diğer önemli bilgiler")
         summary_parts.extend("• " + sentence for sentence, _url in grouped["Diğer önemli bilgiler"])
     summary_parts.append(
-        "\\nBu bölüm yalnızca erişilebilen resmî HTML metninden birebir alınan cümleleri içerir. "
+        "\nBu bölüm yalnızca erişilebilen resmî HTML metninden birebir alınan cümleleri içerir. "
         "Kaynakta bulunmayan şartlar veya tarihler tamamlanmış kabul edilmez."
     )
     summary_parts.append("Başvuru öncesinde resmî duyurunun tamamını ve varsa eklerini kontrol edin.")
-    summary = "\\n".join(summary_parts)[:9000]
+    summary = "\n".join(summary_parts)[:9000]
 
     evidence = [
         {"field": "summary", "quote": sentence, "source_url": source_url}
