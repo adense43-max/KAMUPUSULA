@@ -434,7 +434,7 @@ def job_card(job):
       <div class="job-card-top"><span class="pill">{kind}</span><span class="posted-date">{esc(posted)}</span></div>
       <h3><a href="{url}">{title}</a></h3>
       <div class="institution" title="{institution}">{institution}</div>
-      <div class="institution-kind"><span class="institution-type-label">{institution_type}</span>{source_html}</div>
+      <div class="institution-kind"><span class="institution-type-label">{institution_type}</span><span class="source-trust">{esc(job_source_label(job))}</span>{source_html}</div>
       {company_note}
       <div class="job-meta"><span>{pin_svg} {city}</span><span>Kontenjan: {vacancy}</span></div>
       <div class="decision-badges" aria-label="Başvuru için önemli koşullar">
@@ -503,7 +503,21 @@ main{padding:38px 0 75px}.section{margin-top:52px}.section:first-child{margin-to
 .empty{background:white;border:1px dashed #ccd7e7;border-radius:14px;padding:35px;text-align:center;color:var(--muted);font-size:13px;grid-column:1/-1}.empty strong{display:block;color:var(--ink);margin-bottom:4px}
 @media(max-width:900px){.desktop-nav{gap:13px}.nav-link{font-size:11px}.hero-grid{gap:25px}.footer-grid{grid-template-columns:1.3fr 1fr 1fr}.footer-grid>div:last-child{display:none}.widget-grid{grid-template-columns:1fr 1fr}.content-layout,.listing-page-grid{grid-template-columns:minmax(0,1fr) 250px}}
 @media(max-width:700px){.container{width:min(100% - 30px,600px)}.nav-wrap{height:67px}.desktop-nav,.nav-button{display:none}.menu-toggle{display:block;border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 11px;color:var(--ink);font-size:17px}.mobile-nav{display:none;padding:0 0 14px;gap:7px;flex-direction:column}.menu-open .mobile-nav{display:flex}.mobile-nav a{padding:9px 11px;border-radius:8px;background:#f4f7fb;font-size:12px;font-weight:750}.hero{padding:48px 0 65px}.hero-grid{grid-template-columns:1fr}.hero-visual{display:none}.hero h1{font-size:41px}.hero p{font-size:14px}.search-panel button{padding:0 14px;font-size:12px}.stats{grid-template-columns:repeat(2,1fr);gap:8px}.stat{padding:14px}.stat strong{font-size:21px}.stat span{font-size:9px}.section-heading{align-items:flex-start;flex-direction:column;gap:8px}.section-heading h2{font-size:22px}.job-grid,.feature-grid,.widget-grid{grid-template-columns:1fr}.job-card{padding:16px}.cta-band{padding:22px;align-items:flex-start;flex-direction:column}.page-hero{padding:34px 0}.content-layout,.listing-page-grid{grid-template-columns:1fr}.side-stack{order:2}.filter-row{grid-template-columns:1fr 1fr}.filter-row input:first-child{grid-column:1/-1}.filter-row button{min-height:41px}.detail-facts{grid-template-columns:1fr 1fr}.detail-panel,.prose,.side-card{padding:19px}.footer-grid{grid-template-columns:1fr 1fr;gap:22px}.footer-brand{grid-column:1/-1}.footer-grid>div:last-child{display:none}.footer-bottom{flex-direction:column}.job-card-bottom{align-items:flex-start;flex-direction:column}}
-"""
+.ai-summary-panel{margin:22px 0;padding:22px;border:1px solid #d8e5fb;border-radius:16px;background:linear-gradient(145deg,#f5f8ff,#fff)}
+.ai-summary-heading{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-bottom:10px}
+.ai-summary-kicker{font-size:10px;font-weight:900;letter-spacing:1.1px;color:#2457aa}
+.ai-summary-source,.source-trust{font-size:10px;font-weight:750;color:#52647d}
+.ai-summary-panel h2{margin:4px 0 14px}
+.ai-summary-panel p{line-height:1.8}
+.ai-summary-note{padding:11px 13px;border-radius:9px;background:#edf3ff;color:#435875;font-size:12px}
+.original-notice{margin:20px 0;border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:#fbfcfe}
+.original-notice summary{cursor:pointer;font-weight:850;color:var(--blue)}
+.original-notice[open] summary{margin-bottom:15px}
+.source-trust{display:inline-flex;align-items:center;padding:4px 7px;border-radius:6px;background:#f2f5f9}
+.job-card{height:100%;display:flex;flex-direction:column}
+.job-card-bottom{margin-top:auto}
+.decision-badges{display:flex;flex-wrap:wrap;gap:7px}
+@media(max-width:640px){.ai-summary-panel{padding:16px}.ai-summary-heading{display:grid}.job-card-bottom{gap:13px}}"""
 
 def shell(title, description, path, body, active="", robots="index,follow", schema=None):
     canonical = BASE + path
@@ -1043,8 +1057,10 @@ def main():
         title = str(j.get("title") or "Kamu personel alımı")
         institution = str(j.get("institution") or "Kurum bilgisi")
         original_desc = job_text(j)
-        desc = str(j.get("ai_readable_content") or original_desc).strip()
-        summary_markup = '<h2>İlan Özeti</h2>' if j.get("ai_readable_content") else '<h2>İlan açıklaması</h2>'
+        summary = str(j.get("ai_readable_content") or "").strip()
+        desc = original_desc.strip()
+        summary_markup = ('<section class="ai-summary-panel"><div class="ai-summary-heading"><span class="ai-summary-kicker">KAMUPUSULA AKILLI ÖZET</span><span class="ai-summary-source">' + esc("Kaynak: " + ("Resmî PDF" if safe_http_url(j.get("pdf_url")) else ("Resmî kurum sayfası" if job_source_is_official(source) else "ilan metni"))) + '</span></div><h2>İlanın kısa özeti</h2>' + paragraphs(summary) + '<p class="ai-summary-note">Bu bölüm otomatik hazırlanmış bilgilendirme özetidir. Kesin koşullar için orijinal ilan metnini ve kurum duyurusunu esas alın.</p></section>') if summary else '<section class="ai-summary-panel"><h2>İlan özeti henüz hazırlanmadı</h2><p>Eksik bilgiler tahmin edilmez. Orijinal ilan metnini ve kaynak bağlantısını inceleyin.</p></section>'
+        original_markup = ('<details class="original-notice"><summary>Orijinal ilan açıklamasını göster</summary>' + paragraphs(desc) + '</details>') if desc else '<p class="muted">Orijinal ilan metni alınamadı. Kurum duyurusunu açarak kontrol edin.</p>'
         city = str(j.get("city") or "Türkiye geneli")
         kind = str(j.get("recruitment_type") or j.get("institution_type") or "Personel alımı")
         deadline = j.get("application_end_date") or j.get("deadline")
@@ -1079,7 +1095,7 @@ def main():
         detail = f'''<section class="page-hero"><div class="container"><div class="breadcrumbs"><a href="/">Ana sayfa</a> › <a href="/ilanlar/">İlanlar</a> › İlan detayı</div><span class="pill">{esc(kind)}</span><h1 style="margin-top:12px">{esc(title)}</h1><p>{esc(institution)} · {esc(city)}</p></div></section>
         <main class="container"><div class="content-layout"><article class="detail-panel"><div class="detail-topline"><span class="muted small">Yayın: {esc(relative_date_label(j.get("announcement_start_date")))}</span></div><h2 class="detail-title">{esc(title)}</h2><div class="detail-institution">{esc(institution)}</div>{facts}
         <div class="detail-share-actions"><button type="button" class="icon-action favorite-action" data-favorite="{jid}" aria-label="Favorilere ekle" title="Favorilere ekle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.7 2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.26l-5.7 3 1.09-6.35-4.62-4.5 6.38-.93L12 2.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Kaydet</span></button><button type="button" class="share-action" data-share-title="{esc(title)}" data-share-url="{esc(BASE+path)}" aria-label="WhatsApp ile paylaş" title="WhatsApp ile paylaş"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.5 3.5A11.8 11.8 0 0 0 12.1 0C5.6 0 .3 5.3.3 11.8c0 2.1.5 4.1 1.6 5.9L.2 24l6.4-1.7a11.8 11.8 0 0 0 5.5 1.4h.1c6.5 0 11.8-5.3 11.8-11.8 0-3.2-1.2-6.2-3.5-8.4ZM12.1 21.7a9.8 9.8 0 0 1-5-1.4l-.4-.2-3.8 1 1-3.7-.2-.4a9.8 9.8 0 0 1-1.5-5.2c0-5.4 4.4-9.8 9.9-9.8a9.8 9.8 0 0 1 7 2.9 9.8 9.8 0 0 1 2.9 7c0 5.4-4.5 9.8-9.9 9.8Zm5.4-7.4c-.3-.1-1.8-.9-2-.9-.3-.1-.5-.2-.7.1-.2.3-.8 1-1 1.2-.1.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.2-.7-1.7-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.3-.7.3-1.3.2-1.4-.1-.1-.3-.2-.6-.4Z"/></svg><span>WhatsApp</span></button><button type="button" class="reading-toggle" data-reading-toggle aria-label="Okuma modunu aç">Okuma</button><button type="button" class="reading-toggle" data-print-page>Yazdır</button></div>
-        {summary_markup}{paragraphs(desc)}{positions_html}{rules_html}
+        {summary_markup}{original_markup}{positions_html}{rules_html}
         {application_markup}
         {source_box_markup}
         {pdf_markup}
