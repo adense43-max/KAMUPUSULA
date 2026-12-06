@@ -532,8 +532,8 @@ def _local_fallback_facts(listing, source_text, source_urls):
         raise ValueError("Özet için sayfa bazında doğrulanabilir kaynak kanıtı üretilemedi")
 
     seo_title = title[:70] if len(title) >= 25 else (title + " | KamuPusula")[:70]
-    first_sentence = selected[0][0]
-    seo_description = first_sentence[:180] if len(first_sentence) >= 80 else None
+    description_text = " ".join(sentence for sentence, _url in selected)
+    seo_description = description_text[:180] if len(description_text) >= 80 else None
     return {
         # Structured fields are populated only by _clean_facts after exact evidence validation.
         "institution": None, "institution_type": None, "city": None, "recruitment_type": None,
