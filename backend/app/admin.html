@@ -88,24 +88,22 @@ async function watchDateBackfill(){
   }else if(s.status==='failed'){say('Yayın tarihi yenileme başarısız: '+(s.error||'Bilinmeyen hata'),true)}
  }catch(e){say(e.message,true);setTimeout(watchDateBackfill,5000)}
 }
-$('date-backfill').onclick=async()=>{
+async function runDateBackfill(){
  if(!confirm('Yayındaki ve geçmiş tüm MemuRobotu ilanlarının resmî sayfaları yeniden okunacak. Yayın tarihi PDF veya ilan sayfasından bulunursa kaydedilecek. Devam edilsin mi?'))return;
  try{
   const r=await api('/admin/refresh/memurobotu',{method:'POST'});
   say(r.status==='running'?'Yayın tarihi yenileme zaten devam ediyor.':'Yayın tarihi yenileme başlatıldı.');
-  $('date-backfill').disabled=true;
-  setTimeout(async()=>{$('date-backfill').disabled=false;await watchDateBackfill()},1000);
+  setTimeout(watchDateBackfill,1000);
  }catch(e){say(e.message,true)}
-};
-$('summary-backfill').onclick=async()=>{
- if(!confirm('Tüm ilanlar resmî kurum sayfaları ve ilişkili belgelerden bir kez analiz edilecek. Gemini yanıt vermezse Groq denenecek; başarısız işler otomatik yeniden denenecek. Devam edilsin mi?'))return;
+}
+async function runSummaryBackfill(){
+ if(!confirm('Tüm ilanlar resmî kurum sayfaları ve ilişkili belgelerden bir kez analiz edilecek. Gemini yanıt vermezse Groq denenecek; başarısız işler otomatik yeniden denenecek. SEO başlığı ve açıklaması da hazırlanacak. Devam edilsin mi?'))return;
  try{
   const r=await api('/admin/summaries/backfill',{method:'POST'});
-  say('Eksik ilanlar kuyruğa alındı · yeni eklenen: '+(r.added||0)+' · sırada: '+(r.queue?.queued||0));
-  $('summary-backfill').disabled=true;
-  setTimeout(async()=>{$('summary-backfill').disabled=false;await watchSummaryBackfill()},1000);
+  say('İlanlar AI + SEO kuyruğuna alındı · yeni eklenen: '+(r.added||0)+' · sırada: '+(r.queue?.queued||0));
+  setTimeout(watchSummaryBackfill,1000);
  }catch(e){say(e.message,true)}
-};
+}
 
 const catalogKinds={institution:'Kurum',category:'Kategori',city:'İl',position:'Pozisyon',kpss:'KPSS'};
 let catalogRows=[],contentRows=[],notificationRows=[],editingNotificationId=null;
