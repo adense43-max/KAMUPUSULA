@@ -8,6 +8,7 @@ HTML-only crawler in summary_queue before any listing field is accepted.
 import json
 import os
 import re
+import xml.etree.ElementTree as ET
 from html import unescape
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
@@ -55,13 +56,12 @@ def _bing_rss_candidates(listing, timeout=12):
             raw = response.read(500_000)
         if status != 200:
             return [], f"Bing RSS HTTP {status}"
-        import xml.etree.ElementTree as ET
         root = ET.fromstring(raw)
         candidates = [node.text.strip() for node in root.findall(".//item/link") if node.text]
         if not candidates:
             return [], "Bing RSS sonuç vermedi"
         return candidates, None
-    except (HTTPError, URLError, TimeoutError, ValueError) as exc:
+    except (HTTPError, URLError, TimeoutError, ValueError, ET.ParseError) as exc:
         reason = getattr(exc, "reason", None)
         return [], f"Bing RSS başarısız: {type(exc).__name__}"+(f" ({str(reason)[:100]})" if reason else "")
 
