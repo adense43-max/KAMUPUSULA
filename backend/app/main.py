@@ -880,7 +880,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                         except (TypeError, ValueError): old_rules = {}
                     merged_rules = dict(old_rules) if isinstance(old_rules, dict) else {}
                     fresh_rules = item.get("eligibility_rules") or {}
-                    for uncertain_key in ("gender", "minimum_age", "maximum_age", "education_levels", "age_limit", "age_requirement", "driving_license", "department_requirement", "position_grade", "position_details", "estimated_salary", "salary_estimate", "salary", "base_salary", "monthly_salary"):
+                    for uncertain_key in ("gender", "minimum_age", "maximum_age", "min_age", "max_age", "education_levels", "age_limit", "age_requirement", "age_condition", "yas_sarti", "driving_license", "department_requirement", "position_grade", "position_details", "estimated_salary", "salary_estimate", "salary", "base_salary", "monthly_salary"):
                         if not fresh_rules.get(uncertain_key):
                             merged_rules.pop(uncertain_key, None)
                     merged_rules.update({k: v for k, v in fresh_rules.items()
