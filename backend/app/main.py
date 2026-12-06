@@ -19,7 +19,7 @@ from .eligibility import evaluate_eligibility
 from .schemas import (EligibilityProfile, ListingCreate, ListingOut, FavoriteOut,
                       UserProfile, SavedSearchCreate, ApplicationCreate, ReminderCreate)
 from .sources.official import fetch_memurobotu_announcements, fetch_all_announcements, source_status, checked_at as source_checked_at, _get_pdf, _detail
-from .ai_parser import ai_enabled, enrich_candidate, enrich_candidate_with_rules, max_ai_candidates, summarize_notice
+from .ai_parser import ai_enabled, enrich_candidate, enrich_candidate_with_rules, max_ai_candidates, summarize_notice_detailed
 
 ADMIN_TOKEN = os.getenv("KAMUPUSULA_ADMIN_TOKEN")
 ADMIN_PASSWORD = os.getenv("KAMUPUSULA_ADMIN_PASSWORD")
@@ -890,6 +890,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None, force_s
     summary_created = 0
     summary_failed = 0
     summary_skipped_no_pdf = 0
+    summary_failure_reasons = {}
     if ai_enabled() and candidates:
         if force_summary_refresh:
             # The explicit PDF-summary action must regenerate existing summaries too.
@@ -922,20 +923,24 @@ def _ingest_candidates(candidates, source_label, progress_callback=None, force_s
         summary_attempted = len(pending_summaries)
         with ThreadPoolExecutor(max_workers=3) as pool:
             futures = {
-                pool.submit(summarize_notice, item, item.get("description") or ""): item
+                pool.submit(summarize_notice_detailed, item, item.get("description") or ""): item
                 for item in pending_summaries
             }
             for future in as_completed(futures):
                 item = futures[future]
                 try:
-                    summary = future.result()
+                    summary, error = future.result()
                     if summary:
                         item["ai_readable_content"] = summary
                         summary_created += 1
                     else:
                         summary_failed += 1
-                except Exception:
+                        reason = error or "Bilinmeyen özetleme hatası"
+                        summary_failure_reasons[reason] = summary_failure_reasons.get(reason, 0) + 1
+                except Exception as exc:
                     summary_failed += 1
+                    reason = f"{type(exc).__name__}: {str(exc)[:250]}"
+                    summary_failure_reasons[reason] = summary_failure_reasons.get(reason, 0) + 1
     checked = source_checked_at()
     with connect() as db:
         # Remove source-link rows left behind by older databases where the FK did not cascade.
@@ -1054,7 +1059,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None, force_s
             "refreshed_existing":refreshed_existing,"failed_candidates":failed,"failure_samples":failure_samples,
             "ai_enabled":ai_enabled(),"summary_candidates_attempted":summary_attempted,
             "summary_candidates_created":summary_created,"summary_candidates_failed":summary_failed,
-            "summary_candidates_skipped_no_pdf":summary_skipped_no_pdf,"ai_candidates_attempted":ai_attempted,"ai_candidates_enriched":ai_enriched,
+            "summary_candidates_skipped_no_pdf":summary_skipped_no_pdf,"summary_failure_reasons":dict(sorted(summary_failure_reasons.items(), key=lambda row: row[1], reverse=True)[:5]),"ai_candidates_attempted":ai_attempted,"ai_candidates_enriched":ai_enriched,
             "analysis_mode":"rule_based" + ("+optional_ai" if ai_enabled() else ""),
             "rule_based_candidates_attempted":rule_based_attempted,
             "rule_based_candidates_enriched":rule_based_enriched,

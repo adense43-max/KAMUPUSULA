@@ -189,3 +189,30 @@ def test_rule_parser_does_not_generalize_requirements_across_multiple_positions(
     assert "education_levels" not in rules
     assert "minimum_age" not in rules
     assert "maximum_age" not in rules
+
+
+
+def test_summarize_notice_detailed_reports_openai_http_error_without_exposing_key(monkeypatch):
+    import io
+    from urllib.error import HTTPError
+    from app import ai_parser
+
+    monkeypatch.setattr(ai_parser, "_openai_api_key", lambda: "sk-test-secret")
+    def fail(*args, **kwargs):
+        raise HTTPError("https://api.openai.com/v1/chat/completions", 401, "Unauthorized",
+                        {}, io.BytesIO(b'{"error":{"message":"Incorrect API key provided"}}'))
+    monkeypatch.setattr(ai_parser, "urlopen", fail)
+    summary, error = ai_parser.summarize_notice_detailed(
+        {"title": "Test"}, "x" * 200
+    )
+    assert summary is None
+    assert error.startswith("OpenAI HTTP 401:")
+    assert "sk-test-secret" not in error
+
+
+def test_summarize_notice_detailed_reports_missing_key(monkeypatch):
+    from app import ai_parser
+    monkeypatch.setattr(ai_parser, "_openai_api_key", lambda: "")
+    summary, error = ai_parser.summarize_notice_detailed({"title": "Test"}, "x" * 200)
+    assert summary is None
+    assert error == "API anahtarı yapılandırılmamış"
