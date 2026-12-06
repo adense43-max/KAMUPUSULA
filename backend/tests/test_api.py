@@ -772,3 +772,13 @@ def test_public_listing_source_links_include_only_primary_source():
     item = next(x for x in response.json() if x["id"] == listing_id)
     assert len(item["source_links"]) == 1
     assert item["source_links"][0]["source_url"] == "https://example.gov.tr/ilan"
+
+
+
+def test_candidate_sanitizer_rejects_impossible_calendar_dates():
+    from app.main import _sanitize_candidate_facts
+
+    candidate = {"deadline": "2026-02-31"}
+    _sanitize_candidate_facts(candidate)
+    assert candidate["deadline"] is None
+    assert candidate["_invalid_deadline"] is True
