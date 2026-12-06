@@ -47,9 +47,10 @@
     const official=(Array.isArray(item.source_links)?item.source_links:[]).map(x=>({url:officialUrl(x.source_url),name:x.source_name||'Resmî duyuru'})).find(x=>x.url);
     const trust=card.querySelector('.source-trust');if(trust)trust.textContent=official?'Resmî kurum sayfası doğrulandı':'Kaynak kontrol ediliyor';
     if(official){
-      let link=card.querySelector('.source-mini');
-      if(!link){link=document.createElement('a');link.className='source-mini';link.target='_blank';link.rel='noopener noreferrer';card.querySelector('.institution-kind')?.append(link)}
-      if(link){link.href=official.url;link.textContent='Resmî duyuru ↗'}
+      let link=card.querySelector('.job-actions .source-mini');
+      if(!link){link=document.createElement('a');link.className='source-mini official-listing-link';link.target='_blank';link.rel='noopener noreferrer';card.querySelector('.job-actions')?.append(link)}
+      if(link){link.href=official.url;link.textContent='Resmî ilanı aç ↗';link.setAttribute('aria-label','Resmî ilanı yeni sekmede aç')}
+      card.querySelectorAll('.institution-kind .source-mini').forEach(oldLink=>oldLink.remove());
     }
   }
   let signature='';
