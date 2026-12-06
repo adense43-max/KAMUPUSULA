@@ -338,6 +338,50 @@ def _card_metadata(card_label):
     return result
 
 
+def _is_official_host(host):
+    host = (host or "").lower().rstrip(".")
+    return any(host == suffix or host.endswith("." + suffix)
+               for suffix in ("gov.tr", "edu.tr", "bel.tr", "k12.tr"))
+
+
+def _find_official_pdf(official_url, timeout=12):
+    """Find a PDF linked from the already-selected official institution notice page."""
+    parsed = urlparse(str(official_url or ""))
+    if parsed.scheme != "https" or not _is_official_host(parsed.hostname):
+        return None
+    if parsed.path.casefold().endswith(".pdf"):
+        return official_url
+    request = Request(official_url, headers={
+        "User-Agent": "KamuPusula/1.0 (+public listing integration)",
+        "Accept": "text/html,application/xhtml+xml",
+        "Accept-Language": "tr-TR,tr;q=0.9",
+    })
+    try:
+        with _SESSION.open(request, timeout=timeout) as response:
+            final = urlparse(response.geturl())
+            content_type = response.headers.get("Content-Type", "").lower()
+            if (response.status != 200 or final.scheme != "https"
+                    or not _is_official_host(final.hostname)
+                    or "html" not in content_type):
+                return None
+            html = response.read(3_000_000).decode("utf-8", "replace")
+        parser = _HTML()
+        parser.feed(html)
+        parser.close()
+        for href, label in parser.links:
+            if not href:
+                continue
+            target = urljoin(official_url, href)
+            candidate = urlparse(target)
+            if (candidate.scheme == "https" and _is_official_host(candidate.hostname)
+                    and (candidate.path.casefold().endswith(".pdf")
+                         or "pdf" in label.casefold())):
+                return target
+    except Exception:
+        return None
+    return None
+
+
 def _detail(url, card_label=""):
     html = _get(url)
     p = _HTML(); p.feed(html); p.close()
@@ -401,6 +445,12 @@ def _detail(url, card_label=""):
             if urlparse(target).scheme == "https" and ("pdf" in label.casefold() or urlparse(target).path.casefold().endswith(".pdf") or ("ilan belgeleri" in context and "pdf" in context)):
                 pdf_url = target
                 break
+
+    # MemuRobotu often links to the institution's announcement page rather than
+    # exposing the PDF directly. Follow only the already-selected official page
+    # and only accept a PDF hosted on an official Turkish institutional domain.
+    if not pdf_url and official:
+        pdf_url = _find_official_pdf(official)
 
     pdf_text = ""
     if pdf_url:

@@ -292,3 +292,19 @@ def test_publication_date_extracts_visible_yayin_label_and_future_dates():
 def test_date_parser_accepts_iso_and_turkish_month_names():
     assert official._date("2026-12-06T09:30:00+03:00") == "2026-12-06"
     assert official._date("6 Aralık 2026") == "2026-12-06"
+
+
+
+def test_detail_finds_pdf_linked_from_selected_official_notice(monkeypatch):
+    source_html = """
+    <h1>Personel Alımı</h1>
+    <a href="https://kurum.gov.tr/duyuru">Resmî ilanı aç</a>
+    """
+    monkeypatch.setattr(official, "_get", lambda url: source_html)
+    monkeypatch.setattr(official, "_find_official_pdf",
+                        lambda url: "https://kurum.gov.tr/dosyalar/ilan.pdf")
+    monkeypatch.setattr(official, "_get_pdf",
+                        lambda url: "Üniversitemize personel alımı yapılacaktır. " * 8)
+    row = official._detail("https://memurobotu.com/ilan/personel-alimi")
+    assert row["pdf_url"] == "https://kurum.gov.tr/dosyalar/ilan.pdf"
+    assert "Üniversitemize personel alımı" in row["description"]
