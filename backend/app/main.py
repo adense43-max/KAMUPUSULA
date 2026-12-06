@@ -783,6 +783,11 @@ def _sanitize_candidate_facts(item):
     published = as_date(item.get("announcement_start_date"))
     end = as_date(item.get("application_end_date") or item.get("deadline"))
     start = as_date(item.get("application_start_date"))
+    today_tr = datetime.now(ZoneInfo("Europe/Istanbul")).date()
+    if published and published > today_tr:
+        item["_invalid_announcement_start_date"] = True
+        item["announcement_start_date"] = None
+        published = None
     if published and end and published > end:
         item["_invalid_announcement_start_date"] = True
         item["announcement_start_date"] = None
