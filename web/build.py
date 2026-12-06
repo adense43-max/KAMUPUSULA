@@ -359,6 +359,7 @@ def job_card(job):
     checked = timestamp_label(job.get("last_checked_at"))
     url = job_url(job)
     source = safe_http_url(job.get("source_url"))
+    pdf = safe_http_url(job.get("pdf_url"))
     source_icon = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
     # Only the primary URL attached to this exact listing is shown. Related-source
     # rows can contain fuzzy duplicate matches and must not be presented as this
@@ -376,11 +377,11 @@ def job_card(job):
     if unique_sources:
         source_label = unique_sources[0][1]
         source_host = (urlparse(unique_sources[0][0]).hostname or "").lower()
-        if source_host.endswith("memurobotu.com"):
-            source_action = "Kaynak sayfasını aç (MemuRobotu)"
-        else:
-            source_action = "Resmî duyuruyu aç" if "resmî" in fold(source_label) or "resmi" in fold(source_label) else "Kaynak sayfasını aç"
+        secondary_source = source_host.endswith("memurobotu.com") or "ikincil" in fold(source_label)
+        source_action = "Kaynak sayfasını aç" if secondary_source else "İlana git"
         source_html = f'<a class="source-mini" href="{esc(unique_sources[0][0])}" target="_blank" rel="noopener noreferrer">{source_icon} {esc(source_action)}</a>'
+        if pdf and pdf != unique_sources[0][0]:
+            source_html += f'<a class="source-mini source-pdf" href="{esc(pdf)}" target="_blank" rel="noopener noreferrer">{icon_svg("file-text")} PDF ilanı aç</a>'
     else:
         source_html = '<span class="source-mini muted">Kaynak bağlantısı bulunamadı</span>'
     company_note = '<p class="company-note">Şirket tüzel kişiliği: kamu kurumu kadrosu ve işveren statüsünü resmî ilandan doğrulayın.</p>' if institution_type_raw == "Şirket tüzel kişiliği" else ""
@@ -999,6 +1000,11 @@ def main():
         kind = str(j.get("recruitment_type") or j.get("institution_type") or "Personel alımı")
         deadline = j.get("application_end_date") or j.get("deadline")
         source = safe_http_url(j.get("source_url"))
+        source_name = str(j.get("source_name") or "Kaynak")
+        source_host = (urlparse(source).hostname or "").lower() if source else ""
+        secondary_source = source_host.endswith("memurobotu.com") or "ikincil" in fold(source_name)
+        source_heading = "İlanın kaynak sayfası (ikincil kaynak)" if secondary_source else "İlanın resmî kaynağı"
+        source_action = "Kaynak sayfasına git" if secondary_source else "İlana git"
         positions = j.get("positions") or []
         rules = j.get("eligibility_rules") or {}
         if isinstance(rules,str):
@@ -1018,14 +1024,16 @@ def main():
         application = str(j.get("application_method") or "").strip()
         application_url = safe_http_url(application)
         application_markup = ('<h2>Başvuru sistemi</h2><p><a class="button-primary" href="'+esc(application_url)+'" target="_blank" rel="noopener noreferrer">Doğrudan başvuru portalına git →</a></p>') if application_url else (('<h2>Başvuru yöntemi</h2>'+paragraphs(application)) if application else '')
-        pdf = str(j.get("pdf_url") or "").strip()
+        pdf = safe_http_url(j.get("pdf_url"))
+        source_box_markup = (f'<div class="source-box"><strong>{esc(source_heading)}</strong><p>İlanın doğrulanabilen tek kaynak bağlantısı aşağıdadır. Başvuru işlemi için ayrıca belirtilmişse kurumun resmî başvuru portalını kullanın.</p><a class="button-primary" href="{esc(source)}" target="_blank" rel="noopener noreferrer">{esc(source_action)} → {icon_svg("arrow-up-right")}</a></div>') if source else ''
+        pdf_markup = (f'<p class="detail-pdf-link"><a class="text-link" href="{esc(pdf)}" target="_blank" rel="noopener noreferrer">{icon_svg("file-text")} İlan PDF dosyasını aç</a></p>') if pdf else ''
         detail = f'''<section class="page-hero"><div class="container"><div class="breadcrumbs"><a href="/">Ana sayfa</a> › <a href="/ilanlar/">İlanlar</a> › İlan detayı</div><span class="pill">{esc(kind)}</span><h1 style="margin-top:12px">{esc(title)}</h1><p>{esc(institution)} · {esc(city)}</p></div></section>
         <main class="container"><div class="content-layout"><article class="detail-panel"><div class="detail-topline"><span class="muted small">Yayın: {esc(relative_date_label(j.get("announcement_start_date")))}</span></div><h2 class="detail-title">{esc(title)}</h2><div class="detail-institution">{esc(institution)}</div>{facts}
         <div class="detail-share-actions"><button type="button" class="icon-action favorite-action" data-favorite="{jid}" aria-label="Favorilere ekle" title="Favorilere ekle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.7 2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.26l-5.7 3 1.09-6.35-4.62-4.5 6.38-.93L12 2.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Kaydet</span></button><button type="button" class="share-action" data-share-title="{esc(title)}" data-share-url="{esc(BASE+path)}" aria-label="WhatsApp ile paylaş" title="WhatsApp ile paylaş"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.5 3.5A11.8 11.8 0 0 0 12.1 0C5.6 0 .3 5.3.3 11.8c0 2.1.5 4.1 1.6 5.9L.2 24l6.4-1.7a11.8 11.8 0 0 0 5.5 1.4h.1c6.5 0 11.8-5.3 11.8-11.8 0-3.2-1.2-6.2-3.5-8.4ZM12.1 21.7a9.8 9.8 0 0 1-5-1.4l-.4-.2-3.8 1 1-3.7-.2-.4a9.8 9.8 0 0 1-1.5-5.2c0-5.4 4.4-9.8 9.9-9.8a9.8 9.8 0 0 1 7 2.9 9.8 9.8 0 0 1 2.9 7c0 5.4-4.5 9.8-9.9 9.8Zm5.4-7.4c-.3-.1-1.8-.9-2-.9-.3-.1-.5-.2-.7.1-.2.3-.8 1-1 1.2-.1.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.2-.7-1.7-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.3-.7.3-1.3.2-1.4-.1-.1-.3-.2-.6-.4Z"/></svg><span>WhatsApp</span></button><button type="button" class="reading-toggle" data-reading-toggle aria-label="Okuma modunu aç">Okuma</button><button type="button" class="reading-toggle" data-print-page>Yazdır</button></div>
         <h2>İlan açıklaması</h2>{paragraphs(desc)}{positions_html}{rules_html}
         {application_markup}
-        {('<div class="source-box"><strong>İlanın kaynak sayfası</strong><p>Bu bağlantı, ilan bilgilerini aldığımız sayfadır. Başvuru işlemi için ilanda açıkça belirtilen kurum portalını kullanın.</p><a class="button-primary" href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Kaynak sayfasını aç {icon_svg("arrow-up-right")}</a></div>') if source else ''}
-        {('<p><a class="text-link" href="'+esc(pdf)+'" target="_blank" rel="noopener noreferrer">İlan PDF dosyasını aç {icon_svg("file-text")}</a></p>') if pdf else ''}
+        {source_box_markup}
+        {pdf_markup}
         <div class="notice">Önemli: Bu sayfa bilgilendirme amacıyla hazırlanmıştır. Kurum ilanı güncelleyebilir veya iptal edebilir. Başvuru yapmadan önce resmî duyuruyu yeniden kontrol edin. KamuPusula resmî kurum değildir.</div>
         </article><aside class="side-stack"><div class="side-card"><h3>Başvuruya geçmeden önce</h3><p>Mezuniyet, bölüm, KPSS puan türü ve yılı, özel şartlar, belgeler ve son başvuru saatini resmî duyurudan kontrol edin.</p>{('<a class="button-primary" href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Kaynak sayfasını incele →</a>') if source else ''}</div><div class="side-card"><h3>İlgili sayfalar</h3><div class="side-links"><a href="/ilanlar/">Diğer güncel ilanlar →</a><a href="/kpss-rehberi/">KPSS puan türleri rehberi →</a><a href="/sss/">Sık sorulan sorular →</a></div></div></aside></div></main>'''
         schema = {"@context":"https://schema.org","@type":"WebPage","name":title,"description":(desc[:300] if desc else title),"url":BASE+path,"inLanguage":"tr-TR","breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Ana sayfa","item":BASE+"/"},{"@type":"ListItem","position":2,"name":"İlanlar","item":BASE+"/ilanlar/"},{"@type":"ListItem","position":3,"name":title,"item":BASE+path}]}}
