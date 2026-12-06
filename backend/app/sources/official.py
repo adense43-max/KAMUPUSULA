@@ -375,7 +375,67 @@ def _extract_kpss_facts(text):
             if 0 <= value <= 100:
                 minimum = value
                 break
+    # Accept common official-notice wording where the score threshold follows a list of types.
+    if minimum is None:
+        match = re.search(r"KPSS.{0,180}?(?:en az|en düşük|minimum)\s*[:：-]?\s*(\d{2,3})(?:[.,]\d+)?\s*(?:puan)?", source, re.I)
+        if match and 0 <= int(match.group(1)) <= 100:
+            minimum = int(match.group(1))
     return {"kpss_score_types": score_types, "kpss_min_score": minimum}
+
+
+def _extract_language_facts(text):
+    """Extract explicit YDS/e-YDS requirements from the official notice or PDF."""
+    source = re.sub(r"\s+", " ", str(text or ""))
+    facts = {}
+    score = re.search(
+        r"(?:YDS|e\s*-\s*YDS).{0,100}?(?:en az|en düşük|minimum)\s*[:：-]?\s*(\d{2,3})(?:[.,]\d+)?",
+        source, re.I,
+    )
+    if not score:
+        score = re.search(
+            r"(?:en az|en düşük|minimum)\s*[:：-]?\s*(\d{2,3})(?:[.,]\d+)?\s*(?:puan\s*)?(?:YDS|e\s*-\s*YDS)",
+            source, re.I,
+        )
+    if score and 0 <= int(score.group(1)) <= 100:
+        facts["yds_min_score"] = int(score.group(1))
+    level = re.search(
+        r"(?:YDS|e\s*-\s*YDS).{0,100}?\b([A-E])\s*(?:düzey|seviy)",
+        source, re.I,
+    )
+    if not level:
+        level = re.search(
+            r"\b([A-E])\s*(?:düzey|seviy).{0,80}?(?:YDS|e\s*-\s*YDS)",
+            source, re.I,
+        )
+    if level:
+        facts["yds_level"] = level.group(1).upper()
+    if re.search(r"(?:YDS|e\s*-\s*YDS).{0,100}İngilizce|İngilizce.{0,100}(?:YDS|e\s*-\s*YDS)", source, re.I):
+        facts["yds_language"] = "İngilizce"
+    if re.search(r"\be\s*-\s*YDS\b", source, re.I):
+        facts["yds_exam_types"] = ["YDS", "e-YDS"]
+    elif re.search(r"\bYDS\b", source, re.I):
+        facts["yds_exam_types"] = ["YDS"]
+    return facts
+
+
+def _extract_departments(text):
+    """Extract explicit department lists without guessing from institution names."""
+    source = re.sub(r"\s+", " ", str(text or ""))
+    pattern = re.compile(
+        r"((?:[A-ZÇĞİÖŞÜ][^.;:\n]{2,260}?)(?:bölümlerinden|bölümünden|programlarından|programından|alanlarından|alanından))\s*(?:mezun|lisans|diploma|öğrenim)",
+        re.I,
+    )
+    for match in pattern.finditer(source):
+        segment = match.group(1)
+        segment = re.sub(r"^(?:ilgili|aşağıdaki|belirtilen|şu)\s+", "", segment, flags=re.I)
+        segment = re.sub(r"(?:bölümlerinden|bölümünden|programlarından|programından|alanlarından|alanından)$", "", segment, flags=re.I)
+        # Split only explicit list separators; keep compound departments such as
+        # "Siyaset Bilimi ve Kamu Yönetimi" intact.
+        values = [re.sub(r"\s+", " ", value).strip(" ,:-") for value in re.split(r"\s*[,;]\s*", segment)]
+        values = [value for value in values if 2 <= len(value) <= 100]
+        if values:
+            return list(dict.fromkeys(values))[:30]
+    return []
 
 
 def _is_official_host(host):
@@ -624,6 +684,11 @@ def _detail(url, card_label=""):
         rules["kpss_score_types"] = kpss_facts["kpss_score_types"]
     if kpss_facts["kpss_min_score"] is not None:
         rules["kpss_min_score"] = kpss_facts["kpss_min_score"]
+    language_facts = _extract_language_facts(text)
+    rules.update(language_facts)
+    departments = _extract_departments(text)
+    if departments:
+        rules["departments"] = departments
     year_match = re.search(r"KPSS.{0,100}?(20\d{2})\s*yılı", text, re.I)
     if year_match:
         rules["kpss_year"] = int(year_match.group(1))
@@ -707,10 +772,16 @@ def _detail(url, card_label=""):
         announcement_start = None
     if application_start and application_end and application_start > application_end:
         application_start = None
+    # Keep provenance explicit: a PDF mirrored by the aggregator is not itself an official-hosted document.
+    pdf_is_official = bool(pdf_url and _is_official_host(urlparse(pdf_url).hostname))
+    rules["notice_text_source"] = "pdf" if pdf_text else "official_html" if official_text else "source_html"
+    rules["pdf_extraction_status"] = "text_extracted" if pdf_text else "text_unavailable" if pdf_url else "not_found"
+    rules["official_notice_verified"] = bool(official)
     checked = checked_at()
     source_url = official or pdf_url or url
-    source_name = ("Resmî ilan PDF'i" if pdf_url else
-                   "Resmî kurum duyurusu" if official else "MemuRobotu (ikincil kaynak)")
+    source_name = ("Resmî ilan PDF'i" if pdf_is_official else
+                   "Resmî kurum duyurusu" if official else
+                   "İlan PDF belgesi (ikincil kaynak)" if pdf_url else "MemuRobotu (ikincil kaynak)")
     return {"title":title[:240], "institution":institution, "description":description,
       "source_url":source_url, "source_reference_url":url, "source_name":source_name, "pdf_url":pdf_url,
       "summary_source": "pdf" if pdf_text else "official_html" if official_text else None, "eligibility_rules":rules,
