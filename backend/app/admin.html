@@ -35,7 +35,7 @@ main{flex:1;min-width:0;padding:24px;max-width:1480px;margin:0 auto;width:100%}.
 (()=>{const $=id=>document.getElementById(id),api=async(path,opt={})=>{const r=await fetch(path,{...opt,credentials:'same-origin',headers:{'Content-Type':'application/json',...(opt.headers||{})}});const t=await r.text();let b={};try{b=t?JSON.parse(t):{}}catch{b={detail:t}}if(!r.ok)throw Error(b.detail||'İstek başarısız');return b};let listings=[],pending=[],selected=null,analyticsTimer=null;
 const say=(m,err=false)=>{const e=$('toast');e.textContent=m;e.className='statusline'+(err?' error':'')};const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function go(page){document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('hidden',x.dataset.view!==page));document.querySelectorAll('.navitem').forEach(x=>{x.classList.toggle('active',x.dataset.page===page);if(x.dataset.page===page)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});if(page==='memurobotu'){}if(page==='listings')loadListings();if(page==='queue')loadQueue();if(page==='sources')loadSources();if(page==='users')loadUsers();if(page==='taxonomy')loadCatalog();if(page==='content')loadContent();if(page==='notifications')loadNotifications();if(page==='dashboard')loadDashboard();if(page==='reports')loadReports();if(page==='settings'){loadOpenAIKeyStatus();loadProviderKeyStatuses();}if(page==='analytics'){loadAnalytics();if(!analyticsTimer)analyticsTimer=setInterval(loadAnalytics,5000)}else if(analyticsTimer){clearInterval(analyticsTimer);analyticsTimer=null}}
-document.querySelectorAll('.navitem').forEach(x=>{x.setAttribute('role','button');x.tabIndex=0;x.addEventListener('click',()=>go(x.dataset.page));x.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go(x.dataset.page)}})});window.addEventListener('message',e=>{if(e.origin!==location.origin||!e.data)return;if(e.data.type==='KAMUPUSULA_RUN_MEMUROBOTU')runScan();if(e.data.type==='KAMUPUSULA_RUN_AI_ENRICHMENT')runSummaryBackfill();if(e.data.type==='KAMUPUSULA_RUN_DATE_REFRESH')runDateBackfill()});document.querySelectorAll('[data-goto]').forEach(x=>x.addEventListener('click',()=>go(x.dataset.goto)));
+document.querySelectorAll('.navitem').forEach(x=>{x.setAttribute('role','button');x.tabIndex=0;x.addEventListener('click',()=>go(x.dataset.page));x.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go(x.dataset.page)}})});window.addEventListener('message',e=>{if(e.origin!==location.origin||!e.data)return;if(e.data.type==='KAMUPUSULA_RUN_MEMUROBOTU')runScan()});document.querySelectorAll('[data-goto]').forEach(x=>x.addEventListener('click',()=>go(x.dataset.goto)));
 async function show(){ $('login').classList.add('hidden');$('app').classList.remove('hidden');await loadDashboard();await loadListings();await loadQueue();await loadSources();await loadUsers()}
 $('login-form').addEventListener('submit',async e=>{e.preventDefault();try{await api('/admin/login',{method:'POST',body:JSON.stringify({email:$('email').value,password:$('password').value})});$('password').value='';$('login-status').textContent='';show()}catch(x){$('login-status').textContent=x.message;$('login-status').classList.add('error')}});
 api('/admin/session').then(s=>{if(s.authenticated)show()}).catch(()=>{});
@@ -68,7 +68,50 @@ $('queue-refresh').onclick=loadQueue;document.addEventListener('keydown',e=>{if(
 async function loadSources(){try{const rows=await api('/sources');$('source-list').innerHTML=rows.map(s=>'<div class="card"><h3>'+esc(s.name)+'</h3><div class="small muted">'+esc(s.mode)+'</div><p>'+esc(s.last_result||'Henüz çalıştırılmadı')+' · Bulunan: '+Number(s.candidates_found||0)+'</p><p class="small muted">'+esc(s.last_checked_at||'Kontrol zamanı yok')+'</p><a href="'+esc(s.url)+'" target="_blank" rel="noopener">Kaynağı aç</a></div>').join('')||'<div class="empty">Kaynak tanımlı değil.</div>'}catch(e){say(e.message,true)}}
 function setScanButtons(disabled){const frame=$('memurobotu-preview');if(frame?.contentWindow)frame.contentWindow.postMessage({type:'KAMUPUSULA_SCAN_BUSY',busy:disabled},location.origin);}
 async function watchScan(){try{const s=await api('/admin/ingest/memurobotu/status');if(s.status==='running'){setScanButtons(true);const labels={queued:'Kuyruğa alındı',connecting:'Kaynağa bağlanılıyor',listing:'İlan sayfaları listeleniyor',details:'İlan detayları çekiliyor',saving:'Veritabanına kaydediliyor'};say('MemuRobotu taraması · '+(labels[s.stage]||'Devam ediyor')+' · '+(s.progress||0)+'%');setTimeout(watchScan,1500);return}setScanButtons(false);if(s.status==='completed'){const x=s.result||{};say('Tarama tamamlandı · bulunan: '+(x.found||0)+' · yeni inceleme adayı: '+(x.inserted_pending||0)+' · AI+SEO kuyruğuna: '+(x.ai_queue_added||0)+' · kural tabanlı analiz: '+(x.rule_based_candidates_enriched||0)+' · yinelenen: '+(x.duplicates_skipped||0));await loadSources();await loadQueue();await loadListings();await loadDashboard();const frame=$('memurobotu-preview');if(frame?.contentWindow)frame.contentWindow.postMessage({type:'KAMUPUSULA_SCAN_STATUS_REFRESH'},location.origin)}else if(s.status==='partial'){const x=s.result||{};say('Tarama kısmi tamamlandı · alınan '+(x.found||0)+' · yeni '+(x.inserted_pending||0)+' · AI+SEO kuyruğuna: '+(x.ai_queue_added||0)+' · durum kontrolü eksik: '+(s.error||'Kaynak toplamı doğrulanamadı'),true);await loadSources();await loadQueue();await loadListings();await loadDashboard();const frame=$('memurobotu-preview');if(frame?.contentWindow)frame.contentWindow.postMessage({type:'KAMUPUSULA_SCAN_STATUS_REFRESH'},location.origin)}else if(s.status==='failed'){say('Tarama başarısız: '+(s.error||'Bilinmeyen hata'),true)}}catch(e){say(e.message,true);setTimeout(watchScan,5000)}}
-async function runScan(){try{const started=await api('/admin/ingest/memurobotu',{method:'POST'});setScanButtons(true);say(started.status==='running'?'MemuRobotu taraması zaten çalışıyor; mevcut işlem izleniyor.':'MemuRobotu taraması başlatıldı.');const frame=$('memurobotu-preview');if(frame?.contentWindow)frame.contentWindow.postMessage({type:'KAMUPUSULA_SCAN_STATUS_REFRESH'},location.origin);setTimeout(watchScan,700)}catch(e){setScanButtons(false);say(e.message,true)}}/* İlan tarama işlemi yalnızca İlan Merkezi üzerinden başlatılır. */
+async function waitForJobStatus(path,terminalStatuses,label,timeoutMs=7200000){
+ const startedAt=Date.now();
+ while(Date.now()-startedAt<timeoutMs){
+  const state=await api(path);
+  if(terminalStatuses.includes(state.status))return state;
+  say(label+' · '+(state.stage||state.status||'Devam ediyor')+(state.progress!=null?' · '+state.progress+'%':''));
+  await new Promise(resolve=>setTimeout(resolve,2000));
+ }
+ throw new Error(label+' zaman aşımına uğradı; iş akışı tablosundan son durumu kontrol edin.');
+}
+async function runScan(){
+ if(!confirm('İlan arama akışı başlatılsın mı? Sırasıyla kaynak taranacak, resmî ilan sayfaları yenilenecek, AI ve SEO kuyruğu tamamlanacak. İlanlar otomatik yayımlanmayacak; son onay sizde olacak.'))return;
+ setScanButtons(true);
+ try{
+  const started=await api('/admin/ingest/memurobotu',{method:'POST'});
+  say(started.status==='running'?'Devam eden kaynak taraması izleniyor.':'1/4 · Resmî ilan kaynakları taranıyor.');
+  const frame=$('memurobotu-preview');
+  if(frame?.contentWindow)frame.contentWindow.postMessage({type:'KAMUPUSULA_SCAN_STATUS_REFRESH'},location.origin);
+  const scan=await waitForJobStatus('/admin/ingest/memurobotu/status',['completed','partial','failed'],'1/4 · Kaynak tarama');
+  if(scan.status==='failed')throw new Error('Kaynak taraması başarısız: '+(scan.error||'Bilinmeyen hata'));
+  say('2/4 · Resmî ilan sayfaları ve yayın tarihleri doğrulanıyor.');
+  const refreshStart=await api('/admin/refresh/memurobotu',{method:'POST'});
+  const refresh=await waitForJobStatus('/admin/refresh/memurobotu/status',['completed','failed'],'2/4 · Resmî doğrulama');
+  if(refresh.status==='failed')throw new Error('Resmî doğrulama tamamlanamadı: '+(refresh.error||'Bilinmeyen hata'));
+  say('3/4 · Eksik ilan bilgileri AI + SEO kuyruğuna alınıyor.');
+  const queued=await api('/admin/summaries/backfill',{method:'POST'});
+  let stats;
+  const queueStarted=Date.now();
+  do{
+   stats=await api('/admin/summaries/queue/status');
+   const waiting=(stats.queued||0)+(stats.processing||0);
+   say('3/4 · AI + SEO işleniyor · sırada: '+(stats.queued||0)+' · işleniyor: '+(stats.processing||0)+' · tamamlanan: '+(stats.completed||0)+' · hatalı: '+(stats.failed||0));
+   if(!waiting)break;
+   if(Date.now()-queueStarted>7200000)throw new Error('AI + SEO kuyruğu zaman aşımına uğradı; kalan işler tabloda izlenebilir.');
+   await new Promise(resolve=>setTimeout(resolve,5000));
+  }while(true);
+  say('4/4 · Yayın öncesi kontrol listesi güncelleniyor.');
+  await Promise.all([loadSources(),loadQueue(),loadListings(),loadDashboard()]);
+  if(frame?.contentWindow)frame.contentWindow.postMessage({type:'KAMUPUSULA_SCAN_STATUS_REFRESH'},location.origin);
+  const result=scan.result||{},refreshed=refresh.result||{};
+  say('Akış tamamlandı · bulunan: '+(result.found||0)+' · yeni aday: '+(result.inserted_pending||0)+' · resmî sayfası yenilenen: '+(refreshed.refreshed_existing||0)+' · AI tamamlanan: '+(stats.completed||0)+' · AI hatalı: '+(stats.failed||0)+' · SEO hazır: '+(stats.seo_ready||0)+'. İlanlar onay kuyruğunda; otomatik yayımlanmadı.',stats.failed>0||scan.status==='partial');
+ }catch(e){say(e.message,true)}
+ finally{setScanButtons(false);const frame=$('memurobotu-preview');if(frame?.contentWindow)frame.contentWindow.postMessage({type:'KAMUPUSULA_SCAN_STATUS_REFRESH'},location.origin)}
+}/* İlan tarama işlemi yalnızca İlan Merkezi üzerinden başlatılır. */
 async function watchSummaryBackfill(){
  try{
   const s=await api('/admin/summaries/queue/status');
