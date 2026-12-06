@@ -311,6 +311,27 @@ def job_department_label(job):
     match = re.search(r"(?i)([^.\n]{0,100}(?:bölümünden|programından|mezunu|mezun olmak)[^.\n]{0,100})", job_source_text(job))
     return re.sub(r"\s+", " ", match.group(1)).strip() if match else "Belirtilmemiş"
 
+def job_city_label(job):
+    raw = str(job.get("city") or "").strip()
+    if raw:
+        return raw
+    text = job_source_text(job)
+    # Preserve both a named duty location and a wider region when the notice
+    # explicitly allows assignment across multiple provinces.
+    region = re.search(r"\b(TR\s*\d{2}\s*(?:Bölgesi)?)\b", text, re.I)
+    office = re.search(r"\b([A-ZÇĞİÖŞÜ][a-zçğıöşü]+)\s+(?:Yatırım Destek Ofisi|Hizmet Birimi|Bölge Müdürlüğü)", text)
+    if office and region:
+        return f"{office.group(1)} / {region.group(1).replace('  ', ' ').strip()}"
+    for pattern in (
+        r"(?i)(?:görev|çalışma|istihdam)\s+yeri\s*[:：-]\s*([^.;\n]{2,100})",
+        r"(?i)(?:görev yapacağı|çalışacağı|istihdam edileceği)\s+(?:il|yer)\s*[:：-]?\s*([^.;\n]{2,100})",
+        r"\b([A-ZÇĞİÖŞÜ][a-zçğıöşü]+)\s+ilinde\s+(?:görev|çalış|istihdam)",
+    ):
+        match = re.search(pattern, text)
+        if match:
+            return re.sub(r"\s+", " ", match.group(1) if match.lastindex else match.group(0)).strip()
+    return "Belirtilmemiş"
+
 def job_application_period(job):
     start = parsed_date(job.get("application_start_date"))
     end = parsed_date(job.get("application_end_date") or job.get("deadline"))
@@ -531,7 +552,7 @@ def job_card(job):
     title = esc(title_raw)
     institution_raw = str(job.get("institution") or "Kurum bilgisi")
     institution = esc(institution_raw)
-    city_raw = str(job.get("city") or "Belirtilmemiş")
+    city_raw = job_city_label(job)
     city = esc(city_raw)
     kind = esc(job.get("recruitment_type") or "Personel alımı")
     institution_type_raw = job_institution_type(job)
