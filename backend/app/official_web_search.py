@@ -207,7 +207,7 @@ def discover_official_sources(listing, timeout=45):
         "query": f'"{title}" "{institution}" Türkiye kamu personel alımı resmî duyuru',
         "type": "auto",
         "numResults": 8,
-        "includeDomains": ["gov.tr", "edu.tr", "bel.tr", "k12.tr"],
+        "includeDomains": ["*.gov.tr", "*.edu.tr", "*.bel.tr", "*.k12.tr"],
         "contents": {"text": {"maxCharacters": 12000}}
     }
     request = Request(
