@@ -93,3 +93,25 @@ def test_position_quotas_can_fill_total_only_when_every_position_has_count():
     }, [])
     assert facts["vacancy_count"] == 5
     assert facts["positions"] == ["Büro Personeli", "Destek Personeli"]
+
+
+def test_evidence_quote_must_belong_to_the_attributed_official_page():
+    first = "https://birinci.gov.tr/duyuru"
+    second = "https://ikinci.gov.tr/duyuru"
+    text = (
+        "[RESMÎ KURUM SAYFASI: " + first + "]\\n"
+        "Ankara'da beş büro personeli alınacaktır.\\n"
+        "[RESMÎ KURUM SAYFASI: " + second + "]\\n"
+        "Başvurular 20 Aralık 2026 tarihinde sona erecektir."
+    )
+    facts = _clean_facts({
+        "summary": "Kurum personel alımına ilişkin duyurusunda kadro ve başvuru takvimini açıklamıştır. Adayların başvuru öncesinde resmî sayfadaki koşulları dikkatle incelemesi gerekir.",
+        "city": "Ankara",
+        "deadline": "2026-12-20",
+        "evidence": [
+            {"field": "city", "quote": "Ankara'da beş büro personeli alınacaktır.", "source_url": first},
+            {"field": "deadline", "quote": "Başvurular 20 Aralık 2026 tarihinde sona erecektir.", "source_url": first},
+        ],
+    }, [], [first, second], text)
+    assert facts["city"] == "Ankara"
+    assert facts["deadline"] is None
