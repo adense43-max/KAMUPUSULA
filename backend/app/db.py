@@ -262,10 +262,10 @@ def init_db():
             "application_end_date": "TEXT",
             "positions": "TEXT NOT NULL DEFAULT '[]'",
             "ai_readable_content": "TEXT",
-                "ai_evidence": "TEXT NOT NULL DEFAULT '[]'",
-                "seo_title": "TEXT",
-                "seo_description": "TEXT",
-                "seo_keywords": "TEXT",
+            "ai_evidence": "TEXT NOT NULL DEFAULT '[]'",
+            "seo_title": "TEXT",
+            "seo_description": "TEXT",
+            "seo_keywords": "TEXT",
         }.items():
             if column not in columns:
                 db.execute(f"ALTER TABLE listings ADD COLUMN {column} {declaration}")
