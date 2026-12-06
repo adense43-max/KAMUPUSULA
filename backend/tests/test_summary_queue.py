@@ -98,5 +98,5 @@ def test_position_quotas_can_fill_total_only_when_every_position_has_count():
 
 def test_normalise_request_url_percent_encodes_non_ascii_path_and_query():
     url = _normalise_request_url("https://www.ilan.gov.tr/duyuru/başvuru\u00a0şartları?q=öğretmen")
-    assert "ba%C5%9Fvuru%20%C2%A0%C5%9Fartlar%C4%B1" in url
+    assert "ba%C5%9Fvuru%C2%A0%C5%9Fartlar%C4%B1" in url
     assert "q=%C3%B6%C4%9Fretmen" in url
