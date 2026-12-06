@@ -114,13 +114,22 @@ class WebBuildTests(unittest.TestCase):
         self.assertIn("<svg", icon)
         self.assertIn('aria-hidden="true"', icon)
         self.assertIn('focusable="false"', icon)
-        self.assertIn("icon_svg(icon)", build.mobile_quick_nav())
+        self.assertIn("<svg", build.mobile_quick_nav())
+        self.assertIn('aria-hidden="true"', build.mobile_quick_nav())
 
     def test_ad_slots_have_a_clear_label_and_reserved_placement(self):
         slot = build.ad_slot("home-top", "leaderboard")
         self.assertIn('class="ad-slot ad-slot-leaderboard"', slot)
         self.assertIn(">Reklam</span>", slot)
 
+
+
+    def test_mobile_filter_sheet_and_fit_mode_are_present(self):
+        markup = build.icon_svg("search") + build.nav()
+        css = (Path(__file__).resolve().parent / "design.css").read_text(encoding="utf-8")
+        self.assertIn("min-height:44px", css)
+        self.assertIn(".filter-sheet.is-open", css)
+        self.assertIn("summary_large_image", build.shell("Başlık", "Açıklama", "/", ""))
 
 if __name__ == "__main__":
     unittest.main()
