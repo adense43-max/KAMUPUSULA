@@ -77,7 +77,10 @@ def _gemini_schema(schema):
 def _call_gemini(api_key, system_prompt, user_content, timeout, temperature, schema=None):
     model = os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip() or "gemini-3.8-flash"
     endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + quote(model, safe="-._") + ":generateContent"
-    generation = {"temperature": temperature, "responseMimeType": "application/json"}
+    generation = {"responseMimeType": "application/json"}
+    # Gemini 3 models perform best with their documented default temperature.
+    if not model.startswith("gemini-3"):
+        generation["temperature"] = temperature
     if schema:
         generation["responseSchema"] = _gemini_schema(schema)
     payload = {
@@ -85,9 +88,9 @@ def _call_gemini(api_key, system_prompt, user_content, timeout, temperature, sch
         "contents": [{"role": "user", "parts": [{"text": user_content}]}],
         "generationConfig": generation,
     }
-    request = Request(endpoint + "?key=" + quote(api_key, safe=""),
+    request = Request(endpoint,
                       data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-                      headers={"Content-Type": "application/json", "Accept": "application/json"},
+                      headers={"Content-Type": "application/json", "Accept": "application/json", "x-goog-api-key": api_key},
                       method="POST")
     body = _read_json_response(request, timeout)
     candidates = body.get("candidates") or []
