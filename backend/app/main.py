@@ -18,7 +18,7 @@ from .text_cleaning import clean_listing_text
 from .eligibility import evaluate_eligibility
 from .schemas import (EligibilityProfile, ListingCreate, ListingOut, FavoriteOut,
                       UserProfile, SavedSearchCreate, ApplicationCreate, ReminderCreate)
-from .sources.official import fetch_memurobotu_announcements, fetch_all_announcements, source_status, checked_at as source_checked_at, _get_pdf
+from .sources.official import fetch_memurobotu_announcements, fetch_all_announcements, source_status, checked_at as source_checked_at, _get_pdf, _detail
 from .ai_parser import ai_enabled, enrich_candidate, enrich_candidate_with_rules, max_ai_candidates, summarize_notice
 
 ADMIN_TOKEN = os.getenv("KAMUPUSULA_ADMIN_TOKEN")
@@ -801,11 +801,8 @@ def _sanitize_candidate_facts(item):
     published = as_date(item.get("announcement_start_date"))
     end = as_date(item.get("application_end_date") or item.get("deadline"))
     start = as_date(item.get("application_start_date"))
-    today_tr = datetime.now(ZoneInfo("Europe/Istanbul")).date()
-    if published and published > today_tr:
-        item["_invalid_announcement_start_date"] = True
-        item["announcement_start_date"] = None
-        published = None
+    # A future publication date can be explicitly scheduled by the publisher.
+    # Keep it; only impossible chronology against the application deadline is rejected.
     if published and end and published > end:
         item["_invalid_announcement_start_date"] = True
         item["announcement_start_date"] = None
@@ -929,10 +926,10 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                         source_url=?,source_name=?,last_checked_at=?,
                         city=?,
                         recruitment_type=?,
-                        announcement_start_date=CASE WHEN ? THEN NULL ELSE ? END,
-                        application_start_date=CASE WHEN ? THEN NULL ELSE ? END,
-                        application_end_date=CASE WHEN ? THEN NULL ELSE ? END,
-                        deadline=CASE WHEN ? THEN NULL ELSE ? END,
+                        announcement_start_date=CASE WHEN ? THEN NULL WHEN ?<>'' THEN ? ELSE announcement_start_date END,
+                        application_start_date=CASE WHEN ? THEN NULL WHEN ?<>'' THEN ? ELSE application_start_date END,
+                        application_end_date=CASE WHEN ? THEN NULL WHEN ?<>'' THEN ? ELSE application_end_date END,
+                        deadline=CASE WHEN ? THEN NULL WHEN ?<>'' THEN ? ELSE deadline END,
                         pdf_url=?,
                         application_method=?,
                         vacancy_count=?,
@@ -942,10 +939,10 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                         (item.get("institution"),item.get("description") or "",item.get("description") or "",item["source_url"],
                          item.get("source_name") or source_label,item.get("last_checked_at") or checked,
                          item.get("city"),item.get("recruitment_type"),
-                         bool(item.get("_invalid_announcement_start_date")),item.get("announcement_start_date"),
-                         bool(item.get("_invalid_application_start_date")),item.get("application_start_date"),
-                         bool(item.get("_invalid_application_end_date")),item.get("application_end_date"),
-                         bool(item.get("_invalid_deadline")),item.get("deadline"),item.get("pdf_url"),item.get("application_method"),
+                         bool(item.get("_invalid_announcement_start_date")),item.get("announcement_start_date") or "",item.get("announcement_start_date") or "",
+                         bool(item.get("_invalid_application_start_date")),item.get("application_start_date") or "",item.get("application_start_date") or "",
+                         bool(item.get("_invalid_application_end_date")),item.get("application_end_date") or "",item.get("application_end_date") or "",
+                         bool(item.get("_invalid_deadline")),item.get("deadline") or "",item.get("deadline") or "",item.get("pdf_url"),item.get("application_method"),
                          item.get("vacancy_count"),positions_value,
                          item.get("ai_readable_content") or "",item.get("ai_readable_content") or "",
                          duplicate["id"]))
@@ -1089,7 +1086,29 @@ _MEMUROBOTU_REFRESH_JOB = {"status":"idle","started_at":None,"finished_at":None,
 def _run_memurobotu_refresh():
     try:
         candidates = fetch_memurobotu_announcements()
+        # Also revisit every archived MemuRobotu detail URL already linked to a record.
+        # This includes expired/older notices that are no longer on the live listing pages.
+        with connect() as db:
+            archived_urls = db.execute("""SELECT DISTINCT source_url FROM listing_sources
+                WHERE source_url LIKE 'https://memurobotu.com/ilan/%'
+                UNION SELECT source_url FROM listings
+                WHERE source_url LIKE 'https://memurobotu.com/ilan/%'""").fetchall()
+        known_urls = {str(item.get("source_reference_url") or "") for item in candidates}
+        historical_urls = [str(row["source_url"]) for row in archived_urls
+                           if row["source_url"] and str(row["source_url"]) not in known_urls]
+        historical_rows = []
+        if historical_urls:
+            with ThreadPoolExecutor(max_workers=6) as pool:
+                futures = {pool.submit(_detail, url): url for url in historical_urls[:3000]}
+                for future in as_completed(futures):
+                    try:
+                        historical_rows.append(future.result())
+                    except Exception:
+                        continue
+        candidates.extend(historical_rows)
         result = _ingest_candidates(candidates, "MemuRobotu")
+        result["historical_source_pages_checked"] = len(historical_rows)
+        result["historical_source_pages_found"] = len(historical_urls)
         _MEMUROBOTU_REFRESH_JOB.update({"status":"completed","finished_at":source_checked_at(),"result":result,"error":None})
     except Exception as exc:
         _MEMUROBOTU_REFRESH_JOB.update({"status":"failed","finished_at":source_checked_at(),"result":None,

@@ -260,3 +260,35 @@ def test_detail_parser_drops_publication_date_after_deadline(monkeypatch):
     assert row["announcement_start_date"] is None
     assert row["deadline"] == "2026-12-07"
     assert row["_invalid_announcement_start_date"] is True
+
+
+def test_publication_date_is_extracted_from_official_page_metadata_and_labels():
+    html = """
+    <html><head><meta property="article:published_time" content="2026-12-04T09:30:00+03:00"></head>
+    <body><h1>Örnek ilan</h1><p>Son başvuru tarihi: 20.12.2026</p></body></html>
+    """
+    parser = official._HTML()
+    parser.feed(html)
+    parser.close()
+    assert official._html_publication_date(html, parser.blocks, " ".join(x[1] for x in parser.blocks)) == "2026-12-04"
+
+
+def test_publication_date_from_page_does_not_use_application_dates():
+    html = "<h1>Örnek ilan</h1><p>Başvuru başlangıç tarihi: 02.12.2026</p><p>Son başvuru tarihi: 10.12.2026</p>"
+    parser = official._HTML()
+    parser.feed(html)
+    parser.close()
+    assert official._html_publication_date(html, parser.blocks, " ".join(x[1] for x in parser.blocks)) is None
+
+
+def test_publication_date_extracts_visible_yayin_label_and_future_dates():
+    html = "<h1>Örnek ilan</h1><p>Yayın: 08.12.2026</p><p>Son başvuru tarihi: 20.12.2026</p>"
+    parser = official._HTML()
+    parser.feed(html)
+    parser.close()
+    assert official._html_publication_date(html, parser.blocks, " ".join(x[1] for x in parser.blocks)) == "2026-12-08"
+
+
+def test_date_parser_accepts_iso_and_turkish_month_names():
+    assert official._date("2026-12-06T09:30:00+03:00") == "2026-12-06"
+    assert official._date("6 Aralık 2026") == "2026-12-06"

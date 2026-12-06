@@ -71,8 +71,11 @@ def date_label(value):
 
 def relative_date_label(value):
     d = parsed_date(value)
+    if not d:
+        return "Yayın tarihi belirtilmemiş"
     today = today_local()
-    if not d or d > today: return "Yayın tarihi belirtilmemiş"
+    if d > today:
+        return f"Yayımlanacak: {date_label(value)}"
     delta = (today - d).days
     if delta == 0: return "Bugün yayımlandı"
     if delta == 1: return "Dün yayımlandı"
