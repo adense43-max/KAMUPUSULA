@@ -76,7 +76,7 @@ def test_evidence_validation_discards_fields_without_verbatim_official_quote():
     }, [], [official], text)
     assert facts["city"] == "Ankara"
     assert facts["vacancy_count"] == 5
-    assert facts["deadline"] is None  # The AI date must have evidence in ISO-normalised form; the Turkish quote is still retained.
+    assert facts["deadline"] == "2026-12-20"
     assert facts["institution"] is None
     assert len(facts["evidence"]) == 3
 
