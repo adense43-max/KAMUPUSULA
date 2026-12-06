@@ -264,6 +264,10 @@ def _detail(url, card_label=""):
 
     official = None
     application_portal = None
+    has_application_context = any(
+        re.search(r"(?:başvuru yeri|başvuru adresi|başvuru sistemi|başvuru bağlantısı)", block, re.I)
+        for block in blocks
+    )
     for href, label in p.links:
         if not href:
             continue
@@ -271,8 +275,10 @@ def _detail(url, card_label=""):
         host = urlparse(target).hostname
         label_folded = label.casefold()
         if host not in HOSTS and target.startswith("https://"):
-            if application_portal is None and any(
-                word in label_folded for word in ("başvuru yap", "başvuru sistemi", "online başvuru", "başvuru adresi")
+            label_is_host = bool(re.fullmatch(r"[a-z0-9.-]+\\.[a-z]{2,}", label_folded))
+            if application_portal is None and (
+                any(word in label_folded for word in ("başvuru yap", "başvuru sistemi", "online başvuru", "başvuru adresi"))
+                or (has_application_context and (label_is_host or "başvuru" in label_folded))
             ):
                 application_portal = target
             if official is None and any(
@@ -346,8 +352,8 @@ def _detail(url, card_label=""):
         if first_position.get("vacancy") and not count:
             count_match = re.search(r"\d+", first_position["vacancy"])
             if count_match: count = int(count_match.group())
-        if first_position.get("education"):
-            rules["education_levels"] = [first_position["education"]]
+        # Keep each position's education requirement inside position_details.
+        # Do not promote the first row's requirement to every position in the notice.
     department = re.search(r"((?:mimarlık|mühendislik|hukuk|iktisat|işletme|bilgisayar|elektrik|makine|inşaat|hemşirelik|öğretmenlik)[^.]{0,140}?(?:programından|bölümünden|alanından)[^.]{0,40}?mezun olmak)", text, re.I)
     if department:
         rules["department_requirement"] = department.group(0).strip()[:300]
