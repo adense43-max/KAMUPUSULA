@@ -45,7 +45,7 @@ LISTING_EXTRACTION_SCHEMA = {
                         "special_conditions": {"type": "array", "items": {"type": "string"}}
                     },
                     "required": ["position", "vacancy_count", "education_levels", "departments", "kpss_score_types", "kpss_min_score", "special_conditions"],
-                    "additionalProperties": false
+                    "additionalProperties": False
                 }},
                 "exam_type": {"type": "string"},
                 "application_place": {"type": "string"},
@@ -58,7 +58,7 @@ LISTING_EXTRACTION_SCHEMA = {
                 "contact_info": {"type": "string"}
             },
             "required": ["kpss_required", "kpss_score_types", "kpss_min_score", "kpss_year", "education_levels", "departments", "age_min", "age_max", "age_as_of", "gender", "driving_license", "residency_requirement", "special_conditions", "required_documents", "position_details", "exam_type", "application_place", "application_method_detail", "application_steps", "experience", "military_status", "language_requirements", "other_conditions", "contact_info"],
-            "additionalProperties": false
+            "additionalProperties": False
         },
         "evidence": {"type": "array", "items": {
             "type": "object",
@@ -68,9 +68,9 @@ LISTING_EXTRACTION_SCHEMA = {
                 "source_url": {"type": "string"}
             },
             "required": ["field", "quote", "source_url"],
-            "additionalProperties": false
+            "additionalProperties": False
         }}
     },
     "required": ["summary", "seo_title", "seo_description", "seo_keywords", "institution", "institution_type", "city", "recruitment_type", "announcement_start_date", "application_start_date", "application_end_date", "deadline", "vacancy_count", "positions", "application_method", "eligibility_rules", "evidence"],
-    "additionalProperties": false
+    "additionalProperties": False
 }
