@@ -180,6 +180,89 @@ def job_residency(job):
     return re.sub(r"\s+", " ", match.group(1)).strip() if match else "Belirtilmemiş"
 
 
+def job_source_is_official(value):
+    """Only HTTPS institutional domains are labeled official."""
+    raw = safe_http_url(value)
+    if not raw:
+        return False
+    try:
+        parsed = urlparse(raw)
+        host = (parsed.hostname or "").lower().rstrip(".")
+        return parsed.scheme.lower() == "https" and any(host == suffix or host.endswith("." + suffix) for suffix in ("gov.tr", "edu.tr", "bel.tr", "k12.tr"))
+    except Exception:
+        return False
+
+def job_source_label(job):
+    if job_source_is_official(job.get("source_url")):
+        return "Resmî kurum alan adı"
+    if safe_http_url(job.get("source_url")):
+        return "Kaynak bağlantısı (resmîliği doğrulanmadı)"
+    return "Kaynak bağlantısı eksik"
+
+def job_vacancy_label(job):
+    value = job.get("vacancy_count")
+    return "Belirtilmemiş" if value in (None, "") else str(value)
+
+
+def job_kpss_label(job):
+    rules = job_rule_data(job)
+    if rules.get("kpss_required") is False or job.get("kpss_required") is False:
+        return "KPSS'siz"
+    values = job_kpss(job)
+    if values != "Belirtilmemiş":
+        return values
+    raw = fold(job_source_text(job))
+    free_terms = ("kpss siz", "kpss puani aranmaz", "kpss puani istenmez", "kpss sarti aranmaz", "kpss sarti yoktur", "kpss olmadan")
+    if any(term in raw for term in free_terms):
+        return "KPSS'siz"
+    types = sorted(set(re.findall(r"\bP[1-9]\b", job_source_text(job).upper())))
+    return ", ".join(types) if types else "Belirtilmemiş"
+
+def job_kpss_min_score(job):
+    rules = job_rule_data(job)
+    if rules.get("kpss_required") is False or job.get("kpss_required") is False:
+        return "Yok"
+    value = rules.get("kpss_min_score") or rules.get("min_kpss_score") or rules.get("minimum_kpss_score")
+    if value not in (None, ""):
+        try:
+            number = float(value)
+            return f"En az {int(number) if number.is_integer() else number}"
+        except (TypeError, ValueError):
+            return str(value)
+    raw = job_source_text(job)
+    patterns = (r"(?i)KPSS[^.\n]{0,100}?(?:en az|asgari|taban|minimum)\s*(\d{2,3}(?:[,.]\d+)?)", r"(?i)(?:en az|asgari|taban|minimum)\s*(\d{2,3}(?:[,.]\d+)?)\s*(?:KPSS|puan)")
+    for pattern in patterns:
+        match = re.search(pattern, raw)
+        if match:
+            try:
+                score = float(match.group(1).replace(",", "."))
+                if 0 <= score <= 100:
+                    return f"En az {int(score) if score.is_integer() else score}"
+            except ValueError:
+                pass
+    return "Belirtilmemiş"
+
+def job_department_label(job):
+    rules = job_rule_data(job)
+    values = rules.get("departments") or job.get("departments") or []
+    if isinstance(values, str):
+        values = [x.strip() for x in re.split(r"[,;/|]", values) if x.strip()]
+    if values:
+        return ", ".join(str(x) for x in values if x)
+    match = re.search(r"(?i)([^.\n]{0,100}(?:bölümünden|programından|mezunu|mezun olmak)[^.\n]{0,100})", job_source_text(job))
+    return re.sub(r"\s+", " ", match.group(1)).strip() if match else "Belirtilmemiş"
+
+def job_application_period(job):
+    start = parsed_date(job.get("application_start_date"))
+    end = parsed_date(job.get("application_end_date") or job.get("deadline"))
+    if start and end:
+        return f"{date_label(start)} – {date_label(end)}"
+    if start:
+        return f"{date_label(start)} tarihinden itibaren"
+    if end:
+        return f"Son gün {date_label(end)}"
+    return "Tarih belirtilmemiş"
+
 def job_institution_type(job):
     raw = str(job.get("institution_type") or "").strip()
     text = fold(raw + " " + str(job.get("institution") or ""))
@@ -194,7 +277,7 @@ def job_institution_type(job):
 def deadline_badge(value):
     d = parsed_date(value)
     if not d: return '<span class="deadline-badge neutral">Son tarih belirtilmemiş</span>'
-    days = (d - date.today()).days
+    days = (d - today_local()).days
     if days < 0: return '<span class="deadline-badge neutral">Süresi dolmuş olabilir</span>'
     if days == 0: return '<span class="deadline-badge urgent">Bugün son gün</span>'
     if days == 1: return '<span class="deadline-badge urgent">1 gün kaldı</span>'
@@ -316,7 +399,7 @@ def job_is_live(job):
     if any(term in status for term in ("expired", "inactive", "cancelled", "canceled", "pasif", "iptal", "kaldirildi", "yayindan kaldirildi")):
         return False
     deadline = parsed_date(job.get("application_end_date") or job.get("deadline"))
-    return not deadline or deadline >= date.today()
+    return not deadline or deadline >= today_local()
 
 def job_indexable(job):
     # Do not index thin, expired, or near-empty records.
@@ -365,10 +448,12 @@ def job_card(job):
     kpss_min_raw = job_kpss_min_score(job)
     age_raw = job_age_limit(job)
     residency_raw = job_residency(job)
+    department_raw = job_department_label(job)
+    application_period = job_application_period(job)
     education_filter = esc(job_education_filter(job))
     kpss_filter = esc(fold(kpss_raw))
     vacancy_value = job.get("vacancy_count")
-    vacancy = esc(vacancy_value if vacancy_value not in (None, "", 0, "0") else "Belirtilmemiş")
+    vacancy = esc(job_vacancy_label(job))
     checked = timestamp_label(job.get("last_checked_at"))
     url = job_url(job)
     source = safe_http_url(job.get("source_url"))
@@ -404,20 +489,20 @@ def job_card(job):
     star_svg = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 2.7 2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.26l-5.7 3 1.09-6.35-4.62-4.5 6.38-.93L12 2.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>'
     pin_svg = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="10" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>'
     check_svg = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-    search_text = " ".join(str(value or "") for value in (title_raw, institution_raw, job.get("description"), job.get("city"), job.get("recruitment_type"), institution_type_raw, job.get("positions") or "", education_raw, kpss_raw, age_raw, residency_raw))
+    search_text = " ".join(str(value or "") for value in (title_raw, institution_raw, job.get("description"), job.get("ai_readable_content"), job.get("requirements"), job.get("city"), job.get("recruitment_type"), institution_type_raw, job.get("positions") or "", education_raw, kpss_raw, age_raw, residency_raw))
     search_index = esc(fold(search_text)[:12000])
     kpss_class = "known" if kpss_raw != "Belirtilmemiş" else "unknown"
-    return f'''<article class="job-card" data-job data-id="{esc(job.get("id"))}" data-search="{search_index}" data-city="{esc(fold(city_raw))}" data-kind="{esc(fold(kind))}" data-education="{education_filter}" data-kpss="{kpss_filter}" data-deadline="{esc(deadline_date.isoformat() if deadline_date else "")}" data-posted="{esc(posted_date.isoformat() if posted_date else "")}" data-vacancy="{esc(job.get("vacancy_count") or 0)}" data-residency="{esc(fold(residency_raw))}">
+    return f'''<article class="job-card" data-job data-id="{esc(job.get("id"))}" data-search="{search_index}" data-city="{esc(fold(city_raw))}" data-kind="{esc(fold(kind))}" data-education="{education_filter}" data-kpss="{kpss_filter}" data-deadline="{esc(deadline_date.isoformat() if deadline_date else "")}" data-posted="{esc(posted_date.isoformat() if posted_date else "")}" data-vacancy="{esc(job.get("vacancy_count") if job.get("vacancy_count") is not None else "")}" data-residency="{esc(fold(residency_raw))}">
       <div class="job-card-top"><span class="pill">{kind}</span><span class="posted-date">{esc(posted)}</span></div>
       <h3><a href="{url}">{title}</a></h3>
       <div class="institution" title="{institution}">{institution}</div>
-      <div class="institution-kind"><span class="institution-type-label">{institution_type}</span>{source_html}</div>
+      <div class="institution-kind"><span class="institution-type-label">{institution_type}</span><span class="source-trust">{esc(job_source_label(job))}</span>{source_html}</div>
       {company_note}
       <div class="job-meta"><span>{pin_svg} {city}</span><span>Kontenjan: {vacancy}</span></div>
       <div class="decision-badges" aria-label="Başvuru için önemli koşullar">
         <span class="decision-badge {kpss_class}"><b>KPSS</b> {esc(kpss_raw)}</span>
         <span class="decision-badge"><b>Asgari KPSS</b> {esc(kpss_min_raw)}</span>
-        <span class="decision-badge"><b>Eğitim</b> {esc(education_label)}</span>
+        <span class="decision-badge"><b>Eğitim</b> {esc(education_label)}</span>\n        <span class="decision-badge"><b>Bölüm</b> {esc(department_raw)}</span>\n        <span class="decision-badge"><b>Başvuru</b> {esc(application_period)}</span>
         <span class="decision-badge"><b>İkamet</b> {esc(residency_raw)}</span>
         <span class="decision-badge"><b>Yaş</b> {esc(age_raw)}</span>
       </div>
@@ -480,7 +565,21 @@ main{padding:38px 0 75px}.section{margin-top:52px}.section:first-child{margin-to
 .empty{background:white;border:1px dashed #ccd7e7;border-radius:14px;padding:35px;text-align:center;color:var(--muted);font-size:13px;grid-column:1/-1}.empty strong{display:block;color:var(--ink);margin-bottom:4px}
 @media(max-width:900px){.desktop-nav{gap:13px}.nav-link{font-size:11px}.hero-grid{gap:25px}.footer-grid{grid-template-columns:1.3fr 1fr 1fr}.footer-grid>div:last-child{display:none}.widget-grid{grid-template-columns:1fr 1fr}.content-layout,.listing-page-grid{grid-template-columns:minmax(0,1fr) 250px}}
 @media(max-width:700px){.container{width:min(100% - 30px,600px)}.nav-wrap{height:67px}.desktop-nav,.nav-button{display:none}.menu-toggle{display:block;border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 11px;color:var(--ink);font-size:17px}.mobile-nav{display:none;padding:0 0 14px;gap:7px;flex-direction:column}.menu-open .mobile-nav{display:flex}.mobile-nav a{padding:9px 11px;border-radius:8px;background:#f4f7fb;font-size:12px;font-weight:750}.hero{padding:48px 0 65px}.hero-grid{grid-template-columns:1fr}.hero-visual{display:none}.hero h1{font-size:41px}.hero p{font-size:14px}.search-panel button{padding:0 14px;font-size:12px}.stats{grid-template-columns:repeat(2,1fr);gap:8px}.stat{padding:14px}.stat strong{font-size:21px}.stat span{font-size:9px}.section-heading{align-items:flex-start;flex-direction:column;gap:8px}.section-heading h2{font-size:22px}.job-grid,.feature-grid,.widget-grid{grid-template-columns:1fr}.job-card{padding:16px}.cta-band{padding:22px;align-items:flex-start;flex-direction:column}.page-hero{padding:34px 0}.content-layout,.listing-page-grid{grid-template-columns:1fr}.side-stack{order:2}.filter-row{grid-template-columns:1fr 1fr}.filter-row input:first-child{grid-column:1/-1}.filter-row button{min-height:41px}.detail-facts{grid-template-columns:1fr 1fr}.detail-panel,.prose,.side-card{padding:19px}.footer-grid{grid-template-columns:1fr 1fr;gap:22px}.footer-brand{grid-column:1/-1}.footer-grid>div:last-child{display:none}.footer-bottom{flex-direction:column}.job-card-bottom{align-items:flex-start;flex-direction:column}}
-"""
+.ai-summary-panel{margin:22px 0;padding:22px;border:1px solid #d8e5fb;border-radius:16px;background:linear-gradient(145deg,#f5f8ff,#fff)}
+.ai-summary-heading{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-bottom:10px}
+.ai-summary-kicker{font-size:10px;font-weight:900;letter-spacing:1.1px;color:#2457aa}
+.ai-summary-source,.source-trust{font-size:10px;font-weight:750;color:#52647d}
+.ai-summary-panel h2{margin:4px 0 14px}
+.ai-summary-panel p{line-height:1.8}
+.ai-summary-note{padding:11px 13px;border-radius:9px;background:#edf3ff;color:#435875;font-size:12px}
+.original-notice{margin:20px 0;border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:#fbfcfe}
+.original-notice summary{cursor:pointer;font-weight:850;color:var(--blue)}
+.original-notice[open] summary{margin-bottom:15px}
+.source-trust{display:inline-flex;align-items:center;padding:4px 7px;border-radius:6px;background:#f2f5f9}
+.job-card{height:100%;display:flex;flex-direction:column}
+.job-card-bottom{margin-top:auto}
+.decision-badges{display:flex;flex-wrap:wrap;gap:7px}
+@media(max-width:640px){.ai-summary-panel{padding:16px}.ai-summary-heading{display:grid}.job-card-bottom{gap:13px}}"""
 
 def shell(title, description, path, body, active="", robots="index,follow", schema=None):
     canonical = BASE + path
@@ -1020,8 +1119,10 @@ def main():
         title = str(j.get("title") or "Kamu personel alımı")
         institution = str(j.get("institution") or "Kurum bilgisi")
         original_desc = job_text(j)
-        desc = str(j.get("ai_readable_content") or original_desc).strip()
-        summary_markup = '<h2>İlan Özeti</h2>' if j.get("ai_readable_content") else '<h2>İlan açıklaması</h2>'
+        summary = str(j.get("ai_readable_content") or "").strip()
+        desc = original_desc.strip()
+        summary_markup = ('<section class="ai-summary-panel"><div class="ai-summary-heading"><span class="ai-summary-kicker">KAMUPUSULA AKILLI ÖZET</span><span class="ai-summary-source">' + esc("Kaynak: " + ("Resmî PDF" if job_source_is_official(j.get("pdf_url")) else ("Resmî kurum sayfası" if job_source_is_official(j.get("source_url")) else "ilan metni"))) + '</span></div><h2>İlanın kısa özeti</h2>' + paragraphs(summary) + '<p class="ai-summary-note">Bu bölüm otomatik hazırlanmış bilgilendirme özetidir. Kesin koşullar için orijinal ilan metnini ve kurum duyurusunu esas alın.</p></section>') if summary else '<section class="ai-summary-panel"><h2>İlan özeti henüz hazırlanmadı</h2><p>Eksik bilgiler tahmin edilmez. Orijinal ilan metnini ve kaynak bağlantısını inceleyin.</p></section>'
+        original_markup = ('<details class="original-notice"><summary>Orijinal ilan açıklamasını göster</summary>' + paragraphs(desc) + '</details>') if desc else '<p class="muted">Orijinal ilan metni alınamadı. Kurum duyurusunu açarak kontrol edin.</p>'
         city = str(j.get("city") or "Türkiye geneli")
         kind = str(j.get("recruitment_type") or j.get("institution_type") or "Personel alımı")
         deadline = j.get("application_end_date") or j.get("deadline")
@@ -1029,14 +1130,14 @@ def main():
         source_name = str(j.get("source_name") or "Kaynak")
         source_host = (urlparse(source).hostname or "").lower() if source else ""
         secondary_source = source_host.endswith("memurobotu.com") or "ikincil" in fold(source_name)
-        source_heading = "İlanın kaynak sayfası (ikincil kaynak)" if secondary_source else "İlanın resmî kaynağı"
-        source_action = "Kaynak sayfasına git" if secondary_source else "İlana git"
+        source_heading = "İlanın kaynak sayfası (ikincil kaynak)" if secondary_source else ("Doğrulanmış resmî kurum kaynağı" if job_source_is_official(source) else "Kaynak bağlantısı (resmîliği doğrulanmadı)")
+        source_action = "Kaynak sayfasına git" if secondary_source else ("Resmî kuruma git" if job_source_is_official(source) else "Kaynak bağlantısına git")
         positions = j.get("positions") or []
         rules = j.get("eligibility_rules") or {}
         if isinstance(rules,str):
             try: rules=json.loads(rules)
             except Exception: rules={}
-        facts = f'''<div class="detail-facts"><div class="fact"><span>Kurum</span><strong>{esc(institution)}</strong></div><div class="fact"><span>Kurum türü</span><strong>{esc(job_institution_type(j))}</strong></div><div class="fact"><span>Şehir</span><strong>{esc(city)}</strong></div><div class="fact"><span>Alım türü</span><strong>{esc(kind)}</strong></div><div class="fact"><span>Kontenjan</span><strong>{esc(j.get("vacancy_count") or "Kaynakta belirtilmemiş")}</strong></div><div class="fact"><span>Öğrenim düzeyi</span><strong>{esc(job_education(j))}</strong></div><div class="fact"><span>KPSS puan türü</span><strong>{esc(job_kpss_label(j))}</strong></div><div class="fact"><span>Asgari KPSS puanı</span><strong>{esc(job_kpss_min_score(j))}</strong></div><div class="fact"><span>İkamet şartı</span><strong>{esc(job_residency(j))}</strong></div><div class="fact"><span>Yaş şartı</span><strong>{esc(job_age_limit(j))}</strong></div><div class="fact"><span>Duyuru tarihi</span><strong>{date_label(j.get("announcement_start_date"))}</strong></div><div class="fact"><span>Başvuru başlangıcı</span><strong>{date_label(j.get("application_start_date"))}</strong></div><div class="fact"><span>Son başvuru</span><strong>{date_label(deadline)}</strong></div></div>'''
+        facts = f'''<div class="detail-facts"><div class="fact"><span>Kurum</span><strong>{esc(institution)}</strong></div><div class="fact"><span>Kurum türü</span><strong>{esc(job_institution_type(j))}</strong></div><div class="fact"><span>Şehir</span><strong>{esc(city)}</strong></div><div class="fact"><span>Alım türü</span><strong>{esc(kind)}</strong></div><div class="fact"><span>Kontenjan</span><strong>{esc(job_vacancy_label(j))}</strong></div><div class="fact"><span>Öğrenim düzeyi</span><strong>{esc(job_education(j))}</strong></div><div class="fact"><span>Bölüm şartı</span><strong>{esc(job_department_label(j))}</strong></div><div class="fact"><span>KPSS puan türü</span><strong>{esc(job_kpss_label(j))}</strong></div><div class="fact"><span>Asgari KPSS puanı</span><strong>{esc(job_kpss_min_score(j))}</strong></div><div class="fact"><span>İkamet şartı</span><strong>{esc(job_residency(j))}</strong></div><div class="fact"><span>Yaş şartı</span><strong>{esc(job_age_limit(j))}</strong></div><div class="fact"><span>Duyuru tarihi</span><strong>{date_label(j.get("announcement_start_date"))}</strong></div><div class="fact"><span>Başvuru başlangıcı</span><strong>{date_label(j.get("application_start_date"))}</strong></div><div class="fact"><span>Son başvuru</span><strong>{date_label(deadline)}</strong></div></div>'''
         positions_html = ""
         if positions:
             positions_html = "<h2>Pozisyonlar</h2><ul>" + "".join("<li>"+esc(x)+"</li>" for x in positions if x) + "</ul>"
@@ -1056,7 +1157,7 @@ def main():
         detail = f'''<section class="page-hero"><div class="container"><div class="breadcrumbs"><a href="/">Ana sayfa</a> › <a href="/ilanlar/">İlanlar</a> › İlan detayı</div><span class="pill">{esc(kind)}</span><h1 style="margin-top:12px">{esc(title)}</h1><p>{esc(institution)} · {esc(city)}</p></div></section>
         <main class="container"><div class="content-layout"><article class="detail-panel"><div class="detail-topline"><span class="muted small">Yayın: {esc(relative_date_label(j.get("announcement_start_date")))}</span></div><h2 class="detail-title">{esc(title)}</h2><div class="detail-institution">{esc(institution)}</div>{facts}
         <div class="detail-share-actions"><button type="button" class="icon-action favorite-action" data-favorite="{jid}" aria-label="Favorilere ekle" title="Favorilere ekle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.7 2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.26l-5.7 3 1.09-6.35-4.62-4.5 6.38-.93L12 2.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Kaydet</span></button><button type="button" class="share-action" data-share-title="{esc(title)}" data-share-url="{esc(BASE+path)}" aria-label="WhatsApp ile paylaş" title="WhatsApp ile paylaş"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.5 3.5A11.8 11.8 0 0 0 12.1 0C5.6 0 .3 5.3.3 11.8c0 2.1.5 4.1 1.6 5.9L.2 24l6.4-1.7a11.8 11.8 0 0 0 5.5 1.4h.1c6.5 0 11.8-5.3 11.8-11.8 0-3.2-1.2-6.2-3.5-8.4ZM12.1 21.7a9.8 9.8 0 0 1-5-1.4l-.4-.2-3.8 1 1-3.7-.2-.4a9.8 9.8 0 0 1-1.5-5.2c0-5.4 4.4-9.8 9.9-9.8a9.8 9.8 0 0 1 7 2.9 9.8 9.8 0 0 1 2.9 7c0 5.4-4.5 9.8-9.9 9.8Zm5.4-7.4c-.3-.1-1.8-.9-2-.9-.3-.1-.5-.2-.7.1-.2.3-.8 1-1 1.2-.1.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.2-.7-1.7-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.3-.7.3-1.3.2-1.4-.1-.1-.3-.2-.6-.4Z"/></svg><span>WhatsApp</span></button><button type="button" class="reading-toggle" data-reading-toggle aria-label="Okuma modunu aç">Okuma</button><button type="button" class="reading-toggle" data-print-page>Yazdır</button></div>
-        {summary_markup}{paragraphs(desc)}{positions_html}{rules_html}
+        {summary_markup}{original_markup}{positions_html}{rules_html}
         {application_markup}
         {source_box_markup}
         {pdf_markup}

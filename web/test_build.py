@@ -246,5 +246,40 @@ class WebBuildTests(unittest.TestCase):
         self.assertEqual(build.job_kpss_min_score(job), "Belirtilmemiş")
 
 
+    def test_source_trust_requires_https_institutional_domain(self):
+        self.assertTrue(build.job_source_is_official("https://selcuk.edu.tr/duyuru"))
+        self.assertTrue(build.job_source_is_official("https://personel.gov.tr/ilan"))
+        self.assertFalse(build.job_source_is_official("https://memurobotu.com/ilan/1"))
+        self.assertFalse(build.job_source_is_official("http://example.gov.tr/ilan"))
+        self.assertFalse(build.job_source_is_official("https://example.com/ilan"))
+
+    def test_zero_vacancy_is_not_mislabeled_as_missing(self):
+        self.assertEqual(build.job_vacancy_label({"vacancy_count": 0}), "0")
+        self.assertEqual(build.job_vacancy_label({"vacancy_count": None}), "Belirtilmemiş")
+
+    def test_card_search_includes_ai_summary_and_card_has_application_period(self):
+        card = build.job_card({
+            "id": 81, "title": "Bilişim Personeli", "institution": "Örnek Üniversite",
+            "description": "Orijinal açıklama", "ai_readable_content": "Siber güvenlik uzmanı",
+            "application_start_date": "2026-12-01", "application_end_date": "2026-12-15",
+            "source_url": "https://example.edu.tr/ilan",
+        })
+        match = re.search(r'data-search="([^"]*)"', card)
+        self.assertIn("siber guvenlik uzmani", html.unescape(match.group(1)))
+        self.assertIn("01.12.2026 – 15.12.2026", card)
+
+    def test_detail_summary_does_not_replace_original_announcement(self):
+        source = Path(build.__file__).read_text(encoding="utf-8")
+        self.assertIn("original_markup", source)
+        self.assertIn('Orijinal ilan açıklamasını göster', source)
+        self.assertIn('KAMUPUSULA AKILLI ÖZET', source)
+
+    def test_kpss_and_department_facts_can_be_extracted_from_source_text(self):
+        job = {"description": "Adayların KPSS P3 puanından en az 70 almış olması gerekir. Bilgisayar Mühendisliği bölümünden mezun olmak şarttır."}
+        self.assertEqual(build.job_kpss_label(job), "P3")
+        self.assertEqual(build.job_kpss_min_score(job), "En az 70")
+        self.assertIn("Bilgisayar Mühendisliği", build.job_department_label(job))
+
+
 if __name__ == "__main__":
     unittest.main()
