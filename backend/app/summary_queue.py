@@ -453,7 +453,7 @@ def _process_one_job():
             ai_rows=db.execute("SELECT source_url,source_name FROM listing_ai_sources WHERE listing_id=?",(listing_id,)).fetchall()
             legacy_rows=db.execute("SELECT source_url,source_name FROM listing_sources WHERE listing_id=?",(listing_id,)).fetchall()
             listing["_source_links"]=[dict(x) for x in [*ai_rows,*legacy_rows]]
-            listing["_has_ai_sources"]=any(str(x["source_name"])!="Web araması adayı" for x in ai_rows)
+            listing["_has_ai_sources"]=any(str(x["source_name"]) not in {"Web araması adayı","Groq web araması adayı"} for x in ai_rows)
         if not ai_enabled():raise RuntimeError("Gemini/Groq API anahtarı henüz yapılandırılmamış")
         try:
             source_text,source_urls,application_urls=_collect_official_sources(listing)
