@@ -238,6 +238,14 @@ def parsed_date(value):
             pass
     return None
 
+def job_publication_date(job):
+    # Use the source's actual publication date, never crawl time or record ID.
+    return parsed_date(job.get('announcement_start_date') or job.get('published_at') or job.get('publication_date') or job.get('date_published'))
+
+def job_publication_sort_key(job):
+    published = job_publication_date(job)
+    return (published is None, -(published.toordinal() if published else 0), -int(job.get('id') or 0))
+
 def job_modified_date(job):
     # Only use source/content modification fields; never pretend a crawl/check date is a content update.
     for key in ("content_updated_at", "source_updated_at", "updated_at", "modified_at", "last_modified_at", "created_at"):
@@ -622,7 +630,7 @@ def main():
     fetched_jobs = [j for j in fetched_jobs if j.get("id") is not None]
     jobs = [j for j in fetched_jobs if job_is_live(j)]
     excluded_jobs = len(fetched_jobs) - len(jobs)
-    jobs.sort(key=lambda j: int(j.get("id") or 0), reverse=True)
+    jobs.sort(key=job_publication_sort_key)
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT/"assets").mkdir(exist_ok=True)
     (OUT/"assets/turkiye_iller.geojson").write_text((ROOT/"turkiye_iller.geojson").read_text(encoding="utf-8"), encoding="utf-8")

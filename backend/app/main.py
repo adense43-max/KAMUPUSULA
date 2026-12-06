@@ -583,7 +583,7 @@ def list_listings(
     if q:
         sql += " AND (title LIKE ? OR description LIKE ? OR institution LIKE ?)"
         args.extend([f"%{q}%", f"%{q}%", f"%{q}%"])
-    sql += " ORDER BY id DESC LIMIT 200"
+    sql += """ ORDER BY CASE WHEN announcement_start_date IS NULL OR TRIM(announcement_start_date)='' THEN 1 ELSE 0 END ASC, announcement_start_date DESC, id DESC LIMIT 200"""
     with connect() as db:
         return [listing_dict(row) for row in db.execute(sql, args).fetchall()]
 

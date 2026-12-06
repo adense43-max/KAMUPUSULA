@@ -10,6 +10,23 @@ import build
 
 
 class WebBuildTests(unittest.TestCase):
+    def test_publication_sort_uses_source_date_newest_first_and_unknown_last(self):
+        jobs = [
+            {"id": 99, "announcement_start_date": None},
+            {"id": 1, "announcement_start_date": "2026-11-20"},
+            {"id": 2, "announcement_start_date": "2026-12-05"},
+            {"id": 3, "announcement_start_date": "2026-12-05"},
+            {"id": 100, "created_at": "2026-12-06T10:00:00Z"},
+        ]
+        ordered = sorted(jobs, key=build.job_publication_sort_key)
+        self.assertEqual([x["id"] for x in ordered], [3, 2, 1, 100, 99])
+
+    def test_publication_sort_does_not_treat_crawl_time_as_publication_date(self):
+        self.assertIsNone(build.job_publication_date({
+            "last_checked_at": "2026-12-06T12:00:00Z",
+            "created_at": "2026-12-06T12:00:00Z",
+        }))
+
     def test_safe_http_url_accepts_http_and_https(self):
         self.assertEqual(build.safe_http_url("https://example.gov.tr/duyuru"), "https://example.gov.tr/duyuru")
         self.assertEqual(build.safe_http_url("http://example.gov.tr/duyuru"), "http://example.gov.tr/duyuru")
