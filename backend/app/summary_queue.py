@@ -185,8 +185,12 @@ def _open_same_host(req, expected_host, timeout):
 def _fetch_official_html(url, expected_host, timeout=14):
     if not _safe_https(url):
         raise ValueError("Resmî olmayan veya güvenli olmayan URL engellendi")
-    req=Request(url,headers={"User-Agent":"KamuPusula/1.0 (+public listing integration)",
-        "Accept":"text/html,application/xhtml+xml","Accept-Language":"tr-TR,tr;q=0.9"})
+    req=Request(url,headers={
+        "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+        "Accept-Language":"tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7",
+        "Cache-Control":"no-cache",
+    })
     with _open_same_host(req,expected_host,timeout) as response:
         final=urlparse(response.geturl())
         if response.status!=200 or final.scheme!="https" or final.hostname!=expected_host:
