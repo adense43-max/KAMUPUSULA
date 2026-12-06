@@ -1335,6 +1335,10 @@ def main():
             if evidence_url:
                 evidence_items.append('<li><q>'+esc(item.get("quote") or "")+'</q> <a href="'+esc(evidence_url)+'" target="_blank" rel="noopener noreferrer">Kaynağı aç</a></li>')
         evidence_markup = ('<details class="ai-evidence" id="live-ai-evidence"><summary>Yapay zekâ özetinin dayandığı kaynak alıntıları ('+str(len(evidence_items))+')</summary><ul>'+"".join(evidence_items)+'</ul></details>') if evidence_items else ''
+        evidence_markup = evidence_markup or '<div id="live-ai-evidence"></div>'
+        positions_html = '<div id="live-position-section">'+positions_html+'</div>'
+        rules_html = '<div id="live-rules">'+rules_html+'</div>'
+        source_box_markup = '<div id="live-source-box">'+source_box_markup+'</div>'
         pdf_markup = (f'<p class="detail-pdf-link"><a class="text-link" href="{esc(pdf)}" target="_blank" rel="noopener noreferrer">{icon_svg("file-text")} İlan PDF dosyasını aç</a></p>') if pdf and pdf != source else ''
         detail = f'''<section class="page-hero"><div class="container"><div class="breadcrumbs"><a href="/">Ana sayfa</a> › <a href="/ilanlar/">İlanlar</a> › İlan detayı</div><span class="pill">{esc(kind)}</span><h1 style="margin-top:12px">{esc(title)}</h1><p>{esc(institution)} · {esc(city)}</p></div></section>
         <main class="container"><div class="content-layout"><article class="detail-panel"><div class="detail-topline"><span class="muted small">Yayın: {esc(relative_date_label(j.get("announcement_start_date")))}</span></div><h2 class="detail-title">{esc(title)}</h2><div class="detail-institution">{esc(institution)}</div>{facts}
