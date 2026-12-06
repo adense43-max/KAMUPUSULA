@@ -250,12 +250,12 @@ def test_local_fallback_extracts_doka_style_card_fields_without_ai():
 
     official = "https://doka.org.tr/duyuru/personel-alimi"
     text = (
-        "[RESMÎ KURUM SAYFASI: " + official + "]\\n"
-        "Rize Yatırım Destek Ofisi'nde görevlendirilecek, ancak TR90 Bölgesi'ndeki herhangi bir ilde çalışmayı kabul etmiş sayılacak.\\n"
-        "1 Uzman Personel alınacaktır.\\n"
-        "Başvurular 23/11/2026 ile 06/12/2026 saat 23:59 arasında alınacaktır.\\n"
-        "Kabul edilen bölümler İktisat, Ekonomi, İşletme, Kamu Yönetimi, Uluslararası İlişkiler, İstatistik ve Siyaset Bilimidir.\\n"
-        "KPSS P12, P14, P24, P29 veya P34 puan türlerinden en az 80 puan alınmalıdır.\\n"
+        "[RESMÎ KURUM SAYFASI: " + official + "]\n"
+        "Rize Yatırım Destek Ofisi'nde görevlendirilecek, ancak TR90 Bölgesi'ndeki herhangi bir ilde çalışmayı kabul etmiş sayılacak.\n"
+        "1 Uzman Personel alınacaktır.\n"
+        "Başvurular 23/11/2026 ile 06/12/2026 saat 23:59 arasında alınacaktır.\n"
+        "Kabul edilen bölümler İktisat, Ekonomi, İşletme, Kamu Yönetimi, Uluslararası İlişkiler, İstatistik ve Siyaset Bilimidir.\n"
+        "KPSS P12, P14, P24, P29 veya P34 puan türlerinden en az 80 puan alınmalıdır.\n"
         "Son beş yıl içinde YDS veya e-YDS İngilizce sınavından en az C düzeyi belge istenir."
     )
     facts = _local_fallback_facts(
