@@ -1011,7 +1011,7 @@ def main():
         institution = str(j.get("institution") or "Kurum bilgisi")
         original_desc = job_text(j)
         desc = str(j.get("ai_readable_content") or original_desc).strip()
-        summary_markup = ('<h2>Yapay zekâ destekli ilan özeti</h2><p class="muted small">Resmî PDF esas alınarak özgün cümlelerle hazırlanmıştır. Kesin bilgi için resmî PDF’yi inceleyin.</p>') if j.get("ai_readable_content") else '<h2>İlan açıklaması</h2>'
+        summary_markup = '<h2>İlan Özeti</h2>' if j.get("ai_readable_content") else '<h2>İlan açıklaması</h2>'
         city = str(j.get("city") or "Türkiye geneli")
         kind = str(j.get("recruitment_type") or j.get("institution_type") or "Personel alımı")
         deadline = j.get("application_end_date") or j.get("deadline")
