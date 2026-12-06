@@ -84,8 +84,8 @@ def delete_openai_api_key():
         db.execute("DELETE FROM admin_secrets WHERE id=1")
 
 
-_PROVIDER_SECRET_IDS = {"gemini": 2, "groq": 3}
-_PROVIDER_ENV_NAMES = {"gemini": "GEMINI_API_KEY", "groq": "GROQ_API_KEY"}
+_PROVIDER_SECRET_IDS = {"gemini": 2, "groq": 3, "exa": 4}
+_PROVIDER_ENV_NAMES = {"gemini": "GEMINI_API_KEY", "groq": "GROQ_API_KEY", "exa": "EXA_API_KEY"}
 
 
 def _provider_name(provider):
