@@ -645,10 +645,7 @@ def _local_structured_facts(listing, pages):
     for url, sentence in sentences:
         for term in position_terms:
             if term in sentence.casefold():
-                label = re.sub(r"^\d+\s+(?:adet\s+)?", "", sentence.strip(), flags=re.I)
-                if len(label) > 300:
-                    label = term.title()
-                facts["positions"].append(label[:300])
+                facts["positions"].append(term.title())
                 count = re.search(r"(?i)\b(\d{1,4})\s+(?:adet\s+)?" + re.escape(term) + r"\b", sentence)
                 if count:
                     facts["vacancy_count"] = int(count.group(1))
