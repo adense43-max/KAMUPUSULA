@@ -66,6 +66,11 @@ def configured_providers():
 
 
 def ai_enabled():
+    # Provider credentials may remain stored for a possible future opt-in,
+    # but no external AI service is called unless explicitly re-enabled.
+    enabled = os.getenv("KAMUPUSULA_AI_ENABLED", "false").strip().lower() in {"1", "true", "yes"}
+    if not enabled:
+        return False
     _keys, order = configured_providers()
     return bool(order)
 
