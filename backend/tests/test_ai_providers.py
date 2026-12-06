@@ -3,14 +3,15 @@ import json
 from app import ai_providers
 
 
-def test_provider_order_prefers_gemini_then_groq(monkeypatch):
+def test_provider_order_excludes_blocked_groq_by_default(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "gemini-test")
     monkeypatch.setenv("GROQ_API_KEY", "groq-test")
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.setattr(ai_providers, "_openai_key", lambda: "")
     monkeypatch.setenv("KAMUPUSULA_AI_PROVIDER_ORDER", "gemini,groq")
+    monkeypatch.delenv("KAMUPUSULA_ENABLE_GROQ", raising=False)
     keys, order = ai_providers.configured_providers()
-    assert order == ["gemini", "groq"]
+    assert order == ["gemini"]
     assert keys["gemini"] == "gemini-test"
     assert keys["groq"] == "groq-test"
 
@@ -21,6 +22,7 @@ def test_ai_disabled_without_any_provider_key(monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.setattr(ai_providers, "_openai_key", lambda: "")
     monkeypatch.setenv("KAMUPUSULA_AI_PROVIDER_ORDER", "gemini,groq")
+    monkeypatch.delenv("KAMUPUSULA_ENABLE_GROQ", raising=False)
     assert ai_providers.ai_enabled() is False
 
 
@@ -29,6 +31,7 @@ def test_groq_fallback_is_used_when_gemini_fails(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "groq-test")
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.setenv("KAMUPUSULA_AI_PROVIDER_ORDER", "gemini,groq")
+    monkeypatch.setenv("KAMUPUSULA_ENABLE_GROQ", "true")
 
     def fail_gemini(*args, **kwargs):
         raise ValueError("simulated provider failure")
