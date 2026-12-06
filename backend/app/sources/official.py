@@ -275,7 +275,7 @@ def _detail(url, card_label=""):
         target = urljoin(url, href)
         host = urlparse(target).hostname
         label_folded = label.casefold()
-        if host not in HOSTS and host != "kamuilan.sbb.gov.tr" and target.startswith("https://"):
+        if host not in HOSTS and !host.endswith("kamuilan.sbb.gov.tr") and target.startswith("https://"):
             label_host = re.sub(r"^https?://", "", label_folded).strip("/").split("/")[0]
             label_is_host = bool(re.fullmatch(r"[a-z0-9.-]+\.[a-z]{2,}", label_host))
             if application_portal is None and (
@@ -408,7 +408,7 @@ def _detail(url, card_label=""):
         clean = re.sub(r"\s+", " ", value).strip()
         key = clean.casefold()
         if (len(clean) < 3 or key == title.casefold() or key in ignored or key in seen_blocks
-                or re.search(r"başvuru\s*(?:şekli|yeri|adresi)\s*[:：-].*kamuilan\.sbb\.gov\.tr", clean, re.I)):
+                or re.search(r"başvuru\s*(?:şekli|yeri|adresi)\s*[:：-].*(?:www\.)?kamuilan\.sbb\.gov\.tr", clean, re.I)):
             continue
         seen_blocks.add(key)
         desc.append(clean)
