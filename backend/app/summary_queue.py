@@ -549,13 +549,13 @@ def _local_fallback_facts(listing, source_text, source_urls):
         raise ValueError("Resmî kaynaklarda kanıt olarak gösterilebilecek ilan cümlesi bulunamadı")
 
     categories = [
-        ("Başvuru takvimi", ("başvuru", "son gün", "son tarih", "tarih", "saat", "23:59")),
-        ("KPSS şartı", ("kpss", "puan türü", "puanı")),
+        ("KPSS şartı", ("kpss", "puan türü")),
         ("Eğitim ve bölümler", ("lisans", "ön lisans", "lise", "bölüm", "fakülte", "mezun", "program")),
         ("Görev yeri ve kadro", ("görev yeri", "çalışma yeri", "ilinde", "ilçesinde", "bölgesi", "ofisi", "kontenjan", "pozisyon", "kadro")),
         ("Başvuru şartları", ("şart", "askerlik", "vatandaş", "güvenlik", "yaş", "deneyim", "ehliyet", "ikamet")),
         ("Sınav ve değerlendirme", ("sınav", "mülakat", "sözlü", "başarı", "değerlendirme")),
         ("Başvuru yöntemi ve belgeler", ("e-devlet", "kariyer kapısı", "belge", "başvuru sistemi", "elektronik ortam")),
+        ("Başvuru takvimi", ("başvurular", "başvuru tarihi", "son başvuru", "son gün", "son tarih", "tarih", "saat", "23:59")),
     ]
     grouped = {name: [] for name, _terms in categories}
     for sentence, source_url in selected:
