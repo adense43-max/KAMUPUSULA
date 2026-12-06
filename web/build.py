@@ -273,7 +273,7 @@ def job_publication_sort_key(job):
 
 def job_modified_date(job):
     # Only use source/content modification fields; never pretend a crawl/check date is a content update.
-    for key in ("content_updated_at", "source_updated_at", "updated_at", "modified_at", "last_modified_at"):
+    for key in ("content_updated_at", "source_updated_at"):
         value = job.get(key)
         if value:
             parsed = parsed_date(value)
@@ -904,7 +904,7 @@ def main():
     institutions = Counter((j.get("institution") or "").strip() for j in jobs if (j.get("institution") or "").strip())
     today = date.today()
     from datetime import timedelta
-    today_added = sum(1 for j in jobs if parsed_date(j.get("announcement_start_date") or j.get("created_at")) == today)
+    today_added = sum(1 for j in jobs if parsed_date(j.get("announcement_start_date")) == today)
     week_deadlines = sum(1 for j in jobs if parsed_date(j.get("application_end_date") or j.get("deadline")) and today <= parsed_date(j.get("application_end_date") or j.get("deadline")) <= today + timedelta(days=7))
     institution_chips = "".join(f'<a class="chip institution-chip" href="/ilanlar/?q={slugify(name)}"><span title="{esc(name)}">{esc(name[:42] + ("…" if len(name)>42 else ""))}</span><b>{n} ilan</b></a>' for name,n in institutions.most_common(8)) + '<a class="chip institution-chip institution-all" href="/kurumlar/">Tüm kurumlar <span aria-hidden="true">→</span></a>'
     # Search-intent tag cloud: visible crawlable internal links based on common public recruitment queries.
