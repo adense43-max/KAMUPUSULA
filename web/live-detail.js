@@ -95,6 +95,11 @@
       department,conditionList[index]||list(rules.education_levels)||'İlanda ayrıca belirtilmemiş'
     ]);
     if(!departmentRows.length)conditionList.forEach(value=>departmentRows.push(['Belirtilen bölüm şartı',value]));
+    details.forEach(value=>{
+      const p=value&&typeof value==='object'?value:{};
+      const condition=p.preferences||p.other_conditions;
+      if(condition)departmentRows.push([p.title||p.position||'Pozisyon için bölüm şartı',condition]);
+    });
     table('Bölüm şartları',['Bölüm / Program','Aranan şart'],departmentRows);
   }
   function updateRules(rules){
