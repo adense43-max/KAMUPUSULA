@@ -114,6 +114,36 @@ def admin_delete_openai_key(request: Request, x_admin_token: str | None = Header
 
 
 
+@app.get("/admin/settings/ai-keys")
+def admin_ai_key_status(request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    from .secret_store import provider_api_key_status
+    return {provider: provider_api_key_status(provider) for provider in ("gemini", "groq")}
+
+
+@app.post("/admin/settings/ai-keys/{provider}")
+def admin_save_ai_key(provider: str, payload: dict, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    if provider not in {"gemini", "groq"}:
+        raise HTTPException(404, "Desteklenmeyen yapay zekâ sağlayıcısı.")
+    api_key = str(payload.get("api_key") or "").strip()
+    if len(api_key) < 20 or len(api_key) > 500 or any(ch.isspace() for ch in api_key):
+        raise HTTPException(400, "Geçerli bir API anahtarı girin.")
+    from .secret_store import store_provider_api_key
+    store_provider_api_key(provider, api_key)
+    return {"configured": True, "source": "panel", "message": "API anahtarı şifrelenerek güvenli şekilde kaydedildi."}
+
+
+@app.delete("/admin/settings/ai-keys/{provider}")
+def admin_delete_ai_key(provider: str, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    if provider not in {"gemini", "groq"}:
+        raise HTTPException(404, "Desteklenmeyen yapay zekâ sağlayıcısı.")
+    from .secret_store import delete_provider_api_key, provider_api_key_status
+    delete_provider_api_key(provider)
+    return {**provider_api_key_status(provider), "message": "Panelde saklanan API anahtarı silindi."}
+
+
 @app.post("/admin/logout")
 def admin_logout(request: Request):
     request.session.clear()
