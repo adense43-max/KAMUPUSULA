@@ -381,17 +381,17 @@ def _detail(url, card_label=""):
     department = re.search(r"((?:mimarlık|mühendislik|hukuk|iktisat|işletme|bilgisayar|elektrik|makine|inşaat|hemşirelik|öğretmenlik)[^.]{0,140}?(?:programından|bölümünden|alanından)[^.]{0,40}?mezun olmak)", text, re.I) if not multi_position_notice and not position_details else None
     if department:
         rules["department_requirement"] = department.group(0).strip()[:300]
-    grade = re.search(r"\b(?:kadro\s+derecesi|derecesi)\s*[:：-]?\s*(\d{1,2})\b", text, re.I) if (len(positions) <= 1 and (count is None or count <= 1)) and not position_details else None
-    if not grade and (len(positions) <= 1 and (count is None or count <= 1)) and not position_details:
+    grade = re.search(r"\b(?:kadro\s+derecesi|derecesi)\s*[:：-]?\s*(\d{1,2})\b", text, re.I) if not multi_position_notice and not position_details else None
+    if not grade and not multi_position_notice and not position_details:
         grade = re.search(r"\b(?:TH|GİH|GİH|SH|AH)\s+(\d{1,2})\s+\d+\s+P\d", text, re.I)
     if grade: rules["position_grade"] = int(grade.group(1))
-    license_match = re.search(r"\b([A-Z])\s*sınıfı\s+sürücü\s+belges", text, re.I) if (len(positions) <= 1 and (count is None or count <= 1)) and not position_details else None
+    license_match = re.search(r"\b([A-Z])\s*sınıfı\s+sürücü\s+belges", text, re.I) if not multi_position_notice and not position_details else None
     if license_match: rules["driving_license"] = license_match.group(1).upper()
-    gender_match = re.search(r"(?:cinsiyet|cinsiyet şartı)\s*[:：-]?\s*(Kadın\s*/\s*Erkek|Kadın|Erkek)", text, re.I) if (len(positions) <= 1 and (count is None or count <= 1)) and not position_details else None
+    gender_match = re.search(r"(?:cinsiyet|cinsiyet şartı)\s*[:：-]?\s*(Kadın\s*/\s*Erkek|Kadın|Erkek)", text, re.I) if not multi_position_notice and not position_details else None
     if gender_match: rules["gender"] = re.sub(r"\s+", " ", gender_match.group(1))
     district_match = re.search(r"\b(?:ili|ilçesi)\s+([A-ZÇĞİÖŞÜ][a-zçğıöşü]+)\s+(?:Belediye|Kaymakamlık)", text)
     if district_match: rules["district"] = district_match.group(1)
-    age_range = re.search(r"(?:yaş şartı|yaş koşulu)\s*[:：-]?\s*(\d{1,2})\s*[-–]\s*(\d{1,2})\s*yaş", text, re.I) if (len(positions) <= 1 and (count is None or count <= 1)) and not position_details else None
+    age_range = re.search(r"(?:yaş şartı|yaş koşulu)\s*[:：-]?\s*(\d{1,2})\s*[-–]\s*(\d{1,2})\s*yaş", text, re.I) if not multi_position_notice and not position_details else None
     if age_range:
         rules["minimum_age"] = int(age_range.group(1))
         rules["maximum_age"] = int(age_range.group(2))
