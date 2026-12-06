@@ -99,9 +99,9 @@ def test_evidence_quote_must_belong_to_the_attributed_official_page():
     first = "https://birinci.gov.tr/duyuru"
     second = "https://ikinci.gov.tr/duyuru"
     text = (
-        "[RESMÎ KURUM SAYFASI: " + first + "]\\n"
-        "Ankara'da beş büro personeli alınacaktır.\\n"
-        "[RESMÎ KURUM SAYFASI: " + second + "]\\n"
+        "[RESMÎ KURUM SAYFASI: " + first + "]\n"
+        "Ankara'da beş büro personeli alınacaktır.\n"
+        "[RESMÎ KURUM SAYFASI: " + second + "]\n"
         "Başvurular 20 Aralık 2026 tarihinde sona erecektir."
     )
     facts = _clean_facts({
