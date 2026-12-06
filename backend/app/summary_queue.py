@@ -482,8 +482,8 @@ def _process_one_job():
             extracted=[item for item in extracted if item.get("text") and item.get("url")]
             if extracted:
                 source_urls=list(dict.fromkeys(item["url"] for item in extracted))
-                source_text="\\n\\n".join(
-                    "[RESMÎ KURUM SAYFASI: "+item["url"]+"]\\n"+item["text"]
+                source_text="\n\n".join(
+                    "[RESMÎ KURUM SAYFASI: "+item["url"]+"]\n"+item["text"]
                     for item in extracted
                 )[:MAX_SOURCE_CHARS]
                 application_urls=[]
