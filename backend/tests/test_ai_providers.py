@@ -45,3 +45,12 @@ def test_groq_fallback_is_used_when_gemini_fails(monkeypatch):
     assert data == {"summary": "Doğrulanmış örnek özet"}
     assert provider == "groq"
     assert error is None
+
+
+def test_openai_is_not_an_implicit_fallback(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.setattr(ai_providers, "_openai_key", lambda: "openai-test")
+    monkeypatch.delenv("KAMUPUSULA_AI_PROVIDER_ORDER", raising=False)
+    _keys, order = ai_providers.configured_providers()
+    assert order == []
