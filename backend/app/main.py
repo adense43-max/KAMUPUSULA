@@ -818,6 +818,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
     ai_limit = max_ai_candidates()
     # Clean all imported source text before AI enrichment or persistence.
     for candidate in candidates:
+        _sanitize_candidate_facts(candidate)
         candidate["description"] = clean_listing_text(candidate.get("description") or "")
         if isinstance(candidate.get("ai_readable_content"), str):
             candidate["ai_readable_content"] = clean_listing_text(candidate["ai_readable_content"])
@@ -914,7 +915,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                         application_method=?,
                         vacancy_count=COALESCE(?,vacancy_count),
                         positions=?,
-                        ai_readable_content=COALESCE(?,ai_readable_content)
+                        ai_readable_content=NULL
                         WHERE id=?""",
                         (item.get("institution"),item.get("description") or "",item["source_url"],
                          item.get("source_name") or source_label,item.get("last_checked_at") or checked,
@@ -924,7 +925,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                          bool(item.get("_invalid_application_end_date")),item.get("application_end_date"),
                          bool(item.get("_invalid_deadline")),item.get("deadline"),item.get("pdf_url"),item.get("application_method"),
                          item.get("vacancy_count"),positions_value,
-                         item.get("ai_readable_content"),duplicate["id"]))
+                         duplicate["id"]))
                     cur_source = db.execute("""INSERT INTO listing_sources
                         (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
                         ON CONFLICT DO NOTHING""",
