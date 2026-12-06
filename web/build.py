@@ -612,7 +612,7 @@ def job_card(job):
         source_label = unique_sources[0][1]
         source_host = (urlparse(unique_sources[0][0]).hostname or "").lower()
         secondary_source = source_host.endswith("memurobotu.com") or "ikincil" in fold(source_label)
-        source_action = "Kaynak sayfasını aç" if secondary_source else ("İlan PDF'ini aç" if "pdf" in fold(source_label) else "İlana git")
+        source_action = "Kaynak sayfasını aç" if secondary_source else ("Resmî ilanı aç" if job_source_is_official(unique_sources[0][0]) else ("İlan PDF'ini aç" if "pdf" in fold(source_label) else "İlana git"))
         source_html = f'<a class="source-mini" href="{esc(unique_sources[0][0])}" target="_blank" rel="noopener noreferrer">{source_icon} {esc(source_action)}</a>'
         if pdf and pdf != unique_sources[0][0]:
             source_html += f'<a class="source-mini source-pdf" href="{esc(pdf)}" target="_blank" rel="noopener noreferrer">{icon_svg("file-text")} PDF ilanı aç</a>'
@@ -632,7 +632,7 @@ def job_card(job):
       <div class="job-card-top"><span class="pill">{kind}</span><span class="posted-date">{esc(posted)}</span></div>
       <h3><a href="{url}">{title}</a></h3>
       <div class="institution" title="{institution}">{institution}</div>
-      <div class="institution-kind"><span class="institution-type-label">{institution_type}</span><span class="source-trust">{esc(job_source_label(job))}</span>{source_html}</div>
+      <div class="institution-kind"><span class="institution-type-label">{institution_type}</span><span class="source-trust">{esc(job_source_label(job))}</span></div>
       {company_note}
       <div class="job-meta"><span>{pin_svg} {city}</span><span>Kontenjan: {vacancy}</span></div>
       <div class="decision-badges" aria-label="Başvuru için önemli koşullar">
@@ -643,7 +643,7 @@ def job_card(job):
         <span class="decision-badge"><b>Yaş</b> {esc(age_raw)}</span>
         {extra_badges}
       </div>
-      <div class="job-card-bottom"><div><strong class="deadline">{esc("Son başvuru: "+date_label(deadline) if deadline else "Son başvuru tarihi belirtilmemiş")}</strong><div>{deadline_badge(deadline)}</div></div><div class="job-actions"><button type="button" class="icon-action favorite-action" data-favorite="{esc(job.get("id"))}" aria-label="Favorilere ekle" title="Favorilere ekle">{star_svg}<span>Kaydet</span></button><button type="button" class="share-action" data-share-title="{title}" data-share-url="{esc(BASE+url)}" title="WhatsApp'ta paylaş">{whatsapp_svg}<span>WhatsApp'ta paylaş</span></button><button type="button" class="compare-action" data-compare="{esc(job.get("id"))}" aria-pressed="false">Karşılaştır</button><a class="text-link" href="{url}">İlan detayları <span aria-hidden="true">→</span></a></div></div>
+      <div class="job-card-bottom"><div><strong class="deadline">{esc("Son başvuru: "+date_label(deadline) if deadline else "Son başvuru tarihi belirtilmemiş")}</strong><div>{deadline_badge(deadline)}</div></div><div class="job-actions"><button type="button" class="icon-action favorite-action" data-favorite="{esc(job.get("id"))}" aria-label="Favorilere ekle" title="Favorilere ekle">{star_svg}<span>Kaydet</span></button><button type="button" class="share-action" data-share-title="{title}" data-share-url="{esc(BASE+url)}" title="WhatsApp'ta paylaş">{whatsapp_svg}<span>WhatsApp'ta paylaş</span></button><button type="button" class="compare-action" data-compare="{esc(job.get("id"))}" aria-pressed="false">Karşılaştır</button><a class="text-link" href="{url}">İlan detayları <span aria-hidden="true">→</span></a>{source_html}</div></div>
 
     </article>'''
 
