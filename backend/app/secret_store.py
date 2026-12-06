@@ -150,3 +150,76 @@ def delete_provider_api_key(provider):
             "DELETE FROM admin_secrets WHERE id=? AND secret_name=?",
             (_PROVIDER_SECRET_IDS[name], name + "_api_key"),
         )
+
+
+_CLOUDFLARE_ACCOUNT_SECRET_ID = 5
+_CLOUDFLARE_TOKEN_SECRET_ID = 6
+
+
+def _store_named_secret(secret_id, secret_name, value):
+    encrypted = _cipher().encrypt(str(value).strip().encode("utf-8")).decode("ascii")
+    with connect() as db:
+        _ensure_table(db)
+        db.execute(
+            """INSERT INTO admin_secrets (id, secret_name, encrypted_value)
+               VALUES (?, ?, ?)
+               ON CONFLICT(secret_name) DO UPDATE SET
+               encrypted_value=excluded.encrypted_value, updated_at=CURRENT_TIMESTAMP""",
+            (secret_id, secret_name, encrypted),
+        )
+
+
+def _get_named_secret(secret_id, secret_name):
+    with connect() as db:
+        _ensure_table(db)
+        row = db.execute(
+            "SELECT encrypted_value FROM admin_secrets WHERE id=? AND secret_name=?",
+            (secret_id, secret_name),
+        ).fetchone()
+    if not row:
+        return None
+    try:
+        return _cipher().decrypt(str(row["encrypted_value"]).encode("ascii")).decode("utf-8")
+    except (InvalidToken, ValueError, UnicodeError):
+        return None
+
+
+def store_cloudflare_credentials(account_id, api_token):
+    account = str(account_id or "").strip()
+    token = str(api_token or "").strip()
+    if not account or not token:
+        raise ValueError("Cloudflare Account ID ve API Token gereklidir")
+    _store_named_secret(_CLOUDFLARE_ACCOUNT_SECRET_ID, "cloudflare_account_id", account)
+    _store_named_secret(_CLOUDFLARE_TOKEN_SECRET_ID, "cloudflare_api_token", token)
+
+
+def get_cloudflare_credentials():
+    account = _get_named_secret(_CLOUDFLARE_ACCOUNT_SECRET_ID, "cloudflare_account_id")
+    token = _get_named_secret(_CLOUDFLARE_TOKEN_SECRET_ID, "cloudflare_api_token")
+    account = account or os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
+    token = token or os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
+    return account, token
+
+
+def cloudflare_credentials_status():
+    stored_account = _get_named_secret(_CLOUDFLARE_ACCOUNT_SECRET_ID, "cloudflare_account_id")
+    stored_token = _get_named_secret(_CLOUDFLARE_TOKEN_SECRET_ID, "cloudflare_api_token")
+    account, token = get_cloudflare_credentials()
+    if stored_account and stored_token:
+        source = "panel"
+    elif account and token:
+        source = "environment"
+    else:
+        source = "panel" if stored_account or stored_token else ("environment" if account or token else None)
+    return {"configured": bool(account and token), "source": source,
+            "account_id_configured": bool(account), "api_token_configured": bool(token)}
+
+
+def delete_cloudflare_credentials():
+    with connect() as db:
+        _ensure_table(db)
+        db.execute(
+            "DELETE FROM admin_secrets WHERE (id=? AND secret_name=?) OR (id=? AND secret_name=?)",
+            (_CLOUDFLARE_ACCOUNT_SECRET_ID, "cloudflare_account_id",
+             _CLOUDFLARE_TOKEN_SECRET_ID, "cloudflare_api_token"),
+        )
