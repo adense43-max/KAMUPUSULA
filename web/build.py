@@ -180,6 +180,29 @@ def job_residency(job):
     return re.sub(r"\s+", " ", match.group(1)).strip() if match else "Belirtilmemiş"
 
 
+def job_source_is_official(value):
+    """Only HTTPS institutional domains are labeled official."""
+    raw = safe_http_url(value)
+    if not raw:
+        return False
+    try:
+        parsed = urlparse(raw)
+        host = (parsed.hostname or "").lower().rstrip(".")
+        return parsed.scheme.lower() == "https" and any(host == suffix or host.endswith("." + suffix) for suffix in ("gov.tr", "edu.tr", "bel.tr", "k12.tr"))
+    except Exception:
+        return False
+
+def job_source_label(job):
+    if job_source_is_official(job.get("source_url")):
+        return "Resmî kurum alan adı"
+    if safe_http_url(job.get("source_url")):
+        return "Kaynak bağlantısı (resmîliği doğrulanmadı)"
+    return "Kaynak bağlantısı eksik"
+
+def job_vacancy_label(job):
+    value = job.get("vacancy_count")
+    return "Belirtilmemiş" if value in (None, "") else str(value)
+
 def job_institution_type(job):
     raw = str(job.get("institution_type") or "").strip()
     text = fold(raw + " " + str(job.get("institution") or ""))
@@ -194,7 +217,7 @@ def job_institution_type(job):
 def deadline_badge(value):
     d = parsed_date(value)
     if not d: return '<span class="deadline-badge neutral">Son tarih belirtilmemiş</span>'
-    days = (d - date.today()).days
+    days = (d - today_local()).days
     if days < 0: return '<span class="deadline-badge neutral">Süresi dolmuş olabilir</span>'
     if days == 0: return '<span class="deadline-badge urgent">Bugün son gün</span>'
     if days == 1: return '<span class="deadline-badge urgent">1 gün kaldı</span>'
@@ -316,7 +339,7 @@ def job_is_live(job):
     if any(term in status for term in ("expired", "inactive", "cancelled", "canceled", "pasif", "iptal", "kaldirildi", "yayindan kaldirildi")):
         return False
     deadline = parsed_date(job.get("application_end_date") or job.get("deadline"))
-    return not deadline or deadline >= date.today()
+    return not deadline or deadline >= today_local()
 
 def job_indexable(job):
     # Do not index thin, expired, or near-empty records.
@@ -368,7 +391,7 @@ def job_card(job):
     education_filter = esc(job_education_filter(job))
     kpss_filter = esc(fold(kpss_raw))
     vacancy_value = job.get("vacancy_count")
-    vacancy = esc(vacancy_value if vacancy_value not in (None, "", 0, "0") else "Belirtilmemiş")
+    vacancy = esc(job_vacancy_label(job))
     checked = timestamp_label(job.get("last_checked_at"))
     url = job_url(job)
     source = safe_http_url(job.get("source_url"))
@@ -404,10 +427,10 @@ def job_card(job):
     star_svg = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 2.7 2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.26l-5.7 3 1.09-6.35-4.62-4.5 6.38-.93L12 2.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>'
     pin_svg = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="10" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>'
     check_svg = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-    search_text = " ".join(str(value or "") for value in (title_raw, institution_raw, job.get("description"), job.get("city"), job.get("recruitment_type"), institution_type_raw, job.get("positions") or "", education_raw, kpss_raw, age_raw, residency_raw))
+    search_text = " ".join(str(value or "") for value in (title_raw, institution_raw, job.get("description"), job.get("ai_readable_content"), job.get("requirements"), job.get("city"), job.get("recruitment_type"), institution_type_raw, job.get("positions") or "", education_raw, kpss_raw, age_raw, residency_raw))
     search_index = esc(fold(search_text)[:12000])
     kpss_class = "known" if kpss_raw != "Belirtilmemiş" else "unknown"
-    return f'''<article class="job-card" data-job data-id="{esc(job.get("id"))}" data-search="{search_index}" data-city="{esc(fold(city_raw))}" data-kind="{esc(fold(kind))}" data-education="{education_filter}" data-kpss="{kpss_filter}" data-deadline="{esc(deadline_date.isoformat() if deadline_date else "")}" data-posted="{esc(posted_date.isoformat() if posted_date else "")}" data-vacancy="{esc(job.get("vacancy_count") or 0)}" data-residency="{esc(fold(residency_raw))}">
+    return f'''<article class="job-card" data-job data-id="{esc(job.get("id"))}" data-search="{search_index}" data-city="{esc(fold(city_raw))}" data-kind="{esc(fold(kind))}" data-education="{education_filter}" data-kpss="{kpss_filter}" data-deadline="{esc(deadline_date.isoformat() if deadline_date else "")}" data-posted="{esc(posted_date.isoformat() if posted_date else "")}" data-vacancy="{esc(job.get("vacancy_count") if job.get("vacancy_count") is not None else "")}" data-residency="{esc(fold(residency_raw))}">
       <div class="job-card-top"><span class="pill">{kind}</span><span class="posted-date">{esc(posted)}</span></div>
       <h3><a href="{url}">{title}</a></h3>
       <div class="institution" title="{institution}">{institution}</div>
@@ -1029,14 +1052,14 @@ def main():
         source_name = str(j.get("source_name") or "Kaynak")
         source_host = (urlparse(source).hostname or "").lower() if source else ""
         secondary_source = source_host.endswith("memurobotu.com") or "ikincil" in fold(source_name)
-        source_heading = "İlanın kaynak sayfası (ikincil kaynak)" if secondary_source else "İlanın resmî kaynağı"
-        source_action = "Kaynak sayfasına git" if secondary_source else "İlana git"
+        source_heading = "İlanın kaynak sayfası (ikincil kaynak)" if secondary_source else ("Doğrulanmış resmî kurum kaynağı" if job_source_is_official(source) else "Kaynak bağlantısı (resmîliği doğrulanmadı)")
+        source_action = "Kaynak sayfasına git" if secondary_source else ("Resmî kuruma git" if job_source_is_official(source) else "Kaynak bağlantısına git")
         positions = j.get("positions") or []
         rules = j.get("eligibility_rules") or {}
         if isinstance(rules,str):
             try: rules=json.loads(rules)
             except Exception: rules={}
-        facts = f'''<div class="detail-facts"><div class="fact"><span>Kurum</span><strong>{esc(institution)}</strong></div><div class="fact"><span>Kurum türü</span><strong>{esc(job_institution_type(j))}</strong></div><div class="fact"><span>Şehir</span><strong>{esc(city)}</strong></div><div class="fact"><span>Alım türü</span><strong>{esc(kind)}</strong></div><div class="fact"><span>Kontenjan</span><strong>{esc(j.get("vacancy_count") or "Kaynakta belirtilmemiş")}</strong></div><div class="fact"><span>Öğrenim düzeyi</span><strong>{esc(job_education(j))}</strong></div><div class="fact"><span>KPSS puan türü</span><strong>{esc(job_kpss_label(j))}</strong></div><div class="fact"><span>Asgari KPSS puanı</span><strong>{esc(job_kpss_min_score(j))}</strong></div><div class="fact"><span>İkamet şartı</span><strong>{esc(job_residency(j))}</strong></div><div class="fact"><span>Yaş şartı</span><strong>{esc(job_age_limit(j))}</strong></div><div class="fact"><span>Duyuru tarihi</span><strong>{date_label(j.get("announcement_start_date"))}</strong></div><div class="fact"><span>Başvuru başlangıcı</span><strong>{date_label(j.get("application_start_date"))}</strong></div><div class="fact"><span>Son başvuru</span><strong>{date_label(deadline)}</strong></div></div>'''
+        facts = f'''<div class="detail-facts"><div class="fact"><span>Kurum</span><strong>{esc(institution)}</strong></div><div class="fact"><span>Kurum türü</span><strong>{esc(job_institution_type(j))}</strong></div><div class="fact"><span>Şehir</span><strong>{esc(city)}</strong></div><div class="fact"><span>Alım türü</span><strong>{esc(kind)}</strong></div><div class="fact"><span>Kontenjan</span><strong>{esc(job_vacancy_label(j))}</strong></div><div class="fact"><span>Öğrenim düzeyi</span><strong>{esc(job_education(j))}</strong></div><div class="fact"><span>KPSS puan türü</span><strong>{esc(job_kpss_label(j))}</strong></div><div class="fact"><span>Asgari KPSS puanı</span><strong>{esc(job_kpss_min_score(j))}</strong></div><div class="fact"><span>İkamet şartı</span><strong>{esc(job_residency(j))}</strong></div><div class="fact"><span>Yaş şartı</span><strong>{esc(job_age_limit(j))}</strong></div><div class="fact"><span>Duyuru tarihi</span><strong>{date_label(j.get("announcement_start_date"))}</strong></div><div class="fact"><span>Başvuru başlangıcı</span><strong>{date_label(j.get("application_start_date"))}</strong></div><div class="fact"><span>Son başvuru</span><strong>{date_label(deadline)}</strong></div></div>'''
         positions_html = ""
         if positions:
             positions_html = "<h2>Pozisyonlar</h2><ul>" + "".join("<li>"+esc(x)+"</li>" for x in positions if x) + "</ul>"
