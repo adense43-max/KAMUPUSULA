@@ -49,8 +49,11 @@ def _official_text_for_listing(listing):
     links=listing.get("_source_links") or []
     urls=list(dict.fromkeys([source_url,*[str(x.get("source_url") or "") for x in links]]))
     if pdf_url:
-        text=_get_pdf(pdf_url)
-        if len(text.strip())>=120:return text,"pdf"
+        try:
+            text=_get_pdf(pdf_url)
+            if len(text.strip())>=120:return text,"pdf"
+        except Exception:
+            pass
     for url in urls:
         parsed=urlparse(url);host=(parsed.hostname or "").lower()
         if parsed.scheme!="https":continue
