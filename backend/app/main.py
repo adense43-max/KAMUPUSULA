@@ -791,6 +791,7 @@ def _sanitize_candidate_facts(item):
         item["application_start_date"] = None
     if item.get("application_end_date"):
         item["deadline"] = item["application_end_date"]
+        item.pop("_invalid_deadline", None)
     method = str(item.get("application_method") or "").strip()
     if method:
         from urllib.parse import urlparse
@@ -905,8 +906,8 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                         recruitment_type=COALESCE(?,recruitment_type),
                         announcement_start_date=CASE WHEN ? THEN NULL ELSE COALESCE(?,announcement_start_date) END,
                         application_start_date=CASE WHEN ? THEN NULL ELSE COALESCE(?,application_start_date) END,
-                        application_end_date=COALESCE(?,application_end_date),
-                        deadline=COALESCE(?,deadline),
+                        application_end_date=CASE WHEN ? THEN NULL ELSE COALESCE(?,application_end_date) END,
+                        deadline=CASE WHEN ? THEN NULL ELSE COALESCE(?,deadline) END,
                         pdf_url=COALESCE(?,pdf_url),
                         application_method=?,
                         vacancy_count=COALESCE(?,vacancy_count),
@@ -918,8 +919,8 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                          item.get("city"),item.get("recruitment_type"),
                          bool(item.get("_invalid_announcement_start_date")),item.get("announcement_start_date"),
                          bool(item.get("_invalid_application_start_date")),item.get("application_start_date"),
-                         item.get("application_end_date"),
-                         item.get("deadline"),item.get("pdf_url"),item.get("application_method"),
+                         bool(item.get("_invalid_application_end_date")),item.get("application_end_date"),
+                         bool(item.get("_invalid_deadline")),item.get("deadline"),item.get("pdf_url"),item.get("application_method"),
                          item.get("vacancy_count"),positions_value,
                          item.get("ai_readable_content"),duplicate["id"]))
                     cur_source = db.execute("""INSERT INTO listing_sources
