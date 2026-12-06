@@ -12,12 +12,13 @@ def _normalized_label(value: str) -> str:
 def clean_listing_text(value) -> str:
     if not isinstance(value, str) or not value:
         return ""
-    # This sentence is source-site boilerplate, not part of a public institution's notice.
-    value = re.sub(
-        r"(?i)memurobotu\s+bir\s+kamu\s+kurumu\s+sitesi\s+değildir\s*\.?",
-        "",
-        value,
-    )
+    # Strip embedded social widgets, share controls and copied script fragments
+    # that some source pages inject into the visible announcement text.
+    value = re.sub(r"(?is)!function\s*\(d,s,id\)\s*\{.*?\}\s*\}\s*\(document,\s*['\"]script['\"],\s*['\"]twitter-wjs['\"]\s*\)\s*;?", "", value)
+    value = re.sub(r"(?is)<script\b[^>]*>.*?</script\s*>", "", value)
+    value = re.sub(r"(?is)\bDiğer\s+Duyurular\b.*$", "", value)
+    value = re.sub(r"(?is)\b(?:Tweet|Whatsapp\s+ile\s+paylaş|WhatsApp\s+ile\s+paylaş)\b", "", value)
+    value = re.sub(r"(?i)memurobotu\s+bir\s+kamu\s+kurumu\s+sitesi\s+değildir\s*\.?", "", value)
     removable_trailing_labels = {"kesfet", "yasal", "destek"}
     paragraphs = []
     for paragraph in re.split(r"\n\s*\n|\r\n|\r", value):
