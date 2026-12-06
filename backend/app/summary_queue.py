@@ -785,14 +785,16 @@ def _local_fallback_facts(listing, source_text, source_urls):
     seo_title = title[:70] if len(title) >= 25 else (title + " | KamuPusula")[:70]
     description_text = " ".join(sentence for sentence, _url in selected)
     seo_description = description_text[:180] if len(description_text) >= 80 else None
-    return {
-        # Structured fields are populated only by _clean_facts after exact evidence validation.
-        "institution": None, "institution_type": None, "city": None, "recruitment_type": None,
-        "application_method": None, "announcement_start_date": None, "application_start_date": None,
-        "application_end_date": None, "deadline": None, "vacancy_count": None, "positions": [],
-        "eligibility_rules": {}, "evidence": evidence[:100], "summary": summary,
-        "seo_title": seo_title, "seo_description": seo_description, "seo_keywords": None,
-    }
+    structured = _local_structured_facts(listing, pages)
+    combined_evidence = evidence + (structured.get("evidence") or [])
+    structured.update({
+        "evidence": combined_evidence[:100],
+        "summary": summary,
+        "seo_title": seo_title,
+        "seo_description": seo_description,
+        "seo_keywords": None,
+    })
+    return structured
 
 
 def _process_one_job():
@@ -863,13 +865,13 @@ def _process_one_job():
                 logger.info("AI summary and structured fields passed source-evidence validation listing_id=%s provider=%s",listing_id,provider)
             except (ValueError, TypeError) as validation_error:
                 facts=_local_fallback_facts(listing,source_text,source_urls)
-                facts["structured_verified"]=False
-                logger.warning("AI output failed evidence/schema validation; local source-only summary used listing_id=%s reason=%s",
+                facts["structured_verified"]=True
+                logger.warning("AI output failed validation; local source-backed field extraction used listing_id=%s reason=%s",
                                listing_id,str(validation_error)[:160])
         else:
             facts=_local_fallback_facts(listing,source_text,source_urls)
-            facts["structured_verified"]=False
-            logger.warning("Hosted AI unavailable; completed with evidence-only local summary listing_id=%s reason=%s",
+            facts["structured_verified"]=True
+            logger.warning("Hosted AI unavailable; completed with local source-backed field extraction listing_id=%s reason=%s",
                            listing_id,(error or "provider unavailable")[:180])
         _merge_and_save(listing_id,listing,facts,source_urls)
         with connect() as db:
