@@ -101,17 +101,17 @@ def _get_pdf(url, timeout=22):
         value = page.extract_text() or ""
         if value.strip():
             pages.append(value)
-    return "\\n".join(pages)[:80000].strip()
+    return "\n".join(pages)[:80000].strip()
 
 
 def _pdf_publication_date(pdf_text):
     """Read only an explicitly labelled publication/announcement date from PDF text."""
     if not pdf_text:
         return None
-    lines = [re.sub(r"\\s+", " ", line).strip() for line in pdf_text.splitlines()]
+    lines = [re.sub(r"\s+", " ", line).strip() for line in pdf_text.splitlines()]
     label = re.compile(
-        r"(?:yay\\s*[ıi]n(?:lanma|lanma)?|yay[ıi]mlanma|ilan|duyuru)\\s*"
-        r"(?:tarihi|tarihinde|tarih)\\s*[:：-]?",
+        r"(?:yay\s*[ıi]n(?:lanma|lanma)?|yay[ıi]mlanma|ilan|duyuru)\s*"
+        r"(?:tarihi|tarihinde|tarih)\s*[:：-]?",
         re.I,
     )
     for index, line in enumerate(lines):
@@ -124,8 +124,8 @@ def _pdf_publication_date(pdf_text):
         if candidate:
             return candidate
     match = re.search(
-        r"((?:\\d{1,2}[./-]\\d{1,2}[./-]20\\d{2})|(?:\\d{1,2}\\s+[A-Za-zÇĞİÖŞÜçğıöşü]+\\s+20\\d{2}))"
-        r"\\s+(?:tarihinde\\s+)?(?:yayımlanmış|yayınlanmış|ilan\\s+edilmiş)",
+        r"((?:\d{1,2}[./-]\d{1,2}[./-]20\d{2})|(?:\d{1,2}\s+[A-Za-zÇĞİÖŞÜçğıöşü]+\s+20\d{2}))"
+        r"\s+(?:tarihinde\s+)?(?:yayımlanmış|yayınlanmış|ilan\s+edilmiş)",
         pdf_text,
         re.I,
     )
@@ -497,17 +497,17 @@ def _detail(url, card_label=""):
             "önceki ilan", "sonraki ilan", "filtrele", "tüm ilanlar",
         }
         for value in blocks:
-            clean = re.sub(r"\\s+", " ", value).strip()
+            clean = re.sub(r"\s+", " ", value).strip()
             key = clean.casefold()
             if len(clean) < 3 or key == title.casefold() or key in ignored or key in seen_blocks:
                 continue
-            if re.search(r"^(?:paylaş|yazdır|favori|karşılaştır|başvur|filtrele|giriş yap|üye ol)\\b", clean, re.I):
+            if re.search(r"^(?:paylaş|yazdır|favori|karşılaştır|başvur|filtrele|giriş yap|üye ol)\b", clean, re.I):
                 continue
             seen_blocks.add(key)
             desc.append(clean)
             if len(desc) >= 100:
                 break
-        description = clean_listing_text("\\n\\n".join(desc)[:10000])
+        description = clean_listing_text("\n\n".join(desc)[:10000])
     # Contradictory chronology is not repaired by guessing a likely month.
     invalid_announcement_start = bool(announcement_start and application_end and announcement_start > application_end)
     if invalid_announcement_start:
