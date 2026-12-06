@@ -54,6 +54,7 @@ async def _automatic_memurobotu_loop():
                     "started_at": source_checked_at(), "finished_at": None,
                     "result": None, "error": None, "progress": 0,
                     "stage": "scheduled", "completed": 0, "total": 0,
+                    "trigger": "automatic", "inserted_titles": [],
                 })
                 await asyncio.to_thread(_run_memurobotu_scan, job_id, True)
         except Exception:
@@ -1134,6 +1135,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None, force_s
     # Apply idempotent schema upgrades before any candidate is written.
     init_db()
     inserted = 0
+    inserted_titles = []
     linked = 0
     skipped = 0
     duplicates = 0
@@ -1330,6 +1332,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None, force_s
                             ON CONFLICT DO NOTHING""",
                             (cur.lastrowid,official_url,"Resmî ilan (ilan.gov.tr)",item.get("last_checked_at") or checked))
                     inserted += 1
+                    inserted_titles.append(str(item.get("title") or "")[:240])
                 db.execute(f"RELEASE SAVEPOINT {savepoint}")
             except Exception as exc:
                 # PostgreSQL rejects all further statements after an error until rollback.
@@ -1356,7 +1359,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None, force_s
     # AI enrichment queue is disabled; imported listings stay pending for manual review.
     ai_queue_added = 0
     counts = _listing_status_counts()
-    return {"found":len(candidates),"inserted_pending":inserted,"ai_queue_added":ai_queue_added,
+    return {"found":len(candidates),"inserted_pending":inserted,"inserted_titles":inserted_titles[:200],"ai_queue_added":ai_queue_added,
             "additional_sources_linked":linked,"duplicates_skipped":duplicates,
             "refreshed_existing":refreshed_existing,"failed_candidates":failed,"failure_samples":failure_samples,
             "ai_enabled":ai_enabled(),"summary_candidates_attempted":summary_attempted,
@@ -1379,7 +1382,65 @@ def _listing_status_counts():
 
 _MEMUROBOTU_JOB = {"status": "idle", "job_id": None, "started_at": None,
                      "finished_at": None, "result": None, "error": None,
-                     "progress": 0, "stage": "idle", "completed": 0, "total": 0}
+                     "progress": 0, "stage": "idle", "completed": 0, "total": 0,
+                     "trigger": "manual", "inserted_titles": []}
+
+
+def _save_automatic_scan_history():
+    job = _MEMUROBOTU_JOB
+    started = job.get("started_at") or source_checked_at()
+    finished = job.get("finished_at") or source_checked_at()
+    try:
+        start_dt = datetime.fromisoformat(str(started).replace("Z", "+00:00"))
+        finish_dt = datetime.fromisoformat(str(finished).replace("Z", "+00:00"))
+        duration = max(0.0, (finish_dt - start_dt).total_seconds())
+    except Exception:
+        duration = None
+    result = job.get("result") or {}
+    with connect() as db:
+        db.execute("""INSERT INTO automatic_scan_runs
+            (job_id,trigger,status,started_at,finished_at,duration_seconds,found_count,added_count,
+             duplicate_count,titles_json,error)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(job_id) DO NOTHING""",
+            (job.get("job_id") or uuid.uuid4().hex, job.get("trigger") or "manual",
+             job.get("status") or "failed", str(started), str(finished), duration,
+             int(result.get("found") or 0), int(result.get("inserted_pending") or 0),
+             int(result.get("duplicates_skipped") or 0),
+             json.dumps(job.get("inserted_titles") or [], ensure_ascii=False),
+             str(job.get("error") or "")[:2000] or None))
+
+
+@app.get("/admin/automatic-scans")
+def admin_automatic_scans(request: Request, limit: int = Query(default=40, ge=1, le=200),
+                          x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    enabled = os.getenv("KAMUPUSULA_AUTO_SCAN_ENABLED", "false").lower() == "true"
+    interval = max(3600, int(os.getenv("KAMUPUSULA_SCAN_INTERVAL_SECONDS", "3600")))
+    with connect() as db:
+        rows = db.execute("SELECT * FROM automatic_scan_runs ORDER BY started_at DESC,id DESC LIMIT ?", (limit,)).fetchall()
+    runs = []
+    for row in rows:
+        item = dict(row)
+        try:
+            item["titles"] = json.loads(item.pop("titles_json") or "[]")
+        except Exception:
+            item["titles"] = []
+            item.pop("titles_json", None)
+        runs.append(item)
+    latest_auto = next((x for x in runs if x.get("trigger") == "automatic"), None)
+    next_run_at = None
+    if enabled and _MEMUROBOTU_JOB.get("status") != "running":
+        if latest_auto and latest_auto.get("finished_at"):
+            try:
+                next_run_at = (datetime.fromisoformat(str(latest_auto["finished_at"]).replace("Z", "+00:00"))
+                               + timedelta(seconds=interval)).isoformat()
+            except Exception:
+                pass
+        elif not latest_auto:
+            next_run_at = datetime.now(timezone.utc).isoformat()
+    return {"enabled": enabled, "interval_seconds": interval, "next_run_at": next_run_at,
+            "current": dict(_MEMUROBOTU_JOB), "runs": runs,
+            "server_time": datetime.now(timezone.utc).isoformat()}
 
 
 def _run_memurobotu_scan(job_id: str, auto_publish: bool = False):
@@ -1410,12 +1471,18 @@ def _run_memurobotu_scan(job_id: str, auto_publish: bool = False):
         _MEMUROBOTU_JOB.update({"status": "partial" if partial else "completed",
                                 "finished_at": source_checked_at(), "result": result,
                                 "error": source_check.get("error") if partial else None,
+                                "inserted_titles": result.get("inserted_titles") or [],
                                 "progress": 100, "stage": "partial" if partial else "completed",
                                 "completed": len(candidates), "total": len(candidates)})
+        _save_automatic_scan_history()
     except Exception as exc:
         _MEMUROBOTU_JOB.update({"status": "failed", "finished_at": source_checked_at(),
                                 "result": None, "error": f"{type(exc).__name__}: {str(exc)[:1200]}",
                                 "stage": "failed"})
+        try:
+            _save_automatic_scan_history()
+        except Exception:
+            pass
 
 
 @app.post("/admin/ingest/memurobotu", status_code=202)
@@ -1429,7 +1496,8 @@ def ingest_memurobotu(background_tasks: BackgroundTasks, request: Request,
     _MEMUROBOTU_JOB.update({"status": "running", "job_id": job_id,
                             "started_at": source_checked_at(), "finished_at": None,
                             "result": None, "error": None, "progress": 0,
-                            "stage": "queued", "completed": 0, "total": 0})
+                            "stage": "queued", "completed": 0, "total": 0,
+                            "trigger": "manual", "inserted_titles": []})
     background_tasks.add_task(_run_memurobotu_scan, job_id)
     return {"status": "started", "job_id": job_id}
 
