@@ -822,32 +822,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
         candidate["description"] = clean_listing_text(candidate.get("description") or "")
         if isinstance(candidate.get("ai_readable_content"), str):
             candidate["ai_readable_content"] = clean_listing_text(candidate["ai_readable_content"])
-    if ai_enabled() and ai_limit:
-        # Select records not yet AI-enriched so repeated scans gradually cover
-        # the entire source instead of spending tokens on the same first page.
-        ai_candidates = []
-        with connect() as lookup_db:
-            for item in candidates:
-                duplicate = _find_duplicate(lookup_db, item)
-                if duplicate:
-                    ai_row = lookup_db.execute(
-                        "SELECT ai_readable_content FROM listings WHERE id=?",
-                        (duplicate["id"],)
-                    ).fetchone()
-                    if ai_row and ai_row["ai_readable_content"]:
-                        continue
-                ai_candidates.append(item)
-                if len(ai_candidates) >= ai_limit:
-                    break
-        # Run network requests before opening the write transaction.
-        for item in ai_candidates:
-            ai_attempted += 1
-            try:
-                if enrich_candidate(item):
-                    ai_enriched += 1
-            except Exception:
-                # AI is an optional enrichment layer; source parsing must still ingest.
-                continue
+    # Public listing facts are extracted from source text only; no AI guesses are persisted.
     for item in candidates:
         _sanitize_candidate_facts(item)
     # Always run the local deterministic parser; this path needs no API key or network.
