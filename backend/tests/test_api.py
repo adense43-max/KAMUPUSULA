@@ -741,3 +741,34 @@ def test_admin_listing_input_and_output_strip_source_navigation_text():
         description = response.json()["description"]
         assert "MemuRobotu bir kamu kurumu sitesi değildir" not in description
         assert description.strip() == "Başvuru şartları"
+
+
+
+def test_candidate_sanitizer_rejects_contradictory_publication_date_and_aggregator_as_portal():
+    from app.main import _sanitize_candidate_facts
+
+    candidate = {
+        "announcement_start_date": "2026-12-24",
+        "application_end_date": "2026-12-07",
+        "deadline": "2026-12-07",
+        "application_method": "https://kamuilan.sbb.gov.tr/",
+    }
+    _sanitize_candidate_facts(candidate)
+    assert candidate["announcement_start_date"] is None
+    assert candidate["_invalid_announcement_start_date"] is True
+    assert candidate["application_method"] is None
+
+
+def test_public_listing_source_links_include_only_primary_source():
+    client = TestClient(app)
+    listing_id = approved_listing(client)
+    with connect() as db:
+        db.execute(
+            "INSERT INTO listing_sources(listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)",
+            (listing_id, "https://memurobotu.com/ilan/unrelated", "MemuRobotu", "2026-12-06T10:00:00Z"),
+        )
+    response = client.get("/listings")
+    assert response.status_code == 200
+    item = next(x for x in response.json() if x["id"] == listing_id)
+    assert len(item["source_links"]) == 1
+    assert item["source_links"][0]["source_url"] == "https://example.gov.tr/ilan"

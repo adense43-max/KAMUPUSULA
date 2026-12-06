@@ -28,10 +28,10 @@ def test_ai_extraction_only_fills_missing_fields():
     assert candidate["institution"] == "Örnek Belediyesi"
     assert candidate["deadline"] == "2026-12-20"
     assert candidate["city"] == "Ankara"
-    assert candidate["positions"] == ["Büro Personeli"]
+    assert candidate["positions"] == []
     assert candidate["eligibility_rules"]["kpss_score_types"] == ["P3"]
-    assert candidate["eligibility_rules"]["minimum_kpss_score"] == 70
-    assert candidate["ai_readable_content"] == "Kurum\\nKadrolar\\nBaşvuru şartları"
+    assert "minimum_kpss_score" not in candidate["eligibility_rules"]
+    assert "ai_readable_content" not in candidate
     assert "readable_content" not in candidate
 
 
@@ -46,10 +46,10 @@ def test_ai_clean_result_discards_unknown_and_invalid_values():
     })
     assert cleaned["city"] == "Ankara"
     assert cleaned["vacancy_count"] is None
-    assert cleaned["positions"] == ["Büro Personeli"]
+    assert "positions" not in cleaned
     assert "private_instruction" not in cleaned
     assert cleaned["eligibility_rules"] == {}
-    assert cleaned["readable_content"] == "Okunaklı ilan"
+    assert "readable_content" not in cleaned
 
 
 def test_ai_extractor_failure_does_not_change_candidate():
@@ -92,12 +92,7 @@ def test_free_rule_parser_extracts_explicit_listing_facts_and_readable_content()
     assert candidate["eligibility_rules"]["kpss_score_types"] == ["P3"]
     assert candidate["eligibility_rules"]["minimum_kpss_score"] == 70
     assert candidate["eligibility_rules"]["kpss_year"] == 2024
-    readable = candidate["ai_readable_content"]
-    assert "Kurum" in readable
-    assert "Kadro ve pozisyonlar" in readable
-    assert "Başvuru tarihleri" in readable
-    assert "Başvuru şartları" in readable
-    assert "İlan açıklaması" in readable
+    assert "ai_readable_content" not in candidate
 
 
 def test_free_rule_parser_does_not_guess_city_or_overwrite_existing_facts():
@@ -115,4 +110,48 @@ def test_free_rule_parser_does_not_guess_city_or_overwrite_existing_facts():
     assert candidate["city"] == "Aydın"
     assert candidate["vacancy_count"] == 8
     assert candidate["eligibility_rules"]["kpss_score_types"] == ["P93"]
-    assert candidate["ai_readable_content"]
+    assert "ai_readable_content" not in candidate
+
+
+
+def test_rule_parser_does_not_infer_gender_or_degree_from_title_or_unlabelled_text():
+    from app.ai_parser import enrich_candidate_with_rules
+
+    candidate = {
+        "title": "Profesör ve Doçent Alımı",
+        "description": "Erkek adaylar için farklı görev koşulları uygulanabilir.",
+        "eligibility_rules": {},
+    }
+    enrich_candidate_with_rules(candidate)
+    assert "gender" not in candidate["eligibility_rules"]
+    assert "education_levels" not in candidate["eligibility_rules"]
+
+
+def test_rule_parser_accepts_explicitly_labelled_gender_condition():
+    from app.ai_parser import enrich_candidate_with_rules
+
+    candidate = {
+        "title": "Personel Alımı",
+        "description": "Cinsiyet şartı: Kadın. Son başvuru tarihi: 7 Aralık 2026.",
+        "eligibility_rules": {},
+    }
+    enrich_candidate_with_rules(candidate)
+    assert candidate["eligibility_rules"]["gender"] == "Kadın"
+
+
+
+def test_rule_parser_does_not_generalize_requirements_across_multiple_positions():
+    from app.ai_parser import enrich_candidate_with_rules
+
+    candidate = {
+        "title": "27 Öğretim Üyesi Alımı",
+        "description": "Cinsiyet şartı: Kadın. Doktora mezunu olmak. 35-40 yaş.",
+        "positions": ["Profesör", "Doçent", "Doktor Öğretim Üyesi"],
+        "eligibility_rules": {},
+    }
+    enrich_candidate_with_rules(candidate)
+    rules = candidate["eligibility_rules"]
+    assert "gender" not in rules
+    assert "education_levels" not in rules
+    assert "minimum_age" not in rules
+    assert "maximum_age" not in rules
