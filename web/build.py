@@ -147,8 +147,8 @@ def job_age_limit(job):
         value = rules.get(key) or job.get(key)
         if value:
             return str(value)
-    min_age = rules.get("minimum_age") or rules.get("min_age") or job.get("minimum_age") or job.get("min_age")
-    max_age = rules.get("maximum_age") or rules.get("max_age") or job.get("maximum_age") or job.get("max_age")
+    min_age = rules.get("age_min") or rules.get("minimum_age") or rules.get("min_age") or job.get("minimum_age") or job.get("min_age")
+    max_age = rules.get("age_max") or rules.get("maximum_age") or rules.get("max_age") or job.get("maximum_age") or job.get("max_age")
     if min_age and max_age: return f"{min_age}-{max_age} yaş"
     if min_age: return f"En az {min_age} yaş"
     if max_age: return f"En fazla {max_age} yaş"
@@ -1248,7 +1248,7 @@ def main():
         original_desc = job_text(j)
         summary = str(j.get("ai_readable_content") or "").strip()
         desc = original_desc.strip()
-        summary_markup = ('<section class="ai-summary-panel"><div class="ai-summary-heading"><span class="ai-summary-kicker">KAMUPUSULA AKILLI ÖZET</span><span class="ai-summary-source">' + esc("Kaynak: " + ("Resmî PDF" if job_source_is_official(j.get("pdf_url")) else ("Resmî kurum sayfası" if job_source_is_official(j.get("source_url")) else "ilan metni"))) + '</span></div><h2>İlanın kısa özeti</h2>' + ai_summary_html(summary) + '<p class="ai-summary-note">Bu bölüm otomatik hazırlanmış bilgilendirme özetidir. Kesin koşullar için orijinal ilan metnini ve kurum duyurusunu esas alın.</p></section>') if summary else '<section class="ai-summary-panel"><h2>İlan özeti henüz hazırlanmadı</h2><p>Eksik bilgiler tahmin edilmez. Orijinal ilan metnini ve kaynak bağlantısını inceleyin.</p></section>'
+        summary_markup = ('<section class="ai-summary-panel"><div class="ai-summary-heading"><span class="ai-summary-kicker">KAMUPUSULA AKILLI ÖZET</span><span class="ai-summary-source">' + esc("Kaynak: " + ("Resmî kurum sayfası (AI doğrulaması)" if official_links or job_source_is_official(j.get("source_url")) else "ilan metni")) + '</span></div><h2>İlanın kısa özeti</h2>' + ai_summary_html(summary) + '<p class="ai-summary-note">Bu bölüm otomatik hazırlanmış bilgilendirme özetidir. Kesin koşullar için orijinal ilan metnini ve kurum duyurusunu esas alın.</p></section>') if summary else '<section class="ai-summary-panel"><h2>İlan özeti henüz hazırlanmadı</h2><p>Eksik bilgiler tahmin edilmez. Orijinal ilan metnini ve kaynak bağlantısını inceleyin.</p></section>'
         original_markup = ('<details class="original-notice"><summary>Orijinal ilan açıklamasını göster</summary>' + paragraphs(desc) + '</details>') if desc else '<p class="muted">Orijinal ilan metni alınamadı. Kurum duyurusunu açarak kontrol edin.</p>'
         city = str(j.get("city") or "Türkiye geneli")
         kind = str(j.get("recruitment_type") or j.get("institution_type") or "Personel alımı")
