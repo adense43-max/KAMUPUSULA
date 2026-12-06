@@ -201,3 +201,17 @@ def test_detail_parser_does_not_infer_gender_from_unlabelled_position_text(monke
     monkeypatch.setattr(official, "_get", lambda url: html)
     row = official._detail("https://memurobotu.com/ilan/akademik-alim")
     assert "gender" not in row["eligibility_rules"]
+
+
+
+def test_detail_parser_extracts_explicit_application_portal_as_separate_link(monkeypatch):
+    html = """
+    <h1>Öğretim Üyesi Alımı</h1>
+    <p>Başvuru yeri: İstanbul Medeniyet Üniversitesi UBYS</p>
+    <a href="https://ubys.medeniyet.edu.tr/">ubys.medeniyet.edu.tr</a>
+    <a href="https://kamuilan.sbb.gov.tr/">Kamu İlan Sistemi</a>
+    """
+    monkeypatch.setattr(official, "_get", lambda url: html)
+    row = official._detail("https://memurobotu.com/ilan/akademik-alim")
+    assert row["source_url"] == "https://memurobotu.com/ilan/akademik-alim"
+    assert row["application_method"] == "https://ubys.medeniyet.edu.tr/"
