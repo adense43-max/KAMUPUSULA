@@ -11,7 +11,7 @@ from urllib.request import Request, urlopen, build_opener, HTTPRedirectHandler
 
 from .db import connect, USE_POSTGRES
 from .ai_parser import ai_enabled
-from .ai_providers import generate_json
+from .ai_providers import configured_providers, generate_json
 from .listing_ai_schema import LISTING_EXTRACTION_SCHEMA
 from .official_web_search import discover_official_urls
 
@@ -127,7 +127,9 @@ def summary_queue_stats():
             FROM ai_summary_jobs j LEFT JOIN listings l ON l.id=j.listing_id
             WHERE COALESCE(j.last_error,'')<>'' ORDER BY j.updated_at DESC LIMIT 5""").fetchall()
     counts={row["status"]:int(row["n"]) for row in rows}
+    provider_keys,_provider_order=configured_providers()
     return {"missing_summaries":int(missing),"seo_missing":int(seo_missing),"seo_ready":int(seo_ready),
+            "web_search_available":bool(provider_keys.get("groq")),
             "queued":counts.get("queued",0),"processing":counts.get("processing",0),
             "completed":counts.get("completed",0),"failed":counts.get("failed",0),
             "retrying":sum(int(row["retried"] or 0) for row in rows),
