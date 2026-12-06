@@ -250,18 +250,21 @@ def job_kpss_label(job):
     return ", ".join(types) if types else "Belirtilmemiş"
 
 def job_kpss_min_score(job):
+    """Prefer the minimum score stated in the announcement text for every listing."""
     rules = job_rule_data(job)
-    if rules.get("kpss_required") is False or job.get("kpss_required") is False:
-        return "Yok"
-    value = rules.get("kpss_min_score") or rules.get("min_kpss_score") or rules.get("minimum_kpss_score")
-    if value not in (None, ""):
-        try:
-            number = float(value)
-            return f"En az {int(number) if number.is_integer() else number}"
-        except (TypeError, ValueError):
-            return str(value)
     raw = job_source_text(job)
-    patterns = (r"(?i)KPSS[^.\n]{0,100}?(?:en az|asgari|taban|minimum)\s*(\d{2,3}(?:[,.]\d+)?)", r"(?i)(?:en az|asgari|taban|minimum)\s*(\d{2,3}(?:[,.]\d+)?)\s*(?:KPSS|puan)")
+
+    # Match explicit minimum-threshold language, including common official-notice
+    # variants. Deliberately do not treat percentages/weighting (for example,
+    # "KPSS puanının %70'i") as a minimum exam score.
+    number = r"(\d{2,3}(?:[,.]\d+)?)"
+    patterns = (
+        rf"(?i)KPSS[^.\n;]{{0,160}}?(?:en az|asgari|taban|minimum)\s*[:：]?\s*{number}",
+        rf"(?i)(?:en az|asgari|taban|minimum)\s*[:：]?\s*{number}\s*(?:KPSS|puan)",
+        rf"(?i)KPSS[^.\n;]{{0,160}}?{number}\s*(?:puan(?:ı|inin|ının|indan|ından)?\s*)?(?:ve üzeri|ve yukarısı|ve üstü|olması|olmak|altında olmamak)",
+        rf"(?i){number}\s*puan(?:ı|indan|ından)?\s*(?:ve üzeri|ve yukarısı|ve üstü|altında olmamak|az olmamak)",
+        rf"(?i)KPSS[^.\n;]{{0,160}}?{number}\s*(?:puanından|puanindan)\s*(?:az|düşük|dusuk)\s*olmamak",
+    )
     for pattern in patterns:
         match = re.search(pattern, raw)
         if match:
@@ -269,8 +272,24 @@ def job_kpss_min_score(job):
                 score = float(match.group(1).replace(",", "."))
                 if 0 <= score <= 100:
                     return f"En az {int(score) if score.is_integer() else score}"
-            except ValueError:
-                pass
+            except (TypeError, ValueError):
+                continue
+
+    # Fall back to structured eligibility data only when the notice text does
+    # not contain an explicit minimum score.
+    if rules.get("kpss_required") is False or job.get("kpss_required") is False:
+        return "Yok"
+    value = rules.get("kpss_min_score")
+    if value in (None, ""):
+        value = rules.get("min_kpss_score")
+    if value in (None, ""):
+        value = rules.get("minimum_kpss_score")
+    if value not in (None, ""):
+        try:
+            score = float(value)
+            return f"En az {int(score) if score.is_integer() else score}"
+        except (TypeError, ValueError):
+            return str(value)
     return "Belirtilmemiş"
 
 def job_department_label(job):
