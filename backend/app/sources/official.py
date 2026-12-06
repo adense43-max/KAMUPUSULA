@@ -403,6 +403,50 @@ def _find_official_pdf(official_url, timeout=12):
     return None
 
 
+def _get_official_notice_text(official_url, timeout=12):
+    """Extract readable notice text from the selected official institution HTML page."""
+    parsed = urlparse(str(official_url or ""))
+    if parsed.scheme != "https" or not _is_official_host(parsed.hostname):
+        return "", []
+    request = Request(official_url, headers={
+        "User-Agent": "KamuPusula/1.0 (+public listing integration)",
+        "Accept": "text/html,application/xhtml+xml",
+        "Accept-Language": "tr-TR,tr;q=0.9",
+    })
+    try:
+        with _SESSION.open(request, timeout=timeout) as response:
+            final = urlparse(response.geturl())
+            content_type = response.headers.get("Content-Type", "").lower()
+            if (response.status != 200 or final.scheme != "https"
+                    or not _is_official_host(final.hostname)
+                    or "html" not in content_type):
+                return "", []
+            html = response.read(3_000_000).decode("utf-8", "replace")
+        parser = _HTML()
+        parser.feed(html)
+        parser.close()
+        ignored = {
+            "ana sayfa", "anasayfa", "menü", "menu", "arama", "giriş", "giriş yap",
+            "üye ol", "iletişim", "iletişim bilgileri", "duyurular", "yazdır",
+            "paylaş", "paylas", "facebook", "twitter", "instagram", "linkedin",
+            "çerez politikası", "kişisel verilerin korunması", "site haritası",
+        }
+        blocks, seen = [], set()
+        for tag, value in parser.blocks:
+            clean = re.sub(r"\s+", " ", value).strip()
+            key = clean.casefold()
+            if len(clean) < 8 or key in ignored or key in seen:
+                continue
+            if re.match(r"^(?:ana sayfa|menü|arama|giriş yap|üye ol|paylaş|yazdır)\b", clean, re.I):
+                continue
+            seen.add(key)
+            blocks.append((tag, clean))
+        text = "\n\n".join(value for _, value in blocks)[:12000].strip()
+        return (text if len(text) >= 120 else ""), blocks
+    except Exception:
+        return "", []
+
+
 def _detail(url, card_label=""):
     html = _get(url)
     p = _HTML(); p.feed(html); p.close()
@@ -480,10 +524,15 @@ def _detail(url, card_label=""):
         except Exception:
             # A broken/scanned PDF must not stop the rest of the source scan.
             pdf_text = ""
+    official_text, official_blocks = ("", [])
+    if not pdf_text and official:
+        # PDF is optional: use the selected official notice page as the summary source.
+        official_text, official_blocks = _get_official_notice_text(official)
     html_text = text
     html_blocks = p.blocks
-    notice_blocks = [("p", line.strip()) for line in pdf_text.splitlines() if line.strip()] if pdf_text else html_blocks
-    text = pdf_text or html_text
+    notice_blocks = ([("p", line.strip()) for line in pdf_text.splitlines() if line.strip()]
+                     if pdf_text else official_blocks or html_blocks)
+    text = pdf_text or official_text or html_text
     # Prefer an explicitly labelled date in the PDF; if absent, inspect the official
     # detail page metadata and visible publication labels. Never substitute application dates.
     announcement_start = (
@@ -607,6 +656,8 @@ def _detail(url, card_label=""):
     # Prefer the official PDF's notice text; never mix source-site controls into it.
     if pdf_text:
         description = clean_listing_text(pdf_text[:10000])
+    elif official_text:
+        description = clean_listing_text(official_text[:10000])
     else:
         desc = []
         if category: desc.append("İlan türü: "+category)
@@ -642,7 +693,8 @@ def _detail(url, card_label=""):
     source_name = ("Resmî ilan PDF'i" if pdf_url else
                    "Resmî kurum duyurusu" if official else "MemuRobotu (ikincil kaynak)")
     return {"title":title[:240], "institution":institution, "description":description,
-      "source_url":source_url, "source_reference_url":url, "source_name":source_name, "pdf_url":pdf_url, "eligibility_rules":rules,
+      "source_url":source_url, "source_reference_url":url, "source_name":source_name, "pdf_url":pdf_url,
+      "summary_source": "pdf" if pdf_text else "official_html" if official_text else None, "eligibility_rules":rules,
       "city":city, "deadline":deadline,
       "announcement_start_date":announcement_start, "application_start_date":application_start,
       "application_end_date":application_end, "positions":positions,

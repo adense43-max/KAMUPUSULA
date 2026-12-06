@@ -898,11 +898,13 @@ def _ingest_candidates(candidates, source_label, progress_callback=None, force_s
             # when a real PDF was found on the source page.
             pending_summaries = [
                 item for item in candidates
-                if item.get("pdf_url") and len(str(item.get("description") or "").strip()) >= 120
+                if (item.get("pdf_url") or item.get("summary_source") == "official_html")
+                and len(str(item.get("description") or "").strip()) >= 120
             ]
             summary_skipped_no_pdf = sum(
                 1 for item in candidates
-                if not item.get("pdf_url") or len(str(item.get("description") or "").strip()) < 120
+                if not (item.get("pdf_url") or item.get("summary_source") == "official_html")
+                or len(str(item.get("description") or "").strip()) < 120
             )
         else:
             # Normal source refresh avoids charging for unchanged listings.
@@ -931,7 +933,9 @@ def _ingest_candidates(candidates, source_label, progress_callback=None, force_s
                 try:
                     summary, error = future.result()
                     if summary:
-                        item["ai_readable_content"] = summary
+                        source_label = ("Resmî PDF" if item.get("pdf_url") or item.get("summary_source") == "pdf"
+                                        else "Resmî kurum ilan sayfası")
+                        item["ai_readable_content"] = f"Kaynak: {source_label}\\n\\n{summary}"
                         summary_created += 1
                     else:
                         summary_failed += 1
@@ -1183,7 +1187,7 @@ def refresh_memurobotu_listings(background_tasks: BackgroundTasks, request: Requ
 @app.post("/admin/summaries/backfill", status_code=202)
 def backfill_all_notice_summaries(background_tasks: BackgroundTasks, request: Request,
                                   x_admin_token: str | None = Header(default=None)):
-    """Re-read every source notice and create/update its PDF-based AI summary."""
+    """Re-read every source notice and summarize its official PDF or official HTML page."""
     require_admin(request, x_admin_token)
     if not ai_enabled():
         raise HTTPException(503, "Özetleme için Render ortamında OPENAI_API_KEY tanımlanmalıdır.")
