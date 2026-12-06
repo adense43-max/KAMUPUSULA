@@ -99,6 +99,20 @@ def init_db():
             db.execute("""CREATE TABLE IF NOT EXISTS analytics_events (id BIGSERIAL PRIMARY KEY, visitor_id TEXT NOT NULL, path TEXT NOT NULL, referrer TEXT NOT NULL DEFAULT '', device TEXT NOT NULL DEFAULT 'unknown', created_at TIMESTAMPTZ NOT NULL)""")
             db.execute("CREATE INDEX IF NOT EXISTS idx_analytics_events_created ON analytics_events(created_at)")
             db.execute("CREATE INDEX IF NOT EXISTS idx_analytics_events_visitor ON analytics_events(visitor_id,created_at)")
+            # Source links must exist on PostgreSQL as well as SQLite. Keep the
+            # original listing row and attach each additional source separately.
+            db.execute("""CREATE TABLE IF NOT EXISTS listing_sources (
+                id BIGSERIAL PRIMARY KEY,
+                listing_id BIGINT NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
+                source_url TEXT NOT NULL UNIQUE,
+                source_name TEXT NOT NULL,
+                last_checked_at TEXT NOT NULL,
+                UNIQUE(listing_id,source_url)
+            )""")
+            db.execute("CREATE INDEX IF NOT EXISTS idx_listing_sources_listing ON listing_sources(listing_id)")
+            db.execute("""INSERT INTO listing_sources(listing_id,source_url,source_name,last_checked_at)
+                SELECT id,source_url,COALESCE(source_name,'Manuel'),last_checked_at
+                FROM listings ON CONFLICT DO NOTHING""")
             # Keep production PostgreSQL aligned with every metadata field used by
             # the API, including deployments created from the earlier minimal schema.
             for column, declaration in {
