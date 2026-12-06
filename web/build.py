@@ -28,22 +28,18 @@ def today_local():
 
 
 def icon_svg(name):
-    paths = {
-        "search": '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
-        "map-pin": '<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
-        "check": '<path d="m5 12 4 4L19 6"/>',
-        "refresh": '<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2"/>',
-        "compass": '<circle cx="12" cy="12" r="10"/><path d="m16.2 7.8-2.8 6.4-5.6 2.8 2.8-6.4 5.6-2.8Z"/>',
-        "building": '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 21V9h6v12M8 7h.01M12 7h.01M16 7h.01"/>',
-        "arrow-up-right": '<path d="M7 17 17 7M7 7h10v10"/>',
-        "calendar": '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/>',
-        "bookmark": '<path d="M6 4h12v17l-6-4-6 4z"/>',
-        "clock": '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
-        "menu": '<path d="M4 6h16M4 12h16M4 18h16"/>',
-        "file-text": '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/>',
+    """Render a Lucide icon placeholder; the shared shell loads the Lucide runtime."""
+    allowed = {
+        "search", "map-pin", "check", "refresh-cw", "compass", "building-2",
+        "arrow-up-right", "calendar-days", "bookmark", "clock-3", "menu",
+        "file-text", "external-link", "heart", "sliders-horizontal", "bell",
+        "graduation-cap", "briefcase-business", "filter", "chevron-right",
     }
-    path = paths.get(name, paths["check"])
-    return '<svg class="ui-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg>'
+    icon_name = name if name in allowed else "check"
+    return (
+        '<i class="ui-icon" data-lucide="' + icon_name
+        + '" aria-hidden="true" style="width:18px;height:18px;vertical-align:middle"></i>'
+    )
 
 def esc(value):
     return html.escape(str(value if value is not None else ""), quote=True)
@@ -730,7 +726,7 @@ def shell(title, description, path, body, active="", robots="index,follow", sche
 <title>{esc(title)}</title><meta name="description" content="{esc(description[:300])}"><meta name="robots" content="{robots}"><link rel="canonical" href="{esc(canonical)}"><meta name="google-site-verification" content="NZGyJdZ85vSvgLttz_1owg21U26RekCiClDYCxZL9lc">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23143b83'/%3E%3Cpath d='M22 74V27h13l15 19 15-19h13v47H64V49L50 66 36 49v25z' fill='white'/%3E%3C/svg%3E">
 <meta property="og:type" content="website"><meta property="og:locale" content="tr_TR"><meta property="og:site_name" content="KamuPusula"><meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(description[:200])}"><meta property="og:url" content="{esc(canonical)}"><meta property="og:image" content="{esc(BASE + "/assets/og-kamupusula.svg")}"><meta property="og:image:type" content="image/svg+xml"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{esc(title)}"><meta name="twitter:description" content="{esc(description[:200])}"><meta name="twitter:image" content="{esc(BASE + "/assets/og-kamupusula.svg")}">
-{base_schema}{jsonld}<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={ADSENSE_CLIENT}" crossorigin="anonymous"></script><link rel="manifest" href="/site.webmanifest"><link rel="stylesheet" href="/assets/site.css"></head><body>{nav(active)}{body}{footer()}{mobile_quick_nav(active)}<script defer src="/assets/site.js"></script><script>(function(){{try{{var k="kp_analytics_sid",sid=sessionStorage.getItem(k);if(!sid){{sid=(crypto.randomUUID?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,function(z){{var q=Math.random()*16|0;return(z==="x"?q:(q&3|8)).toString(16)}}));sessionStorage.setItem(k,sid)}}var ua=navigator.userAgent||"",device=/tablet|ipad/i.test(ua)?"tablet":/mobile|android|iphone/i.test(ua)?"mobile":"desktop",ref="";try{{ref=document.referrer?new URL(document.referrer).hostname:""}}catch(e){{}}fetch("{API}/analytics/track",{{method:"POST",mode:"cors",headers:{{"Content-Type":"application/json"}},body:JSON.stringify({{visitor_id:sid,path:location.pathname,referrer:ref,device:device}}),keepalive:true}}).catch(function(){{}})}}catch(e){{}}}})();</script></body></html>'''
+{base_schema}{jsonld}<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={ADSENSE_CLIENT}" crossorigin="anonymous"></script><link rel="manifest" href="/site.webmanifest"><link rel="stylesheet" href="/assets/site.css"><script defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script></head><body>{nav(active)}{body}{footer()}{mobile_quick_nav(active)}<script defer src="/assets/site.js"></script><script>document.addEventListener("DOMContentLoaded",function(){if(window.lucide&&typeof window.lucide.createIcons==="function"){window.lucide.createIcons();}});</script><script>(function(){{try{{var k="kp_analytics_sid",sid=sessionStorage.getItem(k);if(!sid){{sid=(crypto.randomUUID?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,function(z){{var q=Math.random()*16|0;return(z==="x"?q:(q&3|8)).toString(16)}}));sessionStorage.setItem(k,sid)}}var ua=navigator.userAgent||"",device=/tablet|ipad/i.test(ua)?"tablet":/mobile|android|iphone/i.test(ua)?"mobile":"desktop",ref="";try{{ref=document.referrer?new URL(document.referrer).hostname:""}}catch(e){{}}fetch("{API}/analytics/track",{{method:"POST",mode:"cors",headers:{{"Content-Type":"application/json"}},body:JSON.stringify({{visitor_id:sid,path:location.pathname,referrer:ref,device:device}}),keepalive:true}}).catch(function(){{}})}}catch(e){{}}}})();</script></body></html>'''
 
 def page_hero(title, subtitle, path, crumb="Ana sayfa"):
     return f'''<section class="page-hero"><div class="container"><div class="breadcrumbs"><a href="/">Ana sayfa</a> &nbsp;›&nbsp; {esc(crumb)}</div><h1>{esc(title)}</h1><p>{esc(subtitle)}</p></div></section>'''
