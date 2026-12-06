@@ -1399,7 +1399,7 @@ def _save_automatic_scan_history():
     result = job.get("result") or {}
     with connect() as db:
         db.execute("""INSERT INTO automatic_scan_runs
-            (job_id,trigger,status,started_at,finished_at,duration_seconds,found_count,added_count,
+            (job_id,run_type,status,started_at,finished_at,duration_seconds,found_count,added_count,
              duplicate_count,titles_json,error)
             VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(job_id) DO NOTHING""",
             (job.get("job_id") or uuid.uuid4().hex, job.get("trigger") or "manual",
@@ -1427,7 +1427,7 @@ def admin_automatic_scans(request: Request, limit: int = Query(default=40, ge=1,
             item["titles"] = []
             item.pop("titles_json", None)
         runs.append(item)
-    latest_auto = next((x for x in runs if x.get("trigger") == "automatic"), None)
+    latest_auto = next((x for x in runs if x.get("run_type") == "automatic"), None)
     next_run_at = None
     if enabled and _MEMUROBOTU_JOB.get("status") != "running":
         if latest_auto and latest_auto.get("finished_at"):
