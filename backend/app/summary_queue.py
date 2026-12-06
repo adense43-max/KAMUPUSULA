@@ -14,7 +14,7 @@ from .db import connect, USE_POSTGRES
 from .ai_parser import ai_enabled
 from .ai_providers import configured_providers, generate_json
 from .listing_ai_schema import LISTING_EXTRACTION_SCHEMA
-from .official_web_search import discover_official_urls
+from .official_web_search import discover_official_urls, discover_official_sources
 
 logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 4
@@ -478,23 +478,40 @@ def _process_one_job():
         try:
             source_text,source_urls,application_urls=_collect_official_sources(listing)
         except ValueError as crawl_error:
-            discovered,search_error=discover_official_urls(listing)
-            if not discovered:
-                if search_error:
-                    logger.warning("Official web search unavailable for listing_id=%s: %s",listing_id,search_error)
-                raise crawl_error
-            existing=listing.get("_source_links") or []
-            listing["_source_links"]=[{"source_url":url,"source_name":"Web araması adayı"} for url in discovered]+existing
-            with connect() as db:
-                for url in discovered:
-                    db.execute("""INSERT INTO listing_ai_sources(listing_id,source_url,source_name,last_checked_at)
-                        VALUES(?,?,?,?) ON CONFLICT DO NOTHING""",
-                        (listing_id,url,"Web araması adayı",datetime.now(timezone.utc).isoformat()))
-            logger.info("Official web search found %s candidate pages for listing_id=%s",len(discovered),listing_id)
-            try:
-                source_text,source_urls,application_urls=_collect_official_sources(listing)
-            except ValueError as retry_error:
-                raise ValueError(f"{crawl_error}; Groq web araması {len(discovered)} resmî bağlantı buldu ancak sayfalardan yeterli metin alınamadı: {retry_error}")
+            extracted,search_error=discover_official_sources(listing)
+            extracted=[item for item in extracted if item.get("text") and item.get("url")]
+            if extracted:
+                source_urls=list(dict.fromkeys(item["url"] for item in extracted))
+                source_text="\\n\\n".join(
+                    "[RESMÎ KURUM SAYFASI: "+item["url"]+"]\\n"+item["text"]
+                    for item in extracted
+                )[:MAX_SOURCE_CHARS]
+                application_urls=[]
+                with connect() as db:
+                    for url in source_urls:
+                        db.execute("""INSERT INTO listing_ai_sources(listing_id,source_url,source_name,last_checked_at)
+                            VALUES(?,?,?,?) ON CONFLICT DO NOTHING""",
+                            (listing_id,url,"Exa resmî kaynak metni",datetime.now(timezone.utc).isoformat()))
+                logger.info("Exa extracted %s official pages for listing_id=%s",len(source_urls),listing_id)
+            else:
+                discovered,legacy_error=discover_official_urls(listing)
+                if not discovered:
+                    detail=search_error or legacy_error
+                    if detail:
+                        logger.warning("Official web search unavailable for listing_id=%s: %s",listing_id,detail)
+                    raise crawl_error
+                existing=listing.get("_source_links") or []
+                listing["_source_links"]=[{"source_url":url,"source_name":"Web araması adayı"} for url in discovered]+existing
+                with connect() as db:
+                    for url in discovered:
+                        db.execute("""INSERT INTO listing_ai_sources(listing_id,source_url,source_name,last_checked_at)
+                            VALUES(?,?,?,?) ON CONFLICT DO NOTHING""",
+                            (listing_id,url,"Web araması adayı",datetime.now(timezone.utc).isoformat()))
+                logger.info("Official web search found %s candidate pages for listing_id=%s",len(discovered),listing_id)
+                try:
+                    source_text,source_urls,application_urls=_collect_official_sources(listing)
+                except ValueError as retry_error:
+                    raise ValueError(f"{crawl_error}; bulunan {len(discovered)} resmî bağlantıdan yeterli HTML metni alınamadı: {retry_error}")
         payload={"listing":{"title":listing.get("title"),"institution":listing.get("institution"),
             "known_fields":{k:listing.get(k) for k in ("city","deadline","announcement_start_date","application_start_date",
                 "application_end_date","vacancy_count","positions","recruitment_type","eligibility_rules","application_method")
