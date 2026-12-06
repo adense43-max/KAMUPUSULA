@@ -99,6 +99,14 @@ def init_db():
             db.execute("""CREATE TABLE IF NOT EXISTS analytics_events (id BIGSERIAL PRIMARY KEY, visitor_id TEXT NOT NULL, path TEXT NOT NULL, referrer TEXT NOT NULL DEFAULT '', device TEXT NOT NULL DEFAULT 'unknown', created_at TIMESTAMPTZ NOT NULL)""")
             db.execute("CREATE INDEX IF NOT EXISTS idx_analytics_events_created ON analytics_events(created_at)")
             db.execute("CREATE INDEX IF NOT EXISTS idx_analytics_events_visitor ON analytics_events(visitor_id,created_at)")
+            db.execute("""CREATE TABLE IF NOT EXISTS automatic_scan_runs (
+                id BIGSERIAL PRIMARY KEY, job_id TEXT NOT NULL UNIQUE, trigger TEXT NOT NULL,
+                status TEXT NOT NULL, started_at TEXT NOT NULL, finished_at TEXT,
+                duration_seconds DOUBLE PRECISION, found_count INTEGER NOT NULL DEFAULT 0,
+                added_count INTEGER NOT NULL DEFAULT 0, duplicate_count INTEGER NOT NULL DEFAULT 0,
+                titles_json TEXT NOT NULL DEFAULT '[]', error TEXT
+            )""")
+            db.execute("CREATE INDEX IF NOT EXISTS idx_automatic_scan_runs_started ON automatic_scan_runs(started_at)")
             db.execute("""CREATE TABLE IF NOT EXISTS ai_summary_jobs (
                 id BIGSERIAL PRIMARY KEY, listing_id BIGINT NOT NULL UNIQUE REFERENCES listings(id) ON DELETE CASCADE,
                 status TEXT NOT NULL DEFAULT 'queued', attempts INTEGER NOT NULL DEFAULT 0,
@@ -185,6 +193,14 @@ def init_db():
         CREATE TABLE IF NOT EXISTS analytics_events (id INTEGER PRIMARY KEY AUTOINCREMENT, visitor_id TEXT NOT NULL, path TEXT NOT NULL, referrer TEXT NOT NULL DEFAULT '', device TEXT NOT NULL DEFAULT 'unknown', created_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_analytics_events_created ON analytics_events(created_at);
         CREATE INDEX IF NOT EXISTS idx_analytics_events_visitor ON analytics_events(visitor_id,created_at);
+        CREATE TABLE IF NOT EXISTS automatic_scan_runs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL UNIQUE, trigger TEXT NOT NULL,
+            status TEXT NOT NULL, started_at TEXT NOT NULL, finished_at TEXT,
+            duration_seconds REAL, found_count INTEGER NOT NULL DEFAULT 0,
+            added_count INTEGER NOT NULL DEFAULT 0, duplicate_count INTEGER NOT NULL DEFAULT 0,
+            titles_json TEXT NOT NULL DEFAULT '[]', error TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_automatic_scan_runs_started ON automatic_scan_runs(started_at);
         CREATE TABLE IF NOT EXISTS ai_summary_jobs (
             id INTEGER PRIMARY KEY AUTOINCREMENT, listing_id INTEGER NOT NULL UNIQUE REFERENCES listings(id) ON DELETE CASCADE,
             status TEXT NOT NULL DEFAULT 'queued', attempts INTEGER NOT NULL DEFAULT 0,
