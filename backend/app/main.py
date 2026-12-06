@@ -679,7 +679,7 @@ def list_listings(
             placeholders = ",".join("?" for _ in ids)
             source_rows = db.execute(
                 f"""SELECT listing_id,source_url,source_name,last_checked_at FROM listing_ai_sources
-                    WHERE listing_id IN ({placeholders}) AND source_name <> 'Web araması adayı'
+                    WHERE listing_id IN ({placeholders}) AND source_name NOT IN ('Web araması adayı','Groq web araması adayı')
                     UNION SELECT listing_id,source_url,source_name,last_checked_at FROM listing_sources
                     WHERE listing_id IN ({placeholders})""",
                 (*ids, *ids)
