@@ -286,12 +286,19 @@ class WebBuildTests(unittest.TestCase):
         self.assertEqual(build.job_education(job), "Lisans")
         self.assertIn("35 yaş", build.job_age_limit(job))
 
-    def test_source_text_helper_combines_only_notice_fields(self):
-        job = {"description": "KPSS P3", "requirements": "En az 70 puan", "application_method": "Online başvuru"}
+    def test_source_text_helper_includes_full_pdf_notice_content(self):
+        job = {
+            "description": "Kısa ilan özeti",
+            "ai_readable_content": "KPSS P3 puanının en az 70 olması gerekir.",
+            "requirements": "Lisans mezunu olmak",
+            "application_method": "Online başvuru",
+        }
         text_value = build.job_source_text(job)
-        self.assertIn("KPSS P3", text_value)
-        self.assertIn("En az 70 puan", text_value)
+        self.assertIn("Kısa ilan özeti", text_value)
+        self.assertIn("KPSS P3 puanının en az 70 olması gerekir.", text_value)
+        self.assertIn("Lisans mezunu olmak", text_value)
         self.assertIn("Online başvuru", text_value)
+        self.assertEqual(build.job_kpss_min_score(job), "En az 70")
 
 
 if __name__ == "__main__":
