@@ -679,7 +679,7 @@ def list_listings(
             placeholders = ",".join("?" for _ in ids)
             source_rows = db.execute(
                 f"""SELECT listing_id,source_url,source_name,last_checked_at FROM listing_ai_sources
-                    WHERE listing_id IN ({placeholders}) AND source_name <> 'Groq web araması adayı'
+                    WHERE listing_id IN ({placeholders}) AND source_name <> 'Web araması adayı'
                     UNION SELECT listing_id,source_url,source_name,last_checked_at FROM listing_sources
                     WHERE listing_id IN ({placeholders})""",
                 (*ids, *ids)
@@ -719,7 +719,7 @@ def get_listing_detail(listing_id: int):
             raise HTTPException(404,"Yayımlanmış ilan bulunamadı")
         item=listing_dict(row)
         source_rows=db.execute("""SELECT source_url,source_name,last_checked_at FROM listing_ai_sources
-            WHERE listing_id=? AND source_name <> 'Groq web araması adayı'
+            WHERE listing_id=? AND source_name <> 'Web araması adayı'
             UNION SELECT source_url,source_name,last_checked_at FROM listing_sources WHERE listing_id=?""",
             (listing_id,listing_id)).fetchall()
         links=[]
