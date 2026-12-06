@@ -42,3 +42,29 @@ def test_openai_key_storage_requires_stable_server_secret(tmp_path, monkeypatch)
 
     with pytest.raises(RuntimeError):
         secret_store.store_openai_api_key("sk-proj-test-secret-value-123456789")
+
+
+def test_provider_keys_are_encrypted_and_environment_fallback_is_supported(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "providers.db")
+    monkeypatch.setattr(db, "USE_POSTGRES", False)
+    monkeypatch.setenv("KAMUPUSULA_SESSION_SECRET", "stable-test-secret-with-at-least-32-characters")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+
+    secret_store.store_provider_api_key("gemini", "gemini-test-secret-value-123456789")
+    secret_store.store_provider_api_key("groq", "groq-test-secret-value-123456789")
+
+    assert secret_store.get_provider_api_key("gemini") == "gemini-test-secret-value-123456789"
+    assert secret_store.get_provider_api_key("groq") == "groq-test-secret-value-123456789"
+    assert secret_store.provider_api_key_status("gemini") == {"configured": True, "source": "panel"}
+    assert secret_store.provider_api_key_status("groq") == {"configured": True, "source": "panel"}
+
+    with sqlite3.connect(db.DB_PATH) as conn:
+        values = conn.execute("SELECT encrypted_value FROM admin_secrets WHERE id IN (2,3)").fetchall()
+    assert all("secret-value" not in value[0] for value in values)
+
+    secret_store.delete_provider_api_key("gemini")
+    assert secret_store.provider_api_key_status("gemini") == {"configured": False, "source": None}
+    monkeypatch.setenv("GROQ_API_KEY", "groq-env-fallback-key-123456789")
+    secret_store.delete_provider_api_key("groq")
+    assert secret_store.provider_api_key_status("groq") == {"configured": True, "source": "environment"}

@@ -82,3 +82,71 @@ def delete_openai_api_key():
     with connect() as db:
         _ensure_table(db)
         db.execute("DELETE FROM admin_secrets WHERE id=1")
+
+
+_PROVIDER_SECRET_IDS = {"gemini": 2, "groq": 3}
+_PROVIDER_ENV_NAMES = {"gemini": "GEMINI_API_KEY", "groq": "GROQ_API_KEY"}
+
+
+def _provider_name(provider):
+    name = str(provider or "").strip().lower()
+    if name not in _PROVIDER_SECRET_IDS:
+        raise ValueError("Unsupported AI provider")
+    return name
+
+
+def store_provider_api_key(provider, api_key):
+    name = _provider_name(provider)
+    value = str(api_key or "").strip()
+    if not value:
+        raise ValueError("API key cannot be empty")
+    encrypted = _cipher().encrypt(value.encode("utf-8")).decode("ascii")
+    with connect() as db:
+        _ensure_table(db)
+        db.execute(
+            """INSERT INTO admin_secrets (id, secret_name, encrypted_value)
+               VALUES (?, ?, ?)
+               ON CONFLICT(secret_name) DO UPDATE SET
+               encrypted_value=excluded.encrypted_value, updated_at=CURRENT_TIMESTAMP""",
+            (_PROVIDER_SECRET_IDS[name], name + "_api_key", encrypted),
+        )
+
+
+def get_stored_provider_api_key(provider):
+    name = _provider_name(provider)
+    with connect() as db:
+        _ensure_table(db)
+        row = db.execute(
+            "SELECT encrypted_value FROM admin_secrets WHERE id=? AND secret_name=?",
+            (_PROVIDER_SECRET_IDS[name], name + "_api_key"),
+        ).fetchone()
+    if not row:
+        return None
+    try:
+        return _cipher().decrypt(str(row["encrypted_value"]).encode("ascii")).decode("utf-8")
+    except (InvalidToken, ValueError, UnicodeError):
+        return None
+
+
+def get_provider_api_key(provider):
+    name = _provider_name(provider)
+    stored = get_stored_provider_api_key(name)
+    return stored or os.getenv(_PROVIDER_ENV_NAMES[name], "").strip()
+
+
+def provider_api_key_status(provider):
+    name = _provider_name(provider)
+    if get_stored_provider_api_key(name):
+        return {"configured": True, "source": "panel"}
+    env_key = os.getenv(_PROVIDER_ENV_NAMES[name], "").strip()
+    return {"configured": bool(env_key), "source": "environment" if env_key else None}
+
+
+def delete_provider_api_key(provider):
+    name = _provider_name(provider)
+    with connect() as db:
+        _ensure_table(db)
+        db.execute(
+            "DELETE FROM admin_secrets WHERE id=? AND secret_name=?",
+            (_PROVIDER_SECRET_IDS[name], name + "_api_key"),
+        )

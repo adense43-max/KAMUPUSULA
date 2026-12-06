@@ -21,9 +21,16 @@ def _openai_key():
 
 
 def configured_providers():
+    try:
+        from .secret_store import get_provider_api_key
+        gemini_key = get_provider_api_key("gemini")
+        groq_key = get_provider_api_key("groq")
+    except Exception:
+        gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+        groq_key = os.getenv("GROQ_API_KEY", "").strip()
     keys = {
-        "gemini": os.getenv("GEMINI_API_KEY", "").strip(),
-        "groq": os.getenv("GROQ_API_KEY", "").strip(),
+        "gemini": gemini_key,
+        "groq": groq_key,
         "openai": _openai_key(),
     }
     configured = {name for name, key in keys.items() if key}
