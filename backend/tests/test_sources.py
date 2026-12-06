@@ -179,6 +179,7 @@ def test_detail_parser_does_not_treat_application_portal_as_official_notice(monk
     <p>Son başvuru tarihi: 7 Aralık 2026</p>
     <p>Cinsiyet şartı: Kadın</p>
     <p>Başvuru yeri: İstanbul Medeniyet Üniversitesi UBYS</p>
+    <p>Başvuru şekli: kamuilan.sbb.gov.tr</p>
     <a href="https://ubys.medeniyet.edu.tr/">Başvuru sistemi</a>
     <p>Erkek adaylar için özel koşullar uygulanır.</p>
     """
@@ -188,6 +189,7 @@ def test_detail_parser_does_not_treat_application_portal_as_official_notice(monk
     assert row["application_end_date"] == "2026-12-07"
     assert row["source_url"] == "https://memurobotu.com/ilan/ogretim-uyesi"
     assert row["application_method"] == "https://ubys.medeniyet.edu.tr/"
+    assert "kamuilan.sbb.gov.tr" not in row["description"]
     assert row["eligibility_rules"]["gender"] == "Kadın"
     assert row["source_name"] == "MemuRobotu (ikincil kaynak)"
 
