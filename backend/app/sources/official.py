@@ -364,10 +364,9 @@ def _detail(url, card_label=""):
     if deadline: desc.append("Son başvuru: "+deadline)
     if count: desc.append("Kontenjan: "+str(count))
     seen_blocks = set()
-    ignored = {"ana sayfa", "ilanlar", "ilan ara", "giriş yap", "üye ol", "devamını oku",
-               "keşfet", "kesfet", "yasal", "destek"}
+    ignored = {"ana sayfa", "ilanlar", "ilan ara", "giriş yap", "üye ol", "devamını oku"}
     for value in blocks:
-        clean = clean_listing_text(re.sub(r"\s+", " ", value).strip())
+        clean = re.sub(r"\s+", " ", value).strip()
         key = clean.casefold()
         if len(clean) < 3 or key == title.casefold() or key in ignored or key in seen_blocks:
             continue
@@ -375,7 +374,8 @@ def _detail(url, card_label=""):
         desc.append(clean)
         if len(desc) >= 100:
             break
-    return {"title":title[:240], "institution":institution, "description":"\n\n".join(desc)[:10000],
+    description = clean_listing_text("\n\n".join(desc)[:10000])
+    return {"title":title[:240], "institution":institution, "description":description,
       "source_url":official or url, "source_reference_url":url, "source_name":SOURCE_NAME, "pdf_url":pdf_url, "eligibility_rules":rules,
       "city":city, "deadline":deadline,
       "announcement_start_date":announcement_start, "application_start_date":application_start,
