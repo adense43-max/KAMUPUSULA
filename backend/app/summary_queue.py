@@ -448,7 +448,7 @@ def _process_one_job():
             ai_rows=db.execute("SELECT source_url,source_name FROM listing_ai_sources WHERE listing_id=?",(listing_id,)).fetchall()
             legacy_rows=db.execute("SELECT source_url,source_name FROM listing_sources WHERE listing_id=?",(listing_id,)).fetchall()
             listing["_source_links"]=[dict(x) for x in [*ai_rows,*legacy_rows]]
-            listing["_has_ai_sources"]=any(str(x["source_name"])!="Groq web araması adayı" for x in ai_rows)
+            listing["_has_ai_sources"]=any(str(x["source_name"])!="Web araması adayı" for x in ai_rows)
         if not ai_enabled():raise RuntimeError("Gemini/Groq API anahtarı henüz yapılandırılmamış")
         try:
             source_text,source_urls,application_urls=_collect_official_sources(listing)
@@ -459,12 +459,12 @@ def _process_one_job():
                     logger.warning("Official web search unavailable for listing_id=%s: %s",listing_id,search_error)
                 raise crawl_error
             existing=listing.get("_source_links") or []
-            listing["_source_links"]=[{"source_url":url,"source_name":"Groq web araması adayı"} for url in discovered]+existing
+            listing["_source_links"]=[{"source_url":url,"source_name":"Web araması adayı"} for url in discovered]+existing
             with connect() as db:
                 for url in discovered:
                     db.execute("""INSERT INTO listing_ai_sources(listing_id,source_url,source_name,last_checked_at)
                         VALUES(?,?,?,?) ON CONFLICT DO NOTHING""",
-                        (listing_id,url,"Groq web araması adayı",datetime.now(timezone.utc).isoformat()))
+                        (listing_id,url,"Web araması adayı",datetime.now(timezone.utc).isoformat()))
             logger.info("Official web search found %s candidate pages for listing_id=%s",len(discovered),listing_id)
             try:
                 source_text,source_urls,application_urls=_collect_official_sources(listing)
