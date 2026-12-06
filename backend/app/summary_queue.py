@@ -505,6 +505,8 @@ def _local_fallback_facts(listing, source_text, source_urls):
         if key in seen:
             continue
         seen.add(key)
+        if sum(len(item[0]) for item in selected) + len(sentence) > 5400:
+            continue
         selected.append((sentence, source_url))
         if len(selected) >= 12:
             break
@@ -606,7 +608,7 @@ def _process_one_job():
                 source_facts=_local_fallback_facts(listing,source_text,source_urls)
                 facts["summary"]=source_facts["summary"]
                 facts["seo_title"]=source_facts["seo_title"]
-                facts["seo_description"]=source_facts["seo_description"] or facts.get("seo_description")
+                facts["seo_description"]=source_facts["seo_description"]
                 facts["evidence"]=(facts.get("evidence") or [])+source_facts["evidence"]
                 if not facts.get("seo_title"):
                     raise ValueError("Kaynak başlığından geçerli SEO başlığı üretilemedi")
