@@ -28,12 +28,17 @@ def test_search_returns_only_trusted_https_urls(monkeypatch):
     ]
 
 
-def test_search_is_skipped_without_groq_key(monkeypatch):
+def test_search_uses_keyless_fallback_without_groq_key(monkeypatch):
     monkeypatch.setattr(
         official_web_search,
         "configured_providers",
         lambda: ({"groq": ""}, []),
     )
+    monkeypatch.setattr(
+        official_web_search,
+        "_duckduckgo_candidates",
+        lambda listing: (["https://ornek.gov.tr/duyuru/1", "https://example.com/x"], None),
+    )
     urls, error = official_web_search.discover_official_urls({"title": "Personel alımı"})
-    assert urls == []
+    assert urls == ["https://ornek.gov.tr/duyuru/1"]
     assert error is None
