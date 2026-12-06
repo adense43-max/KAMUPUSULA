@@ -1254,26 +1254,56 @@ def main():
         deadline = j.get("application_end_date") or j.get("deadline")
         source = safe_http_url(j.get("source_url"))
         source_name = str(j.get("source_name") or "Kaynak")
+        all_source_links = j.get("source_links") if isinstance(j.get("source_links"), list) else []
+        official_links = [x for x in all_source_links if isinstance(x,dict) and job_source_is_official(x.get("source_url"))]
+        if official_links:
+            source = safe_http_url(official_links[0].get("source_url")) or source
+            source_name = str(official_links[0].get("source_name") or "Resmî kurum kaynağı")
         source_host = (urlparse(source).hostname or "").lower() if source else ""
         secondary_source = source_host.endswith("memurobotu.com") or "ikincil" in fold(source_name)
-        source_heading = "İlanın kaynak sayfası (ikincil kaynak)" if secondary_source else ("Doğrulanmış resmî kurum kaynağı" if job_source_is_official(source) else "Kaynak bağlantısı (resmîliği doğrulanmadı)")
-        source_action = "Kaynak sayfasına git" if secondary_source else ("Resmî kuruma git" if job_source_is_official(source) else "Kaynak bağlantısına git")
+        source_heading = "Yapay zekâ tarafından erişilip doğrulanan resmî kurum sayfaları" if official_links else ("İlanın kaynak sayfası (ikincil kaynak)" if secondary_source else ("Resmî kurum kaynağı" if job_source_is_official(source) else "Kaynak bağlantısı (resmîliği doğrulanmadı)"))
+        source_action = "Resmî duyuruyu aç" if official_links or job_source_is_official(source) else ("Kaynak sayfasına git" if secondary_source else "Kaynak bağlantısına git")
         positions = j.get("positions") or []
         rules = j.get("eligibility_rules") or {}
         if isinstance(rules,str):
             try: rules=json.loads(rules)
             except Exception: rules={}
         facts = f'''<div class="detail-facts"><div class="fact"><span>Kurum</span><strong>{esc(institution)}</strong></div><div class="fact"><span>Kurum türü</span><strong>{esc(job_institution_type(j))}</strong></div><div class="fact"><span>Şehir</span><strong>{esc(city)}</strong></div><div class="fact"><span>Alım türü</span><strong>{esc(kind)}</strong></div><div class="fact"><span>Kontenjan</span><strong>{esc(job_vacancy_label(j))}</strong></div><div class="fact"><span>Öğrenim düzeyi</span><strong>{esc(job_education(j))}</strong></div><div class="fact"><span>Bölüm şartı</span><strong>{esc(job_department_label(j))}</strong></div><div class="fact"><span>KPSS puan türü</span><strong>{esc(job_kpss_label(j))}</strong></div><div class="fact"><span>Asgari KPSS puanı</span><strong>{esc(job_kpss_min_score(j))}</strong></div><div class="fact"><span>İkamet şartı</span><strong>{esc(job_residency(j))}</strong></div><div class="fact"><span>Yaş şartı</span><strong>{esc(job_age_limit(j))}</strong></div><div class="fact"><span>Duyuru tarihi</span><strong>{date_label(j.get("announcement_start_date"))}</strong></div><div class="fact"><span>Başvuru başlangıcı</span><strong>{date_label(j.get("application_start_date"))}</strong></div><div class="fact"><span>Son başvuru</span><strong>{date_label(deadline)}</strong></div></div>'''
+        position_details = rules.get("position_details") if isinstance(rules,dict) else []
         positions_html = ""
-        if positions:
+        if position_details:
+            cards=[]
+            for item in position_details:
+                if not isinstance(item,dict): continue
+                rows=[]
+                for key,label in (("vacancy_count","Kontenjan"),("education_levels","Öğrenim"),("departments","Bölüm"),("kpss_score_types","KPSS"),("kpss_min_score","Asgari KPSS"),("special_conditions","Özel şartlar")):
+                    val=item.get(key)
+                    if val not in (None,"",[]):
+                        rows.append("<li><b>"+label+":</b> "+esc(", ".join(map(str,val)) if isinstance(val,list) else val)+"</li>")
+                cards.append('<section class="position-detail-card"><h3>'+esc(item.get("position") or "Kadro")+'</h3><ul>'+"".join(rows)+"</ul></section>")
+            positions_html = "<h2>Kadro bazında kontenjan ve şartlar</h2><div class=\"position-detail-list\">"+"".join(cards)+"</div>"
+        elif positions:
             positions_html = "<h2>Pozisyonlar</h2><ul>" + "".join("<li>"+esc(x)+"</li>" for x in positions if x) + "</ul>"
         rules_html = ""
         if isinstance(rules,dict) and rules:
             bits=[]
-            for key,label in [("education_levels","Öğrenim düzeyi"),("departments","Bölüm"),("kpss_score_types","KPSS puan türü"),("kpss_min_score","Asgari KPSS puanı"),("age_limit","Yaş şartı"),("exam_type","Sınav türü")]:
+            labels=[("education_levels","Öğrenim düzeyi"),("departments","Bölüm"),("kpss_score_types","KPSS puan türü"),
+                ("kpss_min_score","Asgari KPSS puanı"),("kpss_year","KPSS yılı"),("age_min","En az yaş"),
+                ("age_max","En fazla yaş"),("age_as_of","Yaşın hesaplanacağı tarih"),("gender","Cinsiyet"),
+                ("driving_license","Ehliyet"),("residency_requirement","İkamet şartı"),("exam_type","Sınav türü"),
+                ("experience","Deneyim"),("military_status","Askerlik"),("application_place","Başvuru yeri"),
+                ("application_method_detail","Başvuru yöntemi"),("contact_info","İletişim")]
+            for key,label in labels:
                 val=rules.get(key)
-                if val: bits.append("<li><b>"+label+":</b> "+esc(", ".join(map(str,val)) if isinstance(val,list) else val)+"</li>")
-            if bits: rules_html="<h2>Yapılandırılmış başvuru koşulları</h2><ul>"+"".join(bits)+"</ul><p>Bu alanlar yalnızca ilanda yapılandırılmış bilgilerden oluşur. İlanın bütün özel şartları için resmî metni okuyun.</p>"
+                if val not in (None,"",[]):
+                    bits.append("<li><b>"+label+":</b> "+esc(", ".join(map(str,val)) if isinstance(val,list) else val)+"</li>")
+            for key,label in (("special_conditions","Özel şartlar"),("required_documents","Gerekli belgeler"),
+                              ("application_steps","Başvuru adımları"),("language_requirements","Yabancı dil şartı"),
+                              ("other_conditions","Diğer koşullar")):
+                vals=rules.get(key)
+                if isinstance(vals,list) and vals:
+                    bits.append("<li><b>"+label+":</b> "+esc("; ".join(map(str,vals)))+"</li>")
+            if bits: rules_html="<h2>Yapılandırılmış başvuru koşulları</h2><ul>"+"".join(bits)+"</ul><p>Bu alanlar resmî duyuru metninden yapılandırılmıştır. İlanın bütün özel şartları için resmî metni okuyun.</p>"
         application = str(j.get("application_method") or "").strip()
         application_url = safe_http_url(application)
         application_markup = ('<h2>Başvuru sistemi</h2><p><a class="button-primary" href="'+esc(application_url)+'" target="_blank" rel="noopener noreferrer">Doğrudan başvuru portalına git →</a></p>') if application_url else (('<h2>Başvuru yöntemi</h2>'+paragraphs(application)) if application else '')
