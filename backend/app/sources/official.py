@@ -544,81 +544,19 @@ def _detail(url, card_label=""):
             if re.search(r"(Üniversitesi|Belediye Başkanlığı|Genel Müdürlüğü|Bakanlığı|Ajansı)$", value, re.I) and len(value) < 180:
                 institution = value; break
 
+    # The collector is intentionally limited to MemuRobotu listing and detail pages.
+    # It never follows external institutional links and never downloads or inspects PDFs.
     official = None
-    official_candidates = []
     application_portal = None
-    has_application_context = any(
-        re.search(r"(?:başvuru yeri|başvuru adresi|başvuru sistemi|başvuru bağlantısı)", block, re.I)
-        for block in blocks
-    )
-    for href, label in p.links:
-        if not href:
-            continue
-        target = urljoin(url, href)
-        parsed_target = urlparse(target)
-        host = (parsed_target.hostname or "").lower()
-        label_folded = label.casefold()
-        if host not in HOSTS and parsed_target.scheme == "https":
-            label_is_host = bool(re.fullmatch(r"[a-z0-9.-]+\.[a-z]{2,}", label_folded))
-            is_application_link = (
-                any(word in label_folded for word in ("başvuru yap", "başvuru sistemi", "online başvuru", "başvuru adresi"))
-                or (has_application_context and (label_is_host or "ubys" in label_folded or "başvuru" in label_folded))
-            )
-            if application_portal is None and is_application_link:
-                application_portal = target
-            if not is_application_link:
-                score = 0
-                if any(word in label_folded for word in ("resmî ilan", "resmi ilan", "ilan metni", "kurum duyurusu", "duyuru metni")):
-                    score += 100
-                if host.endswith(".gov.tr"):
-                    score += 80
-                elif host.endswith((".edu.tr", ".bel.tr", ".k12.tr")):
-                    score += 70
-                if institution and any(part and part in host for part in re.findall(r"[a-z0-9]+", institution.casefold()) if len(part) >= 5):
-                    score += 15
-                if score:
-                    official_candidates.append((score, target))
-    if official_candidates:
-        official = sorted(official_candidates, key=lambda item: (-item[0], item[1]))[0][1]
-
     pdf_url = None
-    for href, label in p.links:
-        if href:
-            target = urljoin(url, href)
-            context = html[max(0, html.find(href)-900):html.find(href)+len(href)+500].casefold()
-            if urlparse(target).scheme == "https" and ("pdf" in label.casefold() or urlparse(target).path.casefold().endswith(".pdf") or ("ilan belgeleri" in context and "pdf" in context)):
-                pdf_url = target
-                break
-
-    # MemuRobotu often links to the institution's announcement page rather than
-    # exposing the PDF directly. Follow only the already-selected official page
-    # and only accept a PDF hosted on an official Turkish institutional domain.
-    if not pdf_url and official:
-        pdf_url = _find_official_pdf(official)
-
     pdf_text = ""
-    if pdf_url:
-        try:
-            pdf_text = _get_pdf(pdf_url)
-        except Exception:
-            # A broken/scanned PDF must not stop the rest of the source scan.
-            pdf_text = ""
     official_text, official_blocks = ("", [])
-    if not pdf_text and official:
-        # PDF is optional: use the selected official notice page as the summary source.
-        official_text, official_blocks = _get_official_notice_text(official)
     html_text = text
     html_blocks = p.blocks
-    notice_blocks = ([("p", line.strip()) for line in pdf_text.splitlines() if line.strip()]
-                     if pdf_text else official_blocks or html_blocks)
-    text = pdf_text or official_text or html_text
-    # Prefer an explicitly labelled date in the PDF; if absent, inspect the official
-    # detail page metadata and visible publication labels. Never substitute application dates.
-    announcement_start = (
-        _pdf_publication_date(pdf_text)
-        or _html_publication_date(html, html_blocks, html_text)
-        # Do not treat an ambiguous "İlan başlangıç" field as publication date.
-    )
+    notice_blocks = html_blocks
+    text = html_text
+    # Read publication date only from the MemuRobotu detail page.
+    announcement_start = _html_publication_date(html, html_blocks, html_text)
     application_start = _labeled_date(notice_blocks, text, ("Başvuru başlangıç tarihi", "Başvuru başlangıcı", "Başvuruların başlangıç tarihi", "Başvuruların başlangıcı", "Başlangıç tarihi"))
     application_end = _labeled_date(notice_blocks, text, ("Başvuru bitiş tarihi", "Başvuru bitiş", "İlan bitiş tarihi", "İlan bitiş", "Son başvuru tarihi", "Son başvuru"))
     deadline = application_end or card.get("deadline")
@@ -737,35 +675,30 @@ def _detail(url, card_label=""):
     if institution.startswith("Kurum bilgisi"):
         institution_match = re.search(r"([A-ZÇĞİÖŞÜ][^|.]{2,100}(?:Belediye Başkanlığı|Belediyesi|Üniversitesi|Genel Müdürlüğü|Bakanlığı))", text)
         if institution_match: institution = institution_match.group(1).strip()[:180]
-    # Prefer the official PDF's notice text; never mix source-site controls into it.
-    if pdf_text:
-        description = clean_listing_text(pdf_text[:80000])
-    elif official_text:
-        description = clean_listing_text(official_text[:80000])
-    else:
-        desc = []
-        if category: desc.append("İlan türü: "+category)
-        if deadline: desc.append("Son başvuru: "+deadline)
-        if count: desc.append("Kontenjan: "+str(count))
-        seen_blocks = set()
-        ignored = {
-            "ana sayfa", "ilanlar", "ilan ara", "giriş yap", "üye ol", "devamını oku",
-            "paylaş", "yazdır", "favorilere ekle", "karşılaştır", "ilanı paylaş",
-            "başvur", "başvuru yap", "ilanı incele", "ilan detayları", "pdf indir",
-            "önceki ilan", "sonraki ilan", "filtrele", "tüm ilanlar",
-        }
-        for value in blocks:
-            clean = re.sub(r"\s+", " ", value).strip()
-            key = clean.casefold()
-            if len(clean) < 3 or key == title.casefold() or key in ignored or key in seen_blocks:
-                continue
-            if re.search(r"^(?:paylaş|yazdır|favori|karşılaştır|başvur|filtrele|giriş yap|üye ol)\b", clean, re.I):
-                continue
-            seen_blocks.add(key)
-            desc.append(clean)
-            if len(desc) >= 100:
-                break
-        description = clean_listing_text("\n\n".join(desc)[:10000])
+    # Preserve the MemuRobotu detail-page content as the imported listing description.
+    desc = []
+    if category: desc.append("İlan türü: "+category)
+    if deadline: desc.append("Son başvuru: "+deadline)
+    if count: desc.append("Kontenjan: "+str(count))
+    seen_blocks = set()
+    ignored = {
+        "ana sayfa", "ilanlar", "ilan ara", "giriş yap", "üye ol", "devamını oku",
+        "paylaş", "yazdır", "favorilere ekle", "karşılaştır", "ilanı paylaş",
+        "başvur", "başvuru yap", "ilanı incele", "ilan detayları", "pdf indir",
+        "önceki ilan", "sonraki ilan", "filtrele", "tüm ilanlar",
+    }
+    for value in blocks:
+        clean = re.sub(r"\s+", " ", value).strip()
+        key = clean.casefold()
+        if len(clean) < 3 or key == title.casefold() or key in ignored or key in seen_blocks:
+            continue
+        if re.search(r"^(?:paylaş|yazdır|favori|karşılaştır|başvur|filtrele|giriş yap|üye ol)\b", clean, re.I):
+            continue
+        seen_blocks.add(key)
+        desc.append(clean)
+        if len(desc) >= 100:
+            break
+    description = clean_listing_text("\n\n".join(desc)[:10000])
     # Contradictory chronology is not repaired by guessing a likely month.
     invalid_announcement_start = bool(announcement_start and application_end and announcement_start > application_end)
     if invalid_announcement_start:
@@ -773,18 +706,12 @@ def _detail(url, card_label=""):
     if application_start and application_end and application_start > application_end:
         application_start = None
     # Keep provenance explicit: a PDF mirrored by the aggregator is not itself an official-hosted document.
-    pdf_is_official = bool(pdf_url and _is_official_host(urlparse(pdf_url).hostname))
-    rules["notice_text_source"] = "pdf" if pdf_text else "official_html" if official_text else "source_html"
-    rules["pdf_extraction_status"] = "text_extracted" if pdf_text else "text_unavailable" if pdf_url else "not_found"
-    rules["official_notice_verified"] = bool(official)
     checked = checked_at()
-    source_url = official or pdf_url or url
-    source_name = ("Resmî ilan PDF'i" if pdf_is_official else
-                   "Resmî kurum duyurusu" if official else
-                   "İlan PDF belgesi (ikincil kaynak)" if pdf_url else "MemuRobotu (ikincil kaynak)")
+    source_url = url
+    source_name = "MemuRobotu"
     return {"title":title[:240], "institution":institution, "description":description,
       "source_url":source_url, "source_reference_url":url, "source_name":source_name, "pdf_url":pdf_url,
-      "summary_source": "pdf" if pdf_text else "official_html" if official_text else None, "eligibility_rules":rules,
+      "summary_source": None, "eligibility_rules":rules,
       "city":city, "deadline":deadline,
       "announcement_start_date":announcement_start, "application_start_date":application_start,
       "application_end_date":application_end, "positions":positions,
@@ -836,11 +763,11 @@ def fetch_memurobotu_announcements(progress_callback=None):
             i = tasks[task]; url, label = found[i]
             try: rows[i] = task.result()
             except Exception as exc:
-                errors.append(f"Detay {url}: {type(exc).__name__}")
+                errors.append(f"Detay {url}: {type(exc).__name__}: {str(exc)[:220]}")
                 rows[i] = {"title":(label or "Kamu personel alım ilanı")[:240],
                   "institution":"Kurum bilgisi ilan detayında doğrulanacak",
-                  "description":"MemuRobotu listesinde bulundu; detay sayfası geçici olarak okunamadı. Resmî ilan metnini kontrol edin.",
-                   "source_url":url,"source_reference_url":url,"source_name":"MemuRobotu (ikincil kaynak)","pdf_url":None,"eligibility_rules":{},
+                  "description":"MemuRobotu listesinde bulundu; ilan detay sayfası geçici olarak okunamadı.",
+                   "source_url":url,"source_reference_url":url,"source_name":"MemuRobotu","pdf_url":None,"eligibility_rules":{},
                   "city":None,"deadline":None,"recruitment_type":None,"vacancy_count":None,"application_method":None,
                   "announcement_start_date":None,"application_start_date":None,"application_end_date":None,"positions":[],
                   "last_checked_at":checked_at()}
