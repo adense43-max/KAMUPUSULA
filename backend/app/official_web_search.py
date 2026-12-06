@@ -204,9 +204,10 @@ def discover_official_sources(listing, timeout=45):
     title = str(listing.get("title") or "").strip()[:250]
     institution = str(listing.get("institution") or "").strip()[:180]
     payload = {
-        "query": f'"{title}" "{institution}" Türkiye kamu personel alımı resmî duyuru (site:gov.tr OR site:edu.tr OR site:bel.tr OR site:k12.tr)',
+        "query": f'"{title}" "{institution}" Türkiye kamu personel alımı resmî duyuru',
         "type": "auto",
         "numResults": 8,
+        "includeDomains": ["gov.tr", "edu.tr", "bel.tr", "k12.tr"],
         "contents": {"text": {"maxCharacters": 12000}}
     }
     request = Request(
