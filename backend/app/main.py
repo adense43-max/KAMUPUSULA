@@ -1,6 +1,8 @@
 import asyncio
 import json
 import os
+import urllib.request
+import urllib.error
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import asynccontextmanager
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Query, Request
@@ -169,6 +171,84 @@ def admin_save_cloudflare_credentials(payload: dict, request: Request, x_admin_t
     from .secret_store import store_cloudflare_credentials
     store_cloudflare_credentials(account_id, api_token)
     return {"configured": True, "source": "panel", "message": "Cloudflare bilgileri şifrelenerek güvenli şekilde kaydedildi."}
+
+
+@app.get("/admin/settings/cloudflare/usage")
+def admin_cloudflare_daily_usage(request: Request, x_admin_token: str | None = Header(default=None)):
+    """Return account-wide Workers AI Neuron usage for the current UTC day."""
+    require_admin(request, x_admin_token)
+    from .secret_store import get_cloudflare_credentials
+    account_id, api_token = get_cloudflare_credentials()
+    if not account_id or not api_token:
+        raise HTTPException(400, "Önce Cloudflare Account ID ve API Token bilgilerini kaydedin.")
+
+    now = datetime.now(timezone.utc)
+    day = now.date().isoformat()
+    account_literal = json.dumps(account_id)
+    query = (
+        '{ viewer { accounts(filter: { accountTag: ' + account_literal + ' }) { '
+        'aiInferenceAdaptiveGroups(limit: 1000, filter: { date_geq: "' + day +
+        '", date_leq: "' + day + '" }) { count sum { totalNeurons totalInputTokens totalOutputTokens } '
+        'dimensions { modelId date requestSource } } } } }'
+    )
+    payload = json.dumps({"query": query}).encode("utf-8")
+    req = urllib.request.Request(
+        "https://api.cloudflare.com/client/v4/graphql",
+        data=payload,
+        headers={"Authorization": "Bearer " + api_token, "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as response:
+            body = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        # Do not expose upstream response bodies or credentials.
+        if exc.code in (401, 403):
+            raise HTTPException(403, "Cloudflare Analytics verisine erişilemiyor. API Token'a Account Analytics → Read izni ekleyin.") from exc
+        raise HTTPException(502, "Cloudflare kullanım verisi alınamadı (HTTP " + str(exc.code) + ").") from exc
+    except Exception as exc:
+        raise HTTPException(502, "Cloudflare kullanım verisi alınamadı (" + type(exc).__name__ + ").") from exc
+
+    errors = body.get("errors") or []
+    if errors:
+        message = " ".join(str(item.get("message", "")) for item in errors if isinstance(item, dict)).lower()
+        if any(word in message for word in ("permission", "not authorized", "unauthorized", "forbidden", "access denied")):
+            raise HTTPException(403, "Cloudflare Analytics izni eksik. API Token'a Account Analytics → Read izni ekleyin.")
+        raise HTTPException(502, "Cloudflare Analytics sorgusu başarısız oldu. Token izinlerini ve hesabı kontrol edin.")
+    accounts = ((body.get("data") or {}).get("viewer") or {}).get("accounts") or []
+    if not accounts:
+        raise HTTPException(502, "Cloudflare hesabı için kullanım verisi bulunamadı.")
+    groups = accounts[0].get("aiInferenceAdaptiveGroups") or []
+    neurons = 0.0
+    requests_count = 0
+    input_tokens = 0
+    output_tokens = 0
+    models = {}
+    for group in groups:
+        sums = group.get("sum") or {}
+        neurons += float(sums.get("totalNeurons") or 0)
+        requests_count += int(group.get("count") or 0)
+        input_tokens += int(sums.get("totalInputTokens") or 0)
+        output_tokens += int(sums.get("totalOutputTokens") or 0)
+        model = (group.get("dimensions") or {}).get("modelId") or "Bilinmeyen model"
+        models[model] = models.get(model, 0.0) + float(sums.get("totalNeurons") or 0)
+    daily_limit = 10000
+    used = round(neurons, 2)
+    remaining = round(max(0.0, daily_limit - used), 2)
+    return {
+        "date_utc": day,
+        "timezone": "UTC",
+        "daily_free_limit_neurons": daily_limit,
+        "used_neurons": used,
+        "remaining_neurons": remaining,
+        "usage_percent": round(min(100.0, used / daily_limit * 100), 1),
+        "requests": requests_count,
+        "input_tokens": input_tokens,
+        "output_tokens": output_tokens,
+        "models": [{"model": name, "neurons": round(value, 2)} for name, value in sorted(models.items(), key=lambda item: item[1], reverse=True)],
+        "resets_at": "00:00 UTC (günlük kota)",
+        "updated_at": now.isoformat(),
+    }
 
 
 @app.post("/admin/settings/cloudflare/test")
