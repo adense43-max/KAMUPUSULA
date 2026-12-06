@@ -304,6 +304,16 @@ def _detail(url, card_label=""):
             if x.casefold() in category_text), None)
     # Merge fields visible on the source listing card; detail-page values take priority.
     category = category or card.get("recruitment_type")
+    position_details = _extract_position_details(html)
+    multi_position_notice = len(positions) > 1 or (count is not None and count > 1) or bool(position_details)
+    if multi_position_notice:
+        for key in ("education_levels", "gender", "minimum_age", "maximum_age",
+                    "age_limit", "age_requirement", "driving_license",
+                    "department_requirement", "position_grade", "kpss_score_types",
+                    "kpss_year", "minimum_kpss_score", "score_requirement"):
+            card_rules = dict(card.get("eligibility_rules") or {})
+            card_rules.pop(key, None)
+            rules = dict(card_rules)
     # Do not infer a notice-wide education level from a title or arbitrary mention.
     education = []
     for label, pattern in (
@@ -318,7 +328,6 @@ def _detail(url, card_label=""):
     rules = dict(card.get("eligibility_rules") or {})
     if education:
         rules["education_levels"] = list(dict.fromkeys(education))
-    position_details = _extract_position_details(html)
     if position_details:
         rules["position_details"] = position_details
         rules.pop("education_levels", None)
@@ -334,12 +343,13 @@ def _detail(url, card_label=""):
     ):
         value = _labeled_value(p.blocks, text, labels)
         if value: rules[key] = value[:500]
-    scores = sorted(set(x.upper() for x in re.findall(r"\bKPSS\s*(P\d{1,3})\b", text, re.I)))
-    if scores: rules["kpss_score_types"] = scores
-    year_match = re.search(r"KPSS.{0,100}?(20\d{2})\s*yılı", text, re.I)
-    if year_match: rules["kpss_year"] = int(year_match.group(1))
-    minimum = re.search(r"(?:KPSS\s*P\d{1,3}.{0,60}?en az|en az)\s*(\d{2,3})(?:\s*puan)?", text, re.I)
-    if minimum: rules["minimum_kpss_score"] = int(minimum.group(1))
+    if not multi_position_notice:
+        scores = sorted(set(x.upper() for x in re.findall(r"\bKPSS\s*(P\d{1,3})\b", text, re.I)))
+        if scores: rules["kpss_score_types"] = scores
+        year_match = re.search(r"KPSS.{0,100}?(20\d{2})\s*yılı", text, re.I)
+        if year_match: rules["kpss_year"] = int(year_match.group(1))
+        minimum = re.search(r"(?:KPSS\s*P\d{1,3}.{0,60}?en az|en az)\s*(\d{2,3})(?:\s*puan)?", text, re.I)
+        if minimum: rules["minimum_kpss_score"] = int(minimum.group(1))
     # Province comes from explicit location syntax, not every city name mentioned in the notice.
     city_match = re.search(r"\b([A-ZÇĞİÖŞÜ][a-zçğıöşü]+)\s+ili\s+[A-ZÇĞİÖŞÜ]", text)
     if not city_match:
@@ -357,6 +367,9 @@ def _detail(url, card_label=""):
         rules.pop("gender", None)
         rules.pop("minimum_age", None)
         rules.pop("maximum_age", None)
+        for key in ("kpss_score_types", "kpss_year", "minimum_kpss_score", "score_requirement",
+                    "department_requirement", "position_grade", "driving_license"):
+            rules.pop(key, None)
         # Store concise position names separately; keep full requirements in eligibility_rules.
         positions = list(dict.fromkeys(x["title"] for x in position_details if x.get("title")))
         first_position = position_details[0]
