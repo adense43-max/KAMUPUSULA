@@ -22,7 +22,7 @@ from .schemas import (EligibilityProfile, ListingCreate, ListingOut, FavoriteOut
                       UserProfile, SavedSearchCreate, ApplicationCreate, ReminderCreate)
 from .sources.official import fetch_memurobotu_announcements, fetch_all_announcements, source_status, checked_at as source_checked_at, _get_pdf, _detail
 from .ai_parser import ai_enabled, enrich_candidate, enrich_candidate_with_rules, max_ai_candidates, summarize_notice_detailed
-from .summary_queue import reset_interrupted_summary_jobs, seed_missing_summary_jobs, summary_queue_stats, summary_queue_worker
+from .summary_queue import summary_queue_stats
 
 ADMIN_TOKEN = os.getenv("KAMUPUSULA_ADMIN_TOKEN")
 ADMIN_PASSWORD = os.getenv("KAMUPUSULA_ADMIN_PASSWORD")
@@ -43,20 +43,11 @@ def require_dev_user_routes():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Source scans are started only by an explicit administrator action.
+    # AI enrichment is intentionally disabled. Listings remain available for
+    # manual editorial completion; source scanning and the rest of the API stay on.
     init_db()
     seed_default_guide_content()
-    reset_interrupted_summary_jobs()
-    seed_missing_summary_jobs()
-    summary_task = asyncio.create_task(summary_queue_worker())
-    try:
-        yield
-    finally:
-        summary_task.cancel()
-        try:
-            await summary_task
-        except asyncio.CancelledError:
-            pass
+    yield
 
 
 app = FastAPI(title="KamuPusula API", version="0.2.0", lifespan=lifespan)
@@ -1299,12 +1290,8 @@ def _ingest_candidates(candidates, source_label, progress_callback=None, force_s
                     })
                 except Exception:
                     pass
-    # Put freshly ingested listings into the persistent official-source AI + SEO
-    # queue immediately; the worker starts processing without waiting for its next sweep.
-    try:
-        ai_queue_added = seed_missing_summary_jobs()
-    except Exception:
-        ai_queue_added = 0
+    # AI enrichment queue is disabled; imported listings stay pending for manual review.
+    ai_queue_added = 0
     counts = _listing_status_counts()
     return {"found":len(candidates),"inserted_pending":inserted,"ai_queue_added":ai_queue_added,
             "additional_sources_linked":linked,"duplicates_skipped":duplicates,
@@ -1432,15 +1419,13 @@ def refresh_memurobotu_listings(background_tasks: BackgroundTasks, request: Requ
     background_tasks.add_task(_run_memurobotu_refresh)
     return {"status":"started"}
 
-@app.post("/admin/summaries/backfill", status_code=202)
+@app.post("/admin/summaries/backfill")
 def backfill_all_notice_summaries(request: Request,
                                   x_admin_token: str | None = Header(default=None)):
-    """Enqueue every listing without an AI summary; the persistent worker handles retries."""
+    """AI enrichment is disabled; editors provide listing details manually."""
     require_admin(request, x_admin_token)
-    added = seed_missing_summary_jobs()
-    stats = summary_queue_stats()
-    return {"status":"queued","added":added,"queue":stats,
-            "message":"Özeti eksik ilanlar kalıcı kuyruğa alındı; Gemini ana sağlayıcıdır, kota dolduğunda Cloudflare Workers AI geçici yedek olarak denenir."}
+    return {"status":"disabled","added":0,
+            "message":"Yapay zekâ analizi devre dışı. İlan bilgileri manuel olarak girilmelidir."}
 
 
 @app.get("/admin/summaries/queue/status")

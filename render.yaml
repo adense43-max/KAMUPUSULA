@@ -22,3 +22,5 @@ services:
         value: "false"
       - key: KAMUPUSULA_AUTO_SCAN_ENABLED
         value: "false"
+      - key: KAMUPUSULA_AI_ENABLED
+        value: "false"
