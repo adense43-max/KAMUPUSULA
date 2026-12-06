@@ -184,7 +184,7 @@ def enrich_candidate_with_rules(candidate):
 
     position_specific = (len(candidate.get("positions") or []) > 1
         or bool(rules.get("position_details"))
-        or (isinstance(candidate.get("vacancy_count"), int) and candidate.get("vacancy_count") > 1))
+)
     score_types = sorted(set(x.upper() for x in re.findall(r"\bKPSS\s*(P\d{1,3})\b", text, re.I)))
     if score_types and not position_specific:
         fill_rule("kpss_score_types", score_types)
