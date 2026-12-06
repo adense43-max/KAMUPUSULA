@@ -763,11 +763,11 @@ def fetch_memurobotu_announcements(progress_callback=None):
             i = tasks[task]; url, label = found[i]
             try: rows[i] = task.result()
             except Exception as exc:
-                errors.append(f"Detay {url}: {type(exc).__name__}")
+                errors.append(f"Detay {url}: {type(exc).__name__}: {str(exc)[:220]}")
                 rows[i] = {"title":(label or "Kamu personel alım ilanı")[:240],
                   "institution":"Kurum bilgisi ilan detayında doğrulanacak",
-                  "description":"MemuRobotu listesinde bulundu; detay sayfası geçici olarak okunamadı. Resmî ilan metnini kontrol edin.",
-                   "source_url":url,"source_reference_url":url,"source_name":"MemuRobotu (ikincil kaynak)","pdf_url":None,"eligibility_rules":{},
+                  "description":"MemuRobotu listesinde bulundu; ilan detay sayfası geçici olarak okunamadı.",
+                   "source_url":url,"source_reference_url":url,"source_name":"MemuRobotu","pdf_url":None,"eligibility_rules":{},
                   "city":None,"deadline":None,"recruitment_type":None,"vacancy_count":None,"application_method":None,
                   "announcement_start_date":None,"application_start_date":None,"application_end_date":None,"positions":[],
                   "last_checked_at":checked_at()}
