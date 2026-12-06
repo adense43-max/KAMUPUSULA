@@ -287,16 +287,16 @@ def _clean_facts(data, application_urls, source_urls=None, source_text=""):
     current_url=None
     current_lines=[]
     for line in str(source_text or "").splitlines():
-        marker=re.match(r"\\[RESMÎ KURUM SAYFASI: (https://[^\\]]+)\\]$",line.strip())
+        marker=re.match(r"\[RESMÎ KURUM SAYFASI: (https://[^\]]+)\]$",line.strip())
         if marker:
             if current_url:
-                page_texts[current_url]="\\n".join(current_lines)
+                page_texts[current_url]="\n".join(current_lines)
             current_url=_normalise_request_url(marker.group(1))
             current_lines=[]
         elif current_url:
             current_lines.append(line)
     if current_url:
-        page_texts[current_url]="\\n".join(current_lines)
+        page_texts[current_url]="\n".join(current_lines)
     raw_evidence=data.get("evidence") if isinstance(data.get("evidence"),list) else []
     for item in raw_evidence:
         if not isinstance(item,dict):
