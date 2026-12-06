@@ -245,12 +245,12 @@ def enrich_candidate_with_rules(candidate):
     gender = _first_match([r"(?:cinsiyet|cinsiyet şartı)\s*[:：-]?\s*(Kadın\s*/\s*Erkek|Kadın|Erkek)"], description) if not position_specific else None
     if gender:
         fill_rule("gender", re.sub(r"\s+", " ", gender.group(1)))
-    license_match = _first_match([r"\b([A-Z])\s*sınıfı\s+sürücü\s+belges"], text)
+    license_match = _first_match([r"\b([A-Z])\s*sınıfı\s+sürücü\s+belges"], text) if not position_specific else None
     if license_match:
         fill_rule("driving_license", license_match.group(1).upper())
     department = _first_match([
         r"((?:mimarlık|mühendislik|hukuk|iktisat|işletme|bilgisayar|elektrik|makine|inşaat|hemşirelik|öğretmenlik)[^.]{0,140}?(?:programından|bölümünden|alanından)\s+mezun\s+olmak)"
-    ], text)
+    ], text) if not position_specific else None
     if department:
         fill_rule("department_requirement", department.group(1).strip()[:300])
 
