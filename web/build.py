@@ -151,12 +151,6 @@ def job_age_limit(job):
         return f"En az {min_age} yaş"
     if max_age:
         return f"En fazla {max_age} yaş"
-    text = " ".join(str(job.get(k) or "") for k in ("description", "ai_readable_content", "requirements"))
-    patterns = (r"(?i)(\d{1,2})\s*yaşından\s*(?:gün\s*)?almamış", r"(?i)(\d{1,2})\s*yaşını\s*doldurmamış", r"(?i)(\d{1,2})\s*[-–]\s*(\d{1,2})\s*yaş")
-    for pattern in patterns:
-        match = re.search(pattern, text)
-        if match:
-            return match.group(0)
     return "Belirtilmemiş"
 
 
