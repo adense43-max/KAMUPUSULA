@@ -116,3 +116,29 @@ def test_free_rule_parser_does_not_guess_city_or_overwrite_existing_facts():
     assert candidate["vacancy_count"] == 8
     assert candidate["eligibility_rules"]["kpss_score_types"] == ["P93"]
     assert candidate["ai_readable_content"]
+
+
+
+def test_rule_parser_does_not_infer_gender_or_degree_from_title_or_unlabelled_text():
+    from app.ai_parser import enrich_candidate_with_rules
+
+    candidate = {
+        "title": "Profesör ve Doçent Alımı",
+        "description": "Erkek adaylar için farklı görev koşulları uygulanabilir.",
+        "eligibility_rules": {},
+    }
+    enrich_candidate_with_rules(candidate)
+    assert "gender" not in candidate["eligibility_rules"]
+    assert "education_levels" not in candidate["eligibility_rules"]
+
+
+def test_rule_parser_accepts_explicitly_labelled_gender_condition():
+    from app.ai_parser import enrich_candidate_with_rules
+
+    candidate = {
+        "title": "Personel Alımı",
+        "description": "Cinsiyet şartı: Kadın. Son başvuru tarihi: 7 Aralık 2026.",
+        "eligibility_rules": {},
+    }
+    enrich_candidate_with_rules(candidate)
+    assert candidate["eligibility_rules"]["gender"] == "Kadın"
