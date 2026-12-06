@@ -143,8 +143,8 @@ def job_age_limit(job):
         value = rules.get(key) or job.get(key)
         if value:
             return str(value)
-    min_age = rules.get("min_age") or job.get("min_age")
-    max_age = rules.get("max_age") or job.get("max_age")
+    min_age = rules.get("minimum_age") or rules.get("min_age") or job.get("minimum_age") or job.get("min_age")
+    max_age = rules.get("maximum_age") or rules.get("max_age") or job.get("maximum_age") or job.get("max_age")
     if min_age and max_age:
         return f"{min_age}-{max_age} yaş"
     if min_age:
