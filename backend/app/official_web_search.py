@@ -36,6 +36,39 @@ def _filter_official_urls(candidates):
     return urls
 
 
+def _bing_candidates(listing, timeout=12):
+    title = str(listing.get("title") or "").strip()[:250]
+    institution = str(listing.get("institution") or "").strip()[:180]
+    query = f'"{title}" "{institution}" (site:gov.tr OR site:edu.tr OR site:bel.tr OR site:k12.tr)'
+    url = "https://www.bing.com/search?" + urlencode({"q": query, "count": 10})
+    request = Request(
+        url,
+        headers={
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.7",
+        },
+    )
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            status = response.getcode()
+            raw = response.read(500_000).decode("utf-8", "replace")
+        if status != 200:
+            return [], f"Bing HTTP {status}"
+        blocks = re.findall(r'<li\b[^>]*class=["\'][^"\']*b_algo[^"\']*["\'][^>]*>[\s\S]*?</li>', raw, flags=re.IGNORECASE)
+        candidates = []
+        for block in blocks[:20]:
+            match = re.search(r'<h2[^>]*>\s*<a[^>]*href=["\']([^"\']+)', block, flags=re.IGNORECASE)
+            if match:
+                candidates.append(unescape(match.group(1)))
+        if not candidates:
+            return [], "Bing sonuç vermedi veya otomatik erişimi engelledi"
+        return candidates, None
+    except (HTTPError, URLError, TimeoutError, ValueError) as exc:
+        reason = getattr(exc, "reason", None)
+        return [], f"Bing araması başarısız: {type(exc).__name__}"+(f" ({str(reason)[:100]})" if reason else "")
+
+
 def _duckduckgo_candidates(listing, timeout=12):
     title = str(listing.get("title") or "").strip()[:250]
     institution = str(listing.get("institution") or "").strip()[:180]
@@ -76,7 +109,8 @@ def _duckduckgo_candidates(listing, timeout=12):
             return [], "DuckDuckGo sonuç vermedi veya otomatik erişimi engelledi"
         return candidates, None
     except (HTTPError, URLError, TimeoutError, ValueError) as exc:
-        return [], f"DuckDuckGo araması başarısız: {type(exc).__name__}"
+        reason = getattr(exc, "reason", None)
+        return [], f"DuckDuckGo araması başarısız: {type(exc).__name__}"+(f" ({str(reason)[:100]})" if reason else "")
 
 
 def discover_official_urls(listing, timeout=45):
@@ -141,8 +175,11 @@ def discover_official_urls(listing, timeout=45):
         except (HTTPError, URLError, TimeoutError, KeyError, IndexError, TypeError, ValueError, AttributeError) as exc:
             groq_error = _safe_error("Groq web arama", exc)
 
-    ddg_candidates, ddg_error = _duckduckgo_candidates(listing)
-    ddg_urls = _filter_official_urls(ddg_candidates)
-    if ddg_urls:
-        return ddg_urls, None
-    return [], f"{groq_error}; yedek arama: {ddg_error or 'resmî bağlantı bulunamadı'}"
+    fallback_errors = []
+    for provider_name, provider in (("Bing", _bing_candidates), ("DuckDuckGo", _duckduckgo_candidates)):
+        candidates, provider_error = provider(listing)
+        urls = _filter_official_urls(candidates)
+        if urls:
+            return urls, None
+        fallback_errors.append(provider_error or f"{provider_name} resmî bağlantı bulamadı")
+    return [], f"{groq_error}; yedek arama: {'; '.join(fallback_errors)}"
