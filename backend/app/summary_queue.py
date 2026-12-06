@@ -237,7 +237,7 @@ def _parse_json_field(row,key,default):
     return value if isinstance(value,type(default)) else default
 
 def _normalise_evidence_text(value):
-    return re.sub(r"\\s+", " ", str(value or "")).strip().casefold()
+    return re.sub(r"\s+", " ", str(value or "")).strip().casefold()
 
 
 def _clean_facts(data, application_urls, source_urls=None, source_text=""):
@@ -282,7 +282,7 @@ def _clean_facts(data, application_urls, source_urls=None, source_text=""):
             facts[key]=None
 
     raw_count=text_value("vacancy_count",20)
-    count_match=re.search(r"\\d+",raw_count.replace(".","").replace(",","")) if raw_count else None
+    count_match=re.search(r"\d+",raw_count.replace(".","").replace(",","")) if raw_count else None
     facts["vacancy_count"]=int(count_match.group(0)) if count_match else None
     positions=data.get("positions")
     facts["positions"]=(list(dict.fromkeys(x.strip()[:300] for x in positions
@@ -309,7 +309,7 @@ def _clean_facts(data, application_urls, source_urls=None, source_text=""):
             clean=list(dict.fromkeys(str(x).strip()[:500] for x in value if str(x).strip()))[:100]
             if clean:rules[key]=clean
         elif key in {"age_min","age_max"}:
-            match=re.search(r"\\d+",str(value))
+            match=re.search(r"\d+",str(value))
             if match and 14<=int(match.group(0))<=100:rules[key]=int(match.group(0))
         elif key=="kpss_min_score":
             try:
@@ -327,7 +327,7 @@ def _clean_facts(data, application_urls, source_urls=None, source_text=""):
                     vals=item.get(field)
                     detail[field]=[str(x).strip()[:300] for x in vals if str(x).strip()] if isinstance(vals,list) else []
                 raw=item.get("vacancy_count")
-                match=re.search(r"\\d+",str(raw).replace(".","").replace(",","")) if raw else None
+                match=re.search(r"\d+",str(raw).replace(".","").replace(",","")) if raw else None
                 detail["vacancy_count"]=int(match.group(0)) if match else None
                 try:detail["kpss_min_score"]=float(str(item.get("kpss_min_score")).replace(",", ".")) if item.get("kpss_min_score") else None
                 except ValueError:detail["kpss_min_score"]=None
