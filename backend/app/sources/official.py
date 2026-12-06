@@ -273,7 +273,7 @@ def _detail(url, card_label=""):
             label_is_host = bool(re.fullmatch(r"[a-z0-9.-]+\.[a-z]{2,}", label_folded))
             if application_portal is None and (
                 any(word in label_folded for word in ("başvuru yap", "başvuru sistemi", "online başvuru", "başvuru adresi"))
-                or (has_application_context and (label_is_host or "başvuru" in label_folded))
+                or (has_application_context and label_is_host)
             ):
                 application_portal = target
             if official is None and any(
