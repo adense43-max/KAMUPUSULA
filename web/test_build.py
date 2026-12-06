@@ -205,3 +205,24 @@ class WebBuildTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_deadline_ribbon_renders_clock_icon_and_accurate_seven_day_label(self):
+        from datetime import date
+        markup = build.deadline_ribbon_markup([
+            {"id": 1, "title": "Yakın tarihli ilan", "institution": "Örnek Kurum", "deadline": "2026-12-13"},
+            {"id": 2, "title": "Sekiz gün sonraki ilan", "institution": "Diğer Kurum", "deadline": "2026-12-14"},
+        ], today=date(2026, 12, 6))
+        self.assertIn(build.icon_svg("clock"), markup)
+        self.assertIn("Son 7 günde başvurusu bitiyor", markup)
+        self.assertIn("Yakın tarihli ilan", markup)
+        self.assertNotIn("Sekiz gün sonraki ilan", markup)
+        self.assertNotIn("{icon_svg", markup)
+
+    def test_detail_share_actions_are_compact_and_single_row_on_mobile(self):
+        source = Path(build.__file__).read_text(encoding="utf-8")
+        css = (Path(__file__).resolve().parent / "design.css").read_text(encoding="utf-8")
+        self.assertIn('class="detail-share-actions"', source)
+        self.assertIn('>WhatsApp</span>', source)
+        self.assertIn(".detail-share-actions{", css)
+        self.assertIn("grid-template-columns:repeat(4,minmax(0,1fr))", css)
+
