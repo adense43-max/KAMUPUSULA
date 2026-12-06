@@ -1293,9 +1293,14 @@ def main():
         seo_page_keywords = str(j.get("seo_keywords") or "").strip()
         institution = str(j.get("institution") or "Kurum bilgisi")
         original_desc = job_text(j)
-        summary = str(j.get("ai_readable_content") or "").strip()
+        ai_summary = str(j.get("ai_readable_content") or "").strip()
         desc = original_desc.strip()
-        summary_markup = ('<section class="ai-summary-panel" id="live-ai-summary-panel"><div class="ai-summary-heading"><span class="ai-summary-kicker">KAMUPUSULA AKILLI ÖZET</span><span class="ai-summary-source">' + esc("Kaynak: " + ("Resmî kurum sayfası (AI doğrulaması)" if job_source_label(j) == "Resmî kurum sayfası doğrulandı" else "ilan metni")) + '</span></div><h2>İlanın kısa özeti</h2>' + ai_summary_html(summary) + '<p class="ai-summary-note">Bu bölüm otomatik hazırlanmış bilgilendirme özetidir. Kesin koşullar için orijinal ilan metnini ve kurum duyurusunu esas alın.</p></section>') if summary else '<section class="ai-summary-panel" id="live-ai-summary-panel"><h2>İlan özeti henüz hazırlanmadı</h2><div class="ai-summary-body" id="live-ai-summary"><p>Eksik bilgiler tahmin edilmez. Orijinal ilan metnini ve kaynak bağlantısını inceleyin.</p></div></section>'
+        summary = ai_summary or desc
+        summary_heading = "İlanın kısa özeti" if ai_summary else "İlan metni"
+        summary_kicker = "KAMUPUSULA AKILLI ÖZET" if ai_summary else "KAYNAK SAYFADAN ALINDI"
+        summary_note = ("Bu bölüm otomatik hazırlanmış bilgilendirme özetidir. Kesin koşullar için orijinal ilan metnini ve kurum duyurusunu esas alın."
+                        if ai_summary else "Kaynak sayfadaki ilan metni aktarılmıştır. Başvuru öncesinde kurumun resmî duyurusunu kontrol edin.")
+        summary_markup = ('<section class="ai-summary-panel" id="live-ai-summary-panel"><div class="ai-summary-heading"><span class="ai-summary-kicker">' + summary_kicker + '</span><span class="ai-summary-source">' + esc("Kaynak: " + ("Resmî kurum sayfaları" if job_source_label(j) == "Resmî kurum sayfası doğrulandı" else "ilan metni")) + '</span></div><h2>' + esc(summary_heading) + '</h2><div class="ai-summary-body" id="live-ai-summary">' + ai_summary_html(summary) + '</div><p class="ai-summary-note">' + esc(summary_note) + '</p></section>') if summary else '<section class="ai-summary-panel" id="live-ai-summary-panel"><h2>İlan metni henüz alınamadı</h2><div class="ai-summary-body" id="live-ai-summary"><p>Kaynak sayfada okunabilir ilan metni bulunamadı. Kaynak bağlantısını inceleyin.</p></div></section>'
         original_markup = ('<details class="original-notice"><summary>Orijinal ilan açıklamasını göster</summary>' + paragraphs(desc) + '</details>') if desc else '<p class="muted">Orijinal ilan metni alınamadı. Kurum duyurusunu açarak kontrol edin.</p>'
         city = str(j.get("city") or "Türkiye geneli")
         kind = str(j.get("recruitment_type") or j.get("institution_type") or "Personel alımı")
