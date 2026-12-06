@@ -120,6 +120,10 @@ def seed_missing_summary_jobs():
             WHERE last_error LIKE ? OR last_error LIKE ?""",
             (ANALYSIS_VERSION,"%urlsplit%","%ascii codec%"))
         db.execute("""UPDATE ai_summary_jobs SET status='queued',attempts=0,next_attempt_at=0,locked_at=NULL,
+            last_error='Sağlayıcı hataları sonrası yerel doğrulama özetiyle yeniden kuyruğa alındı.',
+            updated_at=CURRENT_TIMESTAMP WHERE status='failed'
+            AND (last_error LIKE '%HTTP 429%' OR last_error LIKE '%HTTP 403%')""")
+        db.execute("""UPDATE ai_summary_jobs SET status='queued',attempts=0,next_attempt_at=0,locked_at=NULL,
             analysis_version=?,last_error='Yeni doğrulama sürümü için yeniden kuyruğa alındı.',
             updated_at=CURRENT_TIMESTAMP WHERE analysis_version<? AND status='failed'""",
             (ANALYSIS_VERSION,ANALYSIS_VERSION))
@@ -145,7 +149,7 @@ def summary_queue_stats():
     counts={row["status"]:int(row["n"]) for row in rows}
     provider_keys,_provider_order=configured_providers()
     return {"missing_summaries":int(missing),"seo_missing":int(seo_missing),"seo_ready":int(seo_ready),
-            "web_search_available":bool(provider_keys.get("groq") or provider_keys.get("exa")),
+            "web_search_available":bool(provider_keys.get("exa")),
             "queued":counts.get("queued",0),"processing":counts.get("processing",0),
             "completed":counts.get("completed",0),"failed":counts.get("failed",0),
             "retrying":sum(int(row["retried"] or 0) for row in rows),
