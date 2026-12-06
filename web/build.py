@@ -1354,7 +1354,7 @@ def main():
             condition = department_conditions[index] if isinstance(department_conditions, list) and index < len(department_conditions) else ""
             department_rows.append("<tr><td>"+esc(department)+"</td><td>"+esc(condition or rules.get("education_levels") or "İlanda ayrıca belirtilmemiş")+"</td></tr>")
         if not department_rows and department_conditions:
-            for condition in department_conditions if isinstance(department_conditions, list) else []:
+            for condition in (department_conditions if isinstance(department_conditions, list) else []):
                 department_rows.append("<tr><td>Belirtilen bölüm şartı</td><td>"+esc(condition)+"</td></tr>")
         for item in (position_details if isinstance(position_details, list) else []):
             if not isinstance(item, dict): continue
