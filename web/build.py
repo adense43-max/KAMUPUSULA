@@ -203,6 +203,66 @@ def job_vacancy_label(job):
     value = job.get("vacancy_count")
     return "Belirtilmemiş" if value in (None, "") else str(value)
 
+
+def job_kpss_label(job):
+    rules = job_rule_data(job)
+    if rules.get("kpss_required") is False or job.get("kpss_required") is False:
+        return "KPSS'siz"
+    values = job_kpss(job)
+    if values != "Belirtilmemiş":
+        return values
+    raw = fold(job_source_text(job))
+    free_terms = ("kpss siz", "kpss puani aranmaz", "kpss puani istenmez", "kpss sarti aranmaz", "kpss sarti yoktur", "kpss olmadan")
+    if any(term in raw for term in free_terms):
+        return "KPSS'siz"
+    types = sorted(set(re.findall(r"\\bP[1-9]\\b", job_source_text(job).upper())))
+    return ", ".join(types) if types else "Belirtilmemiş"
+
+def job_kpss_min_score(job):
+    rules = job_rule_data(job)
+    if rules.get("kpss_required") is False or job.get("kpss_required") is False:
+        return "Yok"
+    value = rules.get("kpss_min_score") or rules.get("min_kpss_score") or rules.get("minimum_kpss_score")
+    if value not in (None, ""):
+        try:
+            number = float(value)
+            return f"En az {int(number) if number.is_integer() else number}"
+        except (TypeError, ValueError):
+            return str(value)
+    raw = job_source_text(job)
+    patterns = (r"(?i)KPSS[^.\\n]{0,100}?(?:en az|asgari|taban|minimum)\\s*(\\d{2,3}(?:[,.]\\d+)?)", r"(?i)(?:en az|asgari|taban|minimum)\\s*(\\d{2,3}(?:[,.]\\d+)?)\\s*(?:KPSS|puan)")
+    for pattern in patterns:
+        match = re.search(pattern, raw)
+        if match:
+            try:
+                score = float(match.group(1).replace(",", "."))
+                if 0 <= score <= 100:
+                    return f"En az {int(score) if score.is_integer() else score}"
+            except ValueError:
+                pass
+    return "Belirtilmemiş"
+
+def job_department_label(job):
+    rules = job_rule_data(job)
+    values = rules.get("departments") or job.get("departments") or []
+    if isinstance(values, str):
+        values = [x.strip() for x in re.split(r"[,;/|]", values) if x.strip()]
+    if values:
+        return ", ".join(str(x) for x in values if x)
+    match = re.search(r"(?i)([^.\\n]{0,100}(?:bölümünden|programından|mezunu|mezun olmak)[^.\\n]{0,100})", job_source_text(job))
+    return re.sub(r"\\s+", " ", match.group(1)).strip() if match else "Belirtilmemiş"
+
+def job_application_period(job):
+    start = parsed_date(job.get("application_start_date"))
+    end = parsed_date(job.get("application_end_date") or job.get("deadline"))
+    if start and end:
+        return f"{date_label(start)} – {date_label(end)}"
+    if start:
+        return f"{date_label(start)} tarihinden itibaren"
+    if end:
+        return f"Son gün {date_label(end)}"
+    return "Tarih belirtilmemiş"
+
 def job_institution_type(job):
     raw = str(job.get("institution_type") or "").strip()
     text = fold(raw + " " + str(job.get("institution") or ""))
@@ -388,6 +448,8 @@ def job_card(job):
     kpss_min_raw = job_kpss_min_score(job)
     age_raw = job_age_limit(job)
     residency_raw = job_residency(job)
+    department_raw = job_department_label(job)
+    application_period = job_application_period(job)
     education_filter = esc(job_education_filter(job))
     kpss_filter = esc(fold(kpss_raw))
     vacancy_value = job.get("vacancy_count")
@@ -440,7 +502,7 @@ def job_card(job):
       <div class="decision-badges" aria-label="Başvuru için önemli koşullar">
         <span class="decision-badge {kpss_class}"><b>KPSS</b> {esc(kpss_raw)}</span>
         <span class="decision-badge"><b>Asgari KPSS</b> {esc(kpss_min_raw)}</span>
-        <span class="decision-badge"><b>Eğitim</b> {esc(education_label)}</span>
+        <span class="decision-badge"><b>Eğitim</b> {esc(education_label)}</span>\n        <span class="decision-badge"><b>Bölüm</b> {esc(department_raw)}</span>\n        <span class="decision-badge"><b>Başvuru</b> {esc(application_period)}</span>
         <span class="decision-badge"><b>İkamet</b> {esc(residency_raw)}</span>
         <span class="decision-badge"><b>Yaş</b> {esc(age_raw)}</span>
       </div>
@@ -1059,7 +1121,7 @@ def main():
         original_desc = job_text(j)
         summary = str(j.get("ai_readable_content") or "").strip()
         desc = original_desc.strip()
-        summary_markup = ('<section class="ai-summary-panel"><div class="ai-summary-heading"><span class="ai-summary-kicker">KAMUPUSULA AKILLI ÖZET</span><span class="ai-summary-source">' + esc("Kaynak: " + ("Resmî PDF" if safe_http_url(j.get("pdf_url")) else ("Resmî kurum sayfası" if job_source_is_official(source) else "ilan metni"))) + '</span></div><h2>İlanın kısa özeti</h2>' + paragraphs(summary) + '<p class="ai-summary-note">Bu bölüm otomatik hazırlanmış bilgilendirme özetidir. Kesin koşullar için orijinal ilan metnini ve kurum duyurusunu esas alın.</p></section>') if summary else '<section class="ai-summary-panel"><h2>İlan özeti henüz hazırlanmadı</h2><p>Eksik bilgiler tahmin edilmez. Orijinal ilan metnini ve kaynak bağlantısını inceleyin.</p></section>'
+        summary_markup = ('<section class="ai-summary-panel"><div class="ai-summary-heading"><span class="ai-summary-kicker">KAMUPUSULA AKILLI ÖZET</span><span class="ai-summary-source">' + esc("Kaynak: " + ("Resmî PDF" if job_source_is_official(j.get("pdf_url")) else ("Resmî kurum sayfası" if job_source_is_official(source) else "ilan metni"))) + '</span></div><h2>İlanın kısa özeti</h2>' + paragraphs(summary) + '<p class="ai-summary-note">Bu bölüm otomatik hazırlanmış bilgilendirme özetidir. Kesin koşullar için orijinal ilan metnini ve kurum duyurusunu esas alın.</p></section>') if summary else '<section class="ai-summary-panel"><h2>İlan özeti henüz hazırlanmadı</h2><p>Eksik bilgiler tahmin edilmez. Orijinal ilan metnini ve kaynak bağlantısını inceleyin.</p></section>'
         original_markup = ('<details class="original-notice"><summary>Orijinal ilan açıklamasını göster</summary>' + paragraphs(desc) + '</details>') if desc else '<p class="muted">Orijinal ilan metni alınamadı. Kurum duyurusunu açarak kontrol edin.</p>'
         city = str(j.get("city") or "Türkiye geneli")
         kind = str(j.get("recruitment_type") or j.get("institution_type") or "Personel alımı")
@@ -1075,7 +1137,7 @@ def main():
         if isinstance(rules,str):
             try: rules=json.loads(rules)
             except Exception: rules={}
-        facts = f'''<div class="detail-facts"><div class="fact"><span>Kurum</span><strong>{esc(institution)}</strong></div><div class="fact"><span>Kurum türü</span><strong>{esc(job_institution_type(j))}</strong></div><div class="fact"><span>Şehir</span><strong>{esc(city)}</strong></div><div class="fact"><span>Alım türü</span><strong>{esc(kind)}</strong></div><div class="fact"><span>Kontenjan</span><strong>{esc(job_vacancy_label(j))}</strong></div><div class="fact"><span>Öğrenim düzeyi</span><strong>{esc(job_education(j))}</strong></div><div class="fact"><span>KPSS puan türü</span><strong>{esc(job_kpss_label(j))}</strong></div><div class="fact"><span>Asgari KPSS puanı</span><strong>{esc(job_kpss_min_score(j))}</strong></div><div class="fact"><span>İkamet şartı</span><strong>{esc(job_residency(j))}</strong></div><div class="fact"><span>Yaş şartı</span><strong>{esc(job_age_limit(j))}</strong></div><div class="fact"><span>Duyuru tarihi</span><strong>{date_label(j.get("announcement_start_date"))}</strong></div><div class="fact"><span>Başvuru başlangıcı</span><strong>{date_label(j.get("application_start_date"))}</strong></div><div class="fact"><span>Son başvuru</span><strong>{date_label(deadline)}</strong></div></div>'''
+        facts = f'''<div class="detail-facts"><div class="fact"><span>Kurum</span><strong>{esc(institution)}</strong></div><div class="fact"><span>Kurum türü</span><strong>{esc(job_institution_type(j))}</strong></div><div class="fact"><span>Şehir</span><strong>{esc(city)}</strong></div><div class="fact"><span>Alım türü</span><strong>{esc(kind)}</strong></div><div class="fact"><span>Kontenjan</span><strong>{esc(job_vacancy_label(j))}</strong></div><div class="fact"><span>Öğrenim düzeyi</span><strong>{esc(job_education(j))}</strong></div><div class="fact"><span>Bölüm şartı</span><strong>{esc(job_department_label(j))}</strong></div><div class="fact"><span>KPSS puan türü</span><strong>{esc(job_kpss_label(j))}</strong></div><div class="fact"><span>Asgari KPSS puanı</span><strong>{esc(job_kpss_min_score(j))}</strong></div><div class="fact"><span>İkamet şartı</span><strong>{esc(job_residency(j))}</strong></div><div class="fact"><span>Yaş şartı</span><strong>{esc(job_age_limit(j))}</strong></div><div class="fact"><span>Duyuru tarihi</span><strong>{date_label(j.get("announcement_start_date"))}</strong></div><div class="fact"><span>Başvuru başlangıcı</span><strong>{date_label(j.get("application_start_date"))}</strong></div><div class="fact"><span>Son başvuru</span><strong>{date_label(deadline)}</strong></div></div>'''
         positions_html = ""
         if positions:
             positions_html = "<h2>Pozisyonlar</h2><ul>" + "".join("<li>"+esc(x)+"</li>" for x in positions if x) + "</ul>"
