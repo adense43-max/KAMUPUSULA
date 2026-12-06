@@ -703,7 +703,7 @@ def main():
   if(citySelect)citySelect.value=name;
  };
  if(citySelect){citySelect.addEventListener('change',()=>updateCompass(citySelect.value));}
- const locateCity=()=>{if(!navigator.geolocation){alert('Konum bilgisi bu tarayıcıda desteklenmiyor.');return}const b=$('#kp-location-button');if(b){b.disabled=true;b.textContent='Konum aranıyor…'}navigator.geolocation.getCurrentPosition(pos=>{let best='',dist=Infinity;Object.entries(CITY_CENTERS).forEach(([name,p])=>{const d=Math.hypot((p[0]-pos.coords.latitude)*111,(p[1]-pos.coords.longitude)*85);if(d<dist){dist=d;best=name}});updateCompass(best);if(b){b.disabled=false;b.textContent='Konumumu bul'}},()=>{if(b){b.disabled=false;b.textContent='⌖ Konumumu bul'}alert('Konum izni alınamadı. Şehrini listeden seçebilirsin.')},{timeout:10000,maximumAge:600000})};
+ const locateCity=()=>{if(!navigator.geolocation){alert('Konum bilgisi bu tarayıcıda desteklenmiyor.');return}const b=$('#kp-location-button');if(b){b.disabled=true;b.textContent='Konum aranıyor…'}navigator.geolocation.getCurrentPosition(pos=>{let best='',dist=Infinity;Object.entries(CITY_CENTERS).forEach(([name,p])=>{const d=Math.hypot((p[0]-pos.coords.latitude)*111,(p[1]-pos.coords.longitude)*85);if(d<dist){dist=d;best=name}});updateCompass(best);if(b){b.disabled=false;b.textContent='Konumumu bul'}},()=>{if(b){b.disabled=false;b.textContent='Konumumu bul'}alert('Konum izni alınamadı. Şehrini listeden seçebilirsin.')},{timeout:10000,maximumAge:600000})};
  const locationButton=$('#kp-location-button');if(locationButton)locationButton.addEventListener('click',locateCity);
  const map=$('#kp-turkey-map');
  if(map){
