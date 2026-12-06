@@ -11,14 +11,14 @@ from urllib.parse import quote, urldefrag, urljoin, urlparse, urlsplit, urlunspl
 from urllib.request import Request, urlopen, build_opener, HTTPRedirectHandler
 
 from .db import connect, USE_POSTGRES
-from .ai_parser import ai_enabled, enrich_candidate_with_rules
+from .ai_parser import ai_enabled
 from .ai_providers import configured_providers, generate_json
 from .listing_ai_schema import LISTING_EXTRACTION_SCHEMA
 from .official_web_search import discover_official_urls, discover_official_sources
 
 logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 4
-ANALYSIS_VERSION = 4
+ANALYSIS_VERSION = 5
 MAX_PAGES = 12
 MAX_SOURCE_CHARS = 80000
 OFFICIAL_SUFFIXES = ("gov.tr", "edu.tr", "bel.tr", "k12.tr")
@@ -437,9 +437,12 @@ def _merge_and_save(listing_id,listing,facts,source_urls):
     ))
     if merged_positions!=(current_positions or []):
         updates["positions"]=merged_positions
-    for key in ("seo_title","seo_description","seo_keywords"):
-        if not str(listing.get(key) or "").strip() and facts.get(key):
+    for key in ("seo_title","seo_description"):
+        if facts.get(key):
+            # Analysis v5 replaces older model-generated metadata with source-derived values.
             updates[key]=facts[key]
+    if not str(listing.get("seo_keywords") or "").strip() and facts.get("seo_keywords"):
+        updates["seo_keywords"]=facts["seo_keywords"]
     merged_rules=dict(current_rules or {})
     for key,value in facts["eligibility_rules"].items():
         if merged_rules.get(key) in (None,"",[],{}):merged_rules[key]=value
@@ -466,75 +469,81 @@ def _merge_and_save(listing_id,listing,facts,source_urls):
                 (listing_id,source_url,"Resmî kurum kaynağı (AI incelemesi)",checked))
 
 def _local_fallback_facts(listing, source_text, source_urls):
-    """Create a conservative, source-backed summary when hosted AI is unavailable."""
-    text = str(source_text or "").strip()
-    if len(text) < 120:
-        raise ValueError("Resmî kaynak metni yerel özet için yetersiz")
+    """Build a strictly extractive summary with exact, page-specific source evidence."""
+    allowed_urls = {_normalise_request_url(url) for url in (source_urls or [])}
+    pages = {}
+    current_url = None
+    current_lines = []
+    for line in str(source_text or "").splitlines():
+        marker_prefix = "[RESMÎ KURUM SAYFASI: "
+        if line.strip().startswith(marker_prefix) and line.strip().endswith("]"):
+            if current_url and current_url in allowed_urls:
+                pages[current_url] = "\n".join(current_lines)
+            current_url = _normalise_request_url(line.strip()[len(marker_prefix):-1])
+            current_lines = []
+        elif current_url:
+            current_lines.append(line)
+    if current_url and current_url in allowed_urls:
+        pages[current_url] = "\n".join(current_lines)
 
-    candidate = dict(listing)
-    candidate["description"] = text
-    enrich_candidate_with_rules(candidate)
-
-    sentences = []
-    for raw in re.split(r"(?<=[.!?])\s+|\n+", text):
-        sentence = re.sub(r"\s+", " ", raw).strip(" -•\t")
-        if len(sentence) < 35 or len(sentence) > 900:
-            continue
-        folded = sentence.casefold().replace(" ", "")
-        score = sum(1 for word in (
-            "başvuru", "başvur", "kpss", "kontenjan", "kadro", "personel",
-            "mezun", "lisans", "önlisans", "lise", "yaş", "tarih",
-            "şart", "belge", "sınav", "ücret", "songün", "sonbaşvuru",
-            "alım", "pozisyon", "görevyeri"
-        ) if word.replace(" ", "") in folded)
-        if score:
-            sentences.append((score, sentence))
+    ranked = []
+    for source_url, page_text in pages.items():
+        for raw in re.split(r"(?<=[.!?])\s+|\n+", page_text):
+            sentence = re.sub(r"\s+", " ", raw).strip(" -•\t")
+            if len(sentence) < 35 or len(sentence) > 900:
+                continue
+            folded = sentence.casefold().replace(" ", "")
+            score = sum(1 for word in (
+                "başvuru", "başvur", "kpss", "kontenjan", "kadro", "personel",
+                "mezun", "lisans", "önlisans", "lise", "yaş", "tarih",
+                "şart", "belge", "sınav", "ücret", "songün", "sonbaşvuru",
+                "alım", "pozisyon", "görevyeri"
+            ) if word.replace(" ", "") in folded)
+            if score:
+                ranked.append((score, sentence, source_url))
     selected = []
     seen = set()
-    for _score, sentence in sorted(sentences, key=lambda item: -item[0]):
+    for _score, sentence, source_url in sorted(ranked, key=lambda item: -item[0]):
         key = sentence.casefold()
         if key in seen:
             continue
         seen.add(key)
-        selected.append(sentence)
+        if sum(len(item[0]) for item in selected) + len(sentence) > 5400:
+            continue
+        selected.append((sentence, source_url))
         if len(selected) >= 12:
             break
     if not selected:
-        selected = [re.sub(r"\s+", " ", text[:1800]).strip()]
+        raise ValueError("Resmî kaynaklarda kanıt olarak gösterilebilecek ilan cümlesi bulunamadı")
 
     title = str(listing.get("title") or "Kamu personel ilanı").strip()
-    institution = str(listing.get("institution") or "").strip()
-    summary_parts = [title]
-    if institution:
-        summary_parts.append("Kurum: " + institution)
-    summary_parts.append("Resmî kurum sayfasından alınan metne dayalı otomatik ön özet:")
-    summary_parts.extend("• " + sentence for sentence in selected)
-    summary_parts.append("Bilgiler yalnızca erişilebilen resmî HTML metninden derlenmiştir. Başvuru öncesinde resmî duyuruyu kontrol edin.")
-    if source_urls:
-        summary_parts.append("Resmî kaynak: " + source_urls[0])
-    summary = "\n".join(summary_parts)[:5000]
+    summary_parts = [title, "Resmî kurum sayfalarından birebir alınan bilgiler:"]
+    summary_parts.extend("• " + sentence for sentence, _url in selected)
+    summary_parts.append(
+        "Bu bölüm yalnızca erişilebilen resmî HTML metninden alıntıdır; "
+        "kaynakta bulunmayan şartlar veya tarihler tamamlanmış kabul edilmez."
+    )
+    summary_parts.append("Başvuru öncesinde resmî duyurunun tamamını ve varsa eklerini kontrol edin.")
+    summary = "\n".join(summary_parts)[:7000]
+
+    evidence = [
+        {"field": "summary", "quote": sentence, "source_url": source_url}
+        for sentence, source_url in selected
+        if _normalise_evidence_text(sentence) in _normalise_evidence_text(pages.get(source_url, ""))
+    ]
+    if not evidence:
+        raise ValueError("Özet için sayfa bazında doğrulanabilir kaynak kanıtı üretilemedi")
 
     seo_title = title[:70] if len(title) >= 25 else (title + " | KamuPusula")[:70]
-    seo_description = (re.sub(r"\s+", " ", selected[0])[:180]
-                       if selected else (title + " resmî ilan bilgileri ve başvuru koşulları.")[:180])
+    description_text = " ".join(sentence for sentence, _url in selected)
+    seo_description = description_text[:180] if len(description_text) >= 80 else None
     return {
-        "institution": candidate.get("institution"),
-        "institution_type": None,
-        "city": candidate.get("city"),
-        "recruitment_type": candidate.get("recruitment_type"),
-        "application_method": None,
-        "announcement_start_date": candidate.get("announcement_start_date"),
-        "application_start_date": candidate.get("application_start_date"),
-        "application_end_date": candidate.get("application_end_date"),
-        "deadline": candidate.get("deadline"),
-        "vacancy_count": candidate.get("vacancy_count"),
-        "positions": candidate.get("positions") or [],
-        "eligibility_rules": candidate.get("eligibility_rules") or {},
-        "evidence": [],
-        "summary": summary,
-        "seo_title": seo_title,
-        "seo_description": seo_description,
-        "seo_keywords": None,
+        # Structured fields are populated only by _clean_facts after exact evidence validation.
+        "institution": None, "institution_type": None, "city": None, "recruitment_type": None,
+        "application_method": None, "announcement_start_date": None, "application_start_date": None,
+        "application_end_date": None, "deadline": None, "vacancy_count": None, "positions": [],
+        "eligibility_rules": {}, "evidence": evidence[:100], "summary": summary,
+        "seo_title": seo_title, "seo_description": seo_description, "seo_keywords": None,
     }
 
 
@@ -598,9 +607,15 @@ def _process_one_job():
         if data:
             try:
                 facts=_clean_facts(data,application_urls,source_urls,source_text)
-                if not facts.get("seo_title") or not facts.get("seo_description"):
-                    raise ValueError("Yapay zekâ geçerli SEO başlığı ve açıklaması üretemedi")
-                logger.info("AI listing enrichment completed with provider=%s listing_id=%s",provider,listing_id)
+                # Never publish a free-form model paraphrase as a fact-checked summary.
+                source_facts=_local_fallback_facts(listing,source_text,source_urls)
+                facts["summary"]=source_facts["summary"]
+                facts["seo_title"]=source_facts["seo_title"]
+                facts["seo_description"]=source_facts["seo_description"]
+                facts["evidence"]=(facts.get("evidence") or [])+source_facts["evidence"]
+                if not facts.get("seo_title"):
+                    raise ValueError("Kaynak başlığından geçerli SEO başlığı üretilemedi")
+                logger.info("AI structured fields validated; extractive summary saved listing_id=%s provider=%s",listing_id,provider)
             except (ValueError, TypeError) as validation_error:
                 facts=_local_fallback_facts(listing,source_text,source_urls)
                 logger.warning("AI output failed evidence/schema validation; local source-only summary used listing_id=%s reason=%s",

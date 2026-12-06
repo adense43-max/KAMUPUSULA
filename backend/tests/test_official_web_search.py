@@ -50,4 +50,6 @@ def test_exa_search_returns_only_official_extracted_text(monkeypatch):
     assert sources[0]["url"] == "https://kurum.gov.tr/duyuru/personel"
     assert "10 Aralık" in sources[0]["text"]
     assert captured["payload"]["contents"]["text"]["maxCharacters"] == 12000
+    assert captured["payload"]["includeDomains"] == ["*.gov.tr", "*.edu.tr", "*.bel.tr", "*.k12.tr"]
+    assert "site:gov.tr" not in captured["payload"]["query"]
     assert captured["key"] == "exa-test-key"

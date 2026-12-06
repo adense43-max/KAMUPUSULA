@@ -144,6 +144,20 @@ def test_local_fallback_summary_uses_only_source_text_and_finishes_without_ai():
     assert "KPSS P3" in facts["summary"]
     assert facts["seo_title"]
     assert facts["seo_description"]
-    assert facts["evidence"] == []
-    assert official in facts["summary"]
-    assert facts["eligibility_rules"].get("kpss_score_types") == ["P3"]
+    assert facts["evidence"]
+    assert all(item["field"] == "summary" and item["source_url"] == official for item in facts["evidence"])
+    assert facts["vacancy_count"] is None
+    assert facts["eligibility_rules"] == {}
+    assert official in {item["source_url"] for item in facts["evidence"]}
+
+
+def test_local_fallback_refuses_unattributed_source_text():
+    import pytest
+    from app.summary_queue import _local_fallback_facts
+
+    with pytest.raises(ValueError, match="kanıt olarak gösterilebilecek"):
+        _local_fallback_facts(
+            {"title": "Personel Alımı"},
+            "Başvurular 10 Aralık 2026 tarihinde başlayacaktır. Adayların KPSS P3 puanı olmalıdır.",
+            ["https://kurum.gov.tr/duyuru"],
+        )
