@@ -754,10 +754,22 @@ def admin_website_analytics(request: Request, x_admin_token: str | None = Header
     day_ago = now - timedelta(hours=24)
     five_minutes_ago = now - timedelta(minutes=5)
     seven_days_ago = now - timedelta(days=7)
+    tz = ZoneInfo("Europe/Istanbul")
+    today = datetime.now(tz).date()
+    daily_unique_visitors = []
     with connect() as db:
         views = db.execute("SELECT COUNT(*) AS n FROM analytics_events WHERE created_at>=?", (day_ago,)).fetchone()["n"]
         visitors = db.execute("SELECT COUNT(DISTINCT visitor_id) AS n FROM analytics_events WHERE created_at>=?", (day_ago,)).fetchone()["n"]
         active = db.execute("SELECT COUNT(DISTINCT visitor_id) AS n FROM analytics_events WHERE created_at>=?", (five_minutes_ago,)).fetchone()["n"]
+        for offset in range(13, -1, -1):
+            day = today - timedelta(days=offset)
+            start = datetime.combine(day, datetime.min.time(), tzinfo=tz).astimezone(timezone.utc)
+            end = datetime.combine(day + timedelta(days=1), datetime.min.time(), tzinfo=tz).astimezone(timezone.utc)
+            daily = db.execute(
+                "SELECT COUNT(DISTINCT visitor_id) AS visitors,COUNT(*) AS pageviews FROM analytics_events WHERE created_at>=? AND created_at<?",
+                (start, end)
+            ).fetchone()
+            daily_unique_visitors.append({"date": day.isoformat(), "unique_visitors": daily["visitors"], "pageviews": daily["pageviews"]})
         pages = [dict(r) for r in db.execute(
             "SELECT path,COUNT(*) AS views FROM analytics_events WHERE created_at>=? GROUP BY path ORDER BY views DESC,path LIMIT 10",
             (seven_days_ago,)
@@ -766,6 +778,7 @@ def admin_website_analytics(request: Request, x_admin_token: str | None = Header
             "SELECT path,referrer,device,created_at FROM analytics_events ORDER BY id DESC LIMIT 100"
         ).fetchall()]
     return {"pageviews_24h": views, "visitors_24h": visitors, "active_visitors": active,
+            "daily_unique_visitors": daily_unique_visitors,
             "top_pages_7d": pages, "recent_visits": recent, "updated_at": now.isoformat()}
 
 
