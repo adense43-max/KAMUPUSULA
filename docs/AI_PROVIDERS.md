@@ -1,8 +1,8 @@
 # KamuPusula AI providers
 
 The backend supports free-tier Gemini and Groq API access with server-side
-provider failover. Default order: Gemini, Groq, then the existing optional
-OpenAI provider.
+provider failover. Default order: Gemini, then Groq. The existing OpenAI
+provider is opt-in only.
 
 ## Render API service environment variables
 
@@ -12,13 +12,13 @@ Set these on the **KamuPusula API web service**, not on the static website:
 - `GROQ_API_KEY`: key created in Groq Console.
 - `GEMINI_MODEL`: optional; defaults to `gemini-3.8-flash`.
 - `GROQ_MODEL`: optional; defaults to `openai/gpt-oss-120b`.
-- `KAMUPUSULA_AI_PROVIDER_ORDER`: optional; defaults to `gemini,groq,openai`.
+- `KAMUPUSULA_AI_PROVIDER_ORDER`: optional; defaults to `gemini,groq`. Set it to `gemini,groq,openai` only if you explicitly want OpenAI as a final fallback.
 
 The service tries the first configured provider. If it is unavailable, rate
 limited, or returns an unusable response, the next configured provider is tried.
-No paid fallback is enabled unless an OpenAI key is already configured.
-To keep the service strictly on free providers, set
-`KAMUPUSULA_AI_PROVIDER_ORDER=gemini,groq` and leave OpenAI unconfigured.
+The default never calls OpenAI, even if an old OpenAI key remains configured.
+OpenAI is called only when you explicitly add it to
+`KAMUPUSULA_AI_PROVIDER_ORDER`.
 
 ## Free quota and data notes
 
