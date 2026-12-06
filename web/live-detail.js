@@ -146,9 +146,8 @@
   let signature='';
   async function refresh(){
     try{
-      const response=await fetch(api+'/listings',{cache:'no-store'});if(!response.ok)return;
-      const rows=await response.json();if(!Array.isArray(rows))return;
-      const item=rows.find(row=>Number(row.id)===listingId);if(!item)return;
+      const response=await fetch(api+'/listings/'+listingId,{cache:'no-store'});if(!response.ok)return;
+      const item=await response.json();if(!item||Number(item.id)!==listingId)return;
       const next=JSON.stringify([item.ai_readable_content,item.ai_evidence,item.city,item.vacancy_count,item.eligibility_rules,item.source_links,item.application_method]);
       if(next!==signature){signature=next;apply(item)}
     }catch(e){}
