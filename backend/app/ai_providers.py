@@ -55,8 +55,8 @@ def _safe_error(provider, exc):
             detail=str(error.get("message") or payload.get("message") or "")
         except Exception:
             detail=""
-        detail=re.sub(r"(?i)bearer\\s+[^\\s,;]+","Bearer [redacted]",detail)
-        detail=re.sub(r"\\b(?:gsk|AIza|sk)-[A-Za-z0-9_-]{8,}\\b","[redacted]",detail)
+        detail=re.sub(r"(?i)bearer\s+[^\s,;]+","Bearer [redacted]",detail)
+        detail=re.sub(r"\b(?:gsk|AIza|sk)-[A-Za-z0-9_-]{8,}\b","[redacted]",detail)
         return f"{provider} HTTP {exc.code}"+(f": {detail[:180]}" if detail else "")
     if isinstance(exc, URLError):
         return f"{provider} bağlantı hatası"
