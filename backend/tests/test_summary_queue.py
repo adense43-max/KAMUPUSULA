@@ -172,6 +172,7 @@ def test_local_fallback_refuses_unattributed_source_text():
 
 def test_verified_source_facts_replace_stale_card_values(monkeypatch):
     import json
+    import re
     import app.summary_queue as queue
 
     calls = []
