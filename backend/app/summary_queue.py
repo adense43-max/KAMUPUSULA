@@ -429,7 +429,7 @@ def _process_one_job():
             raise ValueError("Yapay zekâ geçerli SEO başlığı ve açıklaması üretemedi; yeniden denenecek")
         _merge_and_save(listing_id,listing,facts,source_urls)
         with connect() as db:
-            db.execute("UPDATE ai_summary_jobs SET status='completed',analysis_version=ANALYSIS_VERSION,locked_at=NULL,last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=?",(job_id,))
+            db.execute("UPDATE ai_summary_jobs SET status='completed',analysis_version=?,locked_at=NULL,last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=?",(ANALYSIS_VERSION,job_id))
     except Exception as exc:
         attempts=int(job.get("attempts") or 0)+1
         delay=min(21600,30*(2**min(attempts-1,10)))
