@@ -419,7 +419,8 @@ def _detail(url, card_label=""):
     invalid_announcement_start = bool(announcement_start and application_end and announcement_start > application_end)
     if invalid_announcement_start:
         announcement_start = None
-    if application_start and application_end and application_start > application_end:
+    invalid_application_start = bool(application_start and application_end and application_start > application_end)
+    if invalid_application_start:
         application_start = None
     checked = checked_at()
     source_url = official or url
@@ -430,7 +431,8 @@ def _detail(url, card_label=""):
       "announcement_start_date":announcement_start, "application_start_date":application_start,
       "application_end_date":application_end, "positions":positions,
       "recruitment_type":category, "vacancy_count":count, "application_method":application_portal,
-      "last_checked_at":checked, "_invalid_announcement_start_date":invalid_announcement_start}
+      "last_checked_at":checked, "_invalid_announcement_start_date":invalid_announcement_start,
+      "_invalid_application_start_date":invalid_application_start}
 
 
 def fetch_memurobotu_announcements(progress_callback=None):
