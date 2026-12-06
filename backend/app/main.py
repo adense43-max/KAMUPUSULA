@@ -552,7 +552,7 @@ def listing_dict(row):
     for text_field in ("description", "ai_readable_content"):
         if isinstance(item.get(text_field), str):
             item[text_field] = clean_listing_text(item[text_field])
-    for json_field, fallback in (("eligibility_rules", {}), ("positions", [])):
+    for json_field, fallback in (("eligibility_rules", {}), ("positions", []), ("ai_evidence", [])):
         raw_value = item.get(json_field) or fallback
         try:
             item[json_field] = json.loads(raw_value) if isinstance(raw_value, str) else raw_value
@@ -665,11 +665,28 @@ def list_listings(
         items = [listing_dict(row) for row in rows]
         for item in items:
             primary_url = item.get("source_url")
-            item["source_links"] = ([{
+            links = ([{
                 "source_url": primary_url,
                 "source_name": item.get("source_name") or "Kaynak",
                 "last_checked_at": item.get("last_checked_at"),
             }] if primary_url else [])
+            seen = {primary_url} if primary_url else set()
+            source_rows = db.execute(
+                "SELECT source_url,source_name,last_checked_at FROM listing_sources WHERE listing_id=? ORDER BY id",
+                (item["id"],)
+            ).fetchall()
+            for source in source_rows:
+                url = str(source["source_url"] or "")
+                parsed = urlsplit(url)
+                host = (parsed.hostname or "").lower().rstrip(".")
+                official = parsed.scheme == "https" and any(
+                    host == suffix or host.endswith("." + suffix)
+                    for suffix in ("gov.tr", "edu.tr", "bel.tr", "k12.tr")
+                )
+                if official and url not in seen:
+                    seen.add(url)
+                    links.append(dict(source))
+            item["source_links"] = links
         return items
 
 @app.post("/listings/{listing_id}/eligibility")
