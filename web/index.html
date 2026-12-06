@@ -90,7 +90,7 @@ function card(x){
   rules.yds_language?'<p><strong>Yabancı dil:</strong> '+safe(rules.yds_language)+'</p>':'',
   rules.pdf_extraction_status==='text_unavailable'?'<p><strong>Belge notu:</strong> PDF bulundu ancak metni otomatik okunamadı; şartlar resmî belgeden manuel kontrol edilmelidir.</p>':'',
   rules.application_place?'<p><strong>Başvuru yeri:</strong> '+safe(rules.application_place)+'</p>':'',
-  (documentText||x.pdf_url)?'<section class="listing-documents"><p><strong>İlan belgeleri</strong></p>'+(documentText?'<p>'+safe(documentText)+'</p>':'<p>İlanın belge listesi ayrıca belirtilmemiş. Resmî duyuru belgesini inceleyin.</p>')+(x.pdf_url?'<p><a class="doc-link" href="'+safe(x.pdf_url)+'" target="_blank" rel="noopener noreferrer">İlan belgesini / PDF ekini aç ↗</a></p>':'')+'</section>':'',
+  '<section class="listing-documents"><p><strong>İlan belgeleri</strong></p>'+(documentText?'<p>'+safe(documentText)+'</p>':'<p>İlan metninde ayrıca bir belge listesi tespit edilmedi. Başvuru öncesinde resmî duyuruyu kontrol edin.</p>')+(x.pdf_url?'<p><a class="doc-link" href="'+safe(x.pdf_url)+'" target="_blank" rel="noopener noreferrer">İlan belgesini / PDF ekini aç ↗</a></p>':'')+'</section>',
   rules.other_conditions?'<p><strong>Diğer şartlar:</strong> '+safe(rules.other_conditions)+'</p>':'',
   positions.length?'<p><strong>Pozisyonlar:</strong> '+safe(positions.map(p=>[p.title,p.vacancy?'('+p.vacancy+' kişi)':''].filter(Boolean).join(' ')).join(' · '))+'</p>':'',
   x.application_start_date||x.application_end_date?'<p><strong>Başvuru dönemi:</strong> '+(x.application_start_date?dateText(x.application_start_date):'Belirtilmemiş')+' – '+(x.application_end_date?dateText(x.application_end_date):'Belirtilmemiş')+'</p>':''
