@@ -171,6 +171,30 @@ def admin_save_cloudflare_credentials(payload: dict, request: Request, x_admin_t
     return {"configured": True, "source": "panel", "message": "Cloudflare bilgileri şifrelenerek güvenli şekilde kaydedildi."}
 
 
+@app.post("/admin/settings/cloudflare/test")
+def admin_test_cloudflare_connection(request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    from .secret_store import get_cloudflare_credentials
+    account_id, api_token = get_cloudflare_credentials()
+    if not account_id or not api_token:
+        raise HTTPException(400, "Önce Cloudflare Account ID ve API Token bilgilerini kaydedin.")
+    try:
+        from .ai_providers import _call_cloudflare
+        result = _call_cloudflare(
+            api_token,
+            "Return a compact JSON object only. Do not include explanations.",
+            'Return exactly this JSON: {"connection":"ok"}',
+            timeout=25,
+            temperature=0,
+        )
+        if not isinstance(result, dict):
+            raise ValueError("Cloudflare geçerli JSON yanıtı döndürmedi")
+        return {"ok": True, "message": "Cloudflare Workers AI bağlantısı ve model yanıtı başarılı."}
+    except Exception as exc:
+        # Never return request headers, credentials, or provider response bodies.
+        raise HTTPException(502, f"Cloudflare bağlantı testi başarısız ({type(exc).__name__}).") from exc
+
+
 @app.delete("/admin/settings/cloudflare")
 def admin_delete_cloudflare_credentials(request: Request, x_admin_token: str | None = Header(default=None)):
     require_admin(request, x_admin_token)
