@@ -69,7 +69,7 @@ def _gemini_schema(schema):
             result[key] = {name: _gemini_schema(item) for name, item in value.items()}
         elif key == "items" and isinstance(value, dict):
             result[key] = _gemini_schema(value)
-        elif key in {"required", "description", "enum", "nullable", "format", "additionalProperties"}:
+        elif key in {"required", "description", "enum", "nullable", "format"}:
             result[key] = value
     return result
 
