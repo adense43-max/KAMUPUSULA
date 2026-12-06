@@ -746,7 +746,7 @@ def _find_duplicate(db, item):
         except (TypeError, ValueError):
             return None
 
-    candidate_years = set(re.findall(r"\\b20\\d{2}\\b", title))
+    candidate_years = set(re.findall(r"\b20\d{2}\b", title))
     candidate_date = as_date(item.get("announcement_start_date"))
     candidate_deadline = as_date(item.get("application_end_date") or item.get("deadline"))
     candidate_city = _identity_text(item.get("city") or "")
@@ -767,7 +767,7 @@ def _find_duplicate(db, item):
 
         # Different recruitment years, publication periods, deadlines or cities
         # are strong signs that similar titles refer to separate competitions.
-        old_years = set(re.findall(r"\\b20\\d{2}\\b", old_title))
+        old_years = set(re.findall(r"\b20\d{2}\b", old_title))
         if candidate_years and old_years and candidate_years != old_years:
             continue
         old_date = as_date(row["announcement_start_date"])
