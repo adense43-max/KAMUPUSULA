@@ -647,6 +647,8 @@ def _detail(url, card_label=""):
         rules["kpss_score_types"] = kpss_facts["kpss_score_types"]
     if kpss_facts["kpss_min_score"] is not None:
         rules["kpss_min_score"] = kpss_facts["kpss_min_score"]
+    if kpss_facts.get("exam_type"):
+        rules["exam_type"] = kpss_facts["exam_type"]
     language_facts = _extract_language_facts(text)
     rules.update(language_facts)
     departments = _extract_departments(text)
