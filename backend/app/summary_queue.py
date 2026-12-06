@@ -275,7 +275,7 @@ def _clean_facts(data, application_urls, source_urls=None, source_text=""):
             continue
         field=str(item.get("field") or "").strip()[:80]
         quote=str(item.get("quote") or "").strip()[:500]
-        source_url=str(item.get("source_url") or "").strip()
+        source_url=_normalise_request_url(item.get("source_url"))
         normalised_quote=_normalise_evidence_text(quote)
         if field and len(normalised_quote)>=18 and source_url in source_urls and normalised_quote in normalised_source:
             record={"field":field,"quote":quote,"source_url":source_url}
@@ -293,7 +293,7 @@ def _clean_facts(data, application_urls, source_urls=None, source_text=""):
     facts={}
     for key in ("institution","institution_type","city","recruitment_type"):
         facts[key]=text_value(key)
-    facts["application_method"]=text_value("application_method",2000)
+    facts["application_method"]=_normalise_request_url(text_value("application_method",2000))
     if facts["application_method"] not in (application_urls or []):
         facts["application_method"]=None
     for key in ("announcement_start_date","application_start_date","application_end_date","deadline"):
