@@ -1242,6 +1242,16 @@ def _ingest_candidates(candidates, source_label, progress_callback=None, force_s
                         linked += 1
                     else:
                         skipped += 1
+                    official_url = item.get("official_url")
+                    if official_url:
+                        official_source = db.execute("""INSERT INTO listing_sources
+                            (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
+                            ON CONFLICT DO NOTHING""",
+                            (duplicate["id"],official_url,"Resmî ilan (ilan.gov.tr)",item.get("last_checked_at") or checked))
+                        if official_source.rowcount:
+                            linked += 1
+                        else:
+                            skipped += 1
                     duplicates += 1
                     refreshed_existing += 1
                 else:
@@ -1266,6 +1276,12 @@ def _ingest_candidates(candidates, source_label, progress_callback=None, force_s
                         (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
                         ON CONFLICT DO NOTHING""",
                         (cur.lastrowid,item.get("source_reference_url") or item["source_url"],"MemuRobotu (ikincil kaynak)" if item.get("source_reference_url") else (item.get("source_name") or source_label),item.get("last_checked_at") or checked))
+                    official_url = item.get("official_url")
+                    if official_url:
+                        db.execute("""INSERT INTO listing_sources
+                            (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
+                            ON CONFLICT DO NOTHING""",
+                            (cur.lastrowid,official_url,"Resmî ilan (ilan.gov.tr)",item.get("last_checked_at") or checked))
                     inserted += 1
                 db.execute(f"RELEASE SAVEPOINT {savepoint}")
             except Exception as exc:
