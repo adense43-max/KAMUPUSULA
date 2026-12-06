@@ -99,6 +99,7 @@ def test_detail_parser_extracts_separate_dates_positions_and_pdf(monkeypatch):
     <a href="https://example.gov.tr/ilan.pdf">İlan PDF</a>
     """
     monkeypatch.setattr(official, "_get", lambda url: html)
+    monkeypatch.setattr(official, "_get_pdf", lambda url: "")
     row = official._detail("https://memurobotu.com/ilan/personel-alimi")
     assert row["announcement_start_date"] == "2026-12-01"
     assert row["application_start_date"] == "2026-12-02"
@@ -106,6 +107,35 @@ def test_detail_parser_extracts_separate_dates_positions_and_pdf(monkeypatch):
     assert row["deadline"] == "2026-12-10"
     assert row["positions"] == ["2 Mühendis", "3 Büro Personeli"]
     assert row["pdf_url"] == "https://example.gov.tr/ilan.pdf"
+
+
+def test_pdf_text_is_primary_notice_and_publication_date(monkeypatch):
+    html = """
+    <h1>Örnek Personel Alımı</h1>
+    <p>Paylaş</p><p>Yazdır</p><p>Favorilere ekle</p>
+    <a href="https://example.gov.tr/duyuru.pdf">Resmî ilan PDF</a>
+    """
+    pdf_text = """T.C. ÖRNEK ÜNİVERSİTESİ
+    İLAN DUYURUSU
+    Yayın tarihi: 02.12.2026
+    Üniversitemize personel alımı yapılacaktır.
+    Başvurular 10 Aralık 2026 tarihinde sona erecektir.
+    """
+    monkeypatch.setattr(official, "_get", lambda url: html)
+    monkeypatch.setattr(official, "_get_pdf", lambda url: pdf_text)
+    row = official._detail("https://memurobotu.com/ilan/ornek-personel")
+    assert row["announcement_start_date"] == "2026-12-02"
+    assert "Üniversitemize personel alımı" in row["description"]
+    assert "Paylaş" not in row["description"]
+    assert "Yazdır" not in row["description"]
+    assert row["source_url"] == "https://example.gov.tr/duyuru.pdf"
+    assert row["source_name"] == "Resmî ilan PDF'i"
+
+
+def test_pdf_publication_date_requires_an_explicit_label():
+    assert official._pdf_publication_date("Yayın tarihi: 01.12.2026") == "2026-12-01"
+    assert official._pdf_publication_date("Son başvuru tarihi: 10.12.2026") is None
+    assert official._pdf_publication_date("Belgede geçen tarih 10.12.2026") is None
 
 
 def test_empty_source_is_not_reported_as_success(monkeypatch):
