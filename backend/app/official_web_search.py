@@ -36,6 +36,36 @@ def _filter_official_urls(candidates):
     return urls
 
 
+def _bing_rss_candidates(listing, timeout=12):
+    title = str(listing.get("title") or "").strip()[:250]
+    institution = str(listing.get("institution") or "").strip()[:180]
+    query = f'"{title}" "{institution}" (site:gov.tr OR site:edu.tr OR site:bel.tr OR site:k12.tr)'
+    url = "https://www.bing.com/search?" + urlencode({"q": query, "format": "rss", "count": 10})
+    request = Request(
+        url,
+        headers={
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
+            "Accept": "application/rss+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.7",
+        },
+    )
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            status = response.getcode()
+            raw = response.read(500_000)
+        if status != 200:
+            return [], f"Bing RSS HTTP {status}"
+        import xml.etree.ElementTree as ET
+        root = ET.fromstring(raw)
+        candidates = [node.text.strip() for node in root.findall(".//item/link") if node.text]
+        if not candidates:
+            return [], "Bing RSS sonuç vermedi"
+        return candidates, None
+    except (HTTPError, URLError, TimeoutError, ValueError) as exc:
+        reason = getattr(exc, "reason", None)
+        return [], f"Bing RSS başarısız: {type(exc).__name__}"+(f" ({str(reason)[:100]})" if reason else "")
+
+
 def _bing_candidates(listing, timeout=12):
     title = str(listing.get("title") or "").strip()[:250]
     institution = str(listing.get("institution") or "").strip()[:180]
@@ -176,7 +206,7 @@ def discover_official_urls(listing, timeout=45):
             groq_error = _safe_error("Groq web arama", exc)
 
     fallback_errors = []
-    for provider_name, provider in (("Bing", _bing_candidates), ("DuckDuckGo", _duckduckgo_candidates)):
+    for provider_name, provider in (("Bing RSS", _bing_rss_candidates), ("Bing", _bing_candidates), ("DuckDuckGo", _duckduckgo_candidates)):
         candidates, provider_error = provider(listing)
         urls = _filter_official_urls(candidates)
         if urls:
