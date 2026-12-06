@@ -585,7 +585,35 @@ def list_listings(
         args.extend([f"%{q}%", f"%{q}%", f"%{q}%"])
     sql += """ ORDER BY CASE WHEN announcement_start_date IS NULL OR TRIM(announcement_start_date)='' THEN 1 ELSE 0 END ASC, announcement_start_date DESC, id DESC LIMIT 200"""
     with connect() as db:
-        return [listing_dict(row) for row in db.execute(sql, args).fetchall()]
+        rows = db.execute(sql, args).fetchall()
+        items = [listing_dict(row) for row in rows]
+        if items:
+            ids = [item["id"] for item in items]
+            placeholders = ",".join("?" for _ in ids)
+            source_rows = db.execute(
+                f"SELECT listing_id,source_url,source_name,last_checked_at FROM listing_sources "
+                f"WHERE listing_id IN ({placeholders}) ORDER BY id",
+                tuple(ids),
+            ).fetchall()
+            grouped = {listing_id: [] for listing_id in ids}
+            for source_row in source_rows:
+                entry = {"source_url": source_row["source_url"],
+                         "source_name": source_row["source_name"],
+                         "last_checked_at": source_row["last_checked_at"]}
+                if entry["source_url"] and not any(
+                    existing["source_url"] == entry["source_url"] for existing in grouped[source_row["listing_id"]]
+                ):
+                    grouped[source_row["listing_id"]].append(entry)
+            for item in items:
+                primary_url = item.get("source_url")
+                if primary_url and not any(x["source_url"] == primary_url for x in grouped[item["id"]]):
+                    grouped[item["id"]].insert(0, {
+                        "source_url": primary_url,
+                        "source_name": item.get("source_name") or "Ana kaynak",
+                        "last_checked_at": item.get("last_checked_at"),
+                    })
+                item["source_links"] = grouped[item["id"]]
+        return items
 
 @app.post("/listings/{listing_id}/eligibility")
 def check_listing_eligibility(listing_id: int, profile: EligibilityProfile):
@@ -709,18 +737,56 @@ def _find_duplicate(db, item):
     }
     if unknown_institution:
         return None
-    rows = db.execute("SELECT id,title,institution,source_url,source_name FROM listings").fetchall()
+    import re
+    from datetime import date
+
+    def as_date(value):
+        try:
+            return date.fromisoformat(str(value or "")[:10])
+        except (TypeError, ValueError):
+            return None
+
+    candidate_years = set(re.findall(r"\b20\d{2}\b", title))
+    candidate_date = as_date(item.get("announcement_start_date"))
+    candidate_deadline = as_date(item.get("application_end_date") or item.get("deadline"))
+    candidate_city = _identity_text(item.get("city") or "")
+    rows = db.execute("""SELECT id,title,institution,source_url,source_name,
+        announcement_start_date,application_end_date,deadline,city
+        FROM listings""").fetchall()
+    matches = []
     for row in rows:
         old_title = _identity_text(row["title"])
         old_institution = _identity_text(row["institution"])
         same_institution = institution == old_institution or (
             institution and old_institution and
+            (len(institution) >= 6 and len(old_institution) >= 6) and
             (institution in old_institution or old_institution in institution)
         )
-        # Require both institution and title similarity; avoids merging unrelated vacancies.
+        if not same_institution:
+            continue
+
+        # Different recruitment years, publication periods, deadlines or cities
+        # are strong signs that similar titles refer to separate competitions.
+        old_years = set(re.findall(r"\b20\d{2}\b", old_title))
+        if candidate_years and old_years and candidate_years != old_years:
+            continue
+        old_date = as_date(row["announcement_start_date"])
+        if candidate_date and old_date and abs((candidate_date - old_date).days) > 60:
+            continue
+        old_deadline = as_date(row["application_end_date"] or row["deadline"])
+        if candidate_deadline and old_deadline and abs((candidate_deadline - old_deadline).days) > 60:
+            continue
+        old_city = _identity_text(row["city"] or "")
+        if candidate_city and old_city and candidate_city != old_city:
+            continue
+
         similarity = SequenceMatcher(None, title, old_title).ratio()
-        if same_institution and similarity >= 0.88:
-            return row
+        left_tokens, right_tokens = set(title.split()), set(old_title.split())
+        token_overlap = len(left_tokens & right_tokens) / max(1, min(len(left_tokens), len(right_tokens)))
+        if similarity >= 0.84 or (len(left_tokens) >= 3 and token_overlap >= 0.82):
+            matches.append((max(similarity, token_overlap), row))
+    if matches:
+        return max(matches, key=lambda match: match[0])[1]
     return None
 
 
@@ -809,26 +875,22 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                     else:
                         positions_value = json.dumps(positions_value, ensure_ascii=False)
                     db.execute("""UPDATE listings SET
-                        title=COALESCE(NULLIF(?,''),title),
-                        institution=CASE WHEN CAST(? AS TEXT) NOT LIKE 'Kurum bilgisi%%' THEN ? ELSE institution END,
-                        description=CASE WHEN ?<>'' THEN ? ELSE description END,
-                        source_url=COALESCE(?,source_url),
+                        institution=CASE WHEN institution LIKE 'Kurum bilgisi%%' THEN ? ELSE institution END,
+                        description=CASE WHEN description='' THEN ? ELSE description END,
                         last_checked_at=?,
-                        city=COALESCE(?,city),
-                        recruitment_type=COALESCE(?,recruitment_type),
-                        announcement_start_date=COALESCE(?,announcement_start_date),
-                        application_start_date=COALESCE(?,application_start_date),
-                        application_end_date=COALESCE(?,application_end_date),
-                        deadline=COALESCE(?,deadline),
-                        pdf_url=COALESCE(?,pdf_url),
-                        application_method=COALESCE(?,application_method),
-                        vacancy_count=COALESCE(?,vacancy_count),
+                        city=COALESCE(city,?),
+                        recruitment_type=COALESCE(recruitment_type,?),
+                        announcement_start_date=COALESCE(announcement_start_date,?),
+                        application_start_date=COALESCE(application_start_date,?),
+                        application_end_date=COALESCE(application_end_date,?),
+                        deadline=COALESCE(deadline,?),
+                        pdf_url=COALESCE(pdf_url,?),
+                        application_method=COALESCE(application_method,?),
+                        vacancy_count=COALESCE(vacancy_count,?),
                         positions=CASE WHEN positions IS NULL OR positions='[]' THEN ? ELSE positions END,
                         ai_readable_content=COALESCE(?,ai_readable_content)
                         WHERE id=?""",
-                        (item.get("title"),item.get("institution"),item.get("institution"),
-                         item.get("description") or "",item.get("description") or "",
-                         item.get("source_url"),checked,
+                        (item.get("institution"),item.get("description") or "",checked,
                          item.get("city"),item.get("recruitment_type"),
                          item.get("announcement_start_date"),item.get("application_start_date"),
                          item.get("application_end_date"),item.get("deadline"),item.get("pdf_url"),

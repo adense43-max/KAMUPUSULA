@@ -335,7 +335,23 @@ def job_card(job):
     url = job_url(job)
     source = safe_http_url(job.get("source_url"))
     source_icon = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-    source_html = f'<a class="source-mini" href="{esc(source)}" target="_blank" rel="noopener noreferrer">{source_icon} Resmî kaynağa git</a>' if source else '<span class="source-mini muted">Resmî kaynak bağlantısı yok</span>'
+    source_entries = list(job.get("source_links") or [])
+    if source:
+        source_entries.insert(0, {"source_url": source, "source_name": job.get("source_name") or "Ana kaynak"})
+    unique_sources = []
+    seen_source_urls = set()
+    for entry in source_entries:
+        safe_url = safe_http_url(entry.get("source_url"))
+        if safe_url and safe_url not in seen_source_urls:
+            seen_source_urls.add(safe_url)
+            unique_sources.append((safe_url, str(entry.get("source_name") or "Kaynak")))
+    if len(unique_sources) > 1:
+        source_html = '<span class="source-count">' + str(len(unique_sources)) + ' kaynakta bulundu</span> ' + ' '.join(
+            f'<a class="source-mini" href="{esc(source_url)}" target="_blank" rel="noopener noreferrer">{esc(source_name)}</a>'
+            for source_url, source_name in unique_sources
+        )
+    else:
+        source_html = f'<a class="source-mini" href="{esc(source)}" target="_blank" rel="noopener noreferrer">{source_icon} Resmî kaynağa git</a>' if source else '<span class="source-mini muted">Resmî kaynak bağlantısı yok</span>'
     company_note = '<p class="company-note">Şirket tüzel kişiliği: kamu kurumu kadrosu ve işveren statüsünü resmî ilandan doğrulayın.</p>' if institution_type_raw == "Şirket tüzel kişiliği" else ""
     posted_date = parsed_date(job.get("announcement_start_date") or job.get("created_at"))
     deadline_date = parsed_date(deadline)

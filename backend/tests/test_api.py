@@ -68,6 +68,51 @@ def test_health_and_approval_gate():
         assert len(client.get("/listings").json()) == 1
 
 
+
+def test_cross_source_duplicate_links_one_card_but_separate_recruitment_rounds():
+    from app.main import _find_duplicate
+    headers = {"X-Admin-Token": "test-secret"}
+    with TestClient(app) as client:
+        listing_id = approved_listing(client)
+        with connect() as db:
+            db.execute(
+                "UPDATE listings SET announcement_start_date=?,application_end_date=? WHERE id=?",
+                ("2026-12-01", "2026-12-20", listing_id),
+            )
+            db.execute(
+                "INSERT INTO listing_sources(listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)",
+                (listing_id, "https://other-source.gov.tr/ilan/123", "Diğer kamu kaynağı", "2026-12-05T10:00:00+03:00"),
+            )
+            duplicate = _find_duplicate(db, {
+                "title": "Uzman Yardımcısı Alımı",
+                "institution": "Örnek Bakanlık",
+                "source_reference_url": "https://third-source.gov.tr/duyuru/456",
+                "source_url": "https://third-source.gov.tr/duyuru/456",
+                "announcement_start_date": "2026-12-02",
+                "application_end_date": "2026-12-20",
+                "city": None,
+            })
+            assert duplicate["id"] == listing_id
+
+            different_round = _find_duplicate(db, {
+                "title": "Uzman Yardımcısı Alımı",
+                "institution": "Örnek Bakanlık",
+                "source_reference_url": "https://third-source.gov.tr/duyuru/789",
+                "source_url": "https://third-source.gov.tr/duyuru/789",
+                "announcement_start_date": "2027-03-15",
+                "application_end_date": "2027-04-01",
+                "city": None,
+            })
+            assert different_round is None
+
+        response = client.get("/listings")
+        assert response.status_code == 200
+        assert len(response.json()) == 1
+        links = response.json()[0]["source_links"]
+        assert any(x["source_url"] == "https://other-source.gov.tr/ilan/123" for x in links)
+        assert any(x["source_url"] == "https://example.gov.tr/ilan" for x in links)
+
+
 def test_free_favorite_limit_two():
     with TestClient(app) as client:
         ids = [approved_listing(client) for _ in range(3)]
