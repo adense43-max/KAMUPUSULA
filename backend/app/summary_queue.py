@@ -255,7 +255,22 @@ def _clean_facts(data, application_urls, source_urls=None, source_text=""):
     source_urls=set(source_urls or [])
     evidence=[]
     evidence_by_field={}
-    normalised_source=_normalise_evidence_text(source_text)
+    # Keep evidence tied to the exact page URL. A quote found on page A must
+    # never be accepted as proof for a claim attributed to page B.
+    page_texts={}
+    current_url=None
+    current_lines=[]
+    for line in str(source_text or "").splitlines():
+        marker=re.match(r"\\[RESMÎ KURUM SAYFASI: (https://[^\\]]+)\\]$",line.strip())
+        if marker:
+            if current_url:
+                page_texts[current_url]="\\n".join(current_lines)
+            current_url=marker.group(1)
+            current_lines=[]
+        elif current_url:
+            current_lines.append(line)
+    if current_url:
+        page_texts[current_url]="\\n".join(current_lines)
     raw_evidence=data.get("evidence") if isinstance(data.get("evidence"),list) else []
     for item in raw_evidence:
         if not isinstance(item,dict):
@@ -264,7 +279,8 @@ def _clean_facts(data, application_urls, source_urls=None, source_text=""):
         quote=str(item.get("quote") or "").strip()[:500]
         source_url=str(item.get("source_url") or "").strip()
         normalised_quote=_normalise_evidence_text(quote)
-        if field and len(normalised_quote)>=18 and source_url in source_urls and normalised_quote in normalised_source:
+        page_text=_normalise_evidence_text(page_texts.get(source_url,""))
+        if field and len(normalised_quote)>=18 and source_url in source_urls and normalised_quote in page_text:
             record={"field":field,"quote":quote,"source_url":source_url}
             evidence.append(record)
             evidence_by_field.setdefault(field,[]).append(record)
