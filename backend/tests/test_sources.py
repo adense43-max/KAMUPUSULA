@@ -167,7 +167,7 @@ def test_detail_parser_uses_listing_card_metadata_when_detail_is_sparse(monkeypa
     assert row["recruitment_type"] == "Sözleşmeli personel"
     assert row["vacancy_count"] == 7
     assert row["deadline"] == "2026-12-03"
-    assert row["eligibility_rules"]["education_levels"] == ["Lisans"]
+    assert "education_levels" not in row["eligibility_rules"]
     assert row["eligibility_rules"]["kpss_score_types"] == ["P3"]
 
 
