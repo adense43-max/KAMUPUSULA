@@ -184,11 +184,13 @@ def admin_cloudflare_daily_usage(request: Request, x_admin_token: str | None = H
 
     now = datetime.now(timezone.utc)
     day = now.date().isoformat()
+    start_utc = now.replace(hour=0, minute=0, second=0, microsecond=0).isoformat().replace("+00:00", "Z")
+    end_utc = now.isoformat().replace("+00:00", "Z")
     account_literal = json.dumps(account_id)
     query = (
         '{ viewer { accounts(filter: { accountTag: ' + account_literal + ' }) { '
-        'aiInferenceAdaptiveGroups(limit: 1000, filter: { date_geq: "' + day +
-        '", date_leq: "' + day + '" }) { count sum { totalNeurons totalInputTokens totalOutputTokens } '
+        'aiInferenceAdaptiveGroups(limit: 1000, filter: { datetime_geq: "' + start_utc +
+        '", datetime_lt: "' + end_utc + '" }) { count sum { totalNeurons totalInputTokens totalOutputTokens } '
         'dimensions { modelId date requestSource } } } } }'
     )
     payload = json.dumps({"query": query}).encode("utf-8")
