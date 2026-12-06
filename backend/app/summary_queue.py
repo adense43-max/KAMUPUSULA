@@ -236,50 +236,133 @@ def _parse_json_field(row,key,default):
         except (ValueError,TypeError):return default
     return value if isinstance(value,type(default)) else default
 
-def _clean_facts(data, application_urls):
-    if not isinstance(data,dict):raise ValueError("Yapay zekâ veri nesnesi döndürmedi")
+def _normalise_evidence_text(value):
+    return re.sub(r"\\s+", " ", str(value or "")).strip().casefold()
+
+
+def _clean_facts(data, application_urls, source_urls=None, source_text=""):
+    if not isinstance(data,dict):
+        raise ValueError("Yapay zekâ veri nesnesi döndürmedi")
+    source_urls=set(source_urls or [])
+    evidence=[]
+    evidence_by_field={}
+    normalised_source=_normalise_evidence_text(source_text)
+    raw_evidence=data.get("evidence") if isinstance(data.get("evidence"),list) else []
+    for item in raw_evidence:
+        if not isinstance(item,dict):
+            continue
+        field=str(item.get("field") or "").strip()[:80]
+        quote=str(item.get("quote") or "").strip()[:500]
+        source_url=str(item.get("source_url") or "").strip()
+        normalised_quote=_normalise_evidence_text(quote)
+        if field and len(normalised_quote)>=18 and source_url in source_urls and normalised_quote in normalised_source:
+            record={"field":field,"quote":quote,"source_url":source_url}
+            evidence.append(record)
+            evidence_by_field.setdefault(field,[]).append(record)
+    validate_evidence=bool(source_text)
+
+    def supported(field):
+        return not validate_evidence or bool(evidence_by_field.get(field))
+
+    def text_value(key, limit=1000):
+        value=data.get(key)
+        return value.strip()[:limit] if isinstance(value,str) and value.strip() and supported(key) else None
+
     facts={}
-    for key in ("institution","institution_type","city","recruitment_type","application_method"):
-        value=data.get(key)
-        if isinstance(value,str) and value.strip():
-            value=value.strip()[:1000]
-            if key=="application_method":
-                if value not in application_urls:value=None
-            facts[key]=value
-        else:facts[key]=None
+    for key in ("institution","institution_type","city","recruitment_type"):
+        facts[key]=text_value(key)
+    facts["application_method"]=text_value("application_method",2000)
+    if facts["application_method"] not in (application_urls or []):
+        facts["application_method"]=None
     for key in ("announcement_start_date","application_start_date","application_end_date","deadline"):
-        value=data.get(key)
-        try:facts[key]=date.fromisoformat(value).isoformat() if isinstance(value,str) else None
-        except ValueError:facts[key]=None
-    count=data.get("vacancy_count")
-    facts["vacancy_count"]=count if isinstance(count,int) and not isinstance(count,bool) and 1<=count<=100000 else None
+        value=text_value(key,20)
+        try:
+            facts[key]=date.fromisoformat(value).isoformat() if value else None
+        except ValueError:
+            facts[key]=None
+
+    raw_count=text_value("vacancy_count",20)
+    count_match=re.search(r"\\d+",raw_count.replace(".","").replace(",","")) if raw_count else None
+    facts["vacancy_count"]=int(count_match.group(0)) if count_match else None
     positions=data.get("positions")
-    facts["positions"]=list(dict.fromkeys(x.strip()[:300] for x in positions if isinstance(x,str) and x.strip()))[:100] if isinstance(positions,list) else []
-    rules=data.get("eligibility_rules")
-    if not isinstance(rules,dict):rules={}
-    allowed={"kpss_score_types","kpss_min_score","kpss_year","kpss_exam_years","education_levels","departments",
-             "age_min","age_max","age_as_of","gender","driving_license","special_conditions","required_documents",
-             "position_details","score_requirement","exam_type","application_place"}
-    facts["eligibility_rules"]={k:v for k,v in rules.items() if k in allowed and v not in (None,"",[],{})}
+    facts["positions"]=(list(dict.fromkeys(x.strip()[:300] for x in positions
+        if isinstance(x,str) and x.strip()))[:100] if isinstance(positions,list) and supported("positions") else [])
+
+    raw_rules=data.get("eligibility_rules")
+    if not isinstance(raw_rules,dict):
+        raw_rules={}
+    allowed={"kpss_required","kpss_score_types","kpss_min_score","kpss_year","education_levels","departments",
+        "age_min","age_max","age_as_of","gender","driving_license","residency_requirement","special_conditions",
+        "required_documents","position_details","exam_type","application_place","application_method_detail",
+        "application_steps","experience","military_status","language_requirements","other_conditions","contact_info"}
+    rules={}
+    list_keys={"kpss_score_types","education_levels","departments","driving_license","special_conditions",
+        "required_documents","application_steps","language_requirements","other_conditions"}
+    for key in allowed:
+        value=raw_rules.get(key)
+        if value in (None,"",[],{}) or not supported(key):
+            continue
+        if key=="kpss_required":
+            if value=="Evet":rules[key]=True
+            elif value=="Hayır":rules[key]=False
+        elif key in list_keys and isinstance(value,list):
+            clean=list(dict.fromkeys(str(x).strip()[:500] for x in value if str(x).strip()))[:100]
+            if clean:rules[key]=clean
+        elif key in {"age_min","age_max"}:
+            match=re.search(r"\\d+",str(value))
+            if match and 14<=int(match.group(0))<=100:rules[key]=int(match.group(0))
+        elif key=="kpss_min_score":
+            try:
+                score=float(str(value).replace(",","."))
+                if 0<=score<=100:rules[key]=score
+            except ValueError:
+                pass
+        elif key=="position_details" and isinstance(value,list):
+            details=[]
+            for item in value[:100]:
+                if not isinstance(item,dict) or not str(item.get("position") or "").strip():
+                    continue
+                detail={"position":str(item["position"]).strip()[:300]}
+                for field in ("education_levels","departments","kpss_score_types","special_conditions"):
+                    vals=item.get(field)
+                    detail[field]=[str(x).strip()[:300] for x in vals if str(x).strip()] if isinstance(vals,list) else []
+                raw=item.get("vacancy_count")
+                match=re.search(r"\\d+",str(raw).replace(".","").replace(",","")) if raw else None
+                detail["vacancy_count"]=int(match.group(0)) if match else None
+                try:detail["kpss_min_score"]=float(str(item.get("kpss_min_score")).replace(",", ".")) if item.get("kpss_min_score") else None
+                except ValueError:detail["kpss_min_score"]=None
+                details.append(detail)
+            if details:rules[key]=details
+        elif isinstance(value,str):
+            rules[key]=value.strip()[:1500]
+
+    if facts["vacancy_count"] is None and rules.get("position_details"):
+        counts=[x.get("vacancy_count") for x in rules["position_details"]]
+        if counts and all(isinstance(x,int) and x>0 for x in counts):
+            facts["vacancy_count"]=sum(counts)
+    if not facts["positions"] and rules.get("position_details"):
+        facts["positions"]=list(dict.fromkeys(x["position"] for x in rules["position_details"]))
+
     summary=data.get("summary")
     if not isinstance(summary,str) or len(summary.strip())<100:
         raise ValueError("Yapay zekâ kaynaklardan yeterli ilan özeti oluşturamadı")
-    facts["summary"]=summary.strip()[:7000]
+    facts["summary"]=summary.strip()[:9000]
     seo_title=data.get("seo_title")
     facts["seo_title"]=seo_title.strip()[:70] if isinstance(seo_title,str) and 25<=len(seo_title.strip())<=70 else None
     seo_description=data.get("seo_description")
     facts["seo_description"]=seo_description.strip()[:180] if isinstance(seo_description,str) and 80<=len(seo_description.strip())<=180 else None
     seo_keywords=data.get("seo_keywords")
     if isinstance(seo_keywords,list):
-        clean_keywords=[]
+        keywords=[]
         for item in seo_keywords:
             if isinstance(item,str) and item.strip():
                 keyword=item.strip()[:70]
-                if keyword.casefold() not in {x.casefold() for x in clean_keywords}:clean_keywords.append(keyword)
-        facts["seo_keywords"]=", ".join(clean_keywords[:8]) or None
-    elif isinstance(seo_keywords,str):
-        facts["seo_keywords"]=", ".join(dict.fromkeys(x.strip()[:70] for x in seo_keywords.split(",") if x.strip()))[:500] or None
-    else:facts["seo_keywords"]=None
+                if keyword.casefold() not in {x.casefold() for x in keywords}:keywords.append(keyword)
+        facts["seo_keywords"]=", ".join(keywords[:8]) or None
+    else:
+        facts["seo_keywords"]=None
+    facts["eligibility_rules"]=rules
+    facts["evidence"]=evidence[:100]
     return facts
 
 def _merge_and_save(listing_id,listing,facts,source_urls):
