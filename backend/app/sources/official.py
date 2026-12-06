@@ -304,6 +304,7 @@ def _detail(url, card_label=""):
             if x.casefold() in category_text), None)
     # Merge fields visible on the source listing card; detail-page values take priority.
     category = category or card.get("recruitment_type")
+    rules = dict(card.get("eligibility_rules") or {})
     position_details = _extract_position_details(html)
     multi_position_notice = len(positions) > 1 or (count is not None and count > 1) or bool(position_details)
     if multi_position_notice:
@@ -313,7 +314,7 @@ def _detail(url, card_label=""):
                     "kpss_year", "minimum_kpss_score", "score_requirement"):
             card_rules = dict(card.get("eligibility_rules") or {})
             card_rules.pop(key, None)
-            rules = dict(card_rules)
+            rules = card_rules
     # Do not infer a notice-wide education level from a title or arbitrary mention.
     education = []
     for label, pattern in (
@@ -323,9 +324,8 @@ def _detail(url, card_label=""):
         ("Yüksek lisans", r"yüksek lisans mezunu olmak|yüksek lisans derecesine sahip olmak"),
         ("Doktora", r"doktora mezunu olmak|doktora derecesine sahip olmak"),
     ):
-        if (len(positions) <= 1 and (count is None or count <= 1)) and re.search(pattern, text, re.I):
+        if not multi_position_notice and re.search(pattern, text, re.I):
             education.append(label)
-    rules = dict(card.get("eligibility_rules") or {})
     if education:
         rules["education_levels"] = list(dict.fromkeys(education))
     if position_details:
