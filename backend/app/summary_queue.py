@@ -145,7 +145,7 @@ def summary_queue_stats():
     counts={row["status"]:int(row["n"]) for row in rows}
     provider_keys,_provider_order=configured_providers()
     return {"missing_summaries":int(missing),"seo_missing":int(seo_missing),"seo_ready":int(seo_ready),
-            "web_search_available":bool(provider_keys.get("groq")),
+            "web_search_available":bool(provider_keys.get("groq") or provider_keys.get("exa")),
             "queued":counts.get("queued",0),"processing":counts.get("processing",0),
             "completed":counts.get("completed",0),"failed":counts.get("failed",0),
             "retrying":sum(int(row["retried"] or 0) for row in rows),
