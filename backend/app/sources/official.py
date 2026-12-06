@@ -186,7 +186,7 @@ def _date(text):
             return datetime(year, month, day).date().isoformat()
         except ValueError:
             return None
-    numeric = re.search(r"\b(\d{1,2})[./-](\d{1,2})[./-](20\d{2})\b", value)
+    numeric = re.search(r"\b(\d{1,2})[./-](\d{1,2})[./-](20\d{2})(?=\b|T)", value)
     if numeric:
         day, month, year = map(int, numeric.groups())
         try:
