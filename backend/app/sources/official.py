@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlparse, parse_qs
 from urllib.request import Request, build_opener
+from ..text_cleaning import clean_listing_text
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 BASE_URL = "https://memurobotu.com/ilanlar/tumu"
@@ -363,9 +364,10 @@ def _detail(url, card_label=""):
     if deadline: desc.append("Son başvuru: "+deadline)
     if count: desc.append("Kontenjan: "+str(count))
     seen_blocks = set()
-    ignored = {"ana sayfa", "ilanlar", "ilan ara", "giriş yap", "üye ol", "devamını oku"}
+    ignored = {"ana sayfa", "ilanlar", "ilan ara", "giriş yap", "üye ol", "devamını oku",
+               "keşfet", "kesfet", "yasal", "destek"}
     for value in blocks:
-        clean = re.sub(r"\s+", " ", value).strip()
+        clean = clean_listing_text(re.sub(r"\s+", " ", value).strip())
         key = clean.casefold()
         if len(clean) < 3 or key == title.casefold() or key in ignored or key in seen_blocks:
             continue
