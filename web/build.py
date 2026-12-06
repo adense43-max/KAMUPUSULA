@@ -273,7 +273,7 @@ def job_publication_sort_key(job):
 
 def job_modified_date(job):
     # Only use source/content modification fields; never pretend a crawl/check date is a content update.
-    for key in ("content_updated_at", "source_updated_at", "updated_at", "modified_at", "last_modified_at", "created_at"):
+    for key in ("content_updated_at", "source_updated_at", "updated_at", "modified_at", "last_modified_at"):
         value = job.get(key)
         if value:
             parsed = parsed_date(value)
