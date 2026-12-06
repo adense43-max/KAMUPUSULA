@@ -549,9 +549,11 @@ def listing_dict(row):
     item = dict(row)
     # Older MemuRobotu records included a source attribution sentence in the
     # description. Keep source metadata in its dedicated fields, not in prose.
-    for text_field in ("description", "ai_readable_content"):
-        if isinstance(item.get(text_field), str):
-            item[text_field] = clean_listing_text(item[text_field])
+    if isinstance(item.get("description"), str):
+        item["description"] = clean_listing_text(item["description"])
+    # Preserve headings and bullet line breaks in the structured AI summary.
+    if isinstance(item.get("ai_readable_content"), str):
+        item["ai_readable_content"] = item["ai_readable_content"].strip()
     for json_field, fallback in (("eligibility_rules", {}), ("positions", []), ("ai_evidence", [])):
         raw_value = item.get(json_field) or fallback
         try:
