@@ -13,6 +13,7 @@ from .db import connect, USE_POSTGRES
 from .ai_parser import ai_enabled
 from .ai_providers import generate_json
 from .listing_ai_schema import LISTING_EXTRACTION_SCHEMA
+from .official_web_search import discover_official_urls
 
 logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 4
@@ -105,6 +106,9 @@ def seed_missing_summary_jobs():
         db.execute("""UPDATE ai_summary_jobs SET status='queued',attempts=0,next_attempt_at=0,locked_at=NULL,
             analysis_version=?,last_error='Yeni doğrulama sürümü için yeniden kuyruğa alındı.',
             updated_at=CURRENT_TIMESTAMP WHERE analysis_version<? AND status='failed'""",
+            (ANALYSIS_VERSION,ANALYSIS_VERSION))
+        db.execute("""UPDATE ai_summary_jobs SET status='queued',attempts=0,next_attempt_at=0,locked_at=NULL,
+            analysis_version=?,updated_at=CURRENT_TIMESTAMP WHERE analysis_version<? AND status='queued'""",
             (ANALYSIS_VERSION,ANALYSIS_VERSION))
         cur=db.execute("""INSERT INTO ai_summary_jobs(listing_id,status,attempts,next_attempt_at)
             SELECT l.id,'queued',0,0 FROM listings l
@@ -423,9 +427,19 @@ def _process_one_job():
             if not row:
                 db.execute("DELETE FROM ai_summary_jobs WHERE id=?",(job_id,));return True
             listing=dict(row)
-            rows=db.execute("SELECT source_url,source_name FROM listing_sources WHERE listing_id=? ORDER BY id",(listing_id,)).fetchall()
+            rows=db.execute("""SELECT source_url,source_name FROM listing_ai_sources WHERE listing_id=?
+                UNION SELECT source_url,source_name FROM listing_sources WHERE listing_id=?""",
+                (listing_id,listing_id)).fetchall()
             listing["_source_links"]=[dict(x) for x in rows]
         if not ai_enabled():raise RuntimeError("Gemini/Groq API anahtarı henüz yapılandırılmamış")
+        if int(job.get("attempts") or 0)==0:
+            discovered,search_error=discover_official_urls(listing)
+            if discovered:
+                existing=listing.get("_source_links") or []
+                listing["_source_links"]=[{"source_url":url,"source_name":"Groq web aramasıyla bulunan resmî kaynak"} for url in discovered]+existing
+                logger.info("Official web search found %s candidate pages for listing_id=%s",len(discovered),listing_id)
+            elif search_error:
+                logger.info("Official web search unavailable for listing_id=%s: %s",listing_id,search_error)
         source_text,source_urls,application_urls=_collect_official_sources(listing)
         payload={"listing":{"title":listing.get("title"),"institution":listing.get("institution"),
             "known_fields":{k:listing.get(k) for k in ("city","deadline","announcement_start_date","application_start_date",
