@@ -85,6 +85,34 @@ def admin_login(payload: dict, request: Request):
 def admin_session(request: Request):
     return {"authenticated": request.session.get("admin_authenticated") is True}
 
+@app.get("/admin/settings/openai-key")
+def admin_openai_key_status(request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    from .secret_store import openai_api_key_status
+    return openai_api_key_status()
+
+
+@app.post("/admin/settings/openai-key")
+def admin_save_openai_key(payload: dict, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    api_key = str(payload.get("api_key") or "").strip()
+    if len(api_key) < 20 or len(api_key) > 500 or any(ch.isspace() for ch in api_key):
+        raise HTTPException(400, "Geçerli bir OpenAI API anahtarı girin.")
+    from .secret_store import store_openai_api_key
+    store_openai_api_key(api_key)
+    return {"configured": True, "source": "panel", "message": "API anahtarı güvenli şekilde kaydedildi."}
+
+
+@app.delete("/admin/settings/openai-key")
+def admin_delete_openai_key(request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    from .secret_store import delete_openai_api_key
+    delete_openai_api_key()
+    env_key = os.getenv("OPENAI_API_KEY", "").strip()
+    return {"configured": bool(env_key), "source": "environment" if env_key else None,
+            "message": "Panelde saklanan API anahtarı silindi."}
+
+
 
 @app.post("/admin/logout")
 def admin_logout(request: Request):
