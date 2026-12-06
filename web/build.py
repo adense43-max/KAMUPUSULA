@@ -1319,7 +1319,7 @@ def main():
                 vals=rules.get(key)
                 if isinstance(vals,list) and vals:
                     bits.append("<li><b>"+label+":</b> "+esc("; ".join(map(str,vals)))+"</li>")
-            if bits: rules_html="<h2 id="live-rules-heading">Yapılandırılmış başvuru koşulları</h2><ul id="live-rules-list">"+"".join(bits)+"</ul><p>Bu alanlar resmî duyuru metninden yapılandırılmıştır. İlanın bütün özel şartları için resmî metni okuyun.</p>"
+            if bits: rules_html='<h2 id="live-rules-heading">Yapılandırılmış başvuru koşulları</h2><ul id="live-rules-list">'+"".join(bits)+"</ul><p>Bu alanlar resmî duyuru metninden yapılandırılmıştır. İlanın bütün özel şartları için resmî metni okuyun.</p>"
         application = str(j.get("application_method") or "").strip()
         application_url = safe_http_url(application)
         application_markup = ('<h2>Başvuru sistemi</h2><p><a class="button-primary" href="'+esc(application_url)+'" target="_blank" rel="noopener noreferrer">Doğrudan başvuru portalına git →</a></p>') if application_url else (('<h2>Başvuru yöntemi</h2>'+paragraphs(application)) if application else '')
