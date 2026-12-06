@@ -1,4 +1,4 @@
-from app.summary_queue import _clean_facts, _safe_https
+from app.summary_queue import _clean_facts, _normalise_request_url, _safe_https
 
 
 def test_official_source_urls_require_https_institutional_domain():
@@ -93,3 +93,10 @@ def test_position_quotas_can_fill_total_only_when_every_position_has_count():
     }, [])
     assert facts["vacancy_count"] == 5
     assert facts["positions"] == ["Büro Personeli", "Destek Personeli"]
+
+
+
+def test_normalise_request_url_percent_encodes_non_ascii_path_and_query():
+    url = _normalise_request_url("https://www.ilan.gov.tr/duyuru/başvuru\u00a0şartları?q=öğretmen")
+    assert "ba%C5%9Fvuru%20%C2%A0%C5%9Fartlar%C4%B1" in url
+    assert "q=%C3%B6%C4%9Fretmen" in url
