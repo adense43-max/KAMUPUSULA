@@ -787,6 +787,32 @@ def _find_duplicate(db, item):
     return None
 
 
+def _sanitize_candidate_facts(item):
+    """Discard contradictory dates and guessed application links before persistence."""
+    from datetime import date
+    def as_date(value):
+        try:
+            return date.fromisoformat(str(value or "")[:10])
+        except (TypeError, ValueError):
+            return None
+    published = as_date(item.get("announcement_start_date"))
+    end = as_date(item.get("application_end_date") or item.get("deadline"))
+    start = as_date(item.get("application_start_date"))
+    if published and end and published > end:
+        item["announcement_start_date"] = None
+    if start and end and start > end:
+        item["application_start_date"] = None
+    if item.get("application_end_date"):
+        item["deadline"] = item["application_end_date"]
+    method = str(item.get("application_method") or "").strip()
+    if method:
+        from urllib.parse import urlparse
+        parsed = urlparse(method)
+        host = (parsed.hostname or "").lower()
+        if parsed.scheme not in ("http", "https") or not host or host.endswith("memurobotu.com"):
+            item["application_method"] = None
+
+
 def _ingest_candidates(candidates, source_label, progress_callback=None):
     # Apply idempotent schema upgrades before any candidate is written.
     init_db()
@@ -831,6 +857,8 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
             except Exception:
                 # AI is an optional enrichment layer; source parsing must still ingest.
                 continue
+    for item in candidates:
+        _sanitize_candidate_facts(item)
     # Always run the local deterministic parser; this path needs no API key or network.
     rule_based_attempted = 0
     rule_based_enriched = 0
@@ -842,6 +870,8 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
         except Exception:
             # A malformed notice must not interrupt the source ingestion batch.
             continue
+    for item in candidates:
+        _sanitize_candidate_facts(item)
     checked = source_checked_at()
     with connect() as db:
         # Remove source-link rows left behind by older databases where the FK did not cascade.
@@ -901,7 +931,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                     cur_source = db.execute("""INSERT INTO listing_sources
                         (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
                         ON CONFLICT DO NOTHING""",
-                        (duplicate["id"],item.get("source_reference_url") or item["source_url"],item.get("source_name") or source_label,checked))
+                        (duplicate["id"],item.get("source_reference_url") or item["source_url"],item.get("source_name") or source_label,item.get("last_checked_at") or checked))
                     if cur_source.rowcount:
                         linked += 1
                     else:
@@ -921,7 +951,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                     cur = db.execute("""INSERT INTO listings
                         (title,institution,description,source_url,last_checked_at,status,source_name,pdf_url,eligibility_rules,city,deadline,recruitment_type,vacancy_count,application_method,announcement_start_date,application_start_date,application_end_date,positions,ai_readable_content)
                         VALUES(?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-                        (item["title"],item["institution"],item.get("description",""),item["source_url"],checked,
+                        (item["title"],item["institution"],item.get("description",""),item["source_url"],item.get("last_checked_at") or checked,
                          item.get("source_name") or source_label,item.get("pdf_url"),rules_value,item.get("city"),
                          item.get("deadline"),item.get("recruitment_type"),item.get("vacancy_count"),item.get("application_method"),
                          item.get("announcement_start_date"),item.get("application_start_date"),
@@ -929,7 +959,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                     db.execute("""INSERT INTO listing_sources
                         (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
                         ON CONFLICT DO NOTHING""",
-                        (cur.lastrowid,item.get("source_reference_url") or item["source_url"],item.get("source_name") or source_label,checked))
+                        (cur.lastrowid,item.get("source_reference_url") or item["source_url"],item.get("source_name") or source_label,item.get("last_checked_at") or checked))
                     inserted += 1
                 db.execute(f"RELEASE SAVEPOINT {savepoint}")
             except Exception as exc:
