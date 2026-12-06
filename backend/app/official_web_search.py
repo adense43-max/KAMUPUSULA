@@ -22,7 +22,7 @@ def discover_official_urls(listing, timeout=45):
     api_key = keys.get("groq")
     if not api_key:
         return [], "Groq web araması için Groq API anahtarı kayıtlı değil"
-    model = os.getenv("GROQ_SEARCH_MODEL", "openai/gpt-oss-120b").strip() or "openai/gpt-oss-120b"
+    model = os.getenv("GROQ_SEARCH_MODEL", "openai/gpt-oss-20b").strip() or "openai/gpt-oss-20b"
     if model not in {"openai/gpt-oss-120b", "openai/gpt-oss-20b"}:
         model = "openai/gpt-oss-120b"
     title = str(listing.get("title") or "").strip()[:300]
@@ -46,7 +46,6 @@ def discover_official_urls(listing, timeout=45):
         ],
         "tools": [{"type": "browser_search"}],
         "tool_choice": "required",
-        "citation_options": "enabled",
         "reasoning_effort": "low",
         "temperature": 1,
         "max_completion_tokens": 1400,
