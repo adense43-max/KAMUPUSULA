@@ -121,7 +121,11 @@ def job_rule_data(job):
 
 
 def job_source_text(job):
-    return " ".join(str(job.get(k) or "") for k in ("description", "requirements", "application_method"))
+    # The API exposes the full text extracted from official PDF/HTML notices
+    # separately from the short listing description. Include it in every
+    # text-based eligibility extractor so minimum KPSS scores are not missed.
+    fields = ("description", "ai_readable_content", "requirements", "application_method")
+    return " ".join(str(job.get(k) or "") for k in fields)
 
 def job_education(job):
     rules = job_rule_data(job)
