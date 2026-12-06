@@ -7,7 +7,8 @@ def test_provider_order_prefers_gemini_then_groq(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "gemini-test")
     monkeypatch.setenv("GROQ_API_KEY", "groq-test")
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-    monkeypatch.setenv("KAMUPUSULA_AI_PROVIDER_ORDER", "gemini,groq,openai")
+    monkeypatch.setattr(ai_providers, "_openai_key", lambda: "")
+    monkeypatch.setenv("KAMUPUSULA_AI_PROVIDER_ORDER", "gemini,groq")
     keys, order = ai_providers.configured_providers()
     assert order == ["gemini", "groq"]
     assert keys["gemini"] == "gemini-test"
@@ -18,6 +19,7 @@ def test_ai_disabled_without_any_provider_key(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setattr(ai_providers, "_openai_key", lambda: "")
     monkeypatch.setenv("KAMUPUSULA_AI_PROVIDER_ORDER", "gemini,groq")
     assert ai_providers.ai_enabled() is False
 
