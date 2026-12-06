@@ -357,11 +357,11 @@ def _detail(url, card_label=""):
     if grade: rules["position_grade"] = int(grade.group(1))
     license_match = re.search(r"\b([A-Z])\s*sınıfı\s+sürücü\s+belges", text, re.I)
     if license_match: rules["driving_license"] = license_match.group(1).upper()
-    gender_match = re.search(r"\b(Kadın\s*/\s*Erkek|Kadın|Erkek)\b", text, re.I)
+    gender_match = re.search(r"(?:cinsiyet|cinsiyet şartı)\s*[:：-]?\s*(Kadın\s*/\s*Erkek|Kadın|Erkek)", text, re.I)
     if gender_match: rules["gender"] = re.sub(r"\s+", " ", gender_match.group(1))
     district_match = re.search(r"\b(?:ili|ilçesi)\s+([A-ZÇĞİÖŞÜ][a-zçğıöşü]+)\s+(?:Belediye|Kaymakamlık)", text)
     if district_match: rules["district"] = district_match.group(1)
-    age_range = re.search(r"(\d{1,2})\s*[-–]\s*(\d{1,2})\s*yaş", text, re.I)
+    age_range = re.search(r"(?:yaş şartı|yaş koşulu)\s*[:：-]?\s*(\d{1,2})\s*[-–]\s*(\d{1,2})\s*yaş", text, re.I)
     if age_range:
         rules["minimum_age"] = int(age_range.group(1))
         rules["maximum_age"] = int(age_range.group(2))
@@ -385,12 +385,21 @@ def _detail(url, card_label=""):
         if len(desc) >= 100:
             break
     description = clean_listing_text("\n\n".join(desc)[:10000])
+    # Contradictory chronology is not repaired by guessing a likely month.
+    if announcement_start and application_end and announcement_start > application_end:
+        announcement_start = None
+    if application_start and application_end and application_start > application_end:
+        application_start = None
+    checked = checked_at()
+    source_url = official or url
+    source_name = "Resmî kurum duyurusu" if official else "MemuRobotu (ikincil kaynak)"
     return {"title":title[:240], "institution":institution, "description":description,
-      "source_url":official or url, "source_reference_url":url, "source_name":SOURCE_NAME, "pdf_url":pdf_url, "eligibility_rules":rules,
+      "source_url":source_url, "source_reference_url":url, "source_name":source_name, "pdf_url":pdf_url, "eligibility_rules":rules,
       "city":city, "deadline":deadline,
       "announcement_start_date":announcement_start, "application_start_date":application_start,
       "application_end_date":application_end, "positions":positions,
-      "recruitment_type":category, "vacancy_count":count, "application_method":official}
+      "recruitment_type":category, "vacancy_count":count, "application_method":application_portal,
+      "last_checked_at":checked}
 
 
 def fetch_memurobotu_announcements(progress_callback=None):
