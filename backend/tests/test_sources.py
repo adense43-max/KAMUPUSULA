@@ -215,3 +215,18 @@ def test_detail_parser_extracts_explicit_application_portal_as_separate_link(mon
     row = official._detail("https://memurobotu.com/ilan/akademik-alim")
     assert row["source_url"] == "https://memurobotu.com/ilan/akademik-alim"
     assert row["application_method"] == "https://ubys.medeniyet.edu.tr/"
+
+
+
+def test_detail_parser_drops_publication_date_after_deadline(monkeypatch):
+    html = """
+    <h1>27 Öğretim Üyesi Alımı</h1>
+    <p>Yayın tarihi: 24 Aralık 2026</p>
+    <p>Son başvuru tarihi: 7 Aralık 2026</p>
+    <p>Kontenjan: 27 kişi</p>
+    """
+    monkeypatch.setattr(official, "_get", lambda url: html)
+    row = official._detail("https://memurobotu.com/ilan/ogretim-uyesi")
+    assert row["announcement_start_date"] is None
+    assert row["deadline"] == "2026-12-07"
+    assert row["_invalid_announcement_start_date"] is True
