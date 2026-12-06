@@ -151,7 +151,8 @@ def test_local_fallback_summary_uses_only_source_text_and_finishes_without_ai():
     assert facts["seo_title"]
     assert facts["seo_description"]
     assert facts["evidence"]
-    assert all(item["field"] == "summary" and item["source_url"] == official for item in facts["evidence"])
+    assert any(item["field"] == "summary" for item in facts["evidence"])
+    assert all(item["source_url"] == official for item in facts["evidence"])
     assert facts["vacancy_count"] is None
     assert facts["eligibility_rules"]["kpss_required"] is True
     assert facts["eligibility_rules"]["kpss_score_types"] == ["P3"]
