@@ -383,16 +383,20 @@ def _merge_and_save(listing_id,listing,facts,source_urls):
     for key,value in facts["eligibility_rules"].items():
         if merged_rules.get(key) in (None,"",[],{}):merged_rules[key]=value
     if merged_rules!=(current_rules or {}):updates["eligibility_rules"]=merged_rules
+    if facts.get("evidence"):
+        updates["ai_evidence"]=facts["evidence"]
     if USE_POSTGRES and updates:
         from psycopg.types.json import Jsonb
-        for key in ("eligibility_rules","positions"):
+        for key in ("eligibility_rules","positions","ai_evidence"):
             if key in updates:updates[key]=Jsonb(updates[key])
+    elif updates and "ai_evidence" in updates:
+        updates["ai_evidence"]=json.dumps(updates["ai_evidence"],ensure_ascii=False)
     with connect() as db:
         if updates:
             assignments=", ".join(f"{key}=?" for key in updates)
             db.execute(f"UPDATE listings SET {assignments} WHERE id=?",(*updates.values(),listing_id))
         db.execute("UPDATE listings SET ai_readable_content=? WHERE id=?",
-            ("Resmî kaynaklar: "+", ".join(source_urls[:8])+"\n\n"+facts["summary"],listing_id))
+            (facts["summary"],listing_id))
         checked=datetime.now(timezone.utc).isoformat(timespec="seconds")
         for source_url in source_urls:
             db.execute("""INSERT INTO listing_sources(listing_id,source_url,source_name,last_checked_at)
@@ -418,14 +422,14 @@ def _process_one_job():
                 "application_end_date","vacancy_count","positions","recruitment_type","eligibility_rules","application_method")
                 if listing.get(k) not in (None,"",[],{})}},
             "official_sources":source_text,"verified_application_links":application_urls}
-        data,provider,error=generate_json(ANALYSIS_PROMPT,json.dumps(payload,ensure_ascii=False),timeout=75,temperature=0.1)
+        data,provider,error=generate_json(ANALYSIS_PROMPT,json.dumps(payload,ensure_ascii=False),timeout=90,temperature=0.1,schema=LISTING_EXTRACTION_SCHEMA)
         if not data:raise RuntimeError(error or "Gemini/Groq ilan bilgilerini çıkaramadı")
-        facts=_clean_facts(data,application_urls)
+        facts=_clean_facts(data,application_urls,source_urls,source_text)
         if not facts.get("seo_title") or not facts.get("seo_description"):
             raise ValueError("Yapay zekâ geçerli SEO başlığı ve açıklaması üretemedi; yeniden denenecek")
         _merge_and_save(listing_id,listing,facts,source_urls)
         with connect() as db:
-            db.execute("UPDATE ai_summary_jobs SET status='completed',analysis_version=3,locked_at=NULL,last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=?",(job_id,))
+            db.execute("UPDATE ai_summary_jobs SET status='completed',analysis_version=ANALYSIS_VERSION,locked_at=NULL,last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=?",(job_id,))
     except Exception as exc:
         attempts=int(job.get("attempts") or 0)+1
         delay=min(21600,30*(2**min(attempts-1,10)))
