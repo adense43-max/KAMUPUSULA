@@ -86,13 +86,19 @@ def _date(text):
     numeric = re.search(r"\b(\d{1,2})[./-](\d{1,2})[./-](20\d{2})\b", text)
     if numeric:
         day, month, year = map(int, numeric.groups())
-        if 1 <= day <= 31 and 1 <= month <= 12:
-            return f"{year:04d}-{month:02d}-{day:02d}"
+        try:
+            return datetime(year, month, day).date().isoformat()
+        except ValueError:
+            return None
     months = {"ocak":"01","şubat":"02","mart":"03","nisan":"04","mayıs":"05","haziran":"06",
       "temmuz":"07","ağustos":"08","eylül":"09","ekim":"10","kasım":"11","aralık":"12"}
     m = re.search(r"\b(\d{1,2})\s+([a-zçğıöşü]+)\s+(20\d{2})\b", text, re.I)
-    if not m or m.group(2).casefold() not in months: return None
-    return f"{m.group(3)}-{months[m.group(2).casefold()]}-{int(m.group(1)):02d}"
+    if not m or m.group(2).casefold() not in months:
+        return None
+    try:
+        return datetime(int(m.group(3)), int(months[m.group(2).casefold()]), int(m.group(1))).date().isoformat()
+    except ValueError:
+        return None
 
 def _listing_links(html):
     p = _HTML(); p.feed(html); p.close()
@@ -373,7 +379,7 @@ def _detail(url, card_label=""):
     if department:
         rules["department_requirement"] = department.group(0).strip()[:300]
     grade = re.search(r"\b(?:kadro\s+derecesi|derecesi)\s*[:：-]?\s*(\d{1,2})\b", text, re.I) if len(positions) <= 1 and not position_details else None
-    if not grade:
+    if not grade and len(positions) <= 1 and not position_details:
         grade = re.search(r"\b(?:TH|GİH|GİH|SH|AH)\s+(\d{1,2})\s+\d+\s+P\d", text, re.I)
     if grade: rules["position_grade"] = int(grade.group(1))
     license_match = re.search(r"\b([A-Z])\s*sınıfı\s+sürücü\s+belges", text, re.I) if len(positions) <= 1 and not position_details else None
