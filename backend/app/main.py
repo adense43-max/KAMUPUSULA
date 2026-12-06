@@ -874,7 +874,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                         except (TypeError, ValueError): old_rules = {}
                     merged_rules = dict(old_rules) if isinstance(old_rules, dict) else {}
                     fresh_rules = item.get("eligibility_rules") or {}
-                    for uncertain_key in ("gender", "minimum_age", "maximum_age", "education_levels"):
+                    for uncertain_key in ("gender", "minimum_age", "maximum_age", "education_levels", "age_limit", "age_requirement", "driving_license", "department_requirement", "position_grade", "position_details"):
                         if not fresh_rules.get(uncertain_key):
                             merged_rules.pop(uncertain_key, None)
                     merged_rules.update({k: v for k, v in fresh_rules.items()
@@ -905,7 +905,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                         pdf_url=COALESCE(?,pdf_url),
                         application_method=?,
                         vacancy_count=COALESCE(?,vacancy_count),
-                        positions=CASE WHEN ? THEN ? ELSE positions END,
+                        positions=?,
                         ai_readable_content=COALESCE(?,ai_readable_content)
                         WHERE id=?""",
                         (item.get("institution"),item.get("description") or "",item["source_url"],
@@ -914,7 +914,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                          bool(item.get("_invalid_announcement_start_date")),item.get("announcement_start_date"),
                          item.get("application_start_date"),item.get("application_end_date"),
                          item.get("deadline"),item.get("pdf_url"),item.get("application_method"),
-                         item.get("vacancy_count"),bool(item.get("positions")),positions_value,
+                         item.get("vacancy_count"),positions_value,
                          item.get("ai_readable_content"),duplicate["id"]))
                     cur_source = db.execute("""INSERT INTO listing_sources
                         (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
