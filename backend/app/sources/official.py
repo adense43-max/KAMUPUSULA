@@ -55,7 +55,7 @@ class _HTML(HTMLParser):
 
 
 def checked_at():
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(timezone.utc).isoformat(timespec="microseconds")
 
 
 def page_url(page=1):
