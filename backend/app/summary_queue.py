@@ -67,7 +67,7 @@ def seed_missing_summary_jobs():
             updated_at=CURRENT_TIMESTAMP WHERE status='processing' AND (locked_at IS NULL OR locked_at<?)""",
             (time.time()-1200,))
         db.execute("""UPDATE ai_summary_jobs SET status='queued',next_attempt_at=0,locked_at=NULL,
-            updated_at=CURRENT_TIMESTAMP WHERE analysis_version<4 AND status='completed'""")
+            updated_at=CURRENT_TIMESTAMP WHERE analysis_version<3 AND status='completed'""")
         cur=db.execute("""INSERT INTO ai_summary_jobs(listing_id,status,attempts,next_attempt_at)
             SELECT l.id,'queued',0,0 FROM listings l
             WHERE NOT EXISTS (SELECT 1 FROM ai_summary_jobs j WHERE j.listing_id=l.id)
@@ -303,7 +303,7 @@ def _process_one_job():
             raise ValueError("Yapay zekâ geçerli SEO başlığı ve açıklaması üretemedi; yeniden denenecek")
         _merge_and_save(listing_id,listing,facts,source_urls)
         with connect() as db:
-            db.execute("UPDATE ai_summary_jobs SET status='completed',analysis_version=4,locked_at=NULL,last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=?",(job_id,))
+            db.execute("UPDATE ai_summary_jobs SET status='completed',analysis_version=3,locked_at=NULL,last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=?",(job_id,))
     except Exception as exc:
         attempts=int(job.get("attempts") or 0)+1
         delay=min(21600,30*(2**min(attempts-1,10)))
