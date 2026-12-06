@@ -256,3 +256,26 @@ html{font-size:var(--kp-reading-size,16px)}
 @media(max-width:900px){.site-tools{margin-left:0;margin-right:6px}.site-tools button{padding:6px 7px;font-size:10px}}
 @media(max-width:700px){.site-tools{order:3;margin-left:auto}.site-tools button{min-height:34px}.nav-button{display:none}}
 @media print{.site-header,.site-footer,.mobile-quick-nav,.site-tools,.job-actions,.side-stack,.ad-slot,.candidate-progress{display:none!important}.detail-panel{box-shadow:none!important;border:0!important;max-width:100%!important}.page-hero{background:#fff!important;color:#000!important}}
+
+
+/* Fix homepage map and city compass overflow on narrow mobile viewports. */
+@media(max-width:700px){
+  .discovery-section,.discovery-grid,.map-panel,.compass-panel{width:100%;max-width:100%;min-width:0}
+  .discovery-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  .map-panel{overflow:hidden;padding:12px}
+  .map-panel-top{min-width:0;flex-wrap:wrap;align-items:flex-start;gap:4px 8px}
+  .map-panel-top b,.map-panel-top span{min-width:0;max-width:100%;overflow-wrap:anywhere}
+  .map-canvas-scroll{display:block;width:100%;max-width:100%;min-width:0;overflow:hidden;contain:layout paint}
+  .turkey-map{display:block;width:100%;min-width:0;max-width:100%;height:auto;max-height:none;margin:5px 0 0;overflow:hidden}
+  .compass-panel{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;padding:16px;text-align:center;overflow:hidden}
+  .compass-kicker,.compass-select-label,.compass-panel #kp-city-select,.compass-panel .compass-location-button,.compass-panel .compass-summary,.compass-panel .compass-results-link{width:100%;max-width:100%;min-width:0;grid-column:auto}
+  .compass-graphic{flex:0 0 auto;width:138px;height:138px;max-width:100%;margin:5px auto 8px}
+  .compass-panel #kp-city-select,.compass-panel .compass-location-button{box-sizing:border-box}
+  .compass-panel .compass-summary{overflow-wrap:anywhere}
+  .compass-panel .compass-results-link{overflow-wrap:anywhere}
+}
+@media(max-width:360px){
+  .map-panel{padding:9px}
+  .compass-panel{padding:12px}
+  .map-footnote{overflow-wrap:anywhere}
+}
