@@ -672,8 +672,9 @@ def list_listings(
             }] if primary_url else [])
             seen = {primary_url} if primary_url else set()
             source_rows = db.execute(
-                "SELECT source_url,source_name,last_checked_at FROM listing_sources WHERE listing_id=? ORDER BY id",
-                (item["id"],)
+                """SELECT source_url,source_name,last_checked_at FROM listing_ai_sources WHERE listing_id=?
+                   UNION SELECT source_url,source_name,last_checked_at FROM listing_sources WHERE listing_id=?""",
+                (item["id"], item["id"])
             ).fetchall()
             for source in source_rows:
                 url = str(source["source_url"] or "")
