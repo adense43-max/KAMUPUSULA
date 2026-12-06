@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import asynccontextmanager
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -17,8 +18,8 @@ from .text_cleaning import clean_listing_text
 from .eligibility import evaluate_eligibility
 from .schemas import (EligibilityProfile, ListingCreate, ListingOut, FavoriteOut,
                       UserProfile, SavedSearchCreate, ApplicationCreate, ReminderCreate)
-from .sources.official import fetch_memurobotu_announcements, fetch_all_announcements, source_status, checked_at as source_checked_at
-from .ai_parser import ai_enabled, enrich_candidate, enrich_candidate_with_rules, max_ai_candidates
+from .sources.official import fetch_memurobotu_announcements, fetch_all_announcements, source_status, checked_at as source_checked_at, _get_pdf
+from .ai_parser import ai_enabled, enrich_candidate, enrich_candidate_with_rules, max_ai_candidates, summarize_notice
 
 ADMIN_TOKEN = os.getenv("KAMUPUSULA_ADMIN_TOKEN")
 ADMIN_PASSWORD = os.getenv("KAMUPUSULA_ADMIN_PASSWORD")
@@ -106,6 +107,14 @@ def update_listing(listing_id: int, payload: ListingCreate, request: Request, x_
     require_admin(request, x_admin_token)
     rules_value = payload.eligibility_rules
     positions_value = payload.positions
+    description = clean_listing_text(payload.description)
+    pdf_text = ""
+    if payload.pdf_url:
+        try:
+            pdf_text = _get_pdf(str(payload.pdf_url))
+        except Exception:
+            pdf_text = ""
+    summary = summarize_notice(payload.model_dump(), pdf_text or description)
     if USE_POSTGRES:
         from psycopg.types.json import Jsonb
         rules_value = Jsonb(rules_value)
@@ -118,14 +127,15 @@ def update_listing(listing_id: int, payload: ListingCreate, request: Request, x_
             title=?, institution=?, description=?, source_url=?, last_checked_at=?, deadline=?,
             eligibility_rules=?, city=?, institution_type=?, recruitment_type=?, vacancy_count=?,
             application_method=?, pdf_url=?, announcement_start_date=?, application_start_date=?,
-            application_end_date=?, positions=?
+            application_end_date=?, positions=?,
+            ai_readable_content=CASE WHEN ?<>'' THEN ? ELSE ai_readable_content END
             WHERE id=?""",
-            (payload.title, payload.institution, clean_listing_text(payload.description), str(payload.source_url),
+            (payload.title, payload.institution, description, str(payload.source_url),
              payload.last_checked_at, payload.deadline, rules_value, payload.city,
              payload.institution_type, payload.recruitment_type, payload.vacancy_count,
              payload.application_method, str(payload.pdf_url) if payload.pdf_url else None,
              payload.announcement_start_date, payload.application_start_date,
-             payload.application_end_date, positions_value, listing_id))
+             payload.application_end_date, positions_value, summary or "", summary or "", listing_id))
         if cur.rowcount == 0:
             raise HTTPException(404, "İlan bulunamadı")
         return listing_dict(db.execute("SELECT * FROM listings WHERE id=?", (listing_id,)).fetchone())
@@ -619,6 +629,14 @@ def submit_listing(payload: ListingCreate, request: Request, x_admin_token: str 
     require_admin(request, x_admin_token)
     rules_value = payload.eligibility_rules
     positions_value = payload.positions
+    description = clean_listing_text(payload.description)
+    pdf_text = ""
+    if payload.pdf_url:
+        try:
+            pdf_text = _get_pdf(str(payload.pdf_url))
+        except Exception:
+            pdf_text = ""
+    summary = summarize_notice(payload.model_dump(), pdf_text or description)
     if USE_POSTGRES:
         from psycopg.types.json import Jsonb
         rules_value = Jsonb(rules_value)
@@ -631,14 +649,14 @@ def submit_listing(payload: ListingCreate, request: Request, x_admin_token: str 
             """INSERT INTO listings
             (title,institution,description,source_url,last_checked_at,deadline,status,eligibility_rules,
              city,institution_type,recruitment_type,vacancy_count,application_method,pdf_url,
-             announcement_start_date,application_start_date,application_end_date,positions)
-            VALUES(?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?)""",
-            (payload.title, payload.institution, clean_listing_text(payload.description), str(payload.source_url),
+             announcement_start_date,application_start_date,application_end_date,positions,ai_readable_content)
+            VALUES(?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (payload.title, payload.institution, description, str(payload.source_url),
              payload.last_checked_at, payload.deadline, rules_value,
              payload.city, payload.institution_type, payload.recruitment_type, payload.vacancy_count,
              payload.application_method, str(payload.pdf_url) if payload.pdf_url else None,
              payload.announcement_start_date, payload.application_start_date,
-             payload.application_end_date, positions_value),
+             payload.application_end_date, positions_value, summary),
         )
         row = db.execute("SELECT * FROM listings WHERE id=?", (cur.lastrowid,)).fetchone()
         return listing_dict(row)
@@ -843,6 +861,39 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
             continue
     for item in candidates:
         _sanitize_candidate_facts(item)
+    summary_attempted = 0
+    summary_created = 0
+    if ai_enabled() and candidates:
+        # Avoid charging for unchanged listings that already have a summary.
+        with connect() as db:
+            existing = db.execute("""SELECT l.source_url,s.source_url AS reference_url
+                FROM listings l LEFT JOIN listing_sources s ON s.listing_id=l.id
+                WHERE COALESCE(l.ai_readable_content,'')<>''""").fetchall()
+        summarized_urls = {
+            str(value) for row in existing for value in (row["source_url"], row["reference_url"])
+            if value
+        }
+        pending_summaries = [
+            item for item in candidates
+            if not item.get("ai_readable_content")
+            and item.get("source_url") not in summarized_urls
+            and item.get("source_reference_url") not in summarized_urls
+        ]
+        summary_attempted = len(pending_summaries)
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            futures = {
+                pool.submit(summarize_notice, item, item.get("description") or ""): item
+                for item in pending_summaries
+            }
+            for future in as_completed(futures):
+                item = futures[future]
+                try:
+                    summary = future.result()
+                    if summary:
+                        item["ai_readable_content"] = summary
+                        summary_created += 1
+                except Exception:
+                    continue
     checked = source_checked_at()
     with connect() as db:
         # Remove source-link rows left behind by older databases where the FK did not cascade.
@@ -886,7 +937,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                         application_method=?,
                         vacancy_count=?,
                         positions=?,
-                        ai_readable_content=NULL
+                        ai_readable_content=CASE WHEN ?<>'' THEN ? ELSE ai_readable_content END
                         WHERE id=?""",
                         (item.get("institution"),item.get("description") or "",item.get("description") or "",item["source_url"],
                          item.get("source_name") or source_label,item.get("last_checked_at") or checked,
@@ -896,6 +947,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                          bool(item.get("_invalid_application_end_date")),item.get("application_end_date"),
                          bool(item.get("_invalid_deadline")),item.get("deadline"),item.get("pdf_url"),item.get("application_method"),
                          item.get("vacancy_count"),positions_value,
+                         item.get("ai_readable_content") or "",item.get("ai_readable_content") or "",
                          duplicate["id"]))
                     db.execute("DELETE FROM listing_sources WHERE listing_id=?", (duplicate["id"],))
                     cur_source = db.execute("""INSERT INTO listing_sources
@@ -958,7 +1010,8 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
     return {"found":len(candidates),"inserted_pending":inserted,
             "additional_sources_linked":linked,"duplicates_skipped":duplicates,
             "refreshed_existing":refreshed_existing,"failed_candidates":failed,"failure_samples":failure_samples,
-            "ai_enabled":ai_enabled(),"ai_candidates_attempted":ai_attempted,"ai_candidates_enriched":ai_enriched,
+            "ai_enabled":ai_enabled(),"summary_candidates_attempted":summary_attempted,
+            "summary_candidates_created":summary_created,"ai_candidates_attempted":ai_attempted,"ai_candidates_enriched":ai_enriched,
             "analysis_mode":"rule_based" + ("+optional_ai" if ai_enabled() else ""),
             "rule_based_candidates_attempted":rule_based_attempted,
             "rule_based_candidates_enriched":rule_based_enriched,
@@ -1055,6 +1108,23 @@ def refresh_memurobotu_listings(background_tasks: BackgroundTasks, request: Requ
                                     "finished_at":None,"result":None,"error":None})
     background_tasks.add_task(_run_memurobotu_refresh)
     return {"status":"started"}
+
+@app.post("/admin/summaries/backfill", status_code=202)
+def backfill_all_notice_summaries(background_tasks: BackgroundTasks, request: Request,
+                                  x_admin_token: str | None = Header(default=None)):
+    """Re-read every source notice and create/update its PDF-based AI summary."""
+    require_admin(request, x_admin_token)
+    if not ai_enabled():
+        raise HTTPException(503, "Özetleme için Render ortamında OPENAI_API_KEY tanımlanmalıdır.")
+    if _MEMUROBOTU_JOB.get("status") == "running":
+        raise HTTPException(409, "Kaynak taraması devam ediyor; tamamlanınca yeniden deneyin.")
+    if _MEMUROBOTU_REFRESH_JOB.get("status") == "running":
+        return {"status":"running"}
+    _MEMUROBOTU_REFRESH_JOB.update({"status":"running","started_at":source_checked_at(),
+                                    "finished_at":None,"result":None,"error":None})
+    background_tasks.add_task(_run_memurobotu_refresh)
+    return {"status":"started","message":"Geçmiş ilanlar PDF kaynaklarından yeniden okunup özetlenecek."}
+
 
 @app.get("/admin/refresh/memurobotu/status")
 def memurobotu_refresh_status(request: Request, x_admin_token: str | None = Header(default=None)):
