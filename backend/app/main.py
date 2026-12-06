@@ -1194,11 +1194,15 @@ def list_reminders(user_id: str):
 
 @app.get("/listings/{listing_id}/sources")
 def listing_source_links(listing_id: int):
+    """Expose one primary source per listing; never enumerate fuzzy related-source rows."""
     with connect() as db:
-        listing = db.execute(f"SELECT id FROM listings WHERE id=? AND status='approved' AND {_ACTIVE_DEADLINE_SQL}", (listing_id, _istanbul_today())).fetchone()
-        if not listing:
+        row = db.execute(
+            f"SELECT source_name,source_url,last_checked_at FROM listings WHERE id=? AND status='approved' AND {_ACTIVE_DEADLINE_SQL}",
+            (listing_id, _istanbul_today())
+        ).fetchone()
+        if not row:
             raise HTTPException(404, "Yayımlanmış ilan bulunamadı")
-        return [dict(r) for r in db.execute("SELECT source_name,source_url,last_checked_at FROM listing_sources WHERE listing_id=? ORDER BY id", (listing_id,)).fetchall()]
+        return ([dict(row)] if row["source_url"] else [])
 
 @app.get("/users/{user_id}/favorites")
 def get_favorites(user_id: str):
