@@ -251,7 +251,7 @@ def _collect_official_sources(listing):
     combined="\n\n".join(texts)[:MAX_SOURCE_CHARS]
     if len(combined.strip())<120:
         detail="; ".join(fetch_errors[:3])
-        message="Resmî HTML sayfalarından yeterli metin alınamadı"
+        message=f"Resmî HTML sayfalarından yeterli metin alınamadı (erişilen sayfa: {len(source_urls)}, metin: {len(combined.strip())} karakter)"
         raise ValueError(message + (f" ({detail})" if detail else ""))
     return combined,source_urls,application_urls
 
