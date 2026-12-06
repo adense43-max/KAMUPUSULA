@@ -120,6 +120,37 @@ def job_rule_data(job):
     return rules if isinstance(rules, dict) else {}
 
 
+def job_source_text(job):
+    return " ".join(str(job.get(k) or "") for k in ("description", "requirements", "application_method"))
+
+def job_education(job):
+    rules = job_rule_data(job)
+    vals = rules.get("education_levels") or job.get("education_levels") or []
+    if isinstance(vals, str):
+        vals = [x.strip() for x in re.split(r"[,;/|]", vals) if x.strip()]
+    if vals:
+        return ", ".join(str(x) for x in vals if x)
+    raw = fold(job_source_text(job))
+    found = []
+    for needles, label in (( ("ortaogretim", "lise mezunu", "lise veya dengi"), "Lise"), (("onlisans", "on lisans"), "Ön lisans"), (("lisans mezunu", "lisans program"), "Lisans"), (("yuksek lisans",), "Yüksek lisans"), (("doktora",), "Doktora")):
+        if any(term in raw for term in needles):
+            found.append(label)
+    return ", ".join(found) if found else "İlanda belirtilmemiş"
+
+def job_age_limit(job):
+    rules = job_rule_data(job)
+    for key in ("age_limit", "age_requirement", "age_condition", "yas_sarti"):
+        value = rules.get(key) or job.get(key)
+        if value:
+            return str(value)
+    min_age = rules.get("minimum_age") or rules.get("min_age") or job.get("minimum_age") or job.get("min_age")
+    max_age = rules.get("maximum_age") or rules.get("max_age") or job.get("maximum_age") or job.get("max_age")
+    if min_age and max_age: return f"{min_age}-{max_age} yaş"
+    if min_age: return f"En az {min_age} yaş"
+    if max_age: return f"En fazla {max_age} yaş"
+    match = re.search(r"(?i)(?:18|20|21|25|30|35|40|45|50|55|60)\s*yaş[^.\n]{0,100}", job_source_text(job))
+    return re.sub(r"\s+", " ", match.group(0)).strip() if match else "Belirtilmemiş"
+
 def job_kpss_label(job):
     rules = job_rule_data(job)
     if rules.get("kpss_required") is False or job.get("kpss_required") is False:
