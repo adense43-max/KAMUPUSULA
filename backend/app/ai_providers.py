@@ -7,6 +7,7 @@ storage or environment variables.
 import json
 import os
 import re
+import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
@@ -20,6 +21,9 @@ def _openai_key():
         return os.getenv("OPENAI_API_KEY", "").strip()
 
 
+_PROVIDER_COOLDOWNS = {}
+
+
 def configured_providers():
     try:
         from .secret_store import get_provider_api_key
@@ -31,9 +35,14 @@ def configured_providers():
     keys = {"gemini": gemini_key, "groq": groq_key, "openai": _openai_key()}
     configured = {name for name, key in keys.items() if key}
     requested = [x.strip().lower() for x in os.getenv(
-        "KAMUPUSULA_AI_PROVIDER_ORDER", "gemini,groq"
+        "KAMUPUSULA_AI_PROVIDER_ORDER", "gemini"
     ).split(",") if x.strip()]
-    return keys, [name for name in requested if name in configured]
+    # Groq currently returns HTTP 403 from production. Keep it opt-in.
+    groq_enabled = os.getenv("KAMUPUSULA_ENABLE_GROQ", "").strip().lower() in {"1", "true", "yes"}
+    order = [name for name in requested if name in configured]
+    if not groq_enabled:
+        order = [name for name in order if name != "groq"]
+    return keys, order
 
 
 def ai_enabled():
@@ -162,7 +171,11 @@ def generate_json(system_prompt, user_content, timeout=45, temperature=0, schema
     if not order:
         return None, None, "Gemini veya Groq API anahtarı yapılandırılmamış"
     failures = []
+    now = time.monotonic()
     for provider in order:
+        if _PROVIDER_COOLDOWNS.get(provider, 0.0) > now:
+            failures.append(f"{provider} geçici kota/erişim beklemesinde")
+            continue
         try:
             if provider == "gemini":
                 data = _call_gemini(keys[provider], system_prompt, user_content,
@@ -176,6 +189,15 @@ def generate_json(system_prompt, user_content, timeout=45, temperature=0, schema
         except (HTTPError, URLError, TimeoutError, KeyError, IndexError,
                 TypeError, ValueError, json.JSONDecodeError) as exc:
             failures.append(_safe_error(provider, exc))
+            if isinstance(exc, HTTPError) and exc.code == 429:
+                retry_after = exc.headers.get("Retry-After") if exc.headers else None
+                try:
+                    cooldown = max(60, min(900, int(float(retry_after)))) if retry_after else 300
+                except (TypeError, ValueError):
+                    cooldown = 300
+                _PROVIDER_COOLDOWNS[provider] = time.monotonic() + cooldown
+            elif isinstance(exc, HTTPError) and exc.code == 403:
+                _PROVIDER_COOLDOWNS[provider] = time.monotonic() + 900
         except Exception:
             failures.append(f"{provider} beklenmeyen hata")
     return None, None, "; ".join(failures) or "Yapay zekâ sağlayıcıları yanıt vermedi"

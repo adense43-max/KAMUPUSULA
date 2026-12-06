@@ -122,3 +122,28 @@ def test_evidence_quote_must_belong_to_the_attributed_official_page():
     }, [], [first, second], text)
     assert facts["city"] == "Ankara"
     assert facts["deadline"] is None
+
+
+def test_local_fallback_summary_uses_only_source_text_and_finishes_without_ai():
+    from app.summary_queue import _local_fallback_facts
+
+    official = "https://kurum.gov.tr/duyuru/personel-alimi"
+    text = (
+        "[RESMÎ KURUM SAYFASI: " + official + "]\n"
+        "Başvurular 10 Aralık 2026 tarihinde başlayacaktır. "
+        "Adayların başvuru sırasında KPSS P3 puan türü ile en az 70 puan almış olması gerekir.\n"
+        "Başvuru belgeleri arasında diploma örneği ve kimlik fotokopisi bulunmalıdır."
+    )
+    facts = _local_fallback_facts(
+        {"title": "Büro Personeli Alımı", "institution": "Örnek Kurum",
+         "description": "Özet üretilemedi.", "eligibility_rules": {}},
+        text,
+        [official],
+    )
+    assert "10 Aralık 2026" in facts["summary"]
+    assert "KPSS P3" in facts["summary"]
+    assert facts["seo_title"]
+    assert facts["seo_description"]
+    assert facts["evidence"] == []
+    assert official in facts["summary"]
+    assert facts["eligibility_rules"].get("kpss_score_types") == ["P3"]
