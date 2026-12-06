@@ -12,9 +12,11 @@ from urllib.request import Request, urlopen, build_opener, HTTPRedirectHandler
 from .db import connect, USE_POSTGRES
 from .ai_parser import ai_enabled
 from .ai_providers import generate_json
+from .listing_ai_schema import LISTING_EXTRACTION_SCHEMA
 
 logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 4
+ANALYSIS_VERSION = 4
 MAX_PAGES = 12
 MAX_SOURCE_CHARS = 80000
 OFFICIAL_SUFFIXES = ("gov.tr", "edu.tr", "bel.tr", "k12.tr")
@@ -98,7 +100,7 @@ def seed_missing_summary_jobs():
             updated_at=CURRENT_TIMESTAMP WHERE status='processing' AND (locked_at IS NULL OR locked_at<?)""",
             (time.time()-1200,))
         db.execute("""UPDATE ai_summary_jobs SET status='queued',next_attempt_at=0,locked_at=NULL,
-            updated_at=CURRENT_TIMESTAMP WHERE analysis_version<3 AND status='completed'""")
+            updated_at=CURRENT_TIMESTAMP WHERE analysis_version<? AND status='completed'""",(ANALYSIS_VERSION,))
         cur=db.execute("""INSERT INTO ai_summary_jobs(listing_id,status,attempts,next_attempt_at)
             SELECT l.id,'queued',0,0 FROM listings l
             WHERE NOT EXISTS (SELECT 1 FROM ai_summary_jobs j WHERE j.listing_id=l.id)
