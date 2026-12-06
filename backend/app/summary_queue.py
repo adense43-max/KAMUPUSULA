@@ -307,6 +307,8 @@ def _process_one_job():
         data,provider,error=generate_json(ANALYSIS_PROMPT,json.dumps(payload,ensure_ascii=False),timeout=75,temperature=0.1)
         if not data:raise RuntimeError(error or "Gemini/Groq ilan bilgilerini çıkaramadı")
         facts=_clean_facts(data,application_urls)
+        if not facts.get("seo_title") or not facts.get("seo_description"):
+            raise ValueError("Yapay zekâ geçerli SEO başlığı ve açıklaması üretemedi; yeniden denenecek")
         _merge_and_save(listing_id,listing,facts,source_urls)
         with connect() as db:
             db.execute("UPDATE ai_summary_jobs SET status='completed',analysis_version=3,locked_at=NULL,last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=?",(job_id,))
