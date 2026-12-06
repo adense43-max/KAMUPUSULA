@@ -23,7 +23,7 @@ ALLOWED_FIELDS = {
     "positions", "eligibility_rules", "readable_content", "application_method",
 }
 SYSTEM_PROMPT = """Sen Türkiye'deki kamu personel alım ilanlarını yapılandırılmış veriye dönüştüren bir bilgi çıkarım uzmanısın.
-Yalnızca verilen ilan metninde AÇIKÇA bulunan bilgileri çıkar. Tahmin yürütme, eksik alanı null veya boş liste/nesne yap.
+Yalnızca verilen ilan metninde AÇIKÇA bulunan bilgileri çıkar. Tahmin yürütme; eksik alanı null veya boş liste/nesne yap. Unvanlardan (ör. profesör, doktor, uzman) eğitim, cinsiyet, yaş veya maaş şartı çıkarma. Birden fazla kadro içeren ilanda şartları tüm kadrolara genelleme; kadroya özel şartları yalnızca ilgili pozisyonun altında tut. Başvuru bağlantısı olarak yalnızca doğrudan başvuru portalını ver; ilanı listeleyen/toplayan siteyi başvuru adresi olarak yazma.
 Tarihleri YYYY-MM-DD biçiminde ver; yıl metinde yoksa tarihi null bırak.
 KPSS puan türleri, asgari puan, sınav yılı, eğitim düzeyi, bölüm/mezuniyet şartı, yaş, cinsiyet, ehliyet ve özel şartları eligibility_rules içine yaz.
 positions alanına kadro/unvan adlarını koy. vacancy_count yalnızca açıkça belirtilen toplam sayıysa integer olsun.
@@ -218,27 +218,27 @@ def enrich_candidate_with_rules(candidate):
         fill_rule("minimum_kpss_score", int(minimum.group(1)))
 
     education_terms = (
-        ("Ortaöğretim", r"ortaöğretim|lise mezunu"),
-        ("Ön lisans", r"ön\s*lisans|önlisans"),
-        ("Lisans", r"lisans mezunu|lisans düzey"),
-        ("Yüksek lisans", r"yüksek lisans"),
-        ("Doktora", r"doktora"),
+        ("Ortaöğretim", r"(?:ortaöğretim|lise) mezunu olmak"),
+        ("Ön lisans", r"ön\\s*lisans mezunu olmak|önlisans mezunu olmak"),
+        ("Lisans", r"lisans mezunu olmak"),
+        ("Yüksek lisans", r"yüksek lisans mezunu olmak|yüksek lisans derecesine sahip olmak"),
+        ("Doktora", r"doktora mezunu olmak|doktora derecesine sahip olmak"),
     )
-    education = [label for label, pattern in education_terms if re.search(pattern, text, re.I)]
+    education = [label for label, pattern in education_terms if re.search(pattern, description, re.I)]
     if education:
         fill_rule("education_levels", education)
 
-    age_range = _first_match([r"(\d{1,2})\s*[-–]\s*(\d{1,2})\s*yaş"], text)
+    age_range = _first_match([r"(?:yaş şartı|yaş koşulu)\\s*[:：-]?\\s*(\\d{1,2})\\s*[-–]\\s*(\\d{1,2})\\s*yaş"], description)
     if age_range:
         fill_rule("minimum_age", int(age_range.group(1)))
         fill_rule("maximum_age", int(age_range.group(2)))
     else:
-        max_age = _first_match([r"(\d{1,2})\s*yaşını\s*(?:doldurmamış|bitirmemiş)"], text)
+        max_age = _first_match([r"(?:yaş şartı|yaş koşulu)[^.!?]{0,50}?(\\d{1,2})\\s*yaşını\\s*(?:doldurmamış|bitirmemiş)"], description)
         if max_age:
             fill_rule("maximum_age", int(max_age.group(1)))
-    gender = _first_match([r"\b(Kadın\s*/\s*Erkek|Kadın|Erkek)\s+(?:olmak|adaylar)"], text)
+    gender = _first_match([r"(?:cinsiyet|cinsiyet şartı)\\s*[:：-]?\\s*(Kadın\\s*/\\s*Erkek|Kadın|Erkek)"], description)
     if gender:
-        fill_rule("gender", re.sub(r"\s+", " ", gender.group(1)))
+        fill_rule("gender", re.sub(r"\\s+", " ", gender.group(1)))
     license_match = _first_match([r"\b([A-Z])\s*sınıfı\s+sürücü\s+belges"], text)
     if license_match:
         fill_rule("driving_license", license_match.group(1).upper())
