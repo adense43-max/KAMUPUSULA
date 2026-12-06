@@ -1,8 +1,9 @@
 """Multi-provider AI gateway for KamuPusula.
 
-Gemini is the primary extraction model, Groq is the quota fallback, and
-OpenAI remains opt-in. Provider keys are read only from encrypted server
-storage or environment variables.
+Gemini is the primary extraction model. Cloudflare Workers AI is used only
+as a temporary fallback while Gemini is rate-limited or unavailable.
+Provider credentials are read only from encrypted server storage or
+environment variables.
 """
 import json
 import os
@@ -34,12 +35,16 @@ def configured_providers():
         gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
         groq_key = os.getenv("GROQ_API_KEY", "").strip()
         exa_key = os.getenv("EXA_API_KEY", "").strip()
-    # Exa is a web-search credential, not an LLM provider. Expose its
-    # availability to queue status without adding it to the AI model order.
-    keys = {"gemini": gemini_key, "groq": groq_key, "exa": exa_key, "openai": _openai_key()}
+    cloudflare_token = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
+    cloudflare_account = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
+    # Exa is a web-search credential, not an LLM provider. Cloudflare requires
+    # both its account ID and API token before it is considered configured.
+    keys = {"gemini": gemini_key, "groq": groq_key, "exa": exa_key,
+            "openai": _openai_key(),
+            "cloudflare": cloudflare_token if cloudflare_account else ""}
     configured = {name for name, key in keys.items() if key}
     requested = [x.strip().lower() for x in os.getenv(
-        "KAMUPUSULA_AI_PROVIDER_ORDER", "gemini"
+        "KAMUPUSULA_AI_PROVIDER_ORDER", "gemini,cloudflare"
     ).split(",") if x.strip()]
     # Groq currently returns HTTP 403 from production. Keep it opt-in.
     groq_enabled = os.getenv("KAMUPUSULA_ENABLE_GROQ", "").strip().lower() in {"1", "true", "yes"}
@@ -135,6 +140,52 @@ def _call_gemini(api_key, system_prompt, user_content, timeout, temperature, sch
     return json.loads(raw)
 
 
+def _call_cloudflare(api_token, system_prompt, user_content, timeout, temperature, schema=None):
+    """Call Cloudflare Workers AI through its OpenAI-compatible chat endpoint."""
+    account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
+    if not account_id:
+        raise ValueError("Cloudflare Account ID yapılandırılmamış")
+    model = os.getenv(
+        "CLOUDFLARE_AI_MODEL", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+    ).strip() or "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+    endpoint = (
+        "https://api.cloudflare.com/client/v4/accounts/"
+        + quote(account_id, safe="")
+        + "/ai/v1/chat/completions"
+    )
+    payload = {
+        "model": model,
+        "temperature": temperature,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_content},
+        ],
+    }
+    request = Request(
+        endpoint,
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {api_token}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
+        method="POST",
+    )
+    body = _read_json_response(request, timeout)
+    choices = body.get("choices") or []
+    if not choices:
+        raise ValueError("Cloudflare boş aday yanıtı döndürdü")
+    content = choices[0].get("message", {}).get("content")
+    if isinstance(content, list):
+        content = "".join(
+            part.get("text", "") for part in content if isinstance(part, dict)
+        )
+    if not isinstance(content, str) or not content.strip():
+        raise ValueError("Cloudflare boş metin döndürdü")
+    return json.loads(content)
+
+
 def _call_openai_compatible(provider, api_key, system_prompt, user_content, timeout, temperature, schema=None):
     if provider == "groq":
         endpoint = "https://api.groq.com/openai/v1/chat/completions"
@@ -173,7 +224,7 @@ def generate_json(system_prompt, user_content, timeout=45, temperature=0, schema
     """Try configured providers in order; return (JSON object, provider, safe error)."""
     keys, order = configured_providers()
     if not order:
-        return None, None, "Gemini veya Groq API anahtarı yapılandırılmamış"
+        return None, None, "Gemini veya Cloudflare Workers AI yapılandırılmamış"
     failures = []
     now = time.monotonic()
     for provider in order:
@@ -184,6 +235,9 @@ def generate_json(system_prompt, user_content, timeout=45, temperature=0, schema
             if provider == "gemini":
                 data = _call_gemini(keys[provider], system_prompt, user_content,
                                     timeout, temperature, schema=schema)
+            elif provider == "cloudflare":
+                data = _call_cloudflare(keys[provider], system_prompt, user_content,
+                                        timeout, temperature, schema=schema)
             else:
                 data = _call_openai_compatible(provider, keys[provider], system_prompt,
                                                user_content, timeout, temperature, schema=schema)
