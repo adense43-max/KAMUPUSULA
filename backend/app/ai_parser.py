@@ -250,7 +250,7 @@ def enrich_candidate_with_rules(candidate):
         fill_rule("driving_license", license_match.group(1).upper())
     department = _first_match([
         r"((?:mimarlık|mühendislik|hukuk|iktisat|işletme|bilgisayar|elektrik|makine|inşaat|hemşirelik|öğretmenlik)[^.]{0,140}?(?:programından|bölümünden|alanından)\s+mezun\s+olmak)"
-    ], text) if not position_specific else None if not position_specific else None
+    ], text) if not position_specific else None
     if department:
         fill_rule("department_requirement", department.group(1).strip()[:300])
 
