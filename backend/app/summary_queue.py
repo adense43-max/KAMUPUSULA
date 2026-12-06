@@ -8,7 +8,7 @@ from collections import deque
 from datetime import date, datetime, timezone
 from pypdf import PdfReader
 from urllib.parse import urljoin, urlparse, urldefrag
-from urllib.request import Request, urlopen
+from urllib.request import Request, urlopen, build_opener, HTTPRedirectHandler
 
 from .db import connect, USE_POSTGRES
 from .ai_parser import ai_enabled
@@ -91,12 +91,25 @@ def _claim_job():
                 RETURNING id,listing_id,attempts""",(now,now)).fetchone()
         return dict(row) if row else None
 
+class _SameHostRedirect(HTTPRedirectHandler):
+    def __init__(self, expected_host):
+        super().__init__()
+        self.expected_host=expected_host
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target=urlparse(newurl)
+        if target.scheme!="https" or target.hostname!=self.expected_host:
+            raise ValueError("Resmî kaynak yönlendirmesi kurum alan adı dışına çıktı")
+        return super().redirect_request(req,fp,code,msg,headers,newurl)
+
+def _open_same_host(req, expected_host, timeout):
+    return build_opener(_SameHostRedirect(expected_host)).open(req,timeout=timeout)
+
 def _fetch_official_pdf(url, expected_host, timeout=22):
     if not _safe_https(url):
         raise ValueError("PDF adresi resmî HTTPS alan adında değil")
     req=Request(url,headers={"User-Agent":"KamuPusula/1.0 (+public listing integration)",
         "Accept":"application/pdf,application/octet-stream;q=0.9"})
-    with urlopen(req,timeout=timeout) as response:
+    with _open_same_host(req,expected_host,timeout) as response:
         final=urlparse(response.geturl())
         if response.status!=200 or final.scheme!="https" or final.hostname!=expected_host:
             raise ValueError("PDF yönlendirmesi kurum alan adı dışına çıktı")
@@ -112,7 +125,7 @@ def _fetch_official_html(url, expected_host, timeout=14):
         raise ValueError("Resmî olmayan veya güvenli olmayan URL engellendi")
     req=Request(url,headers={"User-Agent":"KamuPusula/1.0 (+public listing integration)",
         "Accept":"text/html,application/xhtml+xml","Accept-Language":"tr-TR,tr;q=0.9"})
-    with urlopen(req,timeout=timeout) as response:
+    with _open_same_host(req,expected_host,timeout) as response:
         final=urlparse(response.geturl())
         if response.status!=200 or final.scheme!="https" or final.hostname!=expected_host:
             raise ValueError("Yönlendirme resmî kurum alan adı dışına çıktı")
