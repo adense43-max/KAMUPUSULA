@@ -153,7 +153,12 @@ def _call_gemini(api_key, system_prompt, user_content, timeout, temperature, sch
 
 def _call_cloudflare(api_token, system_prompt, user_content, timeout, temperature, schema=None):
     """Call Cloudflare Workers AI through its OpenAI-compatible chat endpoint."""
-    account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
+    try:
+        from .secret_store import get_cloudflare_credentials
+        account_id, _stored_token = get_cloudflare_credentials()
+    except Exception:
+        account_id = ""
+    account_id = (account_id or os.getenv("CLOUDFLARE_ACCOUNT_ID", "")).strip()
     if not account_id:
         raise ValueError("Cloudflare Account ID yapılandırılmamış")
     model = os.getenv(
