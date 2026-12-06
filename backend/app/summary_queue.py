@@ -595,10 +595,15 @@ def _process_one_job():
             "official_sources":source_text,"verified_application_links":application_urls}
         data,provider,error=generate_json(ANALYSIS_PROMPT,json.dumps(payload,ensure_ascii=False),timeout=90,temperature=0.1,schema=LISTING_EXTRACTION_SCHEMA)
         if data:
-            facts=_clean_facts(data,application_urls,source_urls,source_text)
-            if not facts.get("seo_title") or not facts.get("seo_description"):
-                raise ValueError("Yapay zekâ geçerli SEO başlığı ve açıklaması üretemedi")
-            logger.info("AI listing enrichment completed with provider=%s listing_id=%s",provider,listing_id)
+            try:
+                facts=_clean_facts(data,application_urls,source_urls,source_text)
+                if not facts.get("seo_title") or not facts.get("seo_description"):
+                    raise ValueError("Yapay zekâ geçerli SEO başlığı ve açıklaması üretemedi")
+                logger.info("AI listing enrichment completed with provider=%s listing_id=%s",provider,listing_id)
+            except (ValueError, TypeError) as validation_error:
+                facts=_local_fallback_facts(listing,source_text,source_urls)
+                logger.warning("AI output failed evidence/schema validation; local source-only summary used listing_id=%s reason=%s",
+                               listing_id,str(validation_error)[:160])
         else:
             facts=_local_fallback_facts(listing,source_text,source_urls)
             logger.warning("Hosted AI unavailable; completed with evidence-only local summary listing_id=%s reason=%s",
