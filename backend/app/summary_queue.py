@@ -18,7 +18,7 @@ from .official_web_search import discover_official_urls, discover_official_sourc
 
 logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 4
-ANALYSIS_VERSION = 10
+ANALYSIS_VERSION = 11
 MAX_PAGES = 12
 MAX_SOURCE_CHARS = 80000
 OFFICIAL_SUFFIXES = ("gov.tr", "edu.tr", "bel.tr", "k12.tr")
@@ -601,7 +601,14 @@ def _local_structured_facts(listing, pages):
     department_terms = ("iktisat", "ekonomi", "işletme", "kamu yönetimi", "uluslararası ilişkiler",
         "istatistik", "siyaset bilimi", "mühendisliği", "mühendislik", "hukuk", "maliye",
         "sosyoloji", "psikoloji", "çalışma ekonomisi", "büro yönetimi", "bilgisayar",
-        "elektrik", "elektronik", "hemşirelik", "öğretmenliği", "öğretmenlik")
+        "elektrik", "elektronik", "hemşirelik", "öğretmenliği", "öğretmenlik",
+        "makine", "inşaat", "harita", "jeoloji", "kimya", "biyoloji", "fizik",
+        "endüstri", "metalurji", "mimarlık", "şehir ve bölge planlama", "çocuk gelişimi",
+        "sosyal hizmet", "adalet", "muhasebe", "bankacılık", "finans", "pazarlama",
+        "lojistik", "turizm", "gıda", "ziraat", "veteriner", "sağlık yönetimi",
+        "tıbbi dokümantasyon", "laborant", "anestezi", "ilk ve acil yardım",
+        "radyo televizyon", "grafik", "tasarım", "ilahiyat", "felsefe", "tarih",
+        "coğrafya", "edebiyat", "dil ve konuşma", "ergoterapi", "fizyoterapi")
     for url, sentence in sentences:
         folded = sentence.casefold()
         for term, label in (("ön lisans","Ön lisans"),("önlisans","Ön lisans"),
@@ -610,14 +617,25 @@ def _local_structured_facts(listing, pages):
             if term in folded and label not in education:
                 education.append(label)
                 prove("education_levels", sentence, url)
-        if any(term in folded for term in ("bölüm", "program", "fakülte", "mezunu olmak", "mezun olmak", "alanlarından")):
-            # Preserve the complete official requirement, then also extract named
-            # disciplines so the card can display concise, searchable chips.
-            if sentence not in departments:
-                departments.append(sentence)
+        if any(term in folded for term in ("bölüm", "program", "fakülte", "mezun", "alanlarından", "öğrenim şartı", "eğitim şartı")):
+            # Keep the official requirement for traceability, but add concise
+            # discipline names so card chips do not remain empty or become a
+            # generic sentence-only field.
             for term in department_terms:
-                if term in folded and term not in departments:
-                    departments.append(term.title())
+                if term in folded:
+                    label = term.title()
+                    if label not in departments:
+                        departments.append(label)
+            named = re.findall(
+                r"([A-ZÇĞİÖŞÜ][^,;]{2,90}?)\s+(?:bölümünden|programından|programı mezunu|bölümü mezunu)",
+                sentence, re.I
+            )
+            for item in named:
+                item = re.sub(r"\s+", " ", item).strip(" -:")
+                if item and item not in departments:
+                    departments.append(item)
+            if not departments and sentence not in departments:
+                departments.append(sentence)
             prove("departments", sentence, url)
     if education:
         rules["education_levels"] = education
