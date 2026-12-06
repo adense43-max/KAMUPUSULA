@@ -55,7 +55,7 @@ async def _automatic_memurobotu_loop():
                     "result": None, "error": None, "progress": 0,
                     "stage": "scheduled", "completed": 0, "total": 0,
                 })
-                await asyncio.to_thread(_run_memurobotu_scan, job_id)
+                await asyncio.to_thread(_run_memurobotu_scan, job_id, True)
         except Exception:
             # A failed scheduled run must not stop future hourly attempts.
             pass
@@ -1115,7 +1115,7 @@ def _sanitize_candidate_facts(item):
             item["application_method"] = None
 
 
-def _ingest_candidates(candidates, source_label, progress_callback=None, force_summary_refresh=False):
+def _ingest_candidates(candidates, source_label, progress_callback=None, force_summary_refresh=False, auto_publish=False):
     # Apply idempotent schema upgrades before any candidate is written.
     init_db()
     inserted = 0
@@ -1297,8 +1297,9 @@ def _ingest_candidates(candidates, source_label, progress_callback=None, force_s
                         positions_value = json.dumps(positions_value, ensure_ascii=False)
                     cur = db.execute("""INSERT INTO listings
                         (title,institution,description,source_url,last_checked_at,status,source_name,pdf_url,eligibility_rules,city,deadline,recruitment_type,vacancy_count,application_method,announcement_start_date,application_start_date,application_end_date,positions,ai_readable_content)
-                        VALUES(?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                         (item["title"],item["institution"],item.get("description",""),item["source_url"],item.get("last_checked_at") or checked,
+                         "approved" if auto_publish else "pending",
                          item.get("source_name") or source_label,item.get("pdf_url"),rules_value,item.get("city"),
                          item.get("deadline"),item.get("recruitment_type"),item.get("vacancy_count"),item.get("application_method"),
                          item.get("announcement_start_date"),item.get("application_start_date"),
@@ -1349,7 +1350,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None, force_s
             "analysis_mode":"rule_based" + ("+optional_ai" if ai_enabled() else ""),
             "rule_based_candidates_attempted":rule_based_attempted,
             "rule_based_candidates_enriched":rule_based_enriched,
-            "status_counts":counts,"approval_required":True}
+            "status_counts":counts,"approval_required":not auto_publish,"published_automatically":inserted if auto_publish else 0}
 
 def _listing_status_counts():
     with connect() as db:
@@ -1366,7 +1367,7 @@ _MEMUROBOTU_JOB = {"status": "idle", "job_id": None, "started_at": None,
                      "progress": 0, "stage": "idle", "completed": 0, "total": 0}
 
 
-def _run_memurobotu_scan(job_id: str):
+def _run_memurobotu_scan(job_id: str, auto_publish: bool = False):
     if _MEMUROBOTU_JOB.get("job_id") != job_id:
         return
 
@@ -1381,7 +1382,7 @@ def _run_memurobotu_scan(job_id: str):
         source_check = source_rows[0] if source_rows else {}
         report_progress({"stage": "saving", "progress": 85,
                          "completed": 0, "total": len(candidates), "found": len(candidates)})
-        result = _ingest_candidates(candidates, "MemuRobotu", progress_callback=report_progress)
+        result = _ingest_candidates(candidates, "MemuRobotu", progress_callback=report_progress, auto_publish=auto_publish)
         result["source_check"] = {
             "result": source_check.get("last_result"),
             "found": source_check.get("candidates_found"),
