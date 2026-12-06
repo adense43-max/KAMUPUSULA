@@ -1310,7 +1310,7 @@ def backfill_all_notice_summaries(request: Request,
     added = seed_missing_summary_jobs()
     stats = summary_queue_stats()
     return {"status":"queued","added":added,"queue":stats,
-            "message":"Özeti eksik ilanlar kalıcı kuyruğa alındı; Gemini ve Groq otomatik denenecek."}
+            "message":"Özeti eksik ilanlar kalıcı kuyruğa alındı; Gemini ana sağlayıcıdır, kota dolduğunda Cloudflare Workers AI geçici yedek olarak denenir."}
 
 
 @app.get("/admin/summaries/queue/status")
