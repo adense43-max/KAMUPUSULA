@@ -7,7 +7,7 @@ an API outage from silently publishing an empty sitemap and deleting job pages.
 from __future__ import annotations
 import html, json, os, re, sys, time, unicodedata
 from collections import Counter, defaultdict
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 from zoneinfo import ZoneInfo
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -223,6 +223,37 @@ def fetch_listings():
 
 def job_url(job):
     return "/ilan/" + slugify(job.get("title")) + "-" + str(job.get("id")) + "/"
+
+
+def deadline_ribbon_markup(jobs, today=None):
+    """Render deadlines in the next seven local calendar days with a real clock icon."""
+    today = today or today_local()
+    deadline_items = []
+    for job in jobs:
+        end = parsed_date(job.get("application_end_date") or job.get("deadline"))
+        if end and today <= end <= today + timedelta(days=7):
+            deadline_items.append((end, job))
+    deadline_items.sort(key=lambda item: (item[0], str(item[1].get("title") or "")))
+    deadline_cards = []
+    for end, job in deadline_items[:10]:
+        end_ts = int(datetime.combine(end, datetime.max.time(), tzinfo=ZoneInfo("Europe/Istanbul")).timestamp())
+        days_left = (end - today).days
+        countdown = "Bugün son gün" if days_left == 0 else f"{days_left} gün kaldı"
+        deadline_cards.append(
+            f'<a class="deadline-tile" href="{job_url(job)}" data-deadline-ts="{end_ts}">'
+            f'<span class="deadline-tile-label">{esc(job.get("institution") or "Kamu kurumu")}</span>'
+            f'<strong>{esc(job.get("title") or "Personel alımı")}</strong>'
+            f'<span class="deadline-tile-time">{countdown}</span></a>'
+        )
+    if not deadline_cards:
+        return ""
+    return (
+        f'<section class="deadline-ribbon" aria-label="Son 7 günde başvurusu bitecek ilanlar">'
+        f'<div class="deadline-ribbon-head"><div><b>{icon_svg("clock")} Son 7 günde başvurusu bitiyor</b>'
+        f'<small>Başvuru süresi önümüzdeki 7 gün içinde dolacak ilanlar</small></div>'
+        f'<a href="/ilanlar/">Tüm ilanlar →</a></div>'
+        f'<div class="deadline-ribbon-track">{"".join(deadline_cards)}</div></section>'
+    )
 
 def job_text(job):
     return max([str(job.get("ai_readable_content") or "").strip(), str(job.get("description") or "").strip()], key=len)
@@ -910,21 +941,8 @@ def main():
     city_metrics_json = json.dumps(city_metrics, ensure_ascii=False, separators=(",", ":"))
     js = js.replace("__CITY_COUNTS_JSON__", city_metrics_json)
     (OUT/"assets/site.js").write_text(js, encoding="utf-8")
-    # Horizontal countdown cards for deadlines in the coming seven days.
-    now_local = datetime.now(ZoneInfo("Europe/Istanbul"))
-    deadline_items = []
-    for job in jobs:
-        end = parsed_date(job.get("application_end_date") or job.get("deadline"))
-        if end and today_local() <= end <= today_local() + timedelta(days=7):
-            deadline_items.append((end, job))
-    deadline_items.sort(key=lambda x: (x[0], str(x[1].get("title") or "")))
-    deadline_cards = []
-    for end, job in deadline_items[:10]:
-        end_ts = int(datetime.combine(end, datetime.max.time(), tzinfo=ZoneInfo("Europe/Istanbul")).timestamp())
-        days_left = (end - today_local()).days
-        countdown = "Bugün son gün" if days_left == 0 else f"{days_left} gün kaldı"
-        deadline_cards.append(f'<a class="deadline-tile" href="{job_url(job)}" data-deadline-ts="{end_ts}"><span class="deadline-tile-label">{esc(job.get("institution") or "Kamu kurumu")}</span><strong>{esc(job.get("title") or "Personel alımı")}</strong><span class="deadline-tile-time">{countdown}</span></a>')
-    deadline_ribbon = ('<section class="deadline-ribbon" aria-label="Bu hafta son başvuru tarihi olan ilanlar"><div class="deadline-ribbon-head"><div><b>{icon_svg("clock")} Bu hafta bitiyor</b><small>Son başvuru tarihi yaklaşan ilanlar</small></div><a href="/ilanlar/">Tüm ilanlar →</a></div><div class="deadline-ribbon-track">' + "".join(deadline_cards) + '</div></section>') if deadline_cards else ""
+    # Use a rolling seven-day window, labelled accurately and rendered with a real SVG icon.
+    deadline_ribbon = deadline_ribbon_markup(jobs)
     province_options = "".join(f'<option value="{esc(c)}">{esc(c)}</option>' for c in all_provinces)
     home_map_compass = f'''<section class="section discovery-section"><div class="section-heading"><div><h2>Türkiye ilan haritası</h2><p>81 ilin gerçek sınırları ve şehir adlarıyla ilan yoğunluğunu incele. Bir ile dokunarak ilanlarını görüntüle.</p></div><span class="map-legend"><i></i> İlan yoğunluğu</span></div><div class="discovery-grid"><article class="map-panel"><div class="map-panel-top"><b>81 ilde kamu ilanları</b><span>{sum(city_metrics[x]["count"] for x in all_provinces)} şehir bazlı kayıt</span></div><div class="map-canvas-scroll"><svg id="kp-turkey-map" class="turkey-map" viewBox="0 0 980 500" role="img" aria-label="Türkiye’nin 81 il sınırını ve ilan yoğunluğunu gösteren harita"></svg></div><div class="map-footnote">İl renkleri ilan sayısını gösterir; her il adı seçilebilir. Sınır verisi OpenStreetMap katkıcılarından alınmıştır (ODbL 1.0).</div></article><article class="compass-panel"><div class="compass-kicker">KAMUPUSULA · ŞEHRİNİN PUSULASI</div><div class="compass-graphic" aria-hidden="true"><span class="compass-n">K</span><span class="compass-e">D</span><span class="compass-s">G</span><span class="compass-w">B</span><div class="compass-needle" id="kp-compass-needle"><i></i></div><div class="compass-hub"></div></div><label class="compass-select-label" for="kp-city-select">Şehrini seç</label><select id="kp-city-select"><option value="">Şehir seçin</option>{province_options}</select><button type="button" class="compass-location-button" id="kp-location-button">{icon_svg("map-pin")} Konumumu bul</button><p class="compass-summary" id="kp-city-summary" aria-live="polite">Şehrini seç veya konum izni ver; ilan pusulanı ayarlayalım.</p><a id="kp-city-link" class="compass-results-link" href="/ilanlar/">Şehir ilanlarını görüntüle →</a></article></div></section>'''
     home = f'''<section class="hero"><div class="container hero-grid"><div><span class="eyebrow"><i class="pulse"></i> KAMU PERSONEL ALIMLARI TEK PLATFORMDA</span><h1>Güncel {len(jobs):,} kamu ilanını tek yerde bul.</h1><p>Memur, sözleşmeli personel ve kamu işçisi alım ilanlarını tek yerde incele. Kurum, şehir ve alım türüne göre ara; başvuru öncesinde resmî kaynağı kontrol et.</p><form class="search-panel home-search" action="/ilanlar/" method="get" role="search" aria-label="Kamu personel ilanı ara"><input name="q" list="institution-options" aria-label="Kurum veya pozisyon" placeholder="Kurum veya pozisyon (örn. zabıt katibi)"><datalist id="institution-options">{institution_options}</datalist><div class="home-search-fields"><label><span>Şehir</span><input name="city" list="city-options" aria-label="Şehir" placeholder="Tüm şehirler"><datalist id="city-options">{city_options}</datalist></label><label><span>İlan türü</span><select name="kind" aria-label="İlan türü"><option value="">Tüm ilan türleri</option>{kind_select_options}</select></label></div><button type="submit">İlan ara&nbsp; →</button></form><div class="hero-note">Ücretsiz ilan keşfi · Resmî kaynak bağlantıları · Türkiye geneli</div></div><aside class="hero-visual"><div class="hero-visual-head"><span><i class="live-dot"></i> YAYINDAKİ DUYURULAR</span><span>GÜNCEL</span></div><div class="hero-count">{len(jobs):,}</div><div class="hero-count-label">güncel ilan yayında</div><div class="hero-mini-list"><div class="hero-mini-row"><span class="mini-icon">{icon_svg("search")}</span> Kurum ve pozisyona göre arama</div><div class="hero-mini-row"><span class="mini-icon">{icon_svg("map-pin")}</span> Şehir ve alım türüne göre filtre</div><div class="hero-mini-row"><span class="mini-icon">{icon_svg("check")}</span> Resmî duyuruya doğrudan bağlantı</div></div></aside></div></section>
@@ -1001,7 +1019,7 @@ def main():
         pdf = str(j.get("pdf_url") or "").strip()
         detail = f'''<section class="page-hero"><div class="container"><div class="breadcrumbs"><a href="/">Ana sayfa</a> › <a href="/ilanlar/">İlanlar</a> › İlan detayı</div><span class="pill">{esc(kind)}</span><h1 style="margin-top:12px">{esc(title)}</h1><p>{esc(institution)} · {esc(city)}</p></div></section>
         <main class="container"><div class="content-layout"><article class="detail-panel"><div class="detail-topline"><span class="muted small">Yayın: {esc(relative_date_label(j.get("announcement_start_date") or j.get("created_at")))}</span><span class="muted small">Son kontrol: {timestamp_label(j.get("last_checked_at"))}</span></div><h2 class="detail-title">{esc(title)}</h2><div class="detail-institution">{esc(institution)}</div>{facts}
-        <div class="detail-share-actions"><button type="button" class="icon-action favorite-action" data-favorite="{jid}" aria-label="Favorilere ekle" title="Favorilere ekle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.7 2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.26l-5.7 3 1.09-6.35-4.62-4.5 6.38-.93L12 2.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Favorilere ekle</span></button><button type="button" class="share-action" data-share-title="{esc(title)}" data-share-url="{esc(BASE+path)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.5 3.5A11.8 11.8 0 0 0 12.1 0C5.6 0 .3 5.3.3 11.8c0 2.1.5 4.1 1.6 5.9L.2 24l6.4-1.7a11.8 11.8 0 0 0 5.5 1.4h.1c6.5 0 11.8-5.3 11.8-11.8 0-3.2-1.2-6.2-3.5-8.4ZM12.1 21.7a9.8 9.8 0 0 1-5-1.4l-.4-.2-3.8 1 1-3.7-.2-.4a9.8 9.8 0 0 1-1.5-5.2c0-5.4 4.4-9.8 9.9-9.8a9.8 9.8 0 0 1 7 2.9 9.8 9.8 0 0 1 2.9 7c0 5.4-4.5 9.8-9.9 9.8Zm5.4-7.4c-.3-.1-1.8-.9-2-.9-.3-.1-.5-.2-.7.1-.2.3-.8 1-1 1.2-.1.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.2-.7-1.7-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.3-.7.3-1.3.2-1.4-.1-.1-.3-.2-.6-.4Z"/></svg><span>WhatsApp'ta paylaş</span></button><button type="button" class="reading-toggle" data-reading-toggle>Okuma modu</button><button type="button" class="reading-toggle" data-print-page>Yazdır</button></div>
+        <div class="detail-share-actions"><button type="button" class="icon-action favorite-action" data-favorite="{jid}" aria-label="Favorilere ekle" title="Favorilere ekle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.7 2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.26l-5.7 3 1.09-6.35-4.62-4.5 6.38-.93L12 2.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Kaydet</span></button><button type="button" class="share-action" data-share-title="{esc(title)}" data-share-url="{esc(BASE+path)}" aria-label="WhatsApp ile paylaş" title="WhatsApp ile paylaş"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.5 3.5A11.8 11.8 0 0 0 12.1 0C5.6 0 .3 5.3.3 11.8c0 2.1.5 4.1 1.6 5.9L.2 24l6.4-1.7a11.8 11.8 0 0 0 5.5 1.4h.1c6.5 0 11.8-5.3 11.8-11.8 0-3.2-1.2-6.2-3.5-8.4ZM12.1 21.7a9.8 9.8 0 0 1-5-1.4l-.4-.2-3.8 1 1-3.7-.2-.4a9.8 9.8 0 0 1-1.5-5.2c0-5.4 4.4-9.8 9.9-9.8a9.8 9.8 0 0 1 7 2.9 9.8 9.8 0 0 1 2.9 7c0 5.4-4.5 9.8-9.9 9.8Zm5.4-7.4c-.3-.1-1.8-.9-2-.9-.3-.1-.5-.2-.7.1-.2.3-.8 1-1 1.2-.1.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.2-.7-1.7-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.3-.7.3-1.3.2-1.4-.1-.1-.3-.2-.6-.4Z"/></svg><span>WhatsApp</span></button><button type="button" class="reading-toggle" data-reading-toggle aria-label="Okuma modunu aç">Okuma</button><button type="button" class="reading-toggle" data-print-page>Yazdır</button></div>
         <h2>İlan açıklaması</h2>{paragraphs(desc)}{positions_html}{rules_html}
         {('<h2>Başvuru yöntemi</h2>'+paragraphs(application)) if application else ''}
         {('<div class="source-box"><strong>Resmî ilan ve başvuru kaynağı</strong><p>Başvuru koşulları, belgeler ve güncel tarihler için kurumun yayımladığı duyuruyu açın.</p><a class="button-primary" href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Resmî kaynağı aç {icon_svg("arrow-up-right")}</a></div>') if source else ''}
