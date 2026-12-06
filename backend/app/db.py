@@ -99,6 +99,14 @@ def init_db():
             db.execute("""CREATE TABLE IF NOT EXISTS analytics_events (id BIGSERIAL PRIMARY KEY, visitor_id TEXT NOT NULL, path TEXT NOT NULL, referrer TEXT NOT NULL DEFAULT '', device TEXT NOT NULL DEFAULT 'unknown', created_at TIMESTAMPTZ NOT NULL)""")
             db.execute("CREATE INDEX IF NOT EXISTS idx_analytics_events_created ON analytics_events(created_at)")
             db.execute("CREATE INDEX IF NOT EXISTS idx_analytics_events_visitor ON analytics_events(visitor_id,created_at)")
+            db.execute("""CREATE TABLE IF NOT EXISTS ai_summary_jobs (
+                id BIGSERIAL PRIMARY KEY, listing_id BIGINT NOT NULL UNIQUE REFERENCES listings(id) ON DELETE CASCADE,
+                status TEXT NOT NULL DEFAULT 'queued', attempts INTEGER NOT NULL DEFAULT 0,
+                next_attempt_at DOUBLE PRECISION NOT NULL DEFAULT 0, locked_at DOUBLE PRECISION,
+                last_error TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )""")
+            db.execute("CREATE INDEX IF NOT EXISTS idx_ai_summary_jobs_due ON ai_summary_jobs(status,next_attempt_at,id)")
             # Source links must exist on PostgreSQL as well as SQLite. Keep the
             # original listing row and attach each additional source separately.
             db.execute("""CREATE TABLE IF NOT EXISTS listing_sources (
@@ -164,6 +172,13 @@ def init_db():
         CREATE TABLE IF NOT EXISTS analytics_events (id INTEGER PRIMARY KEY AUTOINCREMENT, visitor_id TEXT NOT NULL, path TEXT NOT NULL, referrer TEXT NOT NULL DEFAULT '', device TEXT NOT NULL DEFAULT 'unknown', created_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_analytics_events_created ON analytics_events(created_at);
         CREATE INDEX IF NOT EXISTS idx_analytics_events_visitor ON analytics_events(visitor_id,created_at);
+        CREATE TABLE IF NOT EXISTS ai_summary_jobs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, listing_id INTEGER NOT NULL UNIQUE REFERENCES listings(id) ON DELETE CASCADE,
+            status TEXT NOT NULL DEFAULT 'queued', attempts INTEGER NOT NULL DEFAULT 0,
+            next_attempt_at REAL NOT NULL DEFAULT 0, locked_at REAL, last_error TEXT,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_ai_summary_jobs_due ON ai_summary_jobs(status,next_attempt_at,id);
         CREATE TABLE IF NOT EXISTS favorites (
             user_id TEXT NOT NULL,
             listing_id INTEGER NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
