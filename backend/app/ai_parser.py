@@ -24,7 +24,7 @@ ALLOWED_FIELDS = {
     "eligibility_rules",
 }
 SYSTEM_PROMPT = """Sen Türkiye'deki kamu personel alım ilanlarını yapılandırılmış veriye dönüştüren bir bilgi çıkarım uzmanısın.
-Yalnızca verilen ilan metninde AÇIKÇA bulunan bilgileri çıkar. Tahmin yürütme; eksik alanı null veya boş liste/nesne yap. Unvanlardan (ör. profesör, doktor, uzman) eğitim, cinsiyet, yaş veya maaş şartı çıkarma. Birden fazla kadro içeren ilanda şartları tüm kadrolara genelleme; kadroya özel şartları yalnızca ilgili pozisyonun altında tut. Başvuru bağlantısı olarak yalnızca doğrudan başvuru portalını ver; ilanı listeleyen/toplayan siteyi başvuru adresi olarak yazma.
+Yalnızca verilen ilan metninde AÇIKÇA bulunan bilgileri çıkar. Tahmin yürütme; eksik alanı null veya boş liste/nesne yap. Unvanlardan (ör. profesör, doktor, uzman) eğitim, cinsiyet, yaş veya maaş şartı çıkarma. Birden fazla kadro içeren ilanda şartları tüm kadrolara genelleme; kadroya özel şartları yalnızca ilgili pozisyonun altında tut.
 Tarihleri YYYY-MM-DD biçiminde ver; yıl metinde yoksa tarihi null bırak.
 KPSS puan türleri, asgari puan, sınav yılı, eğitim düzeyi, bölüm/mezuniyet şartı, yaş, cinsiyet, ehliyet ve özel şartları eligibility_rules içine yaz.
 vacancy_count yalnızca açıkça belirtilen toplam sayıysa integer olsun.
@@ -41,17 +41,12 @@ def _clean_result(data):
     result = {key: value for key, value in data.items() if key in ALLOWED_FIELDS}
     for key in ("institution", "city", "recruitment_type", "deadline",
                 "announcement_start_date", "application_start_date",
-                "application_end_date", "application_method"):
+                "application_end_date"):
         if result.get(key) is not None:
             result[key] = str(result[key]).strip()[:2000] or None
     count = result.get("vacancy_count")
     if isinstance(count, bool) or not isinstance(count, int) or count < 1 or count > 100000:
         result["vacancy_count"] = None
-    positions = result.get("positions")
-    result["positions"] = list(dict.fromkeys(
-        str(value).strip()[:180] for value in positions
-        if isinstance(value, (str, int)) and str(value).strip()
-    ))[:100] if isinstance(positions, list) else []
     rules = result.get("eligibility_rules")
     result["eligibility_rules"] = rules if isinstance(rules, dict) else {}
     return result
@@ -250,12 +245,12 @@ def enrich_candidate_with_rules(candidate):
     gender = _first_match([r"(?:cinsiyet|cinsiyet şartı)\s*[:：-]?\s*(Kadın\s*/\s*Erkek|Kadın|Erkek)"], description) if not position_specific else None
     if gender:
         fill_rule("gender", re.sub(r"\s+", " ", gender.group(1)))
-    license_match = _first_match([r"\b([A-Z])\s*sınıfı\s+sürücü\s+belges"], text) if not position_specific else None
+    license_match = _first_match([r"\b([A-Z])\s*sınıfı\s+sürücü\s+belges"], text) if not position_specific else None if not position_specific else None
     if license_match:
         fill_rule("driving_license", license_match.group(1).upper())
     department = _first_match([
         r"((?:mimarlık|mühendislik|hukuk|iktisat|işletme|bilgisayar|elektrik|makine|inşaat|hemşirelik|öğretmenlik)[^.]{0,140}?(?:programından|bölümünden|alanından)\s+mezun\s+olmak)"
-    ], text) if not position_specific else None
+    ], text) if not position_specific else None if not position_specific else None
     if department:
         fill_rule("department_requirement", department.group(1).strip()[:300])
 
