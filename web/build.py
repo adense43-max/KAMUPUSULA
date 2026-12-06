@@ -90,7 +90,8 @@ def job_education_filter(job):
     levels = []
     if any(x in raw for x in ("lise","ortaogretim")): levels.append("lise")
     if "onlisans" in raw or "on lisans" in raw or "on egitim" in raw: levels.append("on lisans")
-    if "lisans" in raw and "on lisans" not in raw and "onlisans" not in raw: levels.append("lisans")
+    remaining = raw.replace("on lisans", "").replace("onlisans", "")
+    if re.search(r"\\blisans\\b", remaining): levels.append("lisans")
     return " ".join(levels) or raw
 
 def timestamp_label(value):
@@ -160,12 +161,12 @@ def job_residency(job):
 def job_institution_type(job):
     raw = str(job.get("institution_type") or "").strip()
     text = fold(raw + " " + str(job.get("institution") or ""))
-    if "belediye sirket" in text or "belediye as" in text: return raw or "Belediye şirketi"
-    if "universite" in text: return raw or "Üniversite"
-    if "belediye" in text: return raw or "Belediye"
-    if "bakanlik" in text: return raw or "Bakanlık"
-    if "valilik" in text or "kaymakamlik" in text: return raw or "Mülki idare"
-    if re.search(r"\b(a\.?s\.?|anonim sirket|ltd|limited sirket)\b", text) or " a s " in (" "+text+" "): return raw or "Şirket tüzel kişiliği"
+    if "belediye sirket" in text or re.search(r"\\bbelediye\\w*\\b.*\\ba s\\b", text): return "Belediye şirketi"
+    if "universite" in text: return "Üniversite"
+    if "belediye" in text: return "Belediye"
+    if "bakanlik" in text: return "Bakanlık"
+    if "valilik" in text or "kaymakamlik" in text: return "Mülki idare"
+    if re.search(r"\\b(a\\.?s\\.?|anonim sirket|ltd|limited sirket|company)\\b", text) or " a s " in (" "+text+" "): return "Şirket tüzel kişiliği"
     return raw or "Kurum türü belirtilmemiş"
 
 def deadline_badge(value):
