@@ -41,13 +41,44 @@ def require_dev_user_routes():
 
 
 
+async def _automatic_memurobotu_loop():
+    """Run the source scanner hourly when explicitly enabled in the service environment."""
+    interval = max(3600, int(os.getenv("KAMUPUSULA_SCAN_INTERVAL_SECONDS", "3600")))
+    while True:
+        try:
+            if (_MEMUROBOTU_JOB.get("status") != "running"
+                    and _MEMUROBOTU_REFRESH_JOB.get("status") != "running"):
+                job_id = uuid.uuid4().hex
+                _MEMUROBOTU_JOB.update({
+                    "status": "running", "job_id": job_id,
+                    "started_at": source_checked_at(), "finished_at": None,
+                    "result": None, "error": None, "progress": 0,
+                    "stage": "scheduled", "completed": 0, "total": 0,
+                })
+                await asyncio.to_thread(_run_memurobotu_scan, job_id)
+        except Exception:
+            # A failed scheduled run must not stop future hourly attempts.
+            pass
+        await asyncio.sleep(interval)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # AI enrichment is intentionally disabled. Listings remain available for
-    # manual editorial completion; source scanning and the rest of the API stay on.
+    # AI enrichment remains disabled; scheduled source scanning is independently configurable.
     init_db()
     seed_default_guide_content()
-    yield
+    scanner_task = None
+    if os.getenv("KAMUPUSULA_AUTO_SCAN_ENABLED", "false").lower() == "true":
+        scanner_task = asyncio.create_task(_automatic_memurobotu_loop())
+    try:
+        yield
+    finally:
+        if scanner_task:
+            scanner_task.cancel()
+            try:
+                await scanner_task
+            except asyncio.CancelledError:
+                pass
 
 
 app = FastAPI(title="KamuPusula API", version="0.2.0", lifespan=lifespan)
@@ -758,8 +789,8 @@ def health():
     return {
         "status": "ok",
         "service": "kamupusula-api",
-        "automatic_source_scan_enabled": False,
-        "scan_interval_seconds": max(3600, int(os.getenv("KAMUPUSULA_SCAN_INTERVAL_SECONDS", "21600"))),
+        "automatic_source_scan_enabled": os.getenv("KAMUPUSULA_AUTO_SCAN_ENABLED", "false").lower() == "true",
+        "scan_interval_seconds": max(3600, int(os.getenv("KAMUPUSULA_SCAN_INTERVAL_SECONDS", "3600"))),
     }
 
 
