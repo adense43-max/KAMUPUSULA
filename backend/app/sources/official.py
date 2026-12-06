@@ -161,7 +161,7 @@ def _html_publication_date(html, blocks, page_text):
     patterns = (
         r"(?:yay[ıi]n(?:lanma|lanma)?|yayımlanma|ilan|duyuru|eklenme)\s*tarihi\s*[:：-]?\s*([^|<\n]{4,50})",
         r"\bYayın\s*[:：-]\s*([^|<\n]{4,40})",
-        r'<time[^>]+datetime=["\']([^"\']+)["\']',
+        r'<time[^>]*(?:itemprop=["\']datePublished["\']|class=["\'][^"\']*(?:published|publication)[^"\']*["\'])[^>]*datetime=["\']([^"\']+)["\']',
     )
     for pattern in patterns:
         match = re.search(pattern, html or "", re.I)
