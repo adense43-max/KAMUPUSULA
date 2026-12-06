@@ -43,7 +43,15 @@
   function updateSummary(item,links){
     const body=$('#live-ai-summary'),panel=$('#live-ai-summary-panel');
     if(!body||!panel)return;
-    if(item.ai_readable_content){body.innerHTML=summaryHtml(item.ai_readable_content)}
+    const noticeText=item.ai_readable_content||item.description||item.requirements||'';
+    if(noticeText){body.innerHTML=summaryHtml(noticeText)}
+    else{body.textContent='Kaynak sayfada okunabilir ilan metni henüz bulunamadı.'}
+    const heading=panel.querySelector('h2');
+    if(heading&&!item.ai_readable_content)heading.textContent=noticeText?'İlan metni':'İlan metni henüz alınamadı';
+    const kicker=panel.querySelector('.ai-summary-kicker');
+    if(kicker&&!item.ai_readable_content)kicker.textContent='KAYNAK SAYFADAN ALINDI';
+    const note=panel.querySelector('.ai-summary-note');
+    if(note&&!item.ai_readable_content)note.textContent='Kaynak sayfadaki ilan metni aktarılmıştır. Başvuru öncesinde kurumun resmî duyurusunu kontrol edin.';
     const label=panel.querySelector('.ai-summary-source');
     if(label)label.textContent='Kaynak: '+(links.length?'Resmî kurum sayfaları doğrulandı':'ilan metni');
   }
