@@ -118,6 +118,15 @@ def init_db():
                 UNIQUE(listing_id,source_url)
             )""")
             db.execute("CREATE INDEX IF NOT EXISTS idx_listing_sources_listing ON listing_sources(listing_id)")
+            db.execute("""CREATE TABLE IF NOT EXISTS listing_ai_sources (
+                id BIGSERIAL PRIMARY KEY,
+                listing_id BIGINT NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
+                source_url TEXT NOT NULL,
+                source_name TEXT NOT NULL,
+                last_checked_at TEXT NOT NULL,
+                UNIQUE(listing_id,source_url)
+            )""")
+            db.execute("CREATE INDEX IF NOT EXISTS idx_listing_ai_sources_listing ON listing_ai_sources(listing_id)")
             db.execute("""INSERT INTO listing_sources(listing_id,source_url,source_name,last_checked_at)
                 SELECT id,source_url,COALESCE(source_name,'Manuel'),last_checked_at
                 FROM listings ON CONFLICT DO NOTHING""")
@@ -199,6 +208,15 @@ def init_db():
             UNIQUE(listing_id, source_url)
         );
         CREATE INDEX IF NOT EXISTS idx_listing_sources_listing ON listing_sources(listing_id);
+        CREATE TABLE IF NOT EXISTS listing_ai_sources (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            listing_id INTEGER NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
+            source_url TEXT NOT NULL,
+            source_name TEXT NOT NULL,
+            last_checked_at TEXT NOT NULL,
+            UNIQUE(listing_id, source_url)
+        );
+        CREATE INDEX IF NOT EXISTS idx_listing_ai_sources_listing ON listing_ai_sources(listing_id);
 
         CREATE TABLE IF NOT EXISTS user_profiles (
             user_id TEXT PRIMARY KEY,
