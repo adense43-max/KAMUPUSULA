@@ -131,7 +131,7 @@ def job_kpss_label(job):
     if values != "Belirtilmemiş":
         return values
     text = fold(" ".join(str(job.get(k) or "") for k in ("description", "ai_readable_content", "requirements")))
-    explicit_free = ("kpss siz", "kpss sizdir", "kpss siz olarak", "kpss puani aranmaz", "kpss sarti aranmaz", "kpss sarti aranmaksizin", "kpss olmadan")
+    explicit_free = ("kpss siz", "kpss sizdir", "kpss siz olarak", "kpss puani aranmaz", "kpss puani istenmez", "kpss puani istenmemektedir", "kpss sarti aranmaz", "kpss sarti aranmaksizin", "kpss sarti aranmamaktadir", "kpss sarti yoktur", "kpss olmadan")
     return "KPSS'siz" if any(term in text for term in explicit_free) else "Belirtilmemiş"
 
 
