@@ -6,7 +6,7 @@ import re
 import time
 from collections import deque
 from datetime import date, datetime, timezone
-from urllib.parse import urljoin, urlparse, urldefrag
+from urllib.parse import quote, urldefrag, urljoin, urlparse, urlsplit, urlunsplit
 from urllib.request import Request, urlopen, build_opener, HTTPRedirectHandler
 
 from .db import connect, USE_POSTGRES
