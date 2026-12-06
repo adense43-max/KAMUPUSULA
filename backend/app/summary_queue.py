@@ -18,7 +18,7 @@ from .official_web_search import discover_official_urls, discover_official_sourc
 
 logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 4
-ANALYSIS_VERSION = 9
+ANALYSIS_VERSION = 10
 MAX_PAGES = 12
 MAX_SOURCE_CHARS = 80000
 OFFICIAL_SUFFIXES = ("gov.tr", "edu.tr", "bel.tr", "k12.tr")
@@ -43,8 +43,9 @@ DOĞRULUK:
 - KPSS puan türü (P3/P93/P94), asgari puan ve puanın ait olduğu yıl farklı bilgilerdir. Yüzde ağırlığı taban puan değildir.
 - Duyuru tarihi ile başvuru başlangıç/bitiş tarihlerini karıştırma. Tarihleri YYYY-MM-DD biçiminde yaz; saat belirtilmişse summary içinde aynen belirt.
 - application_method alanına yalnızca verified_application_links listesindeki tam URL'lerden birini koy; URL üretme.
-- Her doldurulan kritik alan için evidence dizisine kısa, kaynakta kelimesi kelimesine bulunan alıntı ve aynı sayfanın tam URL'sini ekle. field adı alan anahtarıyla aynı olsun: city, vacancy_count, deadline, kpss_score_types, kpss_min_score, education_levels, departments, age_min, driving_license, position_details vb. Alıntı kaynak metninde gerçekten bulunmalı. Destekleyici alıntı yoksa alanı boş bırak.
-- Kaynaklar çelişiyorsa ilgili alanı boş bırak ve çelişkiyi özette belirt.
+- Bilgileri kaynak metnin tamamını okuyup anlamlandırarak çıkar. Her alan için birebir alıntı/evidence üretmek zorunda değilsin; evidence eksikliği hiçbir alanın silinmesine veya analizin reddedilmesine neden olamaz.
+- Bir bilgi metinden makul biçimde anlaşılıyor ancak kesin değilse ilgili açıklamaya "Belirsiz" notu ekle. Kaynakta hiç yer almayan bilgi için "İlanda belirtilmemiş" yaz. Birbiriyle çelişen ifadelerin ikisini de özetle ve "Çelişkili bilgi – kontrol edilmeli" diye işaretle; kendi başına seçim yapma.
+- Kartta filtrelenen sayısal/tarih alanına belirsiz metin yazma; çıkarılamıyorsa alanı boş bırak, belirsizliği ayrıntılı özette açıkla.
 
 ÖZET DİLİ:
 - Türkçe yazım ve noktalama kurallarına uy; kurum, kadro, bölüm ve yer adlarını kaynakta geçtiği biçimde doğru yaz.
@@ -74,7 +75,7 @@ Telefon, e-posta ve doğrulanmış resmî bağlantılar.
 - Bölüm, KPSS puan türü, puan, şehir ve tarih gibi alanlarda kaynakta geçen tüm değerleri koru; özetlemek için listeyi daraltma.
 - Eksik bilgi için "İlanda belirtilmemiş" de; kesin bilgi gibi sunma.
 - Kaynaklar çelişiyorsa iki ifadeyi ve hangi sayfada geçtiğini belirt; kendin karar verip birini seçme.
-- summary için evidence dizisine en az iki adet, özetin ana şartlarını destekleyen, kaynakta birebir geçen 15-30 kelimelik alıntı ekle. Her alıntıyı geldiği resmî sayfanın tam URL'sine bağla.
+- evidence alanı isteğe bağlı yardımcı bilgidir; eksik veya doğrulanamayan evidence, özetin ya da yapılandırılmış alanların kaydedilmesini engellemez.
 - Sonunda "Bu özet bilgilendirme amaçlıdır; kesin koşullar için resmî duyuruyu esas alın." uyarısını ekle.
 
 SEO:
@@ -86,7 +87,7 @@ SEO:
 - Yalnızca JSON şemasına uygun JSON döndür.
 - Sayısal değer alanları da string'tir; yalnızca kaynakta açıkça yazan sayıyı string olarak yaz.
 - eligibility_rules içinde şemada olmayan anahtar üretme.
-- evidence alıntılarını 15-30 kelimeyle sınırla ve kaynaktan değiştirmeden kopyala.
+- evidence üretirsen kaynakla ilişkili tut; ancak evidence doğrulaması yapma ve evidence yok diye bilgi alanlarını boşaltma.
 """
 
 def _is_official_host(host):
@@ -302,47 +303,23 @@ def _clean_facts(data, application_urls, source_urls=None, source_text=""):
     if not isinstance(data,dict):
         raise ValueError("Yapay zekâ veri nesnesi döndürmedi")
     source_urls=set(source_urls or [])
-    evidence=[]
-    evidence_by_field={}
-    # Tie every quote to the exact official page that supplied it. This prevents
-    # a quote from page A being accepted as proof for a claim attributed to page B.
-    page_texts={}
-    current_url=None
-    current_lines=[]
-    for line in str(source_text or "").splitlines():
-        marker=re.match(r"\[RESMÎ KURUM SAYFASI: (https://[^\]]+)\]$",line.strip())
-        if marker:
-            if current_url:
-                page_texts[current_url]="\n".join(current_lines)
-            current_url=_normalise_request_url(marker.group(1))
-            current_lines=[]
-        elif current_url:
-            current_lines.append(line)
-    if current_url:
-        page_texts[current_url]="\n".join(current_lines)
+    # Evidence is retained as optional provenance only. It must never gate or
+    # discard model-extracted fields: the model reads the complete source text.
     raw_evidence=data.get("evidence") if isinstance(data.get("evidence"),list) else []
+    evidence=[]
     for item in raw_evidence:
         if not isinstance(item,dict):
             continue
         field=str(item.get("field") or "").strip()[:80]
         quote=str(item.get("quote") or "").strip()[:500]
         source_url=_normalise_request_url(item.get("source_url"))
-        normalised_quote=_normalise_evidence_text(quote)
-        page_text=_normalise_evidence_text(page_texts.get(source_url,""))
-        if field and len(normalised_quote)>=18 and source_url in source_urls and normalised_quote in page_text:
-            record={"field":field,"quote":quote,"source_url":source_url}
-            evidence.append(record)
-            evidence_by_field.setdefault(field,[]).append(record)
-    validate_evidence=bool(source_text)
-    if validate_evidence and len(evidence_by_field.get("summary", [])) < 2:
-        raise ValueError("Ayrıntılı özet için en az iki birebir kaynak kanıtı doğrulanamadı")
-
+        if field and quote:
+            evidence.append({"field":field,"quote":quote,"source_url":source_url})
     def supported(field):
-        return not validate_evidence or bool(evidence_by_field.get(field))
-
+        return True
     def text_value(key, limit=1000):
         value=data.get(key)
-        return value.strip()[:limit] if isinstance(value,str) and value.strip() and supported(key) else None
+        return value.strip()[:limit] if isinstance(value,str) and value.strip() else None
 
     facts={}
     for key in ("institution","institution_type","city","recruitment_type"):
@@ -443,38 +420,32 @@ def _clean_facts(data, application_urls, source_urls=None, source_text=""):
 
 def _merge_and_save(listing_id,listing,facts,source_urls):
     updates={}
-    # AI facts are only marked verified after every accepted field has an exact,
-    # page-specific quote. Replace stale values instead of preserving wrong card data.
-    if facts.get("structured_verified"):
-        for key in ("institution","institution_type","city","recruitment_type","announcement_start_date",
-                    "application_start_date","application_end_date","deadline","vacancy_count","application_method"):
-            value=facts.get(key)
-            if key=="institution" and not value:
-                value=listing.get(key)
+    # Never erase a previously populated card field because a later model run
+    # returned an empty/uncertain value. New non-empty analysis may improve it.
+    scalar_keys=("institution","institution_type","city","recruitment_type","announcement_start_date",
+                 "application_start_date","application_end_date","deadline","vacancy_count","application_method")
+    for key in scalar_keys:
+        value=facts.get(key)
+        if value not in (None,"",[],{}):
             updates[key]=value
-        updates["positions"]=facts.get("positions") or []
-        updates["eligibility_rules"]=facts.get("eligibility_rules") or {}
-        updates["ai_evidence"]=facts.get("evidence") or []
-    else:
-        # Safe local fallback cannot assert structured fields; it only fills blanks.
-        for key in ("institution","institution_type","city","recruitment_type","announcement_start_date",
-                    "application_start_date","application_end_date","deadline","vacancy_count","application_method"):
-            if listing.get(key) in (None,"",0) and facts.get(key) not in (None,"",0):
-                updates[key]=facts[key]
-        current_positions=_parse_json_field(listing,"positions",[])
-        updates["positions"]=list(dict.fromkeys(
-            [str(x).strip() for x in (current_positions or []) if str(x).strip()] +
-            [str(x).strip() for x in (facts.get("positions") or []) if str(x).strip()]
-        ))
-        current_rules=_parse_json_field(listing,"eligibility_rules",{})
-        merged_rules=dict(current_rules or {})
-        for key,value in (facts.get("eligibility_rules") or {}).items():
-            if merged_rules.get(key) in (None,"",[],{}):
-                merged_rules[key]=value
+    current_positions=_parse_json_field(listing,"positions",[])
+    new_positions=facts.get("positions") or []
+    merged_positions=list(dict.fromkeys(
+        [str(x).strip() for x in (new_positions or []) if str(x).strip()] +
+        [str(x).strip() for x in (current_positions or []) if str(x).strip()]
+    ))
+    if merged_positions:
+        updates["positions"]=merged_positions
+    current_rules=_parse_json_field(listing,"eligibility_rules",{})
+    merged_rules=dict(current_rules or {})
+    for key,value in (facts.get("eligibility_rules") or {}).items():
+        if value not in (None,"",[],{}):
+            # A populated new extraction takes precedence; empty values never erase old facts.
+            merged_rules[key]=value
+    if merged_rules:
         updates["eligibility_rules"]=merged_rules
-        if facts.get("evidence"):
-            updates["ai_evidence"]=facts["evidence"]
-
+    if facts.get("evidence"):
+        updates["ai_evidence"]=facts["evidence"]
     for key in ("seo_title","seo_description","seo_keywords"):
         if facts.get(key):
             updates[key]=facts[key]
@@ -491,8 +462,9 @@ def _merge_and_save(listing_id,listing,facts,source_urls):
         if updates:
             assignments=", ".join(f"{key}=?" for key in updates)
             db.execute(f"UPDATE listings SET {assignments} WHERE id=?",(*updates.values(),listing_id))
-        db.execute("UPDATE listings SET ai_readable_content=? WHERE id=?",
-            (facts["summary"],listing_id))
+        if facts.get("summary"):
+            db.execute("UPDATE listings SET ai_readable_content=? WHERE id=?",
+                (facts["summary"],listing_id))
         checked=datetime.now(timezone.utc).isoformat(timespec="seconds")
         for source_url in source_urls:
             db.execute("""INSERT INTO listing_ai_sources(listing_id,source_url,source_name,last_checked_at)
@@ -873,19 +845,11 @@ def _process_one_job():
             "official_sources":source_text,"verified_application_links":application_urls}
         data,provider,error=generate_json(ANALYSIS_PROMPT,json.dumps(payload,ensure_ascii=False),timeout=90,temperature=0.1,schema=LISTING_EXTRACTION_SCHEMA)
         if data:
-            try:
-                facts=_clean_facts(data,application_urls,source_urls,source_text)
-                facts["structured_verified"]=True
-                # Keep the detailed, model-written summary only after exact source
-                # evidence for the summary and every accepted structured field passed.
-                if not facts.get("seo_title"):
-                    facts["seo_title"]=str(listing.get("title") or "Kamu personel ilanı")[:70]
-                logger.info("AI summary and structured fields passed source-evidence validation listing_id=%s provider=%s",listing_id,provider)
-            except (ValueError, TypeError) as validation_error:
-                facts=_local_fallback_facts(listing,source_text,source_urls)
-                facts["structured_verified"]=True
-                logger.warning("AI output failed validation; local source-backed field extraction used listing_id=%s reason=%s",
-                               listing_id,str(validation_error)[:160])
+            facts=_clean_facts(data,application_urls,source_urls,source_text)
+            facts["structured_verified"]=True
+            if not facts.get("seo_title"):
+                facts["seo_title"]=str(listing.get("title") or "Kamu personel ilanı")[:70]
+            logger.info("AI summary and card fields extracted without evidence gating listing_id=%s provider=%s",listing_id,provider)
         else:
             facts=_local_fallback_facts(listing,source_text,source_urls)
             facts["structured_verified"]=True
