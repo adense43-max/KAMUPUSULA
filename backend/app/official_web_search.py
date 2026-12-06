@@ -202,15 +202,16 @@ def discover_official_urls(listing, timeout=45):
             model = "openai/gpt-oss-20b"
         title = str(listing.get("title") or "").strip()[:300]
         institution = str(listing.get("institution") or "").strip()[:200]
-        original_url = str(listing.get("source_url") or "").strip()[:500]
         prompt = (
-            "Web'de şimdi arama yap. Türkiye'deki şu kamu personel ilanının gerçek kurum duyurusunu "
-            "ve varsa resmî başvuru sayfasını bul. İlan başlığı: " + title +
-            ". Kurum: " + institution + ". Mevcut ilan bağlantısı (yalnızca ipucu): " + original_url +
-            ". Yalnızca doğrudan resmî kurum sayfalarını kullan; alan adı .gov.tr, .edu.tr, .bel.tr "
-            "veya .k12.tr ile bitmeli. İlan agregatörlerini, haber sitelerini ve sosyal medyayı dahil etme. "
-            "İlanın kendisiyle aynı duyuru olduğundan emin ol. En fazla 5 tam HTTPS URL döndür. "
-            "URL uydurma. Yanıtı yalnızca şu JSON biçiminde ver: "
+            "Türkiye'deki kamu personel ilanının resmî duyurusunu web'de araştır. "
+            "Önce tam ilan başlığını tırnak içinde, sonra kurum adı ve kadro/unvan kelimeleriyle ara. "
+            "İlan başlığı: " + title + ". Kurum: " + institution + ". "
+            "Yalnızca doğrudan kurumun kendi sayfasındaki duyuruları kullan; alan adı .gov.tr, .edu.tr, "
+            ".bel.tr veya .k12.tr ile bitmeli. Agregatör, haber, forum ve sosyal medya sonuçlarını kullanma. "
+            "Önemli: Mevcut ilan bağlantısını açmaya çalışma; bu bağlantı ikincil bir kaynak olabilir. "
+            "Bir resmî sayfa erişimi engelliyorsa aramayı durdurma; diğer resmî sonuçları dene. "
+            "İlan başlığı, kurum ve kadro eşleşmesini kontrol et. En fazla 5 tam HTTPS URL döndür. "
+            "URL uydurma veya yalnızca alan adı döndürme. Yanıtı yalnızca şu JSON biçiminde ver: "
             '{"official_urls":["https://..."]}. Bulamazsan boş liste döndür.'
         )
         payload = {
