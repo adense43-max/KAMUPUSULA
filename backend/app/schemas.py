@@ -39,6 +39,7 @@ class ListingOut(BaseModel):
     status: Literal["pending", "approved", "rejected"]
     created_at: datetime | str | None = None
     source_name: str | None = None
+    source_links: list[dict[str, str]] = Field(default_factory=list)
     eligibility_rules: dict[str, Any] = Field(default_factory=dict)
     city: str | None = None
     institution_type: str | None = None
