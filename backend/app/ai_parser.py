@@ -224,7 +224,7 @@ def enrich_candidate_with_rules(candidate):
         ("Yüksek lisans", r"yüksek lisans mezunu olmak|yüksek lisans derecesine sahip olmak"),
         ("Doktora", r"doktora mezunu olmak|doktora derecesine sahip olmak"),
     )
-    education = [label for label, pattern in education_terms if re.search(pattern, description, re.I)]
+    education = [label for label, pattern in education_terms if re.search(pattern, description, re.I)] if len(candidate.get("positions") or []) <= 1 else []
     if education:
         fill_rule("education_levels", education)
 
