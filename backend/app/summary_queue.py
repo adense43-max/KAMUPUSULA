@@ -450,20 +450,26 @@ def _process_one_job():
             listing["_source_links"]=[dict(x) for x in [*ai_rows,*legacy_rows]]
             listing["_has_ai_sources"]=any(str(x["source_name"])!="Groq web araması adayı" for x in ai_rows)
         if not ai_enabled():raise RuntimeError("Gemini/Groq API anahtarı henüz yapılandırılmamış")
-        if int(job.get("attempts") or 0)==0 or not listing.get("_has_ai_sources"):
+        try:
+            source_text,source_urls,application_urls=_collect_official_sources(listing)
+        except ValueError as crawl_error:
             discovered,search_error=discover_official_urls(listing)
-            if discovered:
-                existing=listing.get("_source_links") or []
-                listing["_source_links"]=[{"source_url":url,"source_name":"Groq web araması adayı"} for url in discovered]+existing
-                with connect() as db:
-                    for url in discovered:
-                        db.execute("""INSERT INTO listing_ai_sources(listing_id,source_url,source_name,last_checked_at)
-                            VALUES(?,?,?,?) ON CONFLICT DO NOTHING""",
-                            (listing_id,url,"Groq web araması adayı",datetime.now(timezone.utc).isoformat()))
-                logger.info("Official web search found %s candidate pages for listing_id=%s",len(discovered),listing_id)
-            elif search_error:
-                logger.warning("Official web search unavailable for listing_id=%s: %s",listing_id,search_error)
-        source_text,source_urls,application_urls=_collect_official_sources(listing)
+            if not discovered:
+                if search_error:
+                    logger.warning("Official web search unavailable for listing_id=%s: %s",listing_id,search_error)
+                raise crawl_error
+            existing=listing.get("_source_links") or []
+            listing["_source_links"]=[{"source_url":url,"source_name":"Groq web araması adayı"} for url in discovered]+existing
+            with connect() as db:
+                for url in discovered:
+                    db.execute("""INSERT INTO listing_ai_sources(listing_id,source_url,source_name,last_checked_at)
+                        VALUES(?,?,?,?) ON CONFLICT DO NOTHING""",
+                        (listing_id,url,"Groq web araması adayı",datetime.now(timezone.utc).isoformat()))
+            logger.info("Official web search found %s candidate pages for listing_id=%s",len(discovered),listing_id)
+            try:
+                source_text,source_urls,application_urls=_collect_official_sources(listing)
+            except ValueError as retry_error:
+                raise ValueError(f"{crawl_error}; Groq web araması {len(discovered)} resmî bağlantı buldu ancak sayfalardan yeterli metin alınamadı: {retry_error}")
         payload={"listing":{"title":listing.get("title"),"institution":listing.get("institution"),
             "known_fields":{k:listing.get(k) for k in ("city","deadline","announcement_start_date","application_start_date",
                 "application_end_date","vacancy_count","positions","recruitment_type","eligibility_rules","application_method")
