@@ -621,6 +621,7 @@ def _local_structured_facts(listing, pages):
                     prove("kpss_score_types", sentence, url)
             if score_types:
                 rules["kpss_score_types"] = score_types
+            prove("kpss_required", kpss_sentences[0][1], kpss_sentences[0][0])
 
     education, departments = [], []
     for url, sentence in sentences:
@@ -720,7 +721,10 @@ def _local_fallback_facts(listing, source_text, source_urls):
                 "başvuru", "başvur", "kpss", "kontenjan", "kadro", "personel",
                 "mezun", "lisans", "önlisans", "lise", "yaş", "tarih",
                 "şart", "belge", "sınav", "ücret", "songün", "sonbaşvuru",
-                "alım", "pozisyon", "görevyeri"
+                "alım", "pozisyon", "görevyeri", "bölüm", "program", "yds",
+                "ingilizce", "sözlü", "4857", "deneme", "sözleşme", "iletişim",
+                "telefon", "e-posta", "askerlik", "güvenlik", "arşiv",
+                "vatandaş", "çalışmaşekli", "ikamet"
             ) if word.replace(" ", "") in folded)
             if score:
                 ranked.append((score, sentence, source_url))
