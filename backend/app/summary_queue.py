@@ -122,7 +122,8 @@ def seed_missing_summary_jobs():
         db.execute("""UPDATE ai_summary_jobs SET status='queued',attempts=0,next_attempt_at=0,locked_at=NULL,
             last_error='Sağlayıcı hataları sonrası yerel doğrulama özetiyle yeniden kuyruğa alındı.',
             updated_at=CURRENT_TIMESTAMP WHERE status='failed'
-            AND (last_error LIKE '%HTTP 429%' OR last_error LIKE '%HTTP 403%')""")
+            AND (last_error LIKE ? OR last_error LIKE ?)""",
+            ("%HTTP 429%","%HTTP 403%"))
         db.execute("""UPDATE ai_summary_jobs SET status='queued',attempts=0,next_attempt_at=0,locked_at=NULL,
             analysis_version=?,last_error='Yeni doğrulama sürümü için yeniden kuyruğa alındı.',
             updated_at=CURRENT_TIMESTAMP WHERE analysis_version<? AND status='failed'""",
