@@ -80,16 +80,16 @@
     const positions=details.length?details:raw;
     const positionRows=positions.map(value=>{
       const p=value&&typeof value==='object'?value:{};
-      return [p.position||p.title||p.name||String(value||'Pozisyon'),
-        p.vacancy_count||p.vacancy||'Belirtilmemiş',
-        list(p.education_levels||p.education)||'Belirtilmemiş',
-        p.exam_type||list(p.kpss_score_types)||'Belirtilmemiş',
-        p.duty||p.description||'—'];
+      return [p.position||p.position_name||p.title||p.name||String(value||'Pozisyon'),
+        p.vacancy_count||p.vacancy||p.quota||p.count||'Belirtilmemiş',
+        list(p.education_levels||p.required_education||p.education)||'Belirtilmemiş',
+        p.exam_type||list(p.kpss_score_types||p.score_types)||'Belirtilmemiş',
+        p.duty||p.duties||p.description||'—'];
     });
     table('Pozisyon bilgileri',['Pozisyon / Unvan','Kontenjan','Öğrenim','Sınav / KPSS','Görev tanımı'],positionRows);
     let departments=rules.departments||item.departments||[];
     if(typeof departments==='string')departments=departments.split(/[,;/|]/).map(x=>x.trim()).filter(Boolean);
-    const conditions=rules.department_conditions||rules.department_requirements||[];
+    const conditions=rules.department_conditions||rules.department_requirements||rules.department_requirement||rules.department_condition||[];
     const conditionList=Array.isArray(conditions)?conditions:(conditions?[conditions]:[]);
     const departmentRows=(Array.isArray(departments)?departments:[]).map((department,index)=>[
       department,conditionList[index]||list(rules.education_levels)||'İlanda ayrıca belirtilmemiş'
