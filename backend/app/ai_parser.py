@@ -54,8 +54,6 @@ def _clean_result(data):
     ))[:100] if isinstance(positions, list) else []
     rules = result.get("eligibility_rules")
     result["eligibility_rules"] = rules if isinstance(rules, dict) else {}
-    readable = result.get("readable_content")
-    result["readable_content"] = str(readable).strip()[:10000] if isinstance(readable, str) and readable.strip() else None
     return result
 
 
