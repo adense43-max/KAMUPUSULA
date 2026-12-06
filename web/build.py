@@ -525,13 +525,17 @@ def publish_preference_robot(jobs):
    if(ok){{points+=weight;reasons.push(label+' uyumlu')}}
    else{{reasons.push(label+' ilan şartıyla uyuşmuyor');if(strict)hardFail=true}}
   }}
-  criterion('Öğrenim',30,p.education,r.education_levels);
+  if(arr(r.education_levels).length)criterion('Öğrenim',30,p.education,r.education_levels);
+  else unknown.push('İlanın öğrenim şartı yapılandırılmamış');
   criterion('Bölüm',30,p.department,r.departments);
   const kt=arr(r.kpss_score_types),min=r.kpss_min_score,years=arr(r.kpss_exam_years);
-  if(kt.length||min!==undefined&&min!==null||years.length){{
+  const hasKpssRule=kt.length||min!==undefined&&min!==null||years.length;
+  const jobTextNorm=String(job.text||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/ı/g,'i');
+  const kpssNotRequired=r.kpss_required===false||/kpss\\s*(?:siz|puani\\s*(?:aranmaz|istenmez|aranmamaktadir)|sarti\\s*(?:aranmaz|aranmamaktadir|aranmaksizin|yoktur))/.test(jobTextNorm);
+  if(hasKpssRule){{
    if(!p.scoreType||p.score===null||years.length&&!p.year)unknown.push('KPSS puan türü, puanı ve gerekiyorsa sınav yılı gerekli');
    else{{total+=25;checked++;const typeOk=!kt.length||kt.some(x=>norm(x)===norm(p.scoreType));const scoreOk=min===undefined||min===null||p.score>=Number(min);const yearOk=!years.length||(p.year!==null&&years.some(x=>Number(x)===p.year));const ok=typeOk&&scoreOk&&yearOk;if(ok){{points+=25;reasons.push('KPSS bilgisi yapılandırılmış koşulla uyumlu')}}else{{reasons.push('KPSS puan türü, sınav yılı veya taban puan koşulu uyuşmuyor');hardFail=true}}}}
-  }}
+  }}else if(!kpssNotRequired)unknown.push('İlanın KPSS şartı yapılandırılmamış');
   if(p.city){{total+=10;checked++;if(!job.city)unknown.push('İlanın şehir bilgisi belirtilmemiş');else if(norm(job.city).includes(norm(p.city))||norm(p.city).includes(norm(job.city))){{points+=10;reasons.push('Şehir tercihi uyumlu')}}else reasons.push('Farklı şehir (tercih filtresi)')}}
   if(p.kind){{total+=5;checked++;if(norm(job.kind)===norm(p.kind)){{points+=5;reasons.push('Kadro tercihi uyumlu')}}else reasons.push('Farklı kadro türü (tercih filtresi)')}}
   if(p.department&&!arr(r.departments).length){{
@@ -539,14 +543,14 @@ def publish_preference_robot(jobs):
    if(words.length){{total+=10;checked++;if(words.some(w=>hay.includes(w))){{points+=10;reasons.push('Bölüm anahtar kelimesi ilanda geçiyor')}}else unknown.push('Bölümün için açık mezuniyet şartı yapılandırılmamış')}}
   }}
   const score=total?Math.round(points/total*100):0;
-  const status=hardFail?'Şart uyuşmazlığı':unknown.length?'Detay kontrolü gerekli':checked?'Tercihlerle eşleşiyor':'Profil bilgisi bekleniyor';
+  const status=hardFail?'Uygun değil':unknown.length?'Şartı belirsiz':checked?'Uygun':'Şartı belirsiz';
   return {{score,status,reasons,unknown,hardFail,checked}};
  }}
  function node(tag,cls,txt){{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el}}
  function render(p){{
   const ranked=jobs.map(j=>({{job:j,result:evaluate(j,p)}})).sort((a,b)=>(a.result.hardFail-b.result.hardFail)||(b.result.score-a.result.score));
   const meaningful=ranked.filter(x=>x.result.checked||x.result.unknown.length);
-  count.textContent=meaningful.length+' ilan değerlendirildi · '+ranked.filter(x=>!x.result.hardFail&&x.result.score>=60).length+' güçlü eşleşme adayı';
+  count.textContent=meaningful.length+' ilan değerlendirildi · '+ranked.filter(x=>x.result.status==='Uygun').length+' uygun ilan';
   out.replaceChildren();
   if(!meaningful.length){{out.append(node('div','robot-empty','Henüz değerlendirilebilecek yeterli ilan veya profil bilgisi yok.'));return}}
   meaningful.forEach(({{job,result}})=>{{
