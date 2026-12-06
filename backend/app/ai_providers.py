@@ -35,8 +35,12 @@ def configured_providers():
         gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
         groq_key = os.getenv("GROQ_API_KEY", "").strip()
         exa_key = os.getenv("EXA_API_KEY", "").strip()
-    cloudflare_token = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
-    cloudflare_account = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
+    try:
+        from .secret_store import get_cloudflare_credentials
+        cloudflare_account, cloudflare_token = get_cloudflare_credentials()
+    except Exception:
+        cloudflare_token = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
+        cloudflare_account = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
     # Exa is a web-search credential, not an LLM provider. Cloudflare requires
     # both its account ID and API token before it is considered configured.
     keys = {"gemini": gemini_key, "groq": groq_key, "exa": exa_key,
