@@ -50,9 +50,18 @@ def _safe_error(provider, exc):
     if isinstance(exc, HTTPError):
         detail=""
         try:
-            payload=json.loads(exc.read(1200).decode("utf-8","replace"))
-            error=payload.get("error",{}) if isinstance(payload,dict) else {}
-            detail=str(error.get("message") or payload.get("message") or "")
+            raw_body=exc.read(1200).decode("utf-8","replace")
+            payload=json.loads(raw_body)
+            error=payload.get("error") if isinstance(payload,dict) else None
+            if isinstance(error,dict):
+                detail=str(error.get("message") or error.get("code") or "")
+            elif isinstance(error,str):
+                detail=error
+            if not detail and isinstance(payload,dict):
+                detail=str(payload.get("message") or payload.get("detail") or "")
+            if not detail:
+                detail=re.sub(r"<[^>]+>"," ",raw_body)
+                detail=" ".join(detail.split())
         except Exception:
             detail=""
         detail=re.sub(r"(?i)bearer\s+[^\s,;]+","Bearer [redacted]",detail)
