@@ -60,7 +60,7 @@ def test_invalid_seo_metadata_is_not_saved():
 
 def test_evidence_validation_discards_fields_without_verbatim_official_quote():
     official = "https://kurum.gov.tr/duyuru/personel-alimi"
-    text = "Başvurular 10 Aralık 2026 tarihinde başlayacak ve 20 Aralık 2026 tarihinde sona erecektir. Ankara'da 5 büro personeli alınacaktır."
+    text = "[RESMÎ KURUM SAYFASI: "+official+"]\nBaşvurular 10 Aralık 2026 tarihinde başlayacak ve 20 Aralık 2026 tarihinde sona erecektir. Ankara'da 5 büro personeli alınacaktır."
     facts = _clean_facts({
         "summary": "Kurum, Ankara ilinde beş büro personeli alımı yapacağını duyurmuştur. Başvurular belirtilen tarihler arasında kabul edilecek ve adayların resmî duyuruyu incelemesi gerekecektir.",
         "institution": "Örnek Kurum",
