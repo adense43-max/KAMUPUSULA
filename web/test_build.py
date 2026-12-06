@@ -103,7 +103,13 @@ class WebBuildTests(unittest.TestCase):
         self.assertIn("Yaş</b> Belirtilmemiş", card)
 
     def test_explicit_kpss_free_announcement_is_not_marked_unknown(self):
-        self.assertEqual(build.job_kpss_label({"description": "Başvuruda KPSS puanı aranmaz."}), "KPSS'siz")
+        job = {"id": 28, "title": "KPSS'siz Personel Alımı", "institution": "Örnek Kurum",
+               "description": "Başvuruda KPSS puanı aranmaz."}
+        self.assertEqual(build.job_kpss_label(job), "KPSS'siz")
+        card = build.job_card(job)
+        self.assertIn('data-kpss="kpss siz"', card)
+        source = Path(build.__file__).read_text(encoding="utf-8")
+        self.assertIn("const noKpss=score.includes('siz')", source)
 
     def test_age_and_residency_requirements_are_extracted(self):
         job = {"eligibility_rules": {"age_limit": "35 yaşını doldurmamış olmak", "residency_requirement": "Ankara'da ikamet etmek"}}
