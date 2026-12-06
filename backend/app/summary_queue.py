@@ -1,12 +1,10 @@
 """Persistent AI enrichment queue using official institution websites and linked documents."""
 import asyncio
 import json
-import io
 import re
 import time
 from collections import deque
 from datetime import date, datetime, timezone
-from pypdf import PdfReader
 from urllib.parse import urljoin, urlparse, urldefrag
 from urllib.request import Request, urlopen, build_opener, HTTPRedirectHandler
 
@@ -26,7 +24,7 @@ RELEVANT_WORDS = (
 APPLICATION_WORDS = ("başvuru yap", "online başvuru", "başvuru sistemi", "e-başvuru", "basvuru yap")
 
 ANALYSIS_PROMPT = """Sen KamuPusula için kamu personel ilanlarını doğrulanabilir verilere dönüştüren kıdemli bir bilgi çıkarım uzmanısın.
-Sana bir ilan ve ilgili resmî kurum web sayfalarından, resmî eklerden/PDF'lerden toplanmış kaynak metinleri verilecek.
+Sana bir ilan ve ilgili resmî kurum web sayfalarından taranmış HTML duyuru metinleri verilecek. Yalnızca resmî web sayfası içeriğini esas al; PDF dosyaları işleme alınmaz.
 Yalnızca kaynaklarda açıkça yazan bilgileri çıkar. Tahmin etme, boşlukları genel mevzuat bilgisiyle doldurma. Kaynakta bulunmayan alanı null veya boş liste/nesne yap.
 İlanın birden fazla kadrosu varsa kadro şartlarını birbirine karıştırma; kadroya özel şartları position_details içinde ayrı ayrı tut. Toplam kontenjanı yalnızca açıkça toplam olarak belirtilmişse vacancy_count yap.
 Tarihleri YYYY-MM-DD biçiminde döndür. Başvuru başlangıç/bitiş tarihlerini yayın tarihiyle karıştırma.
@@ -45,6 +43,15 @@ def _is_official_host(host):
 def _safe_https(url):
     p=urlparse(str(url or ""))
     return p.scheme=="https" and _is_official_host(p.hostname) and not p.username and not p.password
+
+def reset_interrupted_summary_jobs():
+    """Requeue jobs interrupted by a deployment so they use the current HTML-only pipeline."""
+    with connect() as db:
+        cur=db.execute("""UPDATE ai_summary_jobs SET status='queued',next_attempt_at=0,locked_at=NULL,
+            last_error='Önceki işlem durduruldu; resmî HTML kaynaklarıyla yeniden denenecek.',
+            updated_at=CURRENT_TIMESTAMP WHERE status='processing'""")
+        return max(0,cur.rowcount or 0)
+
 
 def seed_missing_summary_jobs():
     """Enqueue every listing once and upgrade old jobs to the current analysis pipeline."""
@@ -114,22 +121,6 @@ class _SameHostRedirect(HTTPRedirectHandler):
 def _open_same_host(req, expected_host, timeout):
     return build_opener(_SameHostRedirect(expected_host)).open(req,timeout=timeout)
 
-def _fetch_official_pdf(url, expected_host, timeout=22):
-    if not _safe_https(url):
-        raise ValueError("PDF adresi resmî HTTPS alan adında değil")
-    req=Request(url,headers={"User-Agent":"KamuPusula/1.0 (+public listing integration)",
-        "Accept":"application/pdf,application/octet-stream;q=0.9"})
-    with _open_same_host(req,expected_host,timeout) as response:
-        final=urlparse(response.geturl())
-        if response.status!=200 or final.scheme!="https" or final.hostname!=expected_host:
-            raise ValueError("PDF yönlendirmesi kurum alan adı dışına çıktı")
-        raw=response.read(12_000_001)
-    if len(raw)>12_000_000 or not raw.startswith(b"%PDF-"):
-        raise ValueError("Resmî PDF geçersiz veya boyut sınırını aşıyor")
-    reader=PdfReader(io.BytesIO(raw),strict=False)
-    pages=[page.extract_text() or "" for page in reader.pages[:30]]
-    return "\n".join(x for x in pages if x.strip())[:50000].strip()
-
 def _fetch_official_html(url, expected_host, timeout=14):
     if not _safe_https(url):
         raise ValueError("Resmî olmayan veya güvenli olmayan URL engellendi")
@@ -146,7 +137,7 @@ def _fetch_official_html(url, expected_host, timeout=14):
         return raw.decode("utf-8","replace")
 
 def _collect_official_sources(listing):
-    """Bounded same-institution crawl; collect notice, relevant subpages and official PDFs."""
+    """Bounded same-institution crawl; collect only official HTML notices and relevant subpages."""
     from .sources.official import _HTML, _detail
     seeds=[]
     for raw in [listing.get("source_url"),*[x.get("source_url") for x in listing.get("_source_links",[])]]:
@@ -155,26 +146,21 @@ def _collect_official_sources(listing):
         elif url.startswith("https://") and urlparse(url).hostname in {"memurobotu.com","www.memurobotu.com"}:
             try:
                 detail=_detail(url)
-                for key in ("source_url","pdf_url"):
+                for key in ("source_url",):
                     candidate=str(detail.get(key) or "")
                     if _safe_https(candidate) and candidate not in seeds:seeds.append(candidate)
             except Exception:pass
     if not seeds:
         raise ValueError("İlan için doğrulanabilir resmî kurum bağlantısı bulunamadı")
 
-    texts=[];source_urls=[];pdf_urls=[];application_urls=[]
+    texts=[];source_urls=[];application_urls=[]
     visited=set();queue=deque(seeds)
     while queue and len(visited)<MAX_PAGES and sum(len(x) for x in texts)<MAX_SOURCE_CHARS:
         url=urldefrag(queue.popleft())[0]
         if url in visited or not _safe_https(url):continue
         visited.add(url); parsed=urlparse(url);host=parsed.hostname
+        # PDF links are deliberately ignored; research uses official HTML pages only.
         if parsed.path.casefold().endswith(".pdf"):
-            if host not in {urlparse(x).hostname for x in seeds if _safe_https(x)} and not _is_official_host(host):continue
-            try:
-                text=_fetch_official_pdf(url,host)
-                if text.strip():
-                    texts.append("[RESMÎ PDF: "+url+"]\n"+text[:30000]);pdf_urls.append(url);source_urls.append(url)
-            except Exception:pass
             continue
         try:html=_fetch_official_html(url,host)
         except Exception:continue
@@ -193,9 +179,8 @@ def _collect_official_sources(listing):
             if (any(word in label.casefold() for word in APPLICATION_WORDS) or ("başvuru" in label.casefold() and any(x in label.casefold() for x in ("tıklay","tıklama","portal","sistem","online","yap"))) ) and target not in application_urls:
                 application_urls.append(target)
             if not _is_official_host(tp.hostname):continue
-            is_pdf=tp.path.casefold().endswith(".pdf") or "pdf" in label.casefold()
-            if is_pdf:
-                if target not in visited and target not in pdf_urls:queue.append(target)
+            # Do not download or parse PDF attachments; continue with HTML pages only.
+            if tp.path.casefold().endswith(".pdf") or "pdf" in label.casefold():
                 continue
             # Follow relevant HTML pages only on the same institution host.
             if tp.hostname!=host or target in visited:continue
@@ -203,7 +188,7 @@ def _collect_official_sources(listing):
                 queue.append(target)
     combined="\n\n".join(texts)[:MAX_SOURCE_CHARS]
     if len(combined.strip())<120:raise ValueError("Resmî kurum sayfaları ve belgelerinden yeterli ilan metni alınamadı")
-    return combined,source_urls,pdf_urls,application_urls
+    return combined,source_urls,application_urls
 
 def _parse_json_field(row,key,default):
     value=row.get(key)
@@ -305,7 +290,7 @@ def _process_one_job():
             rows=db.execute("SELECT source_url,source_name FROM listing_sources WHERE listing_id=? ORDER BY id",(listing_id,)).fetchall()
             listing["_source_links"]=[dict(x) for x in rows]
         if not ai_enabled():raise RuntimeError("Gemini/Groq API anahtarı henüz yapılandırılmamış")
-        source_text,source_urls,pdf_urls,application_urls=_collect_official_sources(listing)
+        source_text,source_urls,application_urls=_collect_official_sources(listing)
         payload={"listing":{"title":listing.get("title"),"institution":listing.get("institution"),
             "known_fields":{k:listing.get(k) for k in ("city","deadline","announcement_start_date","application_start_date",
                 "application_end_date","vacancy_count","positions","recruitment_type","eligibility_rules","application_method")

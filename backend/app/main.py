@@ -20,7 +20,7 @@ from .schemas import (EligibilityProfile, ListingCreate, ListingOut, FavoriteOut
                       UserProfile, SavedSearchCreate, ApplicationCreate, ReminderCreate)
 from .sources.official import fetch_memurobotu_announcements, fetch_all_announcements, source_status, checked_at as source_checked_at, _get_pdf, _detail
 from .ai_parser import ai_enabled, enrich_candidate, enrich_candidate_with_rules, max_ai_candidates, summarize_notice_detailed
-from .summary_queue import seed_missing_summary_jobs, summary_queue_stats, summary_queue_worker
+from .summary_queue import reset_interrupted_summary_jobs, seed_missing_summary_jobs, summary_queue_stats, summary_queue_worker
 
 ADMIN_TOKEN = os.getenv("KAMUPUSULA_ADMIN_TOKEN")
 ADMIN_PASSWORD = os.getenv("KAMUPUSULA_ADMIN_PASSWORD")
@@ -44,6 +44,7 @@ async def lifespan(app: FastAPI):
     # Source scans are started only by an explicit administrator action.
     init_db()
     seed_default_guide_content()
+    reset_interrupted_summary_jobs()
     seed_missing_summary_jobs()
     summary_task = asyncio.create_task(summary_queue_worker())
     try:
