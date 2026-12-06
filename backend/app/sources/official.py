@@ -516,3 +516,10 @@ def fetch_ilan_gov_announcements():
 
 def fetch_all_announcements():
     return fetch_memurobotu_announcements()
+
+
+
+def test_invalid_calendar_dates_are_rejected():
+    assert official._date("31.02.2026") is None
+    assert official._date("29 Şubat 2026") is None
+    assert official._date("28 Şubat 2024") == "2024-02-28"
