@@ -37,9 +37,9 @@ def configured_providers():
     requested = [x.strip().lower() for x in os.getenv(
         "KAMUPUSULA_AI_PROVIDER_ORDER", "gemini,groq"
     ).split(",") if x.strip()]
+    # Never fall back to a paid OpenAI key implicitly. OpenAI is used only
+    # when an administrator explicitly adds it to the provider-order setting.
     order = [name for name in requested if name in configured]
-    order.extend(name for name in ("gemini", "groq", "openai")
-                 if name in configured and name not in order)
     return keys, order
 
 
