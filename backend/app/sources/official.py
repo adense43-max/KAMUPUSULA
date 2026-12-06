@@ -276,7 +276,8 @@ def _detail(url, card_label=""):
         host = urlparse(target).hostname
         label_folded = label.casefold()
         if host not in HOSTS and host != "kamuilan.sbb.gov.tr" and target.startswith("https://"):
-            label_is_host = bool(re.fullmatch(r"[a-z0-9.-]+\.[a-z]{2,}", label_folded))
+            label_host = re.sub(r"^https?://", "", label_folded).strip("/").split("/")[0]
+            label_is_host = bool(re.fullmatch(r"[a-z0-9.-]+\.[a-z]{2,}", label_host))
             if application_portal is None and (
                 any(word in label_folded for word in ("başvuru yap", "başvuru sistemi", "online başvuru", "başvuru adresi", "kariyer kapısı"))
                 or (has_application_context and label_is_host)
