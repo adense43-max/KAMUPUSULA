@@ -219,7 +219,7 @@ def enrich_candidate_with_rules(candidate):
 
     education_terms = (
         ("Ortaöğretim", r"(?:ortaöğretim|lise) mezunu olmak"),
-        ("Ön lisans", r"ön\\s*lisans mezunu olmak|önlisans mezunu olmak"),
+        ("Ön lisans", r"ön\s*lisans mezunu olmak|önlisans mezunu olmak"),
         ("Lisans", r"lisans mezunu olmak"),
         ("Yüksek lisans", r"yüksek lisans mezunu olmak|yüksek lisans derecesine sahip olmak"),
         ("Doktora", r"doktora mezunu olmak|doktora derecesine sahip olmak"),
@@ -228,17 +228,17 @@ def enrich_candidate_with_rules(candidate):
     if education:
         fill_rule("education_levels", education)
 
-    age_range = _first_match([r"(?:yaş şartı|yaş koşulu)\\s*[:：-]?\\s*(\\d{1,2})\\s*[-–]\\s*(\\d{1,2})\\s*yaş"], description)
+    age_range = _first_match([r"(?:yaş şartı|yaş koşulu)\s*[:：-]?\s*(\d{1,2})\s*[-–]\s*(\d{1,2})\s*yaş"], description)
     if age_range:
         fill_rule("minimum_age", int(age_range.group(1)))
         fill_rule("maximum_age", int(age_range.group(2)))
     else:
-        max_age = _first_match([r"(?:yaş şartı|yaş koşulu)[^.!?]{0,50}?(\\d{1,2})\\s*yaşını\\s*(?:doldurmamış|bitirmemiş)"], description)
+        max_age = _first_match([r"(?:yaş şartı|yaş koşulu)[^.!?]{0,50}?(\d{1,2})\s*yaşını\s*(?:doldurmamış|bitirmemiş)"], description)
         if max_age:
             fill_rule("maximum_age", int(max_age.group(1)))
-    gender = _first_match([r"(?:cinsiyet|cinsiyet şartı)\\s*[:：-]?\\s*(Kadın\\s*/\\s*Erkek|Kadın|Erkek)"], description)
+    gender = _first_match([r"(?:cinsiyet|cinsiyet şartı)\s*[:：-]?\s*(Kadın\s*/\s*Erkek|Kadın|Erkek)"], description)
     if gender:
-        fill_rule("gender", re.sub(r"\\s+", " ", gender.group(1)))
+        fill_rule("gender", re.sub(r"\s+", " ", gender.group(1)))
     license_match = _first_match([r"\b([A-Z])\s*sınıfı\s+sürücü\s+belges"], text)
     if license_match:
         fill_rule("driving_license", license_match.group(1).upper())
