@@ -467,7 +467,7 @@ def parsed_date(value):
     if not value:
         return None
     raw = str(value).strip()[:10]
-    for fmt in ("%Y-%m-%d", "%d.%m.%Y", "%Y/%m/%d"):
+    for fmt in ("%Y-%m-%d", "%d.%m.%Y", "%d-%m-%Y", "%Y/%m/%d"):
         try:
             return datetime.strptime(raw, fmt).date()
         except ValueError:
@@ -484,7 +484,7 @@ def job_publication_date(job):
             raw,
         )
         if match:
-            published = parsed_date(match.group(1).replace("/", ".") if "-" not in match.group(1) or match.group(1).count("-") == 2 and match.group(1).startswith("20") is False else match.group(1))
+            published = parsed_date(match.group(1).replace("/", "."))
     return published if published and published <= today_local() else None
 
 def job_publication_sort_key(job):
