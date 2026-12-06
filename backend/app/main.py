@@ -850,8 +850,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
             try:
                 duplicate = _find_duplicate(db, item)
                 if duplicate:
-                    # Merge newly extracted source-card fields into existing records.
-                    existing_row = db.execute("SELECT eligibility_rules FROM listings WHERE id=?", (duplicate["id"],)).fetchone()
+                    # Replace stale facts with the latest source extraction.
                     fresh_rules = item.get("eligibility_rules") or {}
                     # Replace, do not preserve stale inferred facts from earlier parser versions.
                     merged_rules = dict(fresh_rules) if isinstance(fresh_rules, dict) else {}
