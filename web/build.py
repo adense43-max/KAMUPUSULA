@@ -215,7 +215,7 @@ def job_kpss_label(job):
     free_terms = ("kpss siz", "kpss puani aranmaz", "kpss puani istenmez", "kpss sarti aranmaz", "kpss sarti yoktur", "kpss olmadan")
     if any(term in raw for term in free_terms):
         return "KPSS'siz"
-    types = sorted(set(re.findall(r"\\bP[1-9]\\b", job_source_text(job).upper())))
+    types = sorted(set(re.findall(r"\bP[1-9]\b", job_source_text(job).upper())))
     return ", ".join(types) if types else "Belirtilmemiş"
 
 def job_kpss_min_score(job):
@@ -230,7 +230,7 @@ def job_kpss_min_score(job):
         except (TypeError, ValueError):
             return str(value)
     raw = job_source_text(job)
-    patterns = (r"(?i)KPSS[^.\\n]{0,100}?(?:en az|asgari|taban|minimum)\\s*(\\d{2,3}(?:[,.]\\d+)?)", r"(?i)(?:en az|asgari|taban|minimum)\\s*(\\d{2,3}(?:[,.]\\d+)?)\\s*(?:KPSS|puan)")
+    patterns = (r"(?i)KPSS[^.\n]{0,100}?(?:en az|asgari|taban|minimum)\s*(\d{2,3}(?:[,.]\d+)?)", r"(?i)(?:en az|asgari|taban|minimum)\s*(\d{2,3}(?:[,.]\d+)?)\s*(?:KPSS|puan)")
     for pattern in patterns:
         match = re.search(pattern, raw)
         if match:
@@ -249,8 +249,8 @@ def job_department_label(job):
         values = [x.strip() for x in re.split(r"[,;/|]", values) if x.strip()]
     if values:
         return ", ".join(str(x) for x in values if x)
-    match = re.search(r"(?i)([^.\\n]{0,100}(?:bölümünden|programından|mezunu|mezun olmak)[^.\\n]{0,100})", job_source_text(job))
-    return re.sub(r"\\s+", " ", match.group(1)).strip() if match else "Belirtilmemiş"
+    match = re.search(r"(?i)([^.\n]{0,100}(?:bölümünden|programından|mezunu|mezun olmak)[^.\n]{0,100})", job_source_text(job))
+    return re.sub(r"\s+", " ", match.group(1)).strip() if match else "Belirtilmemiş"
 
 def job_application_period(job):
     start = parsed_date(job.get("application_start_date"))
