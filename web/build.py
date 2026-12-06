@@ -1223,7 +1223,7 @@ def main():
   const age=r.age_min||r.age_max?(r.age_min||'—')+' - '+(r.age_max||'—'):'Belirtilmemiş';
   const license=list(r.driving_license),gender=r.gender||'',residency=r.residency_requirement||'Belirtilmemiş';
   const period=j.application_start_date||j.application_end_date?(date(j.application_start_date)+' - '+date(j.application_end_date)):'Belirtilmemiş';
-  let official='';(j.source_links||[]).some(s=>{try{const h=new URL(s.source_url).hostname.toLowerCase();if(/(^|\\.)(gov\\.tr|edu\\.tr|bel\\.tr|k12\\.tr)$/.test(h)){official=s.source_url;return true}}catch(e){}return false});
+  let official='';(j.source_links||[]).some(s=>{try{const h=new URL(s.source_url).hostname.toLowerCase();if(/(^|\.)(gov\.tr|edu\.tr|bel\.tr|k12\.tr)$/.test(h)){official=s.source_url;return true}}catch(e){}return false});
   const badges=[['KPSS',kpss],['Asgari KPSS',r.kpss_min_score||'Belirtilmemiş'],['Eğitim',education],['Bölüm',departments],['Başvuru',period],['İkamet',residency],['Yaş',age]];
   if(r.kpss_year)badges.push(['KPSS yılı',r.kpss_year]);if(license)badges.push(['Ehliyet',license]);if(gender)badges.push(['Cinsiyet',gender]);
   const vacancy=j.vacancy_count==null?'Belirtilmemiş':String(j.vacancy_count);
