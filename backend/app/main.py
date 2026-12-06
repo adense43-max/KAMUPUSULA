@@ -1118,9 +1118,10 @@ def _run_memurobotu_refresh():
         # This includes expired/older notices that are no longer on the live listing pages.
         with connect() as db:
             archived_urls = db.execute("""SELECT DISTINCT source_url FROM listing_sources
-                WHERE source_url LIKE 'https://memurobotu.com/ilan/%'
+                WHERE source_url LIKE ?
                 UNION SELECT source_url FROM listings
-                WHERE source_url LIKE 'https://memurobotu.com/ilan/%'""").fetchall()
+                WHERE source_url LIKE ?""",
+                ("https://memurobotu.com/ilan/%", "https://memurobotu.com/ilan/%")).fetchall()
         known_urls = {str(item.get("source_reference_url") or "") for item in candidates}
         historical_urls = [str(row["source_url"]) for row in archived_urls
                            if row["source_url"] and str(row["source_url"]) not in known_urls]
