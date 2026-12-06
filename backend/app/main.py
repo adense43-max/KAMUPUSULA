@@ -776,6 +776,10 @@ def _sanitize_candidate_facts(item):
             return date.fromisoformat(str(value or "")[:10])
         except (TypeError, ValueError):
             return None
+    for field in ("announcement_start_date", "application_start_date", "application_end_date", "deadline"):
+        if item.get(field) and as_date(item.get(field)) is None:
+            item[field] = None
+            item[f"_invalid_{field}"] = True
     published = as_date(item.get("announcement_start_date"))
     end = as_date(item.get("application_end_date") or item.get("deadline"))
     start = as_date(item.get("application_start_date"))
@@ -783,6 +787,7 @@ def _sanitize_candidate_facts(item):
         item["_invalid_announcement_start_date"] = True
         item["announcement_start_date"] = None
     if start and end and start > end:
+        item["_invalid_application_start_date"] = True
         item["application_start_date"] = None
     if item.get("application_end_date"):
         item["deadline"] = item["application_end_date"]
@@ -899,7 +904,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                         city=COALESCE(?,city),
                         recruitment_type=COALESCE(?,recruitment_type),
                         announcement_start_date=CASE WHEN ? THEN NULL ELSE COALESCE(?,announcement_start_date) END,
-                        application_start_date=COALESCE(?,application_start_date),
+                        application_start_date=CASE WHEN ? THEN NULL ELSE COALESCE(?,application_start_date) END,
                         application_end_date=COALESCE(?,application_end_date),
                         deadline=COALESCE(?,deadline),
                         pdf_url=COALESCE(?,pdf_url),
@@ -912,7 +917,8 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                          item.get("source_name") or source_label,item.get("last_checked_at") or checked,
                          item.get("city"),item.get("recruitment_type"),
                          bool(item.get("_invalid_announcement_start_date")),item.get("announcement_start_date"),
-                         item.get("application_start_date"),item.get("application_end_date"),
+                         bool(item.get("_invalid_application_start_date")),item.get("application_start_date"),
+                         item.get("application_end_date"),
                          item.get("deadline"),item.get("pdf_url"),item.get("application_method"),
                          item.get("vacancy_count"),positions_value,
                          item.get("ai_readable_content"),duplicate["id"]))
