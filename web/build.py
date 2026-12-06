@@ -259,11 +259,11 @@ def job_kpss_min_score(job):
     # "KPSS puanının %70'i") as a minimum exam score.
     number = r"(\d{2,3}(?:[,.]\d+)?)"
     patterns = (
-        rf"(?i)KPSS[^.\\n;]{{0,160}}?(?:en az|asgari|taban|minimum)\\s*[:：]?\\s*{number}",
-        rf"(?i)(?:en az|asgari|taban|minimum)\\s*[:：]?\\s*{number}\\s*(?:KPSS|puan)",
-        rf"(?i)KPSS[^.\\n;]{{0,160}}?{number}\\s*(?:puan(?:ı|inin|ının|indan|ından)?\\s*)?(?:ve üzeri|ve yukarısı|ve üstü|olması|olmak|altında olmamak)",
-        rf"(?i){number}\\s*puan(?:ı|indan|ından)?\\s*(?:ve üzeri|ve yukarısı|ve üstü|altında olmamak|az olmamak)",
-        rf"(?i)KPSS[^.\\n;]{{0,160}}?{number}\\s*(?:puanından|puanindan)\\s*(?:az|düşük|dusuk)\\s*olmamak",
+        rf"(?i)KPSS[^.\n;]{{0,160}}?(?:en az|asgari|taban|minimum)\s*[:：]?\s*{number}",
+        rf"(?i)(?:en az|asgari|taban|minimum)\s*[:：]?\s*{number}\s*(?:KPSS|puan)",
+        rf"(?i)KPSS[^.\n;]{{0,160}}?{number}\s*(?:puan(?:ı|inin|ının|indan|ından)?\s*)?(?:ve üzeri|ve yukarısı|ve üstü|olması|olmak|altında olmamak)",
+        rf"(?i){number}\s*puan(?:ı|indan|ından)?\s*(?:ve üzeri|ve yukarısı|ve üstü|altında olmamak|az olmamak)",
+        rf"(?i)KPSS[^.\n;]{{0,160}}?{number}\s*(?:puanından|puanindan)\s*(?:az|düşük|dusuk)\s*olmamak",
     )
     for pattern in patterns:
         match = re.search(pattern, raw)
