@@ -689,7 +689,7 @@ def _detail(url, card_label=""):
     if application_start and application_end and application_start > application_end:
         application_start = None
     checked = checked_at()
-    source_url = pdf_url or official or url
+    source_url = official or pdf_url or url
     source_name = ("Resmî ilan PDF'i" if pdf_url else
                    "Resmî kurum duyurusu" if official else "MemuRobotu (ikincil kaynak)")
     return {"title":title[:240], "institution":institution, "description":description,
