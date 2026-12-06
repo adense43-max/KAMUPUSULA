@@ -1,0 +1,45 @@
+import json
+
+from app import ai_providers
+
+
+def test_provider_order_prefers_gemini_then_groq(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "gemini-test")
+    monkeypatch.setenv("GROQ_API_KEY", "groq-test")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setenv("KAMUPUSULA_AI_PROVIDER_ORDER", "gemini,groq,openai")
+    keys, order = ai_providers.configured_providers()
+    assert order == ["gemini", "groq"]
+    assert keys["gemini"] == "gemini-test"
+    assert keys["groq"] == "groq-test"
+
+
+def test_ai_disabled_without_any_provider_key(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setenv("KAMUPUSULA_AI_PROVIDER_ORDER", "gemini,groq")
+    assert ai_providers.ai_enabled() is False
+
+
+def test_groq_fallback_is_used_when_gemini_fails(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "gemini-test")
+    monkeypatch.setenv("GROQ_API_KEY", "groq-test")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setenv("KAMUPUSULA_AI_PROVIDER_ORDER", "gemini,groq")
+
+    def fail_gemini(*args, **kwargs):
+        raise ValueError("simulated provider failure")
+
+    def groq_ok(*args, **kwargs):
+        return {"summary": "Doğrulanmış örnek özet"}
+
+    monkeypatch.setattr(ai_providers, "_call_gemini", fail_gemini)
+    monkeypatch.setattr(ai_providers, "_call_openai_compatible",
+                        lambda provider, *args, **kwargs: groq_ok() if provider == "groq" else {})
+    data, provider, error = ai_providers.generate_json(
+        "system", json.dumps({"notice": "public notice"}), timeout=1
+    )
+    assert data == {"summary": "Doğrulanmış örnek özet"}
+    assert provider == "groq"
+    assert error is None
