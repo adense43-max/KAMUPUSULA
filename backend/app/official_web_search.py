@@ -21,7 +21,7 @@ def discover_official_urls(listing, timeout=45):
     keys, _order = configured_providers()
     api_key = keys.get("groq")
     if not api_key:
-        return [], None
+        return [], "Groq web araması için Groq API anahtarı kayıtlı değil"
     model = os.getenv("GROQ_SEARCH_MODEL", "openai/gpt-oss-120b").strip() or "openai/gpt-oss-120b"
     if model not in {"openai/gpt-oss-120b", "openai/gpt-oss-20b"}:
         model = "openai/gpt-oss-120b"
@@ -90,4 +90,6 @@ def discover_official_urls(listing, timeout=45):
             continue
         if len(urls) >= 5:
             break
+    if not urls:
+        return [], "Groq web araması resmî alan adlarında ilanla eşleşen URL bulamadı"
     return urls, None
