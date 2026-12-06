@@ -41,6 +41,16 @@ def test_search_uses_keyless_fallback_without_groq_key(monkeypatch):
     )
     monkeypatch.setattr(
         official_web_search,
+        "_google_candidates",
+        lambda listing: ([], "Google blocked"),
+    )
+    monkeypatch.setattr(
+        official_web_search,
+        "_yahoo_candidates",
+        lambda listing: ([], "Yahoo blocked"),
+    )
+    monkeypatch.setattr(
+        official_web_search,
         "_duckduckgo_candidates",
         lambda listing: (["https://ornek.gov.tr/duyuru/1", "https://example.com/x"], None),
     )
