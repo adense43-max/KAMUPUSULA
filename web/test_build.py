@@ -187,5 +187,21 @@ class WebBuildTests(unittest.TestCase):
         self.assertIn("input,select,textarea{max-width:100%;box-sizing:border-box}", css)
         self.assertIn("@media(max-width:360px)", css)
 
+
+    def test_job_card_shows_all_sources_when_duplicate_is_merged(self):
+        card = build.job_card({
+            "id": 41, "title": "Uzman Yardımcısı Alımı", "institution": "Örnek Bakanlık",
+            "source_url": "https://example.gov.tr/ilan",
+            "source_name": "Resmî kurum",
+            "source_links": [
+                {"source_url": "https://example.gov.tr/ilan", "source_name": "Resmî kurum"},
+                {"source_url": "https://memurobotu.com/ilan/123", "source_name": "MemuRobotu"},
+            ],
+        })
+        self.assertIn("2 kaynakta bulundu", card)
+        self.assertIn("Resmî kurum", card)
+        self.assertIn("MemuRobotu", card)
+
+
 if __name__ == "__main__":
     unittest.main()
