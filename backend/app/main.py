@@ -922,7 +922,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                         positions=CASE WHEN positions IS NULL OR positions='[]' THEN ? ELSE positions END,
                         ai_readable_content=COALESCE(?,ai_readable_content)
                         WHERE id=?""",
-                        (item.get("institution"),item.get("description") or "",checked,
+                        (item.get("institution"),item.get("description") or "",item.get("last_checked_at") or checked,
                          item.get("city"),item.get("recruitment_type"),
                          item.get("announcement_start_date"),item.get("application_start_date"),
                          item.get("application_end_date"),item.get("deadline"),item.get("pdf_url"),
