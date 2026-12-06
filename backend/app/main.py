@@ -892,6 +892,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                          bool(item.get("_invalid_deadline")),item.get("deadline"),item.get("pdf_url"),item.get("application_method"),
                          item.get("vacancy_count"),positions_value,
                          duplicate["id"]))
+                    db.execute("DELETE FROM listing_sources WHERE listing_id=?", (duplicate["id"],))
                     cur_source = db.execute("""INSERT INTO listing_sources
                         (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
                         ON CONFLICT DO NOTHING""",
