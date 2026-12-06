@@ -772,3 +772,60 @@ def test_public_listing_source_links_include_only_primary_source():
     item = next(x for x in response.json() if x["id"] == listing_id)
     assert len(item["source_links"]) == 1
     assert item["source_links"][0]["source_url"] == "https://example.gov.tr/ilan"
+
+def test_historical_refresh_parameterizes_archived_url_pattern_and_updates_publication_date(monkeypatch):
+    from app import main
+
+    source_url = "https://memurobotu.com/ilan/regression-publication-date-2026"
+    headers = {"X-Admin-Token": "test-secret"}
+    with TestClient(app) as client:
+        created = client.post(
+            "/admin/listings",
+            json={
+                "title": "Yayın Tarihi Güncelleme Test İlanı",
+                "institution": "Örnek Kurum",
+                "description": "Resmî duyuru metni",
+                "source_url": source_url,
+                "last_checked_at": "2026-12-01T10:00:00+03:00",
+            },
+            headers=headers,
+        )
+        assert created.status_code == 201
+        listing_id = created.json()["id"]
+        assert created.json()["announcement_start_date"] is None
+
+        monkeypatch.setattr(main, "fetch_memurobotu_announcements", lambda: [])
+        monkeypatch.setattr(main, "_detail", lambda url: {
+            "title": "Yayın Tarihi Güncelleme Test İlanı",
+            "institution": "Örnek Kurum",
+            "description": "Resmî duyuru metni",
+            "source_url": url,
+            "source_reference_url": url,
+            "source_name": "MemuRobotu",
+            "pdf_url": None,
+            "eligibility_rules": {},
+            "city": None,
+            "deadline": None,
+            "announcement_start_date": "2026-12-04",
+            "application_start_date": None,
+            "application_end_date": None,
+            "positions": [],
+            "recruitment_type": None,
+            "vacancy_count": None,
+            "application_method": None,
+            "last_checked_at": "2026-12-06T10:00:00+03:00",
+        })
+
+        started = client.post("/admin/refresh/memurobotu", headers=headers)
+        assert started.status_code == 202
+        status = client.get("/admin/refresh/memurobotu/status", headers=headers)
+        assert status.status_code == 200
+        assert status.json()["status"] == "completed"
+        assert status.json()["result"]["refreshed_existing"] == 1
+
+        with connect() as db:
+            row = db.execute(
+                "SELECT announcement_start_date FROM listings WHERE id=?",
+                (listing_id,),
+            ).fetchone()
+        assert row["announcement_start_date"] == "2026-12-04"
