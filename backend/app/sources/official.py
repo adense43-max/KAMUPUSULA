@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlparse, parse_qs
 from urllib.request import Request, build_opener
+from ..text_cleaning import clean_listing_text
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 BASE_URL = "https://memurobotu.com/ilanlar/tumu"
@@ -373,7 +374,8 @@ def _detail(url, card_label=""):
         desc.append(clean)
         if len(desc) >= 100:
             break
-    return {"title":title[:240], "institution":institution, "description":"\n\n".join(desc)[:10000],
+    description = clean_listing_text("\n\n".join(desc)[:10000])
+    return {"title":title[:240], "institution":institution, "description":description,
       "source_url":official or url, "source_reference_url":url, "source_name":SOURCE_NAME, "pdf_url":pdf_url, "eligibility_rules":rules,
       "city":city, "deadline":deadline,
       "announcement_start_date":announcement_start, "application_start_date":application_start,

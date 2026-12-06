@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 from pathlib import Path
 from .db import connect, init_db, USE_POSTGRES
+from .text_cleaning import clean_listing_text
 from .eligibility import evaluate_eligibility
 from .schemas import (EligibilityProfile, ListingCreate, ListingOut, FavoriteOut,
                       UserProfile, SavedSearchCreate, ApplicationCreate, ReminderCreate)
@@ -119,7 +120,7 @@ def update_listing(listing_id: int, payload: ListingCreate, request: Request, x_
             application_method=?, pdf_url=?, announcement_start_date=?, application_start_date=?,
             application_end_date=?, positions=?
             WHERE id=?""",
-            (payload.title, payload.institution, payload.description, str(payload.source_url),
+            (payload.title, payload.institution, clean_listing_text(payload.description), str(payload.source_url),
              payload.last_checked_at, payload.deadline, rules_value, payload.city,
              payload.institution_type, payload.recruitment_type, payload.vacancy_count,
              payload.application_method, str(payload.pdf_url) if payload.pdf_url else None,
@@ -469,13 +470,9 @@ def listing_dict(row):
     item = dict(row)
     # Older MemuRobotu records included a source attribution sentence in the
     # description. Keep source metadata in its dedicated fields, not in prose.
-    description = item.get("description")
-    if isinstance(description, str):
-        description = description.replace(
-            "Kaynak: MemuRobotu. Başvuru şartları ve tarihler için resmî ilan metni esastır.",
-            ""
-        ).strip(" |")
-        item["description"] = description
+    for text_field in ("description", "ai_readable_content"):
+        if isinstance(item.get(text_field), str):
+            item[text_field] = clean_listing_text(item[text_field])
     for json_field, fallback in (("eligibility_rules", {}), ("positions", [])):
         raw_value = item.get(json_field) or fallback
         try:
@@ -655,7 +652,7 @@ def submit_listing(payload: ListingCreate, request: Request, x_admin_token: str 
              city,institution_type,recruitment_type,vacancy_count,application_method,pdf_url,
              announcement_start_date,application_start_date,application_end_date,positions)
             VALUES(?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?)""",
-            (payload.title, payload.institution, payload.description, str(payload.source_url),
+            (payload.title, payload.institution, clean_listing_text(payload.description), str(payload.source_url),
              payload.last_checked_at, payload.deadline, rules_value,
              payload.city, payload.institution_type, payload.recruitment_type, payload.vacancy_count,
              payload.application_method, str(payload.pdf_url) if payload.pdf_url else None,
@@ -803,6 +800,11 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
     ai_enriched = 0
     ai_attempted = 0
     ai_limit = max_ai_candidates()
+    # Clean all imported source text before AI enrichment or persistence.
+    for candidate in candidates:
+        candidate["description"] = clean_listing_text(candidate.get("description") or "")
+        if isinstance(candidate.get("ai_readable_content"), str):
+            candidate["ai_readable_content"] = clean_listing_text(candidate["ai_readable_content"])
     if ai_enabled() and ai_limit:
         # Select records not yet AI-enriched so repeated scans gradually cover
         # the entire source instead of spending tokens on the same first page.

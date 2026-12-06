@@ -697,3 +697,47 @@ def approved_listing_with_dates(client, end_date):
     )
     assert decision.status_code == 200
     return listing_id
+
+
+
+def test_listing_text_removes_only_trailing_standalone_navigation_labels():
+    from app.text_cleaning import clean_listing_text
+
+    raw = (
+        "Keşfet başlığı açıklama içinde cümle olarak geçer.\n\n"
+        "Yasal düzenlemeye göre başvuru yapılır.\n\n"
+        "Destek personeli alımı için başvurun.\n\n"
+        "Keşfet\n\nYasal\n\nDestek"
+    )
+    cleaned = clean_listing_text(raw)
+    assert "Keşfet başlığı açıklama içinde cümle olarak geçer." in cleaned
+    assert "Yasal düzenlemeye göre başvuru yapılır." in cleaned
+    assert "Destek personeli alımı için başvurun." in cleaned
+    assert not cleaned.rstrip().endswith("Keşfet")
+    assert not cleaned.rstrip().endswith("Yasal")
+    assert not cleaned.rstrip().endswith("Destek")
+    assert "MemuRobotu bir kamu kurumu sitesi değildir" not in clean_listing_text(
+        "İlan metni.\n\nMemuRobotu bir kamu kurumu sitesi değildir."
+    )
+
+
+def test_admin_listing_input_and_output_strip_source_navigation_text():
+    with TestClient(app) as client:
+        payload = {
+            "title": "Uzman Yardımcısı Alımı",
+            "institution": "Örnek Bakanlık",
+            "description": (
+                "Başvuru şartları\n\nMemuRobotu bir kamu kurumu sitesi değildir.\n\n"
+                "Keşfet\n\nYasal\n\nDestek"
+            ),
+            "source_url": "https://example.gov.tr/ilan/clean-text",
+            "last_checked_at": "2026-12-06T10:00:00+03:00",
+        }
+        response = client.post(
+            "/admin/listings", json=payload,
+            headers={"X-Admin-Token": "test-secret"},
+        )
+        assert response.status_code == 201
+        description = response.json()["description"]
+        assert "MemuRobotu bir kamu kurumu sitesi değildir" not in description
+        assert description.strip() == "Başvuru şartları"
