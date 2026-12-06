@@ -76,3 +76,28 @@ def test_gemini_schema_uses_native_schema_type_names():
     assert converted["properties"]["count"]["type"] == "INTEGER"
     assert converted["properties"]["items"]["type"] == "ARRAY"
     assert converted["properties"]["items"]["items"]["type"] == "STRING"
+
+
+def test_gemini_429_enters_cooldown_and_prevents_repeated_requests(monkeypatch):
+    from io import BytesIO
+    from urllib.error import HTTPError
+
+    monkeypatch.setenv("GEMINI_API_KEY", "gemini-test")
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setenv("KAMUPUSULA_AI_PROVIDER_ORDER", "gemini")
+    monkeypatch.setattr(ai_providers, "_openai_key", lambda: "")
+    ai_providers._PROVIDER_COOLDOWNS.clear()
+    calls = {"count": 0}
+
+    def rate_limited(*args, **kwargs):
+        calls["count"] += 1
+        raise HTTPError("https://example.test", 429, "Too Many Requests", {}, BytesIO(b"{}"))
+
+    monkeypatch.setattr(ai_providers, "_call_gemini", rate_limited)
+    first = ai_providers.generate_json("system", "content", timeout=1)
+    second = ai_providers.generate_json("system", "content", timeout=1)
+    assert first[0] is None
+    assert second[0] is None
+    assert calls["count"] == 1
+    ai_providers._PROVIDER_COOLDOWNS.clear()
