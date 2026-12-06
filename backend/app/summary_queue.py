@@ -11,7 +11,7 @@ from urllib.parse import quote, urldefrag, urljoin, urlparse, urlsplit, urlunspl
 from urllib.request import Request, urlopen, build_opener, HTTPRedirectHandler
 
 from .db import connect, USE_POSTGRES
-from .ai_parser import ai_enabled
+from .ai_parser import enrich_candidate_with_rules
 from .ai_providers import configured_providers, generate_json
 from .listing_ai_schema import LISTING_EXTRACTION_SCHEMA
 from .official_web_search import discover_official_urls, discover_official_sources
@@ -460,6 +460,79 @@ def _merge_and_save(listing_id,listing,facts,source_urls):
                 source_name=excluded.source_name,last_checked_at=excluded.last_checked_at""",
                 (listing_id,source_url,"Resmî kurum kaynağı (AI incelemesi)",checked))
 
+def _local_fallback_facts(listing, source_text, source_urls):
+    """Create a conservative, source-backed summary when hosted AI is unavailable."""
+    text = str(source_text or "").strip()
+    if len(text) < 120:
+        raise ValueError("Resmî kaynak metni yerel özet için yetersiz")
+
+    candidate = dict(listing)
+    candidate["description"] = text
+    enrich_candidate_with_rules(candidate)
+
+    sentences = []
+    for raw in re.split(r"(?<=[.!?])\s+|\n+", text):
+        sentence = re.sub(r"\s+", " ", raw).strip(" -•\t")
+        if len(sentence) < 35 or len(sentence) > 900:
+            continue
+        folded = sentence.casefold().replace(" ", "")
+        score = sum(1 for word in (
+            "başvuru", "başvur", "kpss", "kontenjan", "kadro", "personel",
+            "mezun", "lisans", "önlisans", "lise", "yaş", "tarih",
+            "şart", "belge", "sınav", "ücret", "songün", "sonbaşvuru",
+            "alım", "pozisyon", "görevyeri"
+        ) if word.replace(" ", "") in folded)
+        if score:
+            sentences.append((score, sentence))
+    selected = []
+    seen = set()
+    for _score, sentence in sorted(sentences, key=lambda item: -item[0]):
+        key = sentence.casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        selected.append(sentence)
+        if len(selected) >= 12:
+            break
+    if not selected:
+        selected = [re.sub(r"\s+", " ", text[:1800]).strip()]
+
+    title = str(listing.get("title") or "Kamu personel ilanı").strip()
+    institution = str(listing.get("institution") or "").strip()
+    summary_parts = [title]
+    if institution:
+        summary_parts.append("Kurum: " + institution)
+    summary_parts.append("Resmî kurum sayfasından alınan metne dayalı otomatik ön özet:")
+    summary_parts.extend("• " + sentence for sentence in selected)
+    summary_parts.append("Bilgiler yalnızca erişilebilen resmî HTML metninden derlenmiştir. Başvuru öncesinde resmî duyuruyu kontrol edin.")
+    if source_urls:
+        summary_parts.append("Resmî kaynak: " + source_urls[0])
+    summary = "\n".join(summary_parts)[:5000]
+
+    seo_title = title[:70] if len(title) >= 25 else (title + " | KamuPusula")[:70]
+    seo_description = (re.sub(r"\s+", " ", selected[0])[:180]
+                       if selected else (title + " resmî ilan bilgileri ve başvuru koşulları.")[:180])
+    return {
+        "institution": candidate.get("institution"),
+        "institution_type": None,
+        "city": candidate.get("city"),
+        "recruitment_type": candidate.get("recruitment_type"),
+        "application_method": None,
+        "announcement_start_date": candidate.get("announcement_start_date"),
+        "application_start_date": candidate.get("application_start_date"),
+        "application_end_date": candidate.get("application_end_date"),
+        "deadline": candidate.get("deadline"),
+        "vacancy_count": candidate.get("vacancy_count"),
+        "positions": candidate.get("positions") or [],
+        "eligibility_rules": candidate.get("eligibility_rules") or {},
+        "evidence": [],
+        "summary": summary,
+        "seo_title": seo_title,
+        "seo_description": seo_description,
+        "seo_keywords": None,
+    }
+
+
 def _process_one_job():
     job=_claim_job()
     if not job:return False
@@ -474,7 +547,6 @@ def _process_one_job():
             legacy_rows=db.execute("SELECT source_url,source_name FROM listing_sources WHERE listing_id=?",(listing_id,)).fetchall()
             listing["_source_links"]=[dict(x) for x in [*ai_rows,*legacy_rows]]
             listing["_has_ai_sources"]=any(str(x["source_name"]) not in {"Web araması adayı","Groq web araması adayı"} for x in ai_rows)
-        if not ai_enabled():raise RuntimeError("Gemini/Groq API anahtarı henüz yapılandırılmamış")
         try:
             source_text,source_urls,application_urls=_collect_official_sources(listing)
         except ValueError as crawl_error:
@@ -518,10 +590,15 @@ def _process_one_job():
                 if listing.get(k) not in (None,"",[],{})}},
             "official_sources":source_text,"verified_application_links":application_urls}
         data,provider,error=generate_json(ANALYSIS_PROMPT,json.dumps(payload,ensure_ascii=False),timeout=90,temperature=0.1,schema=LISTING_EXTRACTION_SCHEMA)
-        if not data:raise RuntimeError(error or "Gemini/Groq ilan bilgilerini çıkaramadı")
-        facts=_clean_facts(data,application_urls,source_urls,source_text)
-        if not facts.get("seo_title") or not facts.get("seo_description"):
-            raise ValueError("Yapay zekâ geçerli SEO başlığı ve açıklaması üretemedi; yeniden denenecek")
+        if data:
+            facts=_clean_facts(data,application_urls,source_urls,source_text)
+            if not facts.get("seo_title") or not facts.get("seo_description"):
+                raise ValueError("Yapay zekâ geçerli SEO başlığı ve açıklaması üretemedi")
+            logger.info("AI listing enrichment completed with provider=%s listing_id=%s",provider,listing_id)
+        else:
+            facts=_local_fallback_facts(listing,source_text,source_urls)
+            logger.warning("Hosted AI unavailable; completed with evidence-only local summary listing_id=%s reason=%s",
+                           listing_id,(error or "provider unavailable")[:180])
         _merge_and_save(listing_id,listing,facts,source_urls)
         with connect() as db:
             db.execute("UPDATE ai_summary_jobs SET status='completed',analysis_version=?,locked_at=NULL,last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=?",(ANALYSIS_VERSION,job_id))
@@ -547,8 +624,6 @@ async def summary_queue_worker():
             try:await asyncio.to_thread(seed_missing_summary_jobs)
             except Exception:pass
             last_seed=now
-        if not ai_enabled():
-            await asyncio.sleep(30);continue
         try:processed=await asyncio.to_thread(_process_one_job)
         except Exception:processed=False
         await asyncio.sleep(1 if processed else 10)
