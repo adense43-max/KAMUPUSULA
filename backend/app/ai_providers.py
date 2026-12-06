@@ -28,7 +28,7 @@ def configured_providers():
     }
     configured = {name for name, key in keys.items() if key}
     requested = [x.strip().lower() for x in os.getenv(
-        "KAMUPUSULA_AI_PROVIDER_ORDER", "gemini,groq,openai"
+        "KAMUPUSULA_AI_PROVIDER_ORDER", "gemini,groq"
     ).split(",") if x.strip()]
     order = [name for name in requested if name in configured]
     order.extend(name for name in ("gemini", "groq", "openai")
@@ -89,6 +89,7 @@ def _call_openai_compatible(provider, api_key, system_prompt, user_content, time
         "model": model,
         "temperature": temperature,
         "response_format": {"type": "json_object"},
+        **({"include_reasoning": False} if provider == "groq" and model.startswith("openai/gpt-oss-") else {}),
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_content},
