@@ -407,7 +407,7 @@ def _detail(url, card_label=""):
         clean = re.sub(r"\s+", " ", value).strip()
         key = clean.casefold()
         if (len(clean) < 3 or key == title.casefold() or key in ignored or key in seen_blocks
-                or re.search(r"başvuru\\s*(?:şekli|yeri|adresi)\\s*[:：-].*kamuilan\\.sbb\\.gov\\.tr", clean, re.I)):
+                or re.search(r"başvuru\s*(?:şekli|yeri|adresi)\s*[:：-].*kamuilan\.sbb\.gov\.tr", clean, re.I)):
             continue
         seen_blocks.add(key)
         desc.append(clean)
