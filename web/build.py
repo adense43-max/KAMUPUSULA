@@ -1322,19 +1322,38 @@ def main():
         facts = f'''<div class="detail-facts" id="live-detail-facts"><div class="fact"><span>Kurum</span><strong>{esc(institution)}</strong></div><div class="fact"><span>Kurum türü</span><strong>{esc(job_institution_type(j))}</strong></div><div class="fact"><span>Şehir</span><strong>{esc(city)}</strong></div><div class="fact"><span>Alım türü</span><strong>{esc(kind)}</strong></div><div class="fact"><span>Kontenjan</span><strong>{esc(job_vacancy_label(j))}</strong></div><div class="fact"><span>Öğrenim düzeyi</span><strong>{esc(job_education(j))}</strong></div><div class="fact"><span>Bölüm şartı</span><strong>{esc(job_department_label(j))}</strong></div><div class="fact"><span>KPSS puan türü</span><strong>{esc(job_kpss_label(j))}</strong></div><div class="fact"><span>Asgari KPSS puanı</span><strong>{esc(job_kpss_min_score(j))}</strong></div><div class="fact"><span>KPSS yılı</span><strong>{esc(rules.get("kpss_year") or "Belirtilmemiş")}</strong></div><div class="fact"><span>Cinsiyet</span><strong>{esc(rules.get("gender") or "Belirtilmemiş")}</strong></div><div class="fact"><span>Ehliyet</span><strong>{esc(license_label or "Belirtilmemiş")}</strong></div><div class="fact"><span>İkamet şartı</span><strong>{esc(job_residency(j))}</strong></div><div class="fact"><span>Yaş şartı</span><strong>{esc(job_age_limit(j))}</strong></div><div class="fact"><span>Duyuru tarihi</span><strong>{date_label(j.get("announcement_start_date"))}</strong></div><div class="fact"><span>Başvuru başlangıcı</span><strong>{date_label(j.get("application_start_date"))}</strong></div><div class="fact"><span>Son başvuru</span><strong>{date_label(deadline)}</strong></div></div>'''
         position_details = rules.get("position_details") if isinstance(rules,dict) else []
         positions_html = ""
-        if position_details:
-            cards=[]
-            for item in position_details:
-                if not isinstance(item,dict): continue
-                rows=[]
-                for key,label in (("vacancy_count","Kontenjan"),("education_levels","Öğrenim"),("departments","Bölüm"),("kpss_score_types","KPSS"),("kpss_min_score","Asgari KPSS"),("special_conditions","Özel şartlar")):
-                    val=item.get(key)
-                    if val not in (None,"",[]):
-                        rows.append("<li><b>"+label+":</b> "+esc(", ".join(map(str,val)) if isinstance(val,list) else val)+"</li>")
-                cards.append('<section class="position-detail-card"><h3>'+esc(item.get("position") or "Kadro")+'</h3><ul>'+"".join(rows)+"</ul></section>")
-            positions_html = "<h2>Kadro bazında kontenjan ve şartlar</h2><div class=\"position-detail-list\">"+"".join(cards)+"</div>"
-        elif positions:
-            positions_html = "<h2>Pozisyonlar</h2><ul>" + "".join("<li>"+esc(x)+"</li>" for x in positions if x) + "</ul>"
+        position_rows = []
+        for item in position_details if isinstance(position_details, list) else []:
+            if not isinstance(item, dict): continue
+            title = item.get("position") or item.get("title") or item.get("name") or "Pozisyon"
+            position_rows.append("<tr><td>"+esc(title)+"</td><td>"+esc(item.get("vacancy_count") or item.get("vacancy") or "Belirtilmemiş")+"</td><td>"+esc(item.get("education_levels") or item.get("education") or "Belirtilmemiş")+"</td><td>"+esc(item.get("exam_type") or item.get("kpss_score_types") or "Belirtilmemiş")+"</td><td>"+esc(item.get("duty") or item.get("description") or "—")+"</td></tr>")
+        if not position_rows:
+            raw_positions = positions if isinstance(positions, list) else [positions] if positions else []
+            for value in raw_positions:
+                if isinstance(value, dict):
+                    title = value.get("position") or value.get("title") or value.get("name") or "Pozisyon"
+                    count = value.get("vacancy_count") or value.get("vacancy") or "Belirtilmemiş"
+                    education = value.get("education_levels") or value.get("education") or "Belirtilmemiş"
+                    exam = value.get("exam_type") or value.get("kpss_score_types") or "Belirtilmemiş"
+                    duty = value.get("duty") or value.get("description") or "—"
+                else:
+                    title, count, education, exam, duty = value, "Belirtilmemiş", "Belirtilmemiş", "Belirtilmemiş", "—"
+                position_rows.append("<tr><td>"+esc(title)+"</td><td>"+esc(count)+"</td><td>"+esc(education)+"</td><td>"+esc(exam)+"</td><td>"+esc(duty)+"</td></tr>")
+        if position_rows:
+            positions_html += '<h2>Pozisyon bilgileri</h2><div class="position-table-wrap"><table class="position-data-table"><thead><tr><th>Pozisyon / Unvan</th><th>Kontenjan</th><th>Öğrenim</th><th>Sınav / KPSS</th><th>Görev tanımı</th></tr></thead><tbody>'+"".join(position_rows)+'</tbody></table></div>'
+        departments = rules.get("departments") or j.get("departments") or []
+        if isinstance(departments, str): departments = [x.strip() for x in re.split(r"[,;/|]", departments) if x.strip()]
+        department_conditions = rules.get("department_conditions") or rules.get("department_requirements") or []
+        if isinstance(department_conditions, str): department_conditions = [department_conditions]
+        department_rows = []
+        for index, department in enumerate(departments if isinstance(departments, list) else []):
+            condition = department_conditions[index] if isinstance(department_conditions, list) and index < len(department_conditions) else ""
+            department_rows.append("<tr><td>"+esc(department)+"</td><td>"+esc(condition or rules.get("education_levels") or "İlanda ayrıca belirtilmemiş")+"</td></tr>")
+        if not department_rows and department_conditions:
+            for condition in department_conditions if isinstance(department_conditions, list) else []:
+                department_rows.append("<tr><td>Belirtilen bölüm şartı</td><td>"+esc(condition)+"</td></tr>")
+        if department_rows:
+            positions_html += '<h2>Bölüm şartları</h2><div class="position-table-wrap"><table class="position-data-table"><thead><tr><th>Bölüm / Program</th><th>Aranan şart</th></tr></thead><tbody>'+"".join(department_rows)+'</tbody></table></div>'
         rules_html = ""
         if isinstance(rules,dict) and rules:
             bits=[]
