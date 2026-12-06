@@ -128,8 +128,10 @@ def admin_delete_openai_key(request: Request, x_admin_token: str | None = Header
 @app.get("/admin/settings/ai-keys")
 def admin_ai_key_status(request: Request, x_admin_token: str | None = Header(default=None)):
     require_admin(request, x_admin_token)
-    from .secret_store import provider_api_key_status
-    return {provider: provider_api_key_status(provider) for provider in ("gemini", "groq", "exa")}
+    from .secret_store import provider_api_key_status, cloudflare_credentials_status
+    result = {provider: provider_api_key_status(provider) for provider in ("gemini", "groq", "exa")}
+    result["cloudflare"] = cloudflare_credentials_status()
+    return result
 
 
 @app.post("/admin/settings/ai-keys/{provider}")
@@ -153,6 +155,28 @@ def admin_delete_ai_key(provider: str, request: Request, x_admin_token: str | No
     from .secret_store import delete_provider_api_key, provider_api_key_status
     delete_provider_api_key(provider)
     return {**provider_api_key_status(provider), "message": "Panelde saklanan API anahtarı silindi."}
+
+
+@app.post("/admin/settings/cloudflare")
+def admin_save_cloudflare_credentials(payload: dict, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    account_id = str(payload.get("account_id") or "").strip()
+    api_token = str(payload.get("api_token") or "").strip()
+    if len(account_id) < 10 or len(account_id) > 100 or any(ch.isspace() for ch in account_id):
+        raise HTTPException(400, "Geçerli bir Cloudflare Account ID girin.")
+    if len(api_token) < 20 or len(api_token) > 500 or any(ch.isspace() for ch in api_token):
+        raise HTTPException(400, "Geçerli bir Cloudflare API Token girin.")
+    from .secret_store import store_cloudflare_credentials
+    store_cloudflare_credentials(account_id, api_token)
+    return {"configured": True, "source": "panel", "message": "Cloudflare bilgileri şifrelenerek güvenli şekilde kaydedildi."}
+
+
+@app.delete("/admin/settings/cloudflare")
+def admin_delete_cloudflare_credentials(request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    from .secret_store import delete_cloudflare_credentials, cloudflare_credentials_status
+    delete_cloudflare_credentials()
+    return {**cloudflare_credentials_status(), "message": "Panelde saklanan Cloudflare bilgileri silindi."}
 
 
 @app.post("/admin/logout")
