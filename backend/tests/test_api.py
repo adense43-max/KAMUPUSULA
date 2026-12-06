@@ -697,3 +697,44 @@ def approved_listing_with_dates(client, end_date):
     )
     assert decision.status_code == 200
     return listing_id
+
+
+
+def test_listing_text_removes_source_disclaimer_and_navigation_labels():
+    from app.text_cleaning import clean_listing_text
+
+    raw = (
+        "İlan başvuru şartları\n\n"
+        "MemuRobotu bir kamu kurumu sitesi değildir.\n\n"
+        "Keşfet\n\nYasal\n\nDestek\n\n"
+        "Destek personeli alımı için başvurun."
+    )
+    cleaned = clean_listing_text(raw)
+    assert "MemuRobotu bir kamu kurumu sitesi değildir" not in cleaned
+    assert "Keşfet" not in cleaned
+    assert "Yasal" not in cleaned
+    assert "\nDestek\n" not in cleaned
+    assert "Destek personeli alımı" in cleaned
+
+
+def test_admin_listing_input_and_output_strip_source_navigation_text():
+    with TestClient(app) as client:
+        payload = {
+            "title": "Uzman Yardımcısı Alımı",
+            "institution": "Örnek Bakanlık",
+            "description": (
+                "Başvuru şartları\n\nMemuRobotu bir kamu kurumu sitesi değildir.\n\n"
+                "Keşfet\n\nYasal\n\nDestek"
+            ),
+            "source_url": "https://example.gov.tr/ilan/clean-text",
+            "last_checked_at": "2026-12-06T10:00:00+03:00",
+        }
+        response = client.post(
+            "/admin/listings", json=payload,
+            headers={"X-Admin-Token": "test-secret"},
+        )
+        assert response.status_code == 201
+        description = response.json()["description"]
+        for unwanted in ("MemuRobotu bir kamu kurumu sitesi değildir", "Keşfet", "Yasal"):
+            assert unwanted not in description
+        assert description.strip() == "Başvuru şartları"
