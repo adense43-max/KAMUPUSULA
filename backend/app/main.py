@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import asynccontextmanager
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -862,16 +863,37 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
         _sanitize_candidate_facts(item)
     summary_attempted = 0
     summary_created = 0
-    if ai_enabled():
-        for item in candidates:
-            summary_attempted += 1
-            try:
-                summary = summarize_notice(item, item.get("description") or "")
-                if summary:
-                    item["ai_readable_content"] = summary
-                    summary_created += 1
-            except Exception:
-                continue
+    if ai_enabled() and candidates:
+        # Avoid charging for unchanged listings that already have a summary.
+        with connect() as db:
+            existing = db.execute("""SELECT l.source_url,s.source_url AS reference_url
+                FROM listings l LEFT JOIN listing_sources s ON s.listing_id=l.id
+                WHERE COALESCE(l.ai_readable_content,'')<>''""").fetchall()
+        summarized_urls = {
+            str(value) for row in existing for value in (row["source_url"], row["reference_url"])
+            if value
+        }
+        pending_summaries = [
+            item for item in candidates
+            if not item.get("ai_readable_content")
+            and item.get("source_url") not in summarized_urls
+            and item.get("source_reference_url") not in summarized_urls
+        ]
+        summary_attempted = len(pending_summaries)
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            futures = {
+                pool.submit(summarize_notice, item, item.get("description") or ""): item
+                for item in pending_summaries
+            }
+            for future in as_completed(futures):
+                item = futures[future]
+                try:
+                    summary = future.result()
+                    if summary:
+                        item["ai_readable_content"] = summary
+                        summary_created += 1
+                except Exception:
+                    continue
     checked = source_checked_at()
     with connect() as db:
         # Remove source-link rows left behind by older databases where the FK did not cascade.
