@@ -115,6 +115,10 @@ def seed_missing_summary_jobs():
             analysis_version=?,updated_at=CURRENT_TIMESTAMP WHERE analysis_version<? AND status='completed'""",
             (ANALYSIS_VERSION,ANALYSIS_VERSION))
         db.execute("""UPDATE ai_summary_jobs SET status='queued',attempts=0,next_attempt_at=0,locked_at=NULL,
+            analysis_version=?,last_error=NULL,updated_at=CURRENT_TIMESTAMP
+            WHERE last_error LIKE '%urlsplit%' OR last_error LIKE '%ascii codec%'""",
+            (ANALYSIS_VERSION,))
+        db.execute("""UPDATE ai_summary_jobs SET status='queued',attempts=0,next_attempt_at=0,locked_at=NULL,
             analysis_version=?,last_error='Yeni doğrulama sürümü için yeniden kuyruğa alındı.',
             updated_at=CURRENT_TIMESTAMP WHERE analysis_version<? AND status='failed'""",
             (ANALYSIS_VERSION,ANALYSIS_VERSION))
