@@ -397,7 +397,7 @@ def job_card(job):
       <div class="job-card-top"><span class="pill">{kind}</span><span class="posted-date">{esc(posted)}</span></div>
       <h3><a href="{url}">{title}</a></h3>
       <div class="institution" title="{institution}">{institution}</div>
-      <div class="institution-kind"><span class="institution-type-label">{institution_type}</span>{('<a class="verified-mark" href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">'+check_svg+' Kaynak sayfası</a>') if source else '<span class="verified-mark muted">Kaynak bağlantısı yok</span>'}</div>
+      <div class="institution-kind"><span class="institution-type-label">{institution_type}</span>{source_html}</div>
       {company_note}
       <div class="job-meta"><span>{pin_svg} {city}</span><span>Kontenjan: {vacancy}</span></div>
       <div class="decision-badges" aria-label="Başvuru için önemli koşullar">
@@ -407,7 +407,7 @@ def job_card(job):
         <span class="decision-badge"><b>Yaş</b> {esc(age_raw)}</span>
       </div>
       <div class="job-card-bottom"><div><strong class="deadline">{esc("Son başvuru: "+date_label(deadline) if deadline else "Son başvuru tarihi belirtilmemiş")}</strong><div>{deadline_badge(deadline)}</div><small class="last-checked">Kaynak kontrolü: {esc(checked)}</small></div><div class="job-actions"><button type="button" class="icon-action favorite-action" data-favorite="{esc(job.get("id"))}" aria-label="Favorilere ekle" title="Favorilere ekle">{star_svg}<span>Kaydet</span></button><button type="button" class="share-action" data-share-title="{title}" data-share-url="{esc(BASE+url)}" title="WhatsApp'ta paylaş">{whatsapp_svg}<span>WhatsApp'ta paylaş</span></button><button type="button" class="compare-action" data-compare="{esc(job.get("id"))}" aria-pressed="false">Karşılaştır</button><a class="text-link" href="{url}">İlan detayları <span aria-hidden="true">→</span></a></div></div>
-      <div class="job-source-row">{source_html}</div>
+
     </article>'''
 
 
