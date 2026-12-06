@@ -1250,6 +1250,7 @@ def main():
     indexed_urls = ["/","/ilanlar/"]
     url_lastmod = {}
     detail_count = 0
+    live_detail_js = (ROOT/"live-detail.js").read_text(encoding="utf-8")
     for j in jobs:
         jid = int(j.get("id"))
         path = job_url(j)
@@ -1323,6 +1324,7 @@ def main():
         application = str(j.get("application_method") or "").strip()
         application_url = safe_http_url(application)
         application_markup = ('<h2>Başvuru sistemi</h2><p><a class="button-primary" href="'+esc(application_url)+'" target="_blank" rel="noopener noreferrer">Doğrudan başvuru portalına git →</a></p>') if application_url else (('<h2>Başvuru yöntemi</h2>'+paragraphs(application)) if application else '')
+        application_markup = '<div id="live-application-method">'+application_markup+'</div>'
         pdf = safe_http_url(j.get("pdf_url"))
         source_items = official_links[:8] if official_links else ([{"source_url":source,"source_name":source_name}] if source else [])
         source_list_html = "".join('<li><a href="'+esc(safe_http_url(x.get("source_url")) or "")+'" target="_blank" rel="noopener noreferrer">'+esc(x.get("source_name") or "Resmî kurum sayfası")+'</a></li>' for x in source_items if safe_http_url(x.get("source_url")))
@@ -1368,6 +1370,8 @@ def main():
         # from the live approved-listing API after the persistent AI queue completes.
         live_seo_script = f"""<script>(function(){{var api={json.dumps(API)},id={jid};fetch(api+'/listings',{{cache:'no-store'}}).then(function(r){{return r.ok?r.json():[]}}).then(function(rows){{var item=rows.find(function(x){{return Number(x.id)===id}});if(!item)return;var set=function(selector,value){{if(!value)return;var node=document.querySelector(selector);if(node)node.setAttribute('content',value)}};if(item.seo_title)document.title=item.seo_title;set('meta[name="description"]',item.seo_description);set('meta[property="og:title"]',item.seo_title);set('meta[property="og:description"]',item.seo_description);set('meta[name="twitter:title"]',item.seo_title);set('meta[name="twitter:description"]',item.seo_description);if(item.seo_keywords){{var node=document.querySelector('meta[name="keywords"]');if(!node){{node=document.createElement('meta');node.name='keywords';document.head.appendChild(node)}}node.content=item.seo_keywords}}document.querySelectorAll('script[type="application/ld+json"]').forEach(function(node){{try{{var data=JSON.parse(node.textContent);var visit=function(value){{if(!value||typeof value!=='object')return;if(value['@type']==='WebPage'){{if(item.seo_title)value.name=item.seo_title;if(item.seo_description)value.description=item.seo_description}}if(value['@type']==='JobPosting'&&item.seo_description)value.description=item.seo_description;Object.keys(value).forEach(function(key){{if(key==='@graph'&&Array.isArray(value[key]))value[key].forEach(visit);else if(value[key]&&typeof value[key]==='object')visit(value[key])}})}};visit(data);node.textContent=JSON.stringify(data)}}catch(e){{}}}})}}).catch(function(){{}})}})();</script>"""
         page=page.replace("</head>",live_seo_script+"</head>",1)
+        live_detail_script = f'<script data-api="{esc(API)}" data-listing-id="{jid}">{live_detail_js}</script>'
+        page=page.replace("</body>",live_detail_script+"</body>",1)
         dest=OUT/path.strip("/")/"index.html"
         dest.parent.mkdir(parents=True,exist_ok=True)
         dest.write_text(page,encoding="utf-8")
