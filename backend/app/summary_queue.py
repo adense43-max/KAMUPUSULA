@@ -1,6 +1,7 @@
 """Persistent AI enrichment queue using official institution websites and linked documents."""
 import asyncio
 import json
+import logging
 import re
 import time
 from collections import deque
@@ -12,6 +13,8 @@ from .db import connect, USE_POSTGRES
 from .ai_parser import ai_enabled
 from .ai_providers import generate_json
 
+logger = logging.getLogger(__name__)
+MAX_ATTEMPTS = 4
 MAX_PAGES = 12
 MAX_SOURCE_CHARS = 80000
 OFFICIAL_SUFFIXES = ("gov.tr", "edu.tr", "bel.tr", "k12.tr")
@@ -87,7 +90,8 @@ def summary_queue_stats():
     counts={row["status"]:int(row["n"]) for row in rows}
     return {"missing_summaries":int(missing),"seo_missing":int(seo_missing),"seo_ready":int(seo_ready),
             "queued":counts.get("queued",0),"processing":counts.get("processing",0),
-            "completed":counts.get("completed",0),"retrying":sum(int(row["retried"] or 0) for row in rows),
+            "completed":counts.get("completed",0),"failed":counts.get("failed",0),
+            "retrying":sum(int(row["retried"] or 0) for row in rows),
             "recent_errors":[{"listing_id":r["listing_id"],"title":r["title"],
                 "error":str(r["last_error"] or "")[:240],"attempts":int(r["attempts"] or 0),
                 "updated_at":r["updated_at"]} for r in recent_errors],
@@ -153,7 +157,7 @@ def _collect_official_sources(listing):
     if not seeds:
         raise ValueError("İlan için doğrulanabilir resmî kurum bağlantısı bulunamadı")
 
-    texts=[];source_urls=[];application_urls=[]
+    texts=[];source_urls=[];application_urls=[];fetch_errors=[]
     visited=set();queue=deque(seeds)
     while queue and len(visited)<MAX_PAGES and sum(len(x) for x in texts)<MAX_SOURCE_CHARS:
         url=urldefrag(queue.popleft())[0]
@@ -163,7 +167,9 @@ def _collect_official_sources(listing):
         if parsed.path.casefold().endswith(".pdf"):
             continue
         try:html=_fetch_official_html(url,host)
-        except Exception:continue
+        except Exception as exc:
+            fetch_errors.append(f"{urlparse(url).netloc}: {str(exc)[:120]}")
+            continue
         parser=_HTML();parser.feed(html);parser.close()
         blocks=[re.sub(r"\s+"," ",v).strip() for _,v in parser.blocks]
         page_text="\n".join(v for v in blocks if len(v)>=8)
@@ -187,7 +193,10 @@ def _collect_official_sources(listing):
             if any(word in fold for word in RELEVANT_WORDS):
                 queue.append(target)
     combined="\n\n".join(texts)[:MAX_SOURCE_CHARS]
-    if len(combined.strip())<120:raise ValueError("Resmî kurum sayfaları ve belgelerinden yeterli ilan metni alınamadı")
+    if len(combined.strip())<120:
+        detail="; ".join(fetch_errors[:3])
+        message="Resmî HTML sayfalarından yeterli metin alınamadı"
+        raise ValueError(message + (f" ({detail})" if detail else ""))
     return combined,source_urls,application_urls
 
 def _parse_json_field(row,key,default):
@@ -308,9 +317,14 @@ def _process_one_job():
         attempts=int(job.get("attempts") or 0)+1
         delay=min(21600,30*(2**min(attempts-1,10)))
         reason=str(exc).strip()[:500] or type(exc).__name__
+        terminal=attempts>=MAX_ATTEMPTS
+        status="failed" if terminal else "queued"
+        logger.warning("AI listing enrichment %s (listing_id=%s, attempt=%s/%s): %s",
+                       "stopped" if terminal else "will retry", listing_id, attempts, MAX_ATTEMPTS, reason)
         with connect() as db:
-            db.execute("""UPDATE ai_summary_jobs SET status='queued',attempts=?,next_attempt_at=?,locked_at=NULL,
-                last_error=?,updated_at=CURRENT_TIMESTAMP WHERE id=?""",(attempts,time.time()+delay,reason,job_id))
+            db.execute("""UPDATE ai_summary_jobs SET status=?,attempts=?,next_attempt_at=?,locked_at=NULL,
+                last_error=?,updated_at=CURRENT_TIMESTAMP WHERE id=?""",
+                (status,attempts,0 if terminal else time.time()+delay,reason,job_id))
     return True
 
 async def summary_queue_worker():
