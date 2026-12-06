@@ -46,7 +46,7 @@ def test_ai_clean_result_discards_unknown_and_invalid_values():
     })
     assert cleaned["city"] == "Ankara"
     assert cleaned["vacancy_count"] is None
-    assert cleaned["positions"] == []
+    assert "positions" not in cleaned
     assert "private_instruction" not in cleaned
     assert cleaned["eligibility_rules"] == {}
     assert "readable_content" not in cleaned
