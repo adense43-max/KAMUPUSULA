@@ -655,9 +655,9 @@ def _detail(url, card_label=""):
         if institution_match: institution = institution_match.group(1).strip()[:180]
     # Prefer the official PDF's notice text; never mix source-site controls into it.
     if pdf_text:
-        description = clean_listing_text(pdf_text[:10000])
+        description = clean_listing_text(pdf_text[:80000])
     elif official_text:
-        description = clean_listing_text(official_text[:10000])
+        description = clean_listing_text(official_text[:80000])
     else:
         desc = []
         if category: desc.append("İlan türü: "+category)
