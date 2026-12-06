@@ -55,3 +55,41 @@ def test_invalid_seo_metadata_is_not_saved():
     assert facts["seo_title"] is None
     assert facts["seo_description"] is None
     assert facts["seo_keywords"] is None
+
+
+
+def test_evidence_validation_discards_fields_without_verbatim_official_quote():
+    official = "https://kurum.gov.tr/duyuru/personel-alimi"
+    text = "Başvurular 10 Aralık 2026 tarihinde başlayacak ve 20 Aralık 2026 tarihinde sona erecektir. Ankara'da 5 büro personeli alınacaktır."
+    facts = _clean_facts({
+        "summary": "Kurum, Ankara ilinde beş büro personeli alımı yapacağını duyurmuştur. Başvurular belirtilen tarihler arasında kabul edilecek ve adayların resmî duyuruyu incelemesi gerekecektir.",
+        "institution": "Örnek Kurum",
+        "city": "Ankara",
+        "vacancy_count": "5",
+        "deadline": "2026-12-20",
+        "evidence": [
+            {"field": "city", "quote": "Ankara'da 5 büro personeli alınacaktır.", "source_url": official},
+            {"field": "vacancy_count", "quote": "Ankara'da 5 büro personeli alınacaktır.", "source_url": official},
+            {"field": "deadline", "quote": "20 Aralık 2026 tarihinde sona erecektir.", "source_url": official},
+            {"field": "institution", "quote": "Örnek Kurum", "source_url": official},
+        ],
+    }, [], [official], text)
+    assert facts["city"] == "Ankara"
+    assert facts["vacancy_count"] == 5
+    assert facts["deadline"] == "2026-12-20"
+    assert facts["institution"] is None
+    assert len(facts["evidence"]) == 3
+
+
+def test_position_quotas_can_fill_total_only_when_every_position_has_count():
+    facts = _clean_facts({
+        "summary": "Bu ilanda iki ayrı pozisyon için kontenjan bilgileri açıkça belirtilmiştir. Her pozisyonun şartları ayrı değerlendirilmelidir. Başvuru öncesinde resmî duyurudaki tüm koşullar kontrol edilmelidir.",
+        "eligibility_rules": {
+            "position_details": [
+                {"position": "Büro Personeli", "vacancy_count": "3", "education_levels": ["Lisans"], "departments": [], "kpss_score_types": ["P3"], "kpss_min_score": "60", "special_conditions": []},
+                {"position": "Destek Personeli", "vacancy_count": "2", "education_levels": ["Lise"], "departments": [], "kpss_score_types": [], "kpss_min_score": "", "special_conditions": []},
+            ]
+        },
+    }, [])
+    assert facts["vacancy_count"] == 5
+    assert facts["positions"] == ["Büro Personeli", "Destek Personeli"]

@@ -1,12 +1,11 @@
 """Multi-provider AI gateway for KamuPusula.
 
-Gemini is tried first, Groq is the free-quota fallback, and legacy OpenAI
-support remains optional. Provider keys are read only from server env vars
-(or the existing encrypted OpenAI secret store); never from public requests.
+Gemini is the primary extraction model, Groq is the quota fallback, and
+OpenAI remains opt-in. Provider keys are read only from encrypted server
+storage or environment variables.
 """
 import json
 import os
-import re
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
@@ -28,19 +27,12 @@ def configured_providers():
     except Exception:
         gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
         groq_key = os.getenv("GROQ_API_KEY", "").strip()
-    keys = {
-        "gemini": gemini_key,
-        "groq": groq_key,
-        "openai": _openai_key(),
-    }
+    keys = {"gemini": gemini_key, "groq": groq_key, "openai": _openai_key()}
     configured = {name for name, key in keys.items() if key}
     requested = [x.strip().lower() for x in os.getenv(
         "KAMUPUSULA_AI_PROVIDER_ORDER", "gemini,groq"
     ).split(",") if x.strip()]
-    # Never fall back to a paid OpenAI key implicitly. OpenAI is used only
-    # when an administrator explicitly adds it to the provider-order setting.
-    order = [name for name in requested if name in configured]
-    return keys, order
+    return keys, [name for name in requested if name in configured]
 
 
 def ai_enabled():
@@ -55,7 +47,6 @@ def _read_json_response(request, timeout):
 
 def _safe_error(provider, exc):
     if isinstance(exc, HTTPError):
-        # Do not return provider response bodies; they may echo request data.
         return f"{provider} HTTP {exc.code}"
     if isinstance(exc, URLError):
         return f"{provider} bağlantı hatası"
@@ -64,28 +55,55 @@ def _safe_error(provider, exc):
     return f"{provider} yanıt biçimi okunamadı"
 
 
-def _call_gemini(api_key, system_prompt, user_content, timeout, temperature):
+def _gemini_schema(schema):
+    """Translate the small JSON Schema subset into Gemini REST Schema types."""
+    if not isinstance(schema, dict):
+        return schema
+    result = {}
+    type_map = {"object": "OBJECT", "array": "ARRAY", "string": "STRING",
+                "integer": "INTEGER", "number": "NUMBER", "boolean": "BOOLEAN"}
+    for key, value in schema.items():
+        if key == "type" and isinstance(value, str):
+            result[key] = type_map.get(value, value.upper())
+        elif key == "properties" and isinstance(value, dict):
+            result[key] = {name: _gemini_schema(item) for name, item in value.items()}
+        elif key == "items" and isinstance(value, dict):
+            result[key] = _gemini_schema(value)
+        elif key in {"required", "description", "enum", "nullable", "format"}:
+            result[key] = value
+    return result
+
+
+def _call_gemini(api_key, system_prompt, user_content, timeout, temperature, schema=None):
     model = os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip() or "gemini-3.8-flash"
     endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + quote(model, safe="-._") + ":generateContent"
+    generation = {"responseMimeType": "application/json"}
+    # Gemini 3 models perform best with their documented default temperature.
+    if not model.startswith("gemini-3"):
+        generation["temperature"] = temperature
+    if schema:
+        generation["responseSchema"] = _gemini_schema(schema)
     payload = {
         "systemInstruction": {"parts": [{"text": system_prompt}]},
         "contents": [{"role": "user", "parts": [{"text": user_content}]}],
-        "generationConfig": {
-            "temperature": temperature,
-            "responseMimeType": "application/json",
-        },
+        "generationConfig": generation,
     }
-    request = Request(endpoint + "?key=" + quote(api_key, safe=""),
+    request = Request(endpoint,
                       data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-                      headers={"Content-Type": "application/json", "Accept": "application/json"},
+                      headers={"Content-Type": "application/json", "Accept": "application/json", "x-goog-api-key": api_key},
                       method="POST")
     body = _read_json_response(request, timeout)
-    parts = body["candidates"][0]["content"]["parts"]
+    candidates = body.get("candidates") or []
+    if not candidates:
+        raise ValueError("Gemini boş aday yanıtı döndürdü")
+    parts = candidates[0].get("content", {}).get("parts", [])
     raw = "".join(part.get("text", "") for part in parts if isinstance(part, dict))
+    if not raw.strip():
+        raise ValueError("Gemini boş metin döndürdü")
     return json.loads(raw)
 
 
-def _call_openai_compatible(provider, api_key, system_prompt, user_content, timeout, temperature):
+def _call_openai_compatible(provider, api_key, system_prompt, user_content, timeout, temperature, schema=None):
     if provider == "groq":
         endpoint = "https://api.groq.com/openai/v1/chat/completions"
         model = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip() or "openai/gpt-oss-120b"
@@ -102,15 +120,24 @@ def _call_openai_compatible(provider, api_key, system_prompt, user_content, time
             {"role": "user", "content": user_content},
         ],
     }
+    # Groq's GPT-OSS models support strict JSON Schema constrained decoding.
+    if provider == "groq" and schema and model in {"openai/gpt-oss-120b", "openai/gpt-oss-20b"}:
+        payload["response_format"] = {
+            "type": "json_schema",
+            "json_schema": {"name": "kamupusula_listing", "strict": True, "schema": schema},
+        }
     request = Request(endpoint, data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
                       headers={"Authorization": f"Bearer {api_key}",
                                "Content-Type": "application/json", "Accept": "application/json"},
                       method="POST")
     body = _read_json_response(request, timeout)
-    return json.loads(body["choices"][0]["message"]["content"])
+    content = body["choices"][0]["message"]["content"]
+    if not content:
+        raise ValueError("Sağlayıcı boş metin döndürdü")
+    return json.loads(content)
 
 
-def generate_json(system_prompt, user_content, timeout=45, temperature=0):
+def generate_json(system_prompt, user_content, timeout=45, temperature=0, schema=None):
     """Try configured providers in order; return (JSON object, provider, safe error)."""
     keys, order = configured_providers()
     if not order:
@@ -119,10 +146,11 @@ def generate_json(system_prompt, user_content, timeout=45, temperature=0):
     for provider in order:
         try:
             if provider == "gemini":
-                data = _call_gemini(keys[provider], system_prompt, user_content, timeout, temperature)
+                data = _call_gemini(keys[provider], system_prompt, user_content,
+                                    timeout, temperature, schema=schema)
             else:
                 data = _call_openai_compatible(provider, keys[provider], system_prompt,
-                                               user_content, timeout, temperature)
+                                               user_content, timeout, temperature, schema=schema)
             if not isinstance(data, dict):
                 raise ValueError("JSON nesnesi bekleniyordu")
             return data, provider, None

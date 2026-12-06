@@ -307,5 +307,31 @@ class WebBuildTests(unittest.TestCase):
         self.assertEqual(build.job_kpss_min_score(job), "En az 70")
 
 
+
+
+
+    def test_ai_summary_html_renders_sections_and_escapes_markup(self):
+        markup = build.ai_summary_html("## Başvuru takvimi\n- Başlangıç: 10.12.2026\n- Bitiş: 20.12.2026\n<script>alert(1)</script>")
+        self.assertIn("<h3>Başvuru takvimi</h3>", markup)
+        self.assertIn("<ul><li>Başlangıç: 10.12.2026</li><li>Bitiş: 20.12.2026</li></ul>", markup)
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", markup)
+        self.assertNotIn("<script>", markup)
+
+    def test_listing_card_prefers_verified_official_source_and_adds_new_facts(self):
+        job = {
+            "id": 12,
+            "title": "Büro Personeli Alımı",
+            "institution": "Örnek Belediye",
+            "source_url": "https://memurobotu.com/ilan/12",
+            "source_links": [{"source_url": "https://ornek.bel.tr/duyuru/12", "source_name": "Resmî kurum kaynağı"}],
+            "eligibility_rules": {"kpss_year": "2024", "driving_license": ["B"], "gender": "Kadın"},
+        }
+        card = build.job_card(job)
+        self.assertIn("https://ornek.bel.tr/duyuru/12", card)
+        self.assertIn("KPSS yılı", card)
+        self.assertIn("Ehliyet", card)
+        self.assertIn("Cinsiyet", card)
+        self.assertIn("Resmî kurum sayfası doğrulandı", card)
+
 if __name__ == "__main__":
     unittest.main()

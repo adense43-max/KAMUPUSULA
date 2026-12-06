@@ -434,3 +434,23 @@ button,.job-actions a,.job-actions button,.filter-extra button,.nav-link,.mobile
   .detail-share-actions .share-action,
   .detail-share-actions .reading-toggle{padding:7px 2px;font-size:8px}
 }
+
+
+/* Evidence-backed AI summaries and position-level eligibility */
+.ai-summary-panel h3{font-size:15px;line-height:1.45;font-weight:850;color:var(--ink);margin:18px 0 7px}
+.ai-summary-panel ul{padding-left:20px;margin:7px 0 14px}
+.ai-summary-panel li{margin:5px 0;color:var(--text2);line-height:1.75}
+.ai-evidence{margin:16px 0;padding:13px 15px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.ai-evidence summary{cursor:pointer;font-size:12px;font-weight:850;color:var(--brand)}
+.ai-evidence ul{margin:12px 0 0;padding-left:20px}
+.ai-evidence li{font-size:12px;line-height:1.7;margin:8px 0;color:var(--text2)}
+.ai-evidence a{color:var(--brand);font-weight:800;white-space:nowrap}
+.position-detail-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.position-detail-card{border:1px solid var(--border);border-radius:13px;padding:14px;background:var(--surface)}
+.position-detail-card h3{font-size:14px;line-height:1.5;margin:0 0 8px;color:var(--brand)}
+.position-detail-card ul{margin:0;padding-left:18px}
+.position-detail-card li{font-size:12px;line-height:1.7;margin:4px 0;color:var(--text2)}
+.source-box ul{margin:10px 0 0;padding-left:19px}
+.source-box li{margin:7px 0;font-size:12px;line-height:1.6}
+.source-box a{font-weight:800}
+@media(max-width:700px){.position-detail-list{grid-template-columns:1fr}}

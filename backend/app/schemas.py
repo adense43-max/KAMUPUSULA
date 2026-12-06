@@ -29,6 +29,7 @@ class ListingOut(BaseModel):
     institution: str
     description: str
     ai_readable_content: str | None = None
+    ai_evidence: list[dict[str, str]] = Field(default_factory=list)
     source_url: str
     last_checked_at: str
     deadline: str | None

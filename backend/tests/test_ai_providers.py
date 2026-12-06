@@ -54,3 +54,22 @@ def test_openai_is_not_an_implicit_fallback(monkeypatch):
     monkeypatch.delenv("KAMUPUSULA_AI_PROVIDER_ORDER", raising=False)
     _keys, order = ai_providers.configured_providers()
     assert order == []
+
+
+
+def test_gemini_schema_uses_native_schema_type_names():
+    converted = ai_providers._gemini_schema({
+        "type": "object",
+        "properties": {
+            "title": {"type": "string"},
+            "count": {"type": "integer"},
+            "items": {"type": "array", "items": {"type": "string"}},
+        },
+        "required": ["title", "count", "items"],
+        "additionalProperties": False,
+    })
+    assert converted["type"] == "OBJECT"
+    assert converted["properties"]["title"]["type"] == "STRING"
+    assert converted["properties"]["count"]["type"] == "INTEGER"
+    assert converted["properties"]["items"]["type"] == "ARRAY"
+    assert converted["properties"]["items"]["items"]["type"] == "STRING"
