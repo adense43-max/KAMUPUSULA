@@ -35,7 +35,7 @@ def configured_providers():
     keys = {"gemini": gemini_key, "groq": groq_key, "openai": _openai_key()}
     configured = {name for name, key in keys.items() if key}
     requested = [x.strip().lower() for x in os.getenv(
-        "KAMUPUSULA_AI_PROVIDER_ORDER", "gemini,openai"
+        "KAMUPUSULA_AI_PROVIDER_ORDER", "gemini"
     ).split(",") if x.strip()]
     # Groq currently returns HTTP 403 from production. Keep it opt-in.
     groq_enabled = os.getenv("KAMUPUSULA_ENABLE_GROQ", "").strip().lower() in {"1", "true", "yes"}
