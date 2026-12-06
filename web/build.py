@@ -332,6 +332,8 @@ def job_posting_schema(job, title, description, institution, path, deadline):
     end_date = parsed_date(deadline)
     if end_date:
         data["validThrough"] = end_date.isoformat() + "T23:59:59+03:00"
+    if safe_http_url(job.get("application_method")):
+        data["directApply"] = True
     data["jobLocation"] = {"@type": "Place", "address": {"@type": "PostalAddress", "addressLocality": city, "addressCountry": "TR"}}
     return data
 
