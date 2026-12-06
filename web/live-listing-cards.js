@@ -61,7 +61,7 @@
       if(sig===signature)return;signature=sig;
       rows.forEach(item=>{const card=cards.get(String(item.id));if(card)update(card,item)});
       const form=document.getElementById('listing-search');
-      if(form)form.dispatchEvent(new Event('change',{bubbles:true}));
+      if(form){form.dispatchEvent(new Event('input',{bubbles:true}));form.dispatchEvent(new Event('change',{bubbles:true}));}
     }catch(e){}
   }
   refresh();setInterval(refresh,20000);
