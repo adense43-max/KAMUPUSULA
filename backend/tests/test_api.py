@@ -704,10 +704,10 @@ def test_listing_text_removes_only_trailing_standalone_navigation_labels():
     from app.text_cleaning import clean_listing_text
 
     raw = (
-        "Keşfet başlığı açıklama içinde cümle olarak geçer.\\n\\n"
-        "Yasal düzenlemeye göre başvuru yapılır.\\n\\n"
-        "Destek personeli alımı için başvurun.\\n\\n"
-        "Keşfet\\n\\nYasal\\n\\nDestek"
+        "Keşfet başlığı açıklama içinde cümle olarak geçer.\n\n"
+        "Yasal düzenlemeye göre başvuru yapılır.\n\n"
+        "Destek personeli alımı için başvurun.\n\n"
+        "Keşfet\n\nYasal\n\nDestek"
     )
     cleaned = clean_listing_text(raw)
     assert "Keşfet başlığı açıklama içinde cümle olarak geçer." in cleaned
@@ -717,7 +717,7 @@ def test_listing_text_removes_only_trailing_standalone_navigation_labels():
     assert not cleaned.rstrip().endswith("Yasal")
     assert not cleaned.rstrip().endswith("Destek")
     assert "MemuRobotu bir kamu kurumu sitesi değildir" not in clean_listing_text(
-        "İlan metni.\\n\\nMemuRobotu bir kamu kurumu sitesi değildir."
+        "İlan metni.\n\nMemuRobotu bir kamu kurumu sitesi değildir."
     )
 
 
