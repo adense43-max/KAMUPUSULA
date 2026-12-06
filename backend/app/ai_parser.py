@@ -103,9 +103,6 @@ def enrich_candidate(candidate, extractor=extract_with_ai):
         if candidate.get(key) in (None, "", 0) and value not in (None, "", 0):
             candidate[key] = value
             changed = True
-    if not candidate.get("positions") and extracted.get("positions"):
-        candidate["positions"] = extracted["positions"]
-        changed = True
     return changed
 
 
@@ -259,51 +256,4 @@ def enrich_candidate_with_rules(candidate):
         if kind:
             fill("recruitment_type", kind.group(1).title())
 
-    # Create readable content from extracted facts; do not fabricate absent values.
-    sections = []
-    institution = candidate.get("institution")
-    if institution and not str(institution).casefold().startswith("kurum bilgisi"):
-        sections.append(("Kurum", str(institution)))
-    sections.append(("İlan", title or "Kamu personel alım ilanı"))
-    positions = candidate.get("positions") or []
-    if positions:
-        sections.append(("Kadro ve pozisyonlar", "\n".join(f"• {str(x)}" for x in positions[:100])))
-    if candidate.get("vacancy_count"):
-        sections.append(("Toplam kontenjan", f"{candidate['vacancy_count']} kişi"))
-    dates = []
-    for label, field in (("İlan başlangıcı", "announcement_start_date"),
-                         ("Başvuru başlangıcı", "application_start_date"),
-                         ("Son başvuru tarihi", "application_end_date")):
-        value = candidate.get(field)
-        if value:
-            dates.append(f"{label}: {value}")
-    if candidate.get("deadline") and not candidate.get("application_end_date"):
-        dates.append(f"Son başvuru tarihi: {candidate['deadline']}")
-    if dates:
-        sections.append(("Başvuru tarihleri", "\n".join(dates)))
-    conditions = []
-    for label, key in (("Eğitim düzeyi", "education_levels"),
-                       ("KPSS puan türü", "kpss_score_types")):
-        value = rules.get(key)
-        if value:
-            conditions.append(f"{label}: {', '.join(map(str, value)) if isinstance(value, list) else value}")
-    for label, key in (("Asgari KPSS puanı", "minimum_kpss_score"),
-                       ("KPSS sınav yılı", "kpss_year"),
-                       ("Yaş alt sınırı", "minimum_age"),
-                       ("Yaş üst sınırı", "maximum_age"),
-                       ("Cinsiyet şartı", "gender"),
-                       ("Ehliyet şartı", "driving_license"),
-                       ("Mezuniyet alanı", "department_requirement")):
-        if rules.get(key) not in (None, "", [], {}):
-            conditions.append(f"{label}: {rules[key]}")
-    if conditions:
-        sections.append(("Başvuru şartları", "\n".join(conditions)))
-    if candidate.get("application_method"):
-        sections.append(("Başvuru şekli", str(candidate["application_method"])))
-    if description.strip():
-        sections.append(("İlan açıklaması", description.strip()[:7000]))
-    readable = "\n\n".join(f"{heading}\n{value}" for heading, value in sections if value).strip()
-    if readable and not candidate.get("ai_readable_content"):
-        candidate["ai_readable_content"] = readable[:10000]
-        changed = True
     return changed
