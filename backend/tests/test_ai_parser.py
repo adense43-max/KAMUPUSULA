@@ -58,6 +58,40 @@ def test_ai_extractor_failure_does_not_change_candidate():
     assert candidate == {"title": "Personel alımı", "city": None}
 
 
+def test_notice_summarizer_returns_only_valid_summary(monkeypatch):
+    import json
+    from app import ai_parser
+
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    captured = {}
+
+    class FakeResponse:
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def read(self, _limit):
+            result = {"summary": "İlanın özeti: Kurum belirtilen kadro için personel alımı yapacaktır. Başvuru şartları resmî PDF'de açıklanmıştır."}
+            return json.dumps({"choices":[{"message":{"content":json.dumps(result, ensure_ascii=False)}}]}).encode()
+
+    def fake_urlopen(request, timeout):
+        captured["payload"] = json.loads(request.data.decode())
+        return FakeResponse()
+
+    monkeypatch.setattr(ai_parser, "urlopen", fake_urlopen)
+    summary = ai_parser.summarize_notice(
+        {"title":"Personel alımı","institution":"Örnek Kurum","vacancy_count":3},
+        "Resmî ilan metni. " * 30
+    )
+    assert "Kurum" in summary
+    assert captured["payload"]["response_format"] == {"type":"json_object"}
+    assert "özgün" in captured["payload"]["messages"][0]["content"].lower()
+
+
+def test_notice_summarizer_skips_without_api_key(monkeypatch):
+    from app import ai_parser
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    assert ai_parser.summarize_notice({"title":"Personel alımı"}, "x" * 500) is None
+
+
 def test_ai_candidate_limit_is_bounded(monkeypatch):
     monkeypatch.setenv("KAMUPUSULA_AI_MAX_CANDIDATES", "9999")
     assert max_ai_candidates() == 250
