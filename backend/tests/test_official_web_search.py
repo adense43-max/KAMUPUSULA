@@ -1,4 +1,4 @@
-from . import official_web_search
+from app import official_web_search
 
 
 def test_search_returns_only_trusted_https_urls(monkeypatch):
