@@ -19,9 +19,7 @@ def max_ai_candidates():
     except ValueError:
         return DEFAULT_MAX_AI_CANDIDATES
 ALLOWED_FIELDS = {
-    "institution", "city", "recruitment_type", "vacancy_count", "deadline",
-    "announcement_start_date", "application_start_date", "application_end_date",
-    "eligibility_rules",
+    "institution", "city", "recruitment_type",
 }
 SYSTEM_PROMPT = """Sen Türkiye'deki kamu personel alım ilanlarını yapılandırılmış veriye dönüştüren bir bilgi çıkarım uzmanısın.
 Yalnızca verilen ilan metninde AÇIKÇA bulunan bilgileri çıkar. Tahmin yürütme; eksik alanı null veya boş liste/nesne yap. Unvanlardan (ör. profesör, doktor, uzman) eğitim, cinsiyet, yaş veya maaş şartı çıkarma. Birden fazla kadro içeren ilanda şartları tüm kadrolara genelleme; kadroya özel şartları yalnızca ilgili pozisyonun altında tut.
@@ -107,28 +105,6 @@ def enrich_candidate(candidate, extractor=extract_with_ai):
             changed = True
     if not candidate.get("positions") and extracted.get("positions"):
         candidate["positions"] = extracted["positions"]
-        changed = True
-    current_rules = candidate.get("eligibility_rules")
-    if not isinstance(current_rules, dict):
-        current_rules = {}
-    new_rules = extracted.get("eligibility_rules") or {}
-    merged = dict(current_rules)
-    ai_untrusted_rules = {
-        "gender", "minimum_age", "maximum_age", "age_limit", "age_requirement",
-        "education_levels", "driving_license", "department_requirement",
-        "position_grade", "position_details",
-    }
-    for key, value in new_rules.items():
-        if key in ai_untrusted_rules:
-            continue
-        if key not in merged or merged[key] in (None, "", [], {}):
-            merged[key] = value
-            changed = True
-    if merged != current_rules:
-        candidate["eligibility_rules"] = merged
-    readable = extracted.get("readable_content")
-    if readable:
-        candidate["ai_readable_content"] = readable
         changed = True
     return changed
 
