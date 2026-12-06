@@ -203,8 +203,6 @@ class WebBuildTests(unittest.TestCase):
         self.assertIn("MemuRobotu", card)
 
 
-if __name__ == "__main__":
-    unittest.main()
 
     def test_deadline_ribbon_renders_clock_icon_and_accurate_seven_day_label(self):
         from datetime import date
@@ -226,3 +224,6 @@ if __name__ == "__main__":
         self.assertIn(".detail-share-actions{", css)
         self.assertIn("grid-template-columns:repeat(4,minmax(0,1fr))", css)
 
+
+if __name__ == "__main__":
+    unittest.main()
