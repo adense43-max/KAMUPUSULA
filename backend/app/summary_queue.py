@@ -7,6 +7,11 @@ from .ai_parser import ai_enabled, summarize_notice_detailed
 
 def seed_missing_summary_jobs():
     with connect() as db:
+        # Recover jobs left in "processing" if the API process was restarted.
+        db.execute("""UPDATE ai_summary_jobs SET status='queued',next_attempt_at=0,locked_at=NULL,
+            last_error=COALESCE(last_error,'İşçi yeniden başladı; ilan tekrar kuyruğa alındı.'),
+            updated_at=CURRENT_TIMESTAMP
+            WHERE status='processing' AND (locked_at IS NULL OR locked_at<?)""",(time.time()-1200,))
         cur=db.execute("""INSERT INTO ai_summary_jobs(listing_id,status,attempts,next_attempt_at)
             SELECT id,'queued',0,0 FROM listings WHERE COALESCE(ai_readable_content,'')=''
             ON CONFLICT(listing_id) DO NOTHING""")
