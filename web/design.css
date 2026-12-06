@@ -575,3 +575,12 @@ button,.job-actions a,.job-actions button,.filter-extra button,.nav-link,.mobile
   .candidate-checklist{grid-template-columns:minmax(0,1fr)}
   .candidate-progress{grid-column:1}
 }
+
+
+/* Homepage feed pagination */
+.home-pagination{display:flex;align-items:center;justify-content:center;gap:14px;margin:20px auto 0}
+.home-pagination[hidden]{display:none}
+.home-pagination button{border:1px solid var(--line);background:#fff;color:var(--blue);border-radius:9px;padding:9px 14px;font-size:12px;font-weight:800;cursor:pointer}
+.home-pagination button:disabled{opacity:.4;cursor:not-allowed}
+.home-pagination [data-home-page-label]{font-size:12px;font-weight:800;color:var(--muted);font-variant-numeric:tabular-nums}
+@media(max-width:480px){.home-pagination{gap:9px}.home-pagination button{padding:8px 10px;font-size:11px}}
