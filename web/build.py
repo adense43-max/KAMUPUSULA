@@ -1323,10 +1323,14 @@ def main():
         position_details = rules.get("position_details") if isinstance(rules,dict) else []
         positions_html = ""
         position_rows = []
-        for item in position_details if isinstance(position_details, list) else []:
+        def position_value(value):
+            if isinstance(value, (list, tuple)):
+                return ", ".join(str(part) for part in value if part)
+            return value if value not in (None, "") else "Belirtilmemiş"
+        for item in (position_details if isinstance(position_details, list) else []):
             if not isinstance(item, dict): continue
             title = item.get("position") or item.get("title") or item.get("name") or "Pozisyon"
-            position_rows.append("<tr><td>"+esc(title)+"</td><td>"+esc(item.get("vacancy_count") or item.get("vacancy") or "Belirtilmemiş")+"</td><td>"+esc(item.get("education_levels") or item.get("education") or "Belirtilmemiş")+"</td><td>"+esc(item.get("exam_type") or item.get("kpss_score_types") or "Belirtilmemiş")+"</td><td>"+esc(item.get("duty") or item.get("description") or "—")+"</td></tr>")
+            position_rows.append("<tr><td>"+esc(title)+"</td><td>"+esc(item.get("vacancy_count") or item.get("vacancy") or "Belirtilmemiş")+"</td><td>"+esc(position_value(item.get("education_levels") or item.get("education")))+"</td><td>"+esc(position_value(item.get("exam_type") or item.get("kpss_score_types")))+"</td><td>"+esc(position_value(item.get("duty") or item.get("description") or "—"))+"</td></tr>")
         if not position_rows:
             raw_positions = positions if isinstance(positions, list) else [positions] if positions else []
             for value in raw_positions:
@@ -1338,7 +1342,7 @@ def main():
                     duty = value.get("duty") or value.get("description") or "—"
                 else:
                     title, count, education, exam, duty = value, "Belirtilmemiş", "Belirtilmemiş", "Belirtilmemiş", "—"
-                position_rows.append("<tr><td>"+esc(title)+"</td><td>"+esc(count)+"</td><td>"+esc(education)+"</td><td>"+esc(exam)+"</td><td>"+esc(duty)+"</td></tr>")
+                position_rows.append("<tr><td>"+esc(title)+"</td><td>"+esc(count)+"</td><td>"+esc(position_value(education))+"</td><td>"+esc(position_value(exam))+"</td><td>"+esc(position_value(duty))+"</td></tr>")
         if position_rows:
             positions_html += '<h2>Pozisyon bilgileri</h2><div class="position-table-wrap"><table class="position-data-table"><thead><tr><th>Pozisyon / Unvan</th><th>Kontenjan</th><th>Öğrenim</th><th>Sınav / KPSS</th><th>Görev tanımı</th></tr></thead><tbody>'+"".join(position_rows)+'</tbody></table></div>'
         departments = rules.get("departments") or j.get("departments") or []
