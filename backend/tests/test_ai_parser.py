@@ -92,12 +92,7 @@ def test_free_rule_parser_extracts_explicit_listing_facts_and_readable_content()
     assert candidate["eligibility_rules"]["kpss_score_types"] == ["P3"]
     assert candidate["eligibility_rules"]["minimum_kpss_score"] == 70
     assert candidate["eligibility_rules"]["kpss_year"] == 2024
-    readable = candidate["ai_readable_content"]
-    assert "Kurum" in readable
-    assert "Kadro ve pozisyonlar" in readable
-    assert "Başvuru tarihleri" in readable
-    assert "Başvuru şartları" in readable
-    assert "İlan açıklaması" in readable
+    assert "ai_readable_content" not in candidate
 
 
 def test_free_rule_parser_does_not_guess_city_or_overwrite_existing_facts():
@@ -115,7 +110,7 @@ def test_free_rule_parser_does_not_guess_city_or_overwrite_existing_facts():
     assert candidate["city"] == "Aydın"
     assert candidate["vacancy_count"] == 8
     assert candidate["eligibility_rules"]["kpss_score_types"] == ["P93"]
-    assert candidate["ai_readable_content"]
+    assert "ai_readable_content" not in candidate
 
 
 
@@ -142,3 +137,21 @@ def test_rule_parser_accepts_explicitly_labelled_gender_condition():
     }
     enrich_candidate_with_rules(candidate)
     assert candidate["eligibility_rules"]["gender"] == "Kadın"
+
+
+
+def test_rule_parser_does_not_generalize_requirements_across_multiple_positions():
+    from app.ai_parser import enrich_candidate_with_rules
+
+    candidate = {
+        "title": "27 Öğretim Üyesi Alımı",
+        "description": "Cinsiyet şartı: Kadın. Doktora mezunu olmak. 35-40 yaş.",
+        "positions": ["Profesör", "Doçent", "Doktor Öğretim Üyesi"],
+        "eligibility_rules": {},
+    }
+    enrich_candidate_with_rules(candidate)
+    rules = candidate["eligibility_rules"]
+    assert "gender" not in rules
+    assert "education_levels" not in rules
+    assert "minimum_age" not in rules
+    assert "maximum_age" not in rules
