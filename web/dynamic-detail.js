@@ -2,9 +2,9 @@
   const script = document.currentScript;
   const api = script && script.dataset.api;
   const root = document.getElementById('dynamic-detail');
-  const title = document.getElementById('dynamic-title');
-  const subtitle = document.getElementById('dynamic-subtitle');
-  if (!api || !root || !title) return;
+  const title = document.getElementById('dynamic-title') || document.querySelector('.page-hero h1');
+  const subtitle = document.getElementById('dynamic-subtitle') || document.querySelector('.page-hero p');
+  if (!api || !root) return;
 
   const params = new URLSearchParams(location.search);
   const id = params.get('id');
@@ -47,9 +47,9 @@
       const item = await response.json();
       const rules = item.eligibility_rules && typeof item.eligibility_rules === 'object' ? item.eligibility_rules : {};
       const name = item.title || 'Kamu personel alımı';
-      title.textContent = name;
+      if (title) title.textContent = name;
       document.title = name + ' | KamuPusula';
-      subtitle.textContent = [item.institution, item.city].filter(Boolean).join(' · ');
+      if (subtitle) subtitle.textContent = [item.institution, item.city].filter(Boolean).join(' · ');
       root.replaceChildren();
       const facts = [
         ['Kurum', item.institution], ['Şehir', item.city], ['Alım türü', item.recruitment_type],
