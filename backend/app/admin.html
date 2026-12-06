@@ -71,18 +71,11 @@ async function watchScan(){try{const s=await api('/admin/ingest/memurobotu/statu
 async function runScan(){try{const started=await api('/admin/ingest/memurobotu',{method:'POST'});setScanButtons(true);say(started.status==='running'?'MemuRobotu taraması zaten çalışıyor; mevcut işlem izleniyor.':'MemuRobotu taraması başlatıldı.');const frame=$('memurobotu-preview');if(frame?.contentWindow)frame.contentWindow.postMessage({type:'KAMUPUSULA_SCAN_STATUS_REFRESH'},location.origin);setTimeout(watchScan,700)}catch(e){setScanButtons(false);say(e.message,true)}}$('source-run').onclick=runScan;$('scan-dashboard').onclick=runScan;$('scan-listings').onclick=runScan;
 async function watchSummaryBackfill(){
  try{
-  const s=await api('/admin/refresh/memurobotu/status');
-  if(s.status==='running'){say('Geçmiş ilanların PDF metinleri okunuyor ve özetleniyor…');setTimeout(watchSummaryBackfill,2500);return}
-  const x=s.result||{};
-  if(s.status==='completed'){
-   say('PDF özetleme tamamlandı · bulunan: '+(x.found||0)+' · PDF metni uygun: '+(x.summary_candidates_attempted||0)+' · oluşturulan: '+(x.summary_candidates_created||0)+' · başarısız: '+(x.summary_candidates_failed||0)+' · PDF/metin bulunamadı: '+(x.summary_candidates_skipped_no_pdf||0)+' · güncellenen ilan: '+(x.refreshed_existing||0));
-   if(x.summary_failure_reasons&&Object.keys(x.summary_failure_reasons).length){
-    const reasons=Object.entries(x.summary_failure_reasons).map(([reason,count])=>count+'× '+reason).join(' | ');
-    say('Özetleme hata ayrıntısı: '+reasons,true);
-   }
-   await loadListings();await loadDashboard();
-  }else if(s.status==='failed'){say('PDF özetleme başarısız: '+(s.error||'Bilinmeyen hata'),true)}
- }catch(e){say(e.message,true);setTimeout(watchSummaryBackfill,5000)}
+  const s=await api('/admin/summaries/queue/status');
+  if(s.queued||s.processing){say('Yapay zekâ özet kuyruğu · sırada: '+(s.queued||0)+' · işleniyor: '+(s.processing||0)+' · tamamlanan: '+(s.completed||0)+' · yeniden denenen: '+(s.retrying||0));setTimeout(watchSummaryBackfill,5000);return}
+  say('Özet kuyruğu güncel · eksik: '+(s.missing_summaries||0)+' · tamamlanan: '+(s.completed||0)+' · yeniden denenen: '+(s.retrying||0));
+  await loadListings();await loadDashboard();
+ }catch(e){say(e.message,true);setTimeout(watchSummaryBackfill,10000)}
 }
 async function watchDateBackfill(){
  try{
@@ -105,10 +98,10 @@ $('date-backfill').onclick=async()=>{
  }catch(e){say(e.message,true)}
 };
 $('summary-backfill').onclick=async()=>{
- if(!confirm('Geçmişteki tüm ilanlar kaynaklarından yeniden okunacak ve yapay zekâ ile özetlenecek. İşlem zaman alabilir. Devam edilsin mi?'))return;
+ if(!confirm('Özeti eksik olan tüm ilanlar kalıcı analiz kuyruğuna alınacak. Gemini yanıt vermezse Groq denenecek; başarısız işler otomatik yeniden denenecek. Devam edilsin mi?'))return;
  try{
   const r=await api('/admin/summaries/backfill',{method:'POST'});
-  say(r.status==='running'?'Özetleme zaten devam ediyor.':'Geçmiş ilanların PDF özetleme işlemi başlatıldı.');
+  say('Eksik ilanlar kuyruğa alındı · yeni eklenen: '+(r.added||0)+' · sırada: '+(r.queue?.queued||0));
   $('summary-backfill').disabled=true;
   setTimeout(async()=>{$('summary-backfill').disabled=false;await watchSummaryBackfill()},1000);
  }catch(e){say(e.message,true)}
