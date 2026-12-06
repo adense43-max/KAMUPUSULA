@@ -275,7 +275,7 @@ def _detail(url, card_label=""):
         target = urljoin(url, href)
         host = urlparse(target).hostname
         label_folded = label.casefold()
-        if host not in HOSTS and target.startswith("https://"):
+        if host not in HOSTS and host != "kamuilan.sbb.gov.tr" and target.startswith("https://"):
             label_is_host = bool(re.fullmatch(r"[a-z0-9.-]+\.[a-z]{2,}", label_folded))
             if application_portal is None and (
                 any(word in label_folded for word in ("başvuru yap", "başvuru sistemi", "online başvuru", "başvuru adresi", "kariyer kapısı"))
@@ -343,7 +343,8 @@ def _detail(url, card_label=""):
         ("application_place", ("Başvuru yeri", "Başvuru adresi")),
     ):
         value = _labeled_value(p.blocks, text, labels)
-        if value: rules[key] = value[:500]
+        if value and not (key == "application_place" and "kamuilan.sbb.gov.tr" in value.casefold()):
+            rules[key] = value[:500]
     scores = sorted(set(x.upper() for x in re.findall(r"\bKPSS\s*(P\d{1,3})\b", text, re.I)))
     if scores: rules["kpss_score_types"] = scores
     year_match = re.search(r"KPSS.{0,100}?(20\d{2})\s*yılı", text, re.I)
@@ -405,7 +406,8 @@ def _detail(url, card_label=""):
     for value in blocks:
         clean = re.sub(r"\s+", " ", value).strip()
         key = clean.casefold()
-        if len(clean) < 3 or key == title.casefold() or key in ignored or key in seen_blocks:
+        if (len(clean) < 3 or key == title.casefold() or key in ignored or key in seen_blocks
+                or re.search(r"başvuru\\s*(?:şekli|yeri|adresi)\\s*[:：-].*kamuilan\\.sbb\\.gov\\.tr", clean, re.I)):
             continue
         seen_blocks.add(key)
         desc.append(clean)
