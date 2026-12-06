@@ -228,8 +228,11 @@ def job_source_is_official(value):
         return False
 
 def job_source_label(job):
-    if job_source_is_official(job.get("source_url")):
-        return "Resmî kurum alan adı"
+    links = job.get("source_links") if isinstance(job.get("source_links"), list) else []
+    if job_source_is_official(job.get("source_url")) or any(
+        isinstance(x, dict) and job_source_is_official(x.get("source_url")) for x in links
+    ):
+        return "Resmî kurum sayfası doğrulandı"
     if safe_http_url(job.get("source_url")):
         return "Kaynak bağlantısı (resmîliği doğrulanmadı)"
     return "Kaynak bağlantısı eksik"
@@ -506,6 +509,16 @@ def job_card(job):
     residency_raw = job_residency(job)
     department_raw = job_department_label(job)
     application_period = job_application_period(job)
+    rules = job_rule_data(job)
+    kpss_year = str(rules.get("kpss_year") or "").strip()
+    license_values = rules.get("driving_license") or []
+    license_label = ", ".join(map(str, license_values)) if isinstance(license_values, list) else str(license_values or "")
+    gender_label = str(rules.get("gender") or "").strip()
+    extra_badges = "".join(
+        '<span class="decision-badge"><b>'+label+'</b> '+esc(value)+'</span>'
+        for label, value in (("KPSS yılı", kpss_year), ("Ehliyet", license_label), ("Cinsiyet", gender_label))
+        if value
+    )
     education_filter = esc(job_education_filter(job))
     kpss_filter = esc(fold(kpss_raw))
     vacancy_value = job.get("vacancy_count")
@@ -515,10 +528,11 @@ def job_card(job):
     source = safe_http_url(job.get("source_url"))
     pdf = safe_http_url(job.get("pdf_url"))
     source_icon = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-    # Only the primary URL attached to this exact listing is shown. Related-source
-    # rows can contain fuzzy duplicate matches and must not be presented as this
-    # notice's own official links.
+    # Prefer an exact official URL fetched and verified by the AI enrichment crawler.
     source_entries = []
+    for entry in job.get("source_links") or []:
+        if isinstance(entry, dict) and job_source_is_official(entry.get("source_url")):
+            source_entries.append(entry)
     if source:
         source_entries.append({"source_url": source, "source_name": job.get("source_name") or "Kaynak"})
     unique_sources = []
