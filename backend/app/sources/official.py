@@ -23,23 +23,42 @@ _SESSION = build_opener()
 
 class _HTML(HTMLParser):
     BLOCKS = {"h1", "h2", "h3", "h4", "h5", "h6", "p", "li", "td", "th", "dt", "dd"}
+    SKIP_CONTENT = {"script", "style", "noscript", "svg", "iframe", "template"}
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.links, self.blocks = [], []
         self.href, self.link_text, self.tag, self.parts = None, [], None, []
+        self.skip_depth = 0
     def handle_starttag(self, tag, attrs):
         tag, attrs = tag.lower(), dict(attrs)
+        if self.skip_depth:
+            if tag in self.SKIP_CONTENT: self.skip_depth += 1
+            return
+        if tag in self.SKIP_CONTENT:
+            self.skip_depth = 1
+            self._block()
+            self._link()
+            return
         if tag == "a":
             self._link()
             self.href, self.link_text = attrs.get("href"), []
         if tag in self.BLOCKS:
             self._block()
             self.tag, self.parts = tag, []
+    def handle_startendtag(self, tag, attrs):
+        if tag.lower() not in self.SKIP_CONTENT:
+            self.handle_starttag(tag, attrs)
+            self.handle_endtag(tag)
     def handle_data(self, data):
+        if self.skip_depth:
+            return
         if self.href is not None: self.link_text.append(data)
         if self.tag is not None: self.parts.append(data)
     def handle_endtag(self, tag):
         tag = tag.lower()
+        if self.skip_depth:
+            if tag in self.SKIP_CONTENT: self.skip_depth = max(0, self.skip_depth - 1)
+            return
         if tag == "a": self._link()
         if self.tag == tag: self._block()
     def close(self):
