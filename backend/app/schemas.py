@@ -47,6 +47,9 @@ class ListingOut(BaseModel):
     vacancy_count: int | None = None
     application_method: str | None = None
     pdf_url: str | None = None
+    seo_title: str | None = None
+    seo_description: str | None = None
+    seo_keywords: str | None = None
 
 
 class EligibilityProfile(BaseModel):

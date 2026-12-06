@@ -1189,6 +1189,9 @@ def main():
         jid = int(j.get("id"))
         path = job_url(j)
         title = str(j.get("title") or "Kamu personel alımı")
+        seo_page_title = str(j.get("seo_title") or "").strip() or (title+" | "+str(j.get("institution") or "KamuPusula")+" | KamuPusula")
+        seo_page_description = str(j.get("seo_description") or "").strip()
+        seo_page_keywords = str(j.get("seo_keywords") or "").strip()
         institution = str(j.get("institution") or "Kurum bilgisi")
         original_desc = job_text(j)
         summary = str(j.get("ai_readable_content") or "").strip()
@@ -1235,16 +1238,25 @@ def main():
         {pdf_markup}
         <div class="notice">Önemli: Bu sayfa bilgilendirme amacıyla hazırlanmıştır. Kurum ilanı güncelleyebilir veya iptal edebilir. Başvuru yapmadan önce resmî duyuruyu yeniden kontrol edin. KamuPusula resmî kurum değildir.</div>
         </article><aside class="side-stack"><div class="side-card"><h3>Başvuruya geçmeden önce</h3><p>Mezuniyet, bölüm, KPSS puan türü ve yılı, özel şartlar, belgeler ve son başvuru saatini resmî duyurudan kontrol edin.</p>{(f'<a class="button-primary" href="{esc(source)}" target="_blank" rel="noopener noreferrer">{esc(source_action)} →</a>') if source else ''}</div><div class="side-card"><h3>İlgili sayfalar</h3><div class="side-links"><a href="/ilanlar/">Diğer güncel ilanlar →</a><a href="/kpss-rehberi/">KPSS puan türleri rehberi →</a><a href="/sss/">Sık sorulan sorular →</a></div></div></aside></div></main>'''
-        schema = {"@context":"https://schema.org","@type":"WebPage","name":title,"description":(desc[:300] if desc else title),"url":BASE+path,"inLanguage":"tr-TR","breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Ana sayfa","item":BASE+"/"},{"@type":"ListItem","position":2,"name":"İlanlar","item":BASE+"/ilanlar/"},{"@type":"ListItem","position":3,"name":title,"item":BASE+path}]}}
+        schema = {"@context":"https://schema.org","@type":"WebPage","name":seo_page_title,"description":(seo_page_description or (desc[:300] if desc else title)),"url":BASE+path,"inLanguage":"tr-TR","breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Ana sayfa","item":BASE+"/"},{"@type":"ListItem","position":2,"name":"İlanlar","item":BASE+"/ilanlar/"},{"@type":"ListItem","position":3,"name":title,"item":BASE+path}]}}
         modified = job_modified_date(j)
         if modified:
             schema["dateModified"] = modified.isoformat()
         posting_schema = job_posting_schema(j, title, desc, institution, path, deadline)
         if posting_schema:
+            if seo_page_description:
+                posting_schema["description"] = paragraphs(seo_page_description)
             schema = {"@context":"https://schema.org","@graph":[schema,posting_schema]}
         detail = detail.replace('<div class="notice">Önemli:', application_checklist_markup() + '<div class="notice">Önemli:')
         detail = detail.replace("</main>", ad_slot("job-detail-bottom","leaderboard") + "</main>")
-        page = shell(title+" | "+institution+" | KamuPusula",f"{institution} tarafından yayımlanan {title} ilanı. {city}, {kind}, son başvuru: {date_label(deadline)}. Resmî kaynak ve başvuru koşulları.",path,detail,"ilanlar","index,follow" if job_indexable(j) else "noindex,follow",schema)
+        default_seo_description=f"{institution} tarafından yayımlanan {title} ilanı. {city}, {kind}, son başvuru: {date_label(deadline)}. Resmî kaynak ve başvuru koşulları."
+        page = shell(seo_page_title,seo_page_description or default_seo_description,path,detail,"ilanlar","index,follow" if job_indexable(j) else "noindex,follow",schema)
+        if seo_page_keywords:
+            page=page.replace('<meta name="robots"', '<meta name="keywords" content="'+esc(seo_page_keywords)+'"><meta name="robots"',1)
+        # The static page keeps crawlable fallback metadata, then refreshes SEO tags
+        # from the live approved-listing API after the persistent AI queue completes.
+        live_seo_script = f"""<script>(function(){{var api={json.dumps(API)},id={jid};fetch(api+'/listings',{{cache:'no-store'}}).then(function(r){{return r.ok?r.json():[]}}).then(function(rows){{var item=rows.find(function(x){{return Number(x.id)===id}});if(!item)return;var set=function(selector,value){{if(!value)return;var node=document.querySelector(selector);if(node)node.setAttribute('content',value)}};if(item.seo_title)document.title=item.seo_title;set('meta[name="description"]',item.seo_description);set('meta[property="og:title"]',item.seo_title);set('meta[property="og:description"]',item.seo_description);set('meta[name="twitter:title"]',item.seo_title);set('meta[name="twitter:description"]',item.seo_description);if(item.seo_keywords){{var node=document.querySelector('meta[name="keywords"]');if(!node){{node=document.createElement('meta');node.name='keywords';document.head.appendChild(node)}}node.content=item.seo_keywords}}document.querySelectorAll('script[type="application/ld+json"]').forEach(function(node){{try{{var data=JSON.parse(node.textContent);var visit=function(value){{if(!value||typeof value!=='object')return;if(value['@type']==='WebPage'){{if(item.seo_title)value.name=item.seo_title;if(item.seo_description)value.description=item.seo_description}}if(value['@type']==='JobPosting'&&item.seo_description)value.description=item.seo_description;Object.keys(value).forEach(function(key){{if(key==='@graph'&&Array.isArray(value[key]))value[key].forEach(visit);else if(value[key]&&typeof value[key]==='object')visit(value[key])}})}};visit(data);node.textContent=JSON.stringify(data)}}catch(e){{}}}})}}).catch(function(){{}})}})();</script>"""
+        page=page.replace("</head>",live_seo_script+"</head>",1)
         dest=OUT/path.strip("/")/"index.html"
         dest.parent.mkdir(parents=True,exist_ok=True)
         dest.write_text(page,encoding="utf-8")

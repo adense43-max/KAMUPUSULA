@@ -32,3 +32,26 @@ def test_unverified_application_url_is_discarded():
         "application_method": "https://attacker.example/collect",
     }, [])
     assert facts["application_method"] is None
+
+def test_seo_metadata_is_normalized_and_bounded():
+    facts = _clean_facts({
+        "summary": "Bu ilan için resmî kurum sayfalarından doğrulanan başvuru koşulları, kadro bilgileri ve tarihleri açıklayan yeterli uzunlukta örnek özet metnidir.",
+        "seo_title": "Mühendis Alımı Başvurusu 2026 | Örnek Üniversite",
+        "seo_description": "Örnek Üniversite mühendis alımı ilanında kontenjan, KPSS şartları ve başvuru tarihlerini resmî duyuruya göre inceleyin.",
+        "seo_keywords": ["mühendis alımı", "üniversite personel alımı", "KPSS mühendis ilanı", "mühendis alımı"],
+    }, [])
+    assert facts["seo_title"] == "Mühendis Alımı Başvurusu 2026 | Örnek Üniversite"
+    assert facts["seo_description"].startswith("Örnek Üniversite")
+    assert facts["seo_keywords"] == "mühendis alımı, üniversite personel alımı, KPSS mühendis ilanı"
+
+
+def test_invalid_seo_metadata_is_not_saved():
+    facts = _clean_facts({
+        "summary": "Bu ilan için resmî kurum sayfalarından doğrulanan başvuru koşulları, kadro bilgileri ve tarihleri açıklayan yeterli uzunlukta örnek özet metnidir.",
+        "seo_title": "Kısa",
+        "seo_description": "Çok kısa",
+        "seo_keywords": "   ",
+    }, [])
+    assert facts["seo_title"] is None
+    assert facts["seo_description"] is None
+    assert facts["seo_keywords"] is None

@@ -1097,8 +1097,14 @@ def _ingest_candidates(candidates, source_label, progress_callback=None, force_s
                     })
                 except Exception:
                     pass
+    # Put freshly ingested listings into the persistent official-source AI + SEO
+    # queue immediately; the worker starts processing without waiting for its next sweep.
+    try:
+        ai_queue_added = seed_missing_summary_jobs()
+    except Exception:
+        ai_queue_added = 0
     counts = _listing_status_counts()
-    return {"found":len(candidates),"inserted_pending":inserted,
+    return {"found":len(candidates),"inserted_pending":inserted,"ai_queue_added":ai_queue_added,
             "additional_sources_linked":linked,"duplicates_skipped":duplicates,
             "refreshed_existing":refreshed_existing,"failed_candidates":failed,"failure_samples":failure_samples,
             "ai_enabled":ai_enabled(),"summary_candidates_attempted":summary_attempted,
