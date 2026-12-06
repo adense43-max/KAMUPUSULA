@@ -358,15 +358,35 @@ def _card_metadata(card_label):
 
 
 def _extract_kpss_facts(text):
-    """Extract only explicit KPSS score types and explicit minimum-score thresholds."""
-    source = re.sub(r"\s+", " ", str(text or ""))
-    score_types = sorted({f"P{value}" for value in re.findall(r"\bKPSS\s*P\s*(\d{1,3})\b", source, re.I)})
+    """Extract every explicitly listed KPSS score type and any explicit minimum score."""
+    source = re.sub(r"\\s+", " ", str(text or ""))
+    score_types = set()
+
+    # A KPSS label often governs a comma-separated list, e.g.:
+    # "KPSS P12, P14, P24, P29 ve P34". Capture the whole adjacent list.
+    list_pattern = re.compile(
+        r"\\bKPSS\\b(?:\\s+puan\\s+tür(?:ü|leri))?\\s*[:：-]?\\s*"
+        r"P\\s*\\d{1,3}(?:(?:\\s*[,;/&]\\s*|\\s+ve\\s+)(?:KPSS\\s*)?P\\s*\\d{1,3})*",
+        re.I,
+    )
+    for match in list_pattern.finditer(source):
+        score_types.update(
+            f"P{value}" for value in re.findall(r"\\bP\\s*(\\d{1,3})\\b", match.group(0), re.I)
+        )
+
+    # Also accept repeated explicit forms such as "KPSS P12 ... KPSS P14".
+    score_types.update(
+        f"P{value}" for value in re.findall(r"\\bKPSS\\s*P\\s*(\\d{1,3})\\b", source, re.I)
+    )
+    score_order = {f"P{i}": i for i in range(1, 1000)}
+    ordered_scores = sorted(score_types, key=lambda value: score_order.get(value, 1000))
+
     minimum = None
     minimum_patterns = (
-        r"\bKPSS\s*P\s*\d{1,3}\s*(?:puan(?:ı|i|u|ü)?(?:\s+türünden)?|puan\s+türünden)?\s*(?:en az|en düşük|minimum)\s*[:：-]?\s*(\d{2,3})(?:[.,]\d+)?\s*(?:puan)?\b",
-        r"\bKPSS\s*(?:puan(?:ı|i|u|ü)?|puan\s+türü)\s*(?:en az|en düşük|minimum)\s*[:：-]?\s*(\d{2,3})(?:[.,]\d+)?\s*(?:puan)?\b",
-        r"\bKPSS(?:['’]den|den)?\s*(?:en az|en düşük|minimum)\s*[:：-]?\s*(\d{2,3})(?:[.,]\d+)?\s*puan\b",
-        r"\b(?:en az|en düşük|minimum)\s*(\d{2,3})(?:[.,]\d+)?\s*puan\s+(?:almak|almış olmak|KPSS)",
+        r"\\bKPSS\\s*P\\s*\\d{1,3}\\s*(?:puan(?:ı|i|u|ü)?(?:\\s+türünden)?|puan\\s+türünden)?\\s*(?:en az|en düşük|minimum)\\s*[:：-]?\\s*(\\d{2,3})(?:[.,]\\d+)?\\s*(?:puan)?\\b",
+        r"\\bKPSS\\s*(?:puan(?:ı|i|u|ü)?|puan\\s+türü)\\s*(?:en az|en düşük|minimum)\\s*[:：-]?\\s*(\\d{2,3})(?:[.,]\\d+)?\\s*(?:puan)?\\b",
+        r"\\bKPSS(?:['’]den|den)?\\s*(?:en az|en düşük|minimum)\\s*[:：-]?\\s*(\\d{2,3})(?:[.,]\\d+)?\\s*puan\\b",
+        r"\\b(?:en az|en düşük|minimum)\\s*(\\d{2,3})(?:[.,]\\d+)?\\s*puan\\s+(?:almak|almış olmak|KPSS)",
     )
     for pattern in minimum_patterns:
         match = re.search(pattern, source, re.I)
@@ -375,13 +395,18 @@ def _extract_kpss_facts(text):
             if 0 <= value <= 100:
                 minimum = value
                 break
-    # Accept common official-notice wording where the score threshold follows a list of types.
     if minimum is None:
-        match = re.search(r"KPSS.{0,180}?(?:en az|en düşük|minimum)\s*[:：-]?\s*(\d{2,3})(?:[.,]\d+)?\s*(?:puan)?", source, re.I)
+        match = re.search(r"KPSS.{0,180}?(?:en az|en düşük|minimum)\\s*[:：-]?\\s*(\\d{2,3})(?:[.,]\\d+)?\\s*(?:puan)?", source, re.I)
         if match and 0 <= int(match.group(1)) <= 100:
             minimum = int(match.group(1))
-    return {"kpss_score_types": score_types, "kpss_min_score": minimum}
 
+    facts = {"kpss_score_types": ordered_scores, "kpss_min_score": minimum}
+    # Keep oral examination as a separate, explicit exam-type fact for the public card.
+    if re.search(r"\\bsözlü\\s+sınav(?:ı)?\\b", source, re.I):
+        facts["exam_type"] = "Sözlü sınav"
+    elif re.search(r"\\byazılı\\s+ve\\s+sözlü\\s+sınav(?:ı)?\\b", source, re.I):
+        facts["exam_type"] = "Yazılı ve sözlü sınav"
+    return facts
 
 def _extract_language_facts(text):
     """Extract explicit YDS/e-YDS requirements from the official notice or PDF."""
