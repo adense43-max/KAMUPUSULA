@@ -307,8 +307,7 @@ class WebBuildTests(unittest.TestCase):
         self.assertEqual(build.job_kpss_min_score(job), "En az 70")
 
 
-if __name__ == "__main__":
-    unittest.main()
+
 
 
     def test_ai_summary_html_renders_sections_and_escapes_markup(self):
@@ -333,3 +332,6 @@ if __name__ == "__main__":
         self.assertIn("Ehliyet", card)
         self.assertIn("Cinsiyet", card)
         self.assertIn("Resmî kurum sayfası doğrulandı", card)
+
+if __name__ == "__main__":
+    unittest.main()
