@@ -164,13 +164,16 @@ def _collect_official_sources(listing):
             if not href:continue
             target=urldefrag(urljoin(url,href))[0]
             tp=urlparse(target);label=(label or "").strip();fold=(label+" "+tp.path+" "+tp.query).casefold()
-            if tp.scheme!="https" or not _is_official_host(tp.hostname):continue
+            if tp.scheme!="https" or tp.username or tp.password:continue
+            # External application portals are recorded only when the official page
+            # explicitly labels the link as an application action; they are never crawled.
+            if any(word in label.casefold() for word in APPLICATION_WORDS) and target not in application_urls:
+                application_urls.append(target)
+            if not _is_official_host(tp.hostname):continue
             is_pdf=tp.path.casefold().endswith(".pdf") or "pdf" in label.casefold()
             if is_pdf:
                 if target not in visited and target not in pdf_urls:queue.append(target)
                 continue
-            if any(word in label.casefold() for word in APPLICATION_WORDS) and target not in application_urls:
-                application_urls.append(target)
             # Follow relevant HTML pages only on the same institution host.
             if tp.hostname!=host or target in visited:continue
             if any(word in fold for word in RELEVANT_WORDS):
