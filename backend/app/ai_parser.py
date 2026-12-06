@@ -20,7 +20,7 @@ def max_ai_candidates():
 ALLOWED_FIELDS = {
     "institution", "city", "recruitment_type", "vacancy_count", "deadline",
     "announcement_start_date", "application_start_date", "application_end_date",
-    "positions", "eligibility_rules", "readable_content", "application_method",
+    "positions", "eligibility_rules", "readable_content",
 }
 SYSTEM_PROMPT = """Sen Türkiye'deki kamu personel alım ilanlarını yapılandırılmış veriye dönüştüren bir bilgi çıkarım uzmanısın.
 Yalnızca verilen ilan metninde AÇIKÇA bulunan bilgileri çıkar. Tahmin yürütme; eksik alanı null veya boş liste/nesne yap. Unvanlardan (ör. profesör, doktor, uzman) eğitim, cinsiyet, yaş veya maaş şartı çıkarma. Birden fazla kadro içeren ilanda şartları tüm kadrolara genelleme; kadroya özel şartları yalnızca ilgili pozisyonun altında tut. Başvuru bağlantısı olarak yalnızca doğrudan başvuru portalını ver; ilanı listeleyen/toplayan siteyi başvuru adresi olarak yazma.
