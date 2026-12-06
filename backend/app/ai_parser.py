@@ -205,9 +205,6 @@ def enrich_candidate_with_rules(candidate):
         ("Yüksek lisans", r"yüksek lisans mezunu olmak|yüksek lisans derecesine sahip olmak"),
         ("Doktora", r"doktora mezunu olmak|doktora derecesine sahip olmak"),
     )
-    position_specific = (len(candidate.get("positions") or []) > 1
-        or bool(rules.get("position_details"))
-        or int(candidate.get("vacancy_count") or 0) > 1)
     education = [label for label, pattern in education_terms if re.search(pattern, description, re.I)] if not position_specific else []
     if education:
         fill_rule("education_levels", education)
