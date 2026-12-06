@@ -433,15 +433,15 @@ def _get_official_notice_text(official_url, timeout=12):
         }
         blocks, seen = [], set()
         for tag, value in parser.blocks:
-            clean = re.sub(r"\\s+", " ", value).strip()
+            clean = re.sub(r"\s+", " ", value).strip()
             key = clean.casefold()
             if len(clean) < 8 or key in ignored or key in seen:
                 continue
-            if re.match(r"^(?:ana sayfa|menü|arama|giriş yap|üye ol|paylaş|yazdır)\\b", clean, re.I):
+            if re.match(r"^(?:ana sayfa|menü|arama|giriş yap|üye ol|paylaş|yazdır)\b", clean, re.I):
                 continue
             seen.add(key)
             blocks.append((tag, clean))
-        text = "\\n\\n".join(value for _, value in blocks)[:12000].strip()
+        text = "\n\n".join(value for _, value in blocks)[:12000].strip()
         return (text if len(text) >= 120 else ""), blocks
     except Exception:
         return "", []
