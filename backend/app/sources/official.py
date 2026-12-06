@@ -717,6 +717,21 @@ def _detail(url, card_label=""):
     if category: desc.append("İlan türü: "+category)
     if deadline: desc.append("Son başvuru: "+deadline)
     if count: desc.append("Kontenjan: "+str(count))
+    # Prefer the source page's dedicated "İlan metni" section when present.
+    # Keep the whole detail page as a compatibility fallback for older layouts.
+    notice_text_blocks = []
+    in_notice_text = False
+    for tag, value in p.blocks:
+        heading = re.sub(r"\\s+", " ", value or "").strip().casefold()
+        if tag in ("h1", "h2", "h3", "h4") and heading == "ilan metni":
+            in_notice_text = True
+            continue
+        if in_notice_text and tag in ("h1", "h2", "h3", "h4"):
+            break
+        if in_notice_text and value.strip():
+            notice_text_blocks.append(value.strip())
+    source_notice_blocks = notice_text_blocks or blocks
+
     seen_blocks = set()
     ignored = {
         "ana sayfa", "ilanlar", "ilan ara", "giriş yap", "üye ol", "devamını oku",
@@ -724,7 +739,7 @@ def _detail(url, card_label=""):
         "başvur", "başvuru yap", "ilanı incele", "ilan detayları", "pdf indir",
         "önceki ilan", "sonraki ilan", "filtrele", "tüm ilanlar",
     }
-    for value in blocks:
+    for value in source_notice_blocks:
         clean = re.sub(r"\s+", " ", value).strip()
         key = clean.casefold()
         if len(clean) < 3 or key == title.casefold() or key in ignored or key in seen_blocks:
