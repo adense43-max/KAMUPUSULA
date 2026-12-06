@@ -553,3 +553,6 @@ button,.job-actions a,.job-actions button,.filter-extra button,.nav-link,.mobile
  .position-data-table{min-width:620px;font-size:12px}
  .position-data-table th,.position-data-table td{padding:10px}
 }
+
+/* Official notice action at the end of each listing card */
+.source-mini.official-listing-link{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 14px;min-height:42px;border:1px solid #c9d9f5;border-radius:10px;background:#edf4ff;color:#1746a2;font-size:12px;font-weight:850;white-space:nowrap}.source-mini.official-listing-link:hover{background:#dceaff;color:#123b88}
