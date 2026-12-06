@@ -286,6 +286,12 @@ class WebBuildTests(unittest.TestCase):
         self.assertEqual(build.job_education(job), "Lisans")
         self.assertIn("35 yaş", build.job_age_limit(job))
 
+    def test_kpss_default_score_for_candidates_without_document_is_extracted(self):
+        job = {
+            "ai_readable_content": "KPSS puanı olmayan veya belge ibraz etmeyen adayın KPSS puanı 70 olarak dikkate alınır."
+        }
+        self.assertEqual(build.job_kpss_min_score(job), "En az 70")
+
     def test_source_text_helper_includes_full_pdf_notice_content(self):
         job = {
             "description": "Kısa ilan özeti",
