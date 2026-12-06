@@ -20,6 +20,8 @@ def test_ai_extraction_only_fills_missing_fields():
             "eligibility_rules": {
                 "kpss_score_types": ["P93"],
                 "minimum_kpss_score": 70,
+                "estimated_salary": "Doktor maaşı",
+                "gender": "Kadın",
             },
             "readable_content": "Kurum\\nKadrolar\\nBaşvuru şartları",
         }
@@ -31,6 +33,8 @@ def test_ai_extraction_only_fills_missing_fields():
     assert candidate["positions"] == []
     assert candidate["eligibility_rules"]["kpss_score_types"] == ["P3"]
     assert candidate["eligibility_rules"]["minimum_kpss_score"] == 70
+    assert "estimated_salary" not in candidate["eligibility_rules"]
+    assert "gender" not in candidate["eligibility_rules"]
     assert "ai_readable_content" not in candidate
     assert "readable_content" not in candidate
 
