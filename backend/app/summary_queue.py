@@ -1,10 +1,12 @@
 """Persistent AI enrichment queue using official institution websites and linked documents."""
 import asyncio
 import json
+import io
 import re
 import time
 from collections import deque
-from datetime import date
+from datetime import date, datetime, timezone
+from pypdf import PdfReader
 from urllib.parse import urljoin, urlparse, urldefrag
 from urllib.request import Request, urlopen
 
@@ -45,12 +47,20 @@ def _safe_https(url):
     return p.scheme=="https" and _is_official_host(p.hostname) and not p.username and not p.password
 
 def seed_missing_summary_jobs():
-    """Enqueue every listing once; later new listings are picked up automatically."""
+    """Enqueue every listing once and upgrade old jobs to the current analysis pipeline."""
     with connect() as db:
+        if USE_POSTGRES:
+            db.execute("ALTER TABLE ai_summary_jobs ADD COLUMN IF NOT EXISTS analysis_version INTEGER NOT NULL DEFAULT 0")
+        else:
+            columns={row["name"] for row in db.execute("PRAGMA table_info(ai_summary_jobs)").fetchall()}
+            if "analysis_version" not in columns:
+                db.execute("ALTER TABLE ai_summary_jobs ADD COLUMN analysis_version INTEGER NOT NULL DEFAULT 0")
         db.execute("""UPDATE ai_summary_jobs SET status='queued',next_attempt_at=0,locked_at=NULL,
             last_error=COALESCE(last_error,'İşçi yeniden başladı; ilan tekrar kuyruğa alındı.'),
             updated_at=CURRENT_TIMESTAMP WHERE status='processing' AND (locked_at IS NULL OR locked_at<?)""",
             (time.time()-1200,))
+        db.execute("""UPDATE ai_summary_jobs SET status='queued',next_attempt_at=0,locked_at=NULL,
+            updated_at=CURRENT_TIMESTAMP WHERE analysis_version<2 AND status='completed'""")
         cur=db.execute("""INSERT INTO ai_summary_jobs(listing_id,status,attempts,next_attempt_at)
             SELECT l.id,'queued',0,0 FROM listings l
             WHERE NOT EXISTS (SELECT 1 FROM ai_summary_jobs j WHERE j.listing_id=l.id)
@@ -81,6 +91,22 @@ def _claim_job():
                 RETURNING id,listing_id,attempts""",(now,now)).fetchone()
         return dict(row) if row else None
 
+def _fetch_official_pdf(url, expected_host, timeout=22):
+    if not _safe_https(url):
+        raise ValueError("PDF adresi resmî HTTPS alan adında değil")
+    req=Request(url,headers={"User-Agent":"KamuPusula/1.0 (+public listing integration)",
+        "Accept":"application/pdf,application/octet-stream;q=0.9"})
+    with urlopen(req,timeout=timeout) as response:
+        final=urlparse(response.geturl())
+        if response.status!=200 or final.scheme!="https" or final.hostname!=expected_host:
+            raise ValueError("PDF yönlendirmesi kurum alan adı dışına çıktı")
+        raw=response.read(12_000_001)
+    if len(raw)>12_000_000 or not raw.startswith(b"%PDF-"):
+        raise ValueError("Resmî PDF geçersiz veya boyut sınırını aşıyor")
+    reader=PdfReader(io.BytesIO(raw),strict=False)
+    pages=[page.extract_text() or "" for page in reader.pages[:30]]
+    return "\n".join(x for x in pages if x.strip())[:50000].strip()
+
 def _fetch_official_html(url, expected_host, timeout=14):
     if not _safe_https(url):
         raise ValueError("Resmî olmayan veya güvenli olmayan URL engellendi")
@@ -98,7 +124,7 @@ def _fetch_official_html(url, expected_host, timeout=14):
 
 def _collect_official_sources(listing):
     """Bounded same-institution crawl; collect notice, relevant subpages and official PDFs."""
-    from .sources.official import _HTML, _detail, _get_pdf
+    from .sources.official import _HTML, _detail
     seeds=[]
     for raw in [listing.get("source_url"),*[x.get("source_url") for x in listing.get("_source_links",[])]]:
         url=str(raw or "").strip()
@@ -122,7 +148,7 @@ def _collect_official_sources(listing):
         if parsed.path.casefold().endswith(".pdf"):
             if host not in {urlparse(x).hostname for x in seeds if _safe_https(x)} and not _is_official_host(host):continue
             try:
-                text=_get_pdf(url)
+                text=_fetch_official_pdf(url,host)
                 if text.strip():
                     texts.append("[RESMÎ PDF: "+url+"]\n"+text[:30000]);pdf_urls.append(url);source_urls.append(url)
             except Exception:pass
@@ -206,8 +232,6 @@ def _merge_and_save(listing_id,listing,facts,source_urls):
     for key,value in facts["eligibility_rules"].items():
         if merged_rules.get(key) in (None,"",[],{}):merged_rules[key]=value
     if merged_rules!=(current_rules or {}):updates["eligibility_rules"]=merged_rules
-    if not str(listing.get("description") or "").strip():
-        updates["description"]="\n\n".join(source_urls)[:80000]
     if USE_POSTGRES and updates:
         from psycopg.types.json import Jsonb
         for key in ("eligibility_rules","positions"):
@@ -217,7 +241,12 @@ def _merge_and_save(listing_id,listing,facts,source_urls):
             assignments=", ".join(f"{key}=?" for key in updates)
             db.execute(f"UPDATE listings SET {assignments} WHERE id=?",(*updates.values(),listing_id))
         db.execute("UPDATE listings SET ai_readable_content=? WHERE id=?",
-            ("Kaynaklar: "+", ".join(source_urls[:8])+"\n\n"+facts["summary"],listing_id))
+            ("Resmî kaynaklar: "+", ".join(source_urls[:8])+"\n\n"+facts["summary"],listing_id))
+        checked=datetime.now(timezone.utc).isoformat(timespec="seconds")
+        for source_url in source_urls:
+            db.execute("""INSERT INTO listing_sources(listing_id,source_url,source_name,last_checked_at)
+                VALUES(?,?,?,?) ON CONFLICT DO NOTHING""",
+                (listing_id,source_url,"Resmî kurum kaynağı (AI incelemesi)",checked))
 
 def _process_one_job():
     job=_claim_job()
@@ -243,7 +272,7 @@ def _process_one_job():
         facts=_clean_facts(data,application_urls)
         _merge_and_save(listing_id,listing,facts,source_urls)
         with connect() as db:
-            db.execute("UPDATE ai_summary_jobs SET status='completed',locked_at=NULL,last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=?",(job_id,))
+            db.execute("UPDATE ai_summary_jobs SET status='completed',analysis_version=2,locked_at=NULL,last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=?",(job_id,))
     except Exception as exc:
         attempts=int(job.get("attempts") or 0)+1
         delay=min(21600,30*(2**min(attempts-1,10)))
