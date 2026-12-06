@@ -136,10 +136,10 @@ def _claim_job():
     now=time.time()
     with connect() as db:
         if USE_POSTGRES:
-            row=db.execute("""UPDATE ai_summary_jobs SET status='processing',locked_at=?,updated_at=CURRENT_TIMESTAMP
+            row=db.execute("""UPDATE ai_summary_jobs SET status='processing',locked_at=?,analysis_version=?,updated_at=CURRENT_TIMESTAMP
                 WHERE id=(SELECT id FROM ai_summary_jobs WHERE status='queued' AND next_attempt_at<=?
                 ORDER BY next_attempt_at,id LIMIT 1 FOR UPDATE SKIP LOCKED)
-                RETURNING id,listing_id,attempts""",(now,now)).fetchone()
+                RETURNING id,listing_id,attempts""",(now,ANALYSIS_VERSION,now)).fetchone()
         else:
             row=db.execute("""UPDATE ai_summary_jobs SET status='processing',locked_at=?,updated_at=CURRENT_TIMESTAMP
                 WHERE id=(SELECT id FROM ai_summary_jobs WHERE status='queued' AND next_attempt_at<=?
