@@ -179,7 +179,7 @@ def _listing_url(url):
 
 def _date(text):
     value = str(text or "")
-    iso = re.search(r"\\b(20\\d{2})[-/.](\\d{1,2})[-/.](\\d{1,2})(?=\\b|T)", value)
+    iso = re.search(r"\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})(?=\b|T)", value)
     if iso:
         year, month, day = map(int, iso.groups())
         try:
