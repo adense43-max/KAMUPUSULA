@@ -349,6 +349,43 @@ def paragraphs(value):
     chunks = re.split(r"\n\s*\n|\r\n", text)
     return "".join("<p>" + esc(x).replace("\n", "<br>") + "</p>" for x in chunks if x.strip())
 
+def ai_summary_html(value):
+    """Render the model's small Markdown subset without trusting generated HTML."""
+    lines = str(value or "").splitlines()
+    output = []
+    list_open = False
+    paragraph = []
+    def close_list():
+        nonlocal list_open
+        if list_open:
+            output.append("</ul>")
+            list_open = False
+    def flush_paragraph():
+        if paragraph:
+            output.append("<p>" + esc(" ".join(paragraph)) + "</p>")
+            paragraph.clear()
+    for raw in lines:
+        line = raw.strip()
+        if not line:
+            flush_paragraph()
+            close_list()
+        elif line.startswith("## "):
+            flush_paragraph()
+            close_list()
+            output.append("<h3>" + esc(line[3:]) + "</h3>")
+        elif line.startswith(("- ", "* ")):
+            flush_paragraph()
+            if not list_open:
+                output.append("<ul>")
+                list_open = True
+            output.append("<li>" + esc(line[2:]) + "</li>")
+        else:
+            close_list()
+            paragraph.append(line)
+    flush_paragraph()
+    close_list()
+    return "".join(output) or "<p>Özet henüz oluşturulmadı.</p>"
+
 def fetch_listings():
     last = None
     for attempt in range(8):
@@ -1210,7 +1247,7 @@ def main():
         original_desc = job_text(j)
         summary = str(j.get("ai_readable_content") or "").strip()
         desc = original_desc.strip()
-        summary_markup = ('<section class="ai-summary-panel"><div class="ai-summary-heading"><span class="ai-summary-kicker">KAMUPUSULA AKILLI ÖZET</span><span class="ai-summary-source">' + esc("Kaynak: " + ("Resmî PDF" if job_source_is_official(j.get("pdf_url")) else ("Resmî kurum sayfası" if job_source_is_official(j.get("source_url")) else "ilan metni"))) + '</span></div><h2>İlanın kısa özeti</h2>' + paragraphs(summary) + '<p class="ai-summary-note">Bu bölüm otomatik hazırlanmış bilgilendirme özetidir. Kesin koşullar için orijinal ilan metnini ve kurum duyurusunu esas alın.</p></section>') if summary else '<section class="ai-summary-panel"><h2>İlan özeti henüz hazırlanmadı</h2><p>Eksik bilgiler tahmin edilmez. Orijinal ilan metnini ve kaynak bağlantısını inceleyin.</p></section>'
+        summary_markup = ('<section class="ai-summary-panel"><div class="ai-summary-heading"><span class="ai-summary-kicker">KAMUPUSULA AKILLI ÖZET</span><span class="ai-summary-source">' + esc("Kaynak: " + ("Resmî PDF" if job_source_is_official(j.get("pdf_url")) else ("Resmî kurum sayfası" if job_source_is_official(j.get("source_url")) else "ilan metni"))) + '</span></div><h2>İlanın kısa özeti</h2>' + ai_summary_html(summary) + '<p class="ai-summary-note">Bu bölüm otomatik hazırlanmış bilgilendirme özetidir. Kesin koşullar için orijinal ilan metnini ve kurum duyurusunu esas alın.</p></section>') if summary else '<section class="ai-summary-panel"><h2>İlan özeti henüz hazırlanmadı</h2><p>Eksik bilgiler tahmin edilmez. Orijinal ilan metnini ve kaynak bağlantısını inceleyin.</p></section>'
         original_markup = ('<details class="original-notice"><summary>Orijinal ilan açıklamasını göster</summary>' + paragraphs(desc) + '</details>') if desc else '<p class="muted">Orijinal ilan metni alınamadı. Kurum duyurusunu açarak kontrol edin.</p>'
         city = str(j.get("city") or "Türkiye geneli")
         kind = str(j.get("recruitment_type") or j.get("institution_type") or "Personel alımı")
