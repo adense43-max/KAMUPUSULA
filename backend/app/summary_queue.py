@@ -434,11 +434,16 @@ def _process_one_job():
             listing["_source_links"]=[dict(x) for x in [*ai_rows,*legacy_rows]]
             listing["_has_ai_sources"]=bool(ai_rows)
         if not ai_enabled():raise RuntimeError("Gemini/Groq API anahtarı henüz yapılandırılmamış")
-        if int(job.get("attempts") or 0)==0 or not listing.get("_has_ai_sources"):
+        if int(job.get("attempts") or 0)==0:
             discovered,search_error=discover_official_urls(listing)
             if discovered:
                 existing=listing.get("_source_links") or []
-                listing["_source_links"]=[{"source_url":url,"source_name":"Groq web aramasıyla bulunan resmî kaynak"} for url in discovered]+existing
+                listing["_source_links"]=[{"source_url":url,"source_name":"Groq web araması adayı"} for url in discovered]+existing
+                with connect() as db:
+                    for url in discovered:
+                        db.execute("""INSERT INTO listing_ai_sources(listing_id,source_url,source_name,last_checked_at)
+                            VALUES(?,?,?,?) ON CONFLICT DO NOTHING""",
+                            (listing_id,url,"Groq web araması adayı",datetime.now(timezone.utc).isoformat()))
                 logger.info("Official web search found %s candidate pages for listing_id=%s",len(discovered),listing_id)
             elif search_error:
                 logger.info("Official web search unavailable for listing_id=%s: %s",listing_id,search_error)
