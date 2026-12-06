@@ -904,6 +904,7 @@ def main():
     (OUT/"assets").mkdir(exist_ok=True)
     (OUT/"assets/turkiye_iller.geojson").write_text((ROOT/"turkiye_iller.geojson").read_text(encoding="utf-8"), encoding="utf-8")
     (OUT/"assets/og-kamupusula.svg").write_text((ROOT/"og-kamupusula.svg").read_text(encoding="utf-8"), encoding="utf-8")
+    (OUT/"assets/dynamic-detail.js").write_text((ROOT/"dynamic-detail.js").read_text(encoding="utf-8"), encoding="utf-8")
     (OUT/"assets/site.css").write_text(CSS + "\n" + (ROOT/"design.css").read_text(encoding="utf-8"), encoding="utf-8")
     preference_robot_path = publish_preference_robot(jobs)
     js = r"""
@@ -1216,7 +1217,7 @@ def main():
  const slug=v=>String(v||'kamu-ilani').toLocaleLowerCase('tr-TR').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,85)||'kamu-ilani';
  const date=v=>{if(!v)return 'Belirtilmemiş';const d=new Date(String(v).slice(0,10)+'T12:00:00+03:00');return isNaN(d)?'Belirtilmemiş':d.toLocaleDateString('tr-TR')};
  function render(j){
-  const url='/ilan/'+slug(j.title)+'-'+encodeURIComponent(j.id)+'/',r=j.eligibility_rules||{};
+  const url='/ilan-detay/?id='+encodeURIComponent(j.id),r=j.eligibility_rules||{};
   const list=v=>Array.isArray(v)?v.join(', '):(v||'');
   const education=list(r.education_levels)||'Belirtilmemiş',departments=list(r.departments)||'Belirtilmemiş';
   const kpss=list(r.kpss_score_types)||(r.kpss_required===false?'KPSS şartı yok':'Belirtilmemiş');
@@ -1385,6 +1386,16 @@ def main():
             modified = job_modified_date(j)
             if modified:
                 url_lastmod[path] = modified
+
+    # A single live detail endpoint handles listings published after this static build.
+    # Homepage cards refresh from the API every 20 seconds, so their details must not
+    # depend on whether an individual static SEO page existed at build time.
+    dynamic_detail_body = page_hero("İlan detayları", "İlanın güncel bilgileri ve resmî başvuru kaynakları.", "/ilan-detay/", "İlan detayı")
+    dynamic_detail_body += '<main class="container"><article class="detail-panel" id="dynamic-detail"><p>İlan bilgileri yükleniyor…</p></article></main>'
+    dynamic_detail_page = shell("İlan detayları | KamuPusula", "Kamu personel ilanı ayrıntıları ve resmî başvuru bağlantıları.", "/ilan-detay/", dynamic_detail_body, "ilanlar", "noindex,follow")
+    dynamic_detail_page = dynamic_detail_page.replace("</body>", '<script defer src="/assets/dynamic-detail.js" data-api="'+esc(API)+'"></script></body>', 1)
+    (OUT/"ilan-detay"/"index.html").parent.mkdir(parents=True, exist_ok=True)
+    (OUT/"ilan-detay"/"index.html").write_text(dynamic_detail_page, encoding="utf-8")
 
     # City landing pages only when they contain enough live listings to be useful.
     city_groups=defaultdict(list)
