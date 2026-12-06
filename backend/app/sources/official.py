@@ -110,7 +110,7 @@ def _pdf_publication_date(pdf_text):
         return None
     lines = [re.sub(r"\s+", " ", line).strip() for line in pdf_text.splitlines()]
     label = re.compile(
-        r"(?:yay\s*[ıi]n(?:lanma|lanma)?|yay[ıi]mlanma|ilan|duyuru)\s*"
+        r"(?:yay\s*[ıi]n(?:lanma|lanma)?|yay[ıi]mlanma|ilan|duyuru|neşir|nesir)\s*"
         r"(?:tarihi|tarihinde|tarih)\s*[:：-]?",
         re.I,
     )
@@ -124,12 +124,53 @@ def _pdf_publication_date(pdf_text):
         if candidate:
             return candidate
     match = re.search(
-        r"((?:\d{1,2}[./-]\d{1,2}[./-]20\d{2})|(?:\d{1,2}\s+[A-Za-zÇĞİÖŞÜçğıöşü]+\s+20\d{2}))"
+        r"((?:\d{1,2}[./-]\d{1,2}[./-]20\d{2})|(?:20\d{2}-\d{1,2}-\d{1,2})|(?:\d{1,2}\s+[A-Za-zÇĞİÖŞÜçğıöşü]+\s+20\d{2}))"
         r"\s+(?:tarihinde\s+)?(?:yayımlanmış|yayınlanmış|ilan\s+edilmiş)",
         pdf_text,
         re.I,
     )
     return _date(match.group(1)) if match else None
+
+def _html_publication_date(html, blocks, page_text):
+    """Find a publication date on the notice page, never a deadline or application date."""
+    # Structured metadata is preferred because it is explicitly typed as publication time.
+    metadata_patterns = (
+        r'<meta[^>]+(?:property|name)=["\'](?:article:published_time|datePublished|publishdate|publication_date)["\'][^>]+content=["\']([^"\']+)["\']',
+        r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+(?:property|name)=["\'](?:article:published_time|datePublished|publishdate|publication_date)["\']',
+        r'"datePublished"\s*:\s*"([^"]+)"',
+    )
+    for pattern in metadata_patterns:
+        match = re.search(pattern, html or "", re.I)
+        if match:
+            parsed = _date(match.group(1))
+            if parsed:
+                return parsed
+
+    # Date labels are matched as complete labels; generic "Tarih" is intentionally excluded.
+    labels = (
+        "Yayın tarihi", "Yayınlanma tarihi", "Yayımlanma tarihi",
+        "İlan yayın tarihi", "İlan yayımlanma tarihi", "İlan tarihi",
+        "Duyuru tarihi", "Yayımlanma tarihi", "Eklenme tarihi",
+        "Yayın tarihi:", "Yayın:",
+    )
+    parsed = _labeled_date(blocks, page_text, labels)
+    if parsed:
+        return parsed
+
+    # Some pages render the same explicit label inline or in a <time> element.
+    patterns = (
+        r"(?:yay[ıi]n(?:lanma|lanma)?|yayımlanma|ilan|duyuru|eklenme)\s*tarihi\s*[:：-]?\s*([^|<\n]{4,50})",
+        r"\bYayın\s*[:：-]\s*([^|<\n]{4,40})",
+        r'<time[^>]+datetime=["\']([^"\']+)["\']',
+    )
+    for pattern in patterns:
+        match = re.search(pattern, html or "", re.I)
+        if match:
+            parsed = _date(match.group(1))
+            if parsed:
+                return parsed
+    return None
+
 
 def _listing_url(url):
     p = urlparse(url)
@@ -137,7 +178,15 @@ def _listing_url(url):
 
 
 def _date(text):
-    numeric = re.search(r"\b(\d{1,2})[./-](\d{1,2})[./-](20\d{2})\b", text)
+    value = str(text or "")
+    iso = re.search(r"\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b", value)
+    if iso:
+        year, month, day = map(int, iso.groups())
+        try:
+            return datetime(year, month, day).date().isoformat()
+        except ValueError:
+            return None
+    numeric = re.search(r"\b(\d{1,2})[./-](\d{1,2})[./-](20\d{2})\b", value)
     if numeric:
         day, month, year = map(int, numeric.groups())
         try:
@@ -146,7 +195,7 @@ def _date(text):
             return None
     months = {"ocak":"01","şubat":"02","mart":"03","nisan":"04","mayıs":"05","haziran":"06",
       "temmuz":"07","ağustos":"08","eylül":"09","ekim":"10","kasım":"11","aralık":"12"}
-    m = re.search(r"\b(\d{1,2})\s+([a-zçğıöşü]+)\s+(20\d{2})\b", text, re.I)
+    m = re.search(r"\b(\d{1,2})\s+([a-zçğıöşü]+)\s+(20\d{2})\b", value, re.I)
     if not m or m.group(2).casefold() not in months:
         return None
     try:
@@ -364,9 +413,12 @@ def _detail(url, card_label=""):
     html_blocks = p.blocks
     notice_blocks = [("p", line.strip()) for line in pdf_text.splitlines() if line.strip()] if pdf_text else html_blocks
     text = pdf_text or html_text
+    # Prefer an explicitly labelled date in the PDF; if absent, inspect the official
+    # detail page metadata and visible publication labels. Never substitute application dates.
     announcement_start = (
-        _pdf_publication_date(pdf_text) if pdf_text else
-        _labeled_date(html_blocks, html_text, ("İlan başlangıç tarihi", "İlan başlangıç", "İlan başlangıcı", "Yayın tarihi", "Yayımlanma tarihi", "İlan tarihi", "Duyuru tarihi"))
+        _pdf_publication_date(pdf_text)
+        or _html_publication_date(html, html_blocks, html_text)
+        or _labeled_date(html_blocks, html_text, ("İlan başlangıç tarihi", "İlan başlangıç", "İlan başlangıcı"))
     )
     application_start = _labeled_date(notice_blocks, text, ("Başvuru başlangıç tarihi", "Başvuru başlangıcı", "Başvuruların başlangıç tarihi", "Başvuruların başlangıcı", "Başlangıç tarihi"))
     application_end = _labeled_date(notice_blocks, text, ("Başvuru bitiş tarihi", "Başvuru bitiş", "İlan bitiş tarihi", "İlan bitiş", "Son başvuru tarihi", "Son başvuru"))
