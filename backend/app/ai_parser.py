@@ -117,8 +117,6 @@ def enrich_candidate(candidate, extractor=extract_with_ai):
     for key, value in new_rules.items():
         if key not in ai_allowed_rules:
             continue
-        if key in ai_untrusted_rules:
-            continue
         if key not in merged or merged[key] in (None, "", [], {}):
             merged[key] = value
             changed = True
