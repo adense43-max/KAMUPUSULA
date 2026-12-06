@@ -851,7 +851,7 @@ def _sanitize_candidate_facts(item):
             item["application_method"] = None
 
 
-def _ingest_candidates(candidates, source_label, progress_callback=None):
+def _ingest_candidates(candidates, source_label, progress_callback=None, force_summary_refresh=False):
     # Apply idempotent schema upgrades before any candidate is written.
     init_db()
     inserted = 0
@@ -888,22 +888,37 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
         _sanitize_candidate_facts(item)
     summary_attempted = 0
     summary_created = 0
+    summary_failed = 0
+    summary_skipped_no_pdf = 0
     if ai_enabled() and candidates:
-        # Avoid charging for unchanged listings that already have a summary.
-        with connect() as db:
-            existing = db.execute("""SELECT l.source_url,s.source_url AS reference_url
-                FROM listings l LEFT JOIN listing_sources s ON s.listing_id=l.id
-                WHERE COALESCE(l.ai_readable_content,'')<>''""").fetchall()
-        summarized_urls = {
-            str(value) for row in existing for value in (row["source_url"], row["reference_url"])
-            if value
-        }
-        pending_summaries = [
-            item for item in candidates
-            if not item.get("ai_readable_content")
-            and item.get("source_url") not in summarized_urls
-            and item.get("source_reference_url") not in summarized_urls
-        ]
+        if force_summary_refresh:
+            # The explicit PDF-summary action must regenerate existing summaries too.
+            # _detail() places extracted PDF text in description and sets pdf_url only
+            # when a real PDF was found on the source page.
+            pending_summaries = [
+                item for item in candidates
+                if item.get("pdf_url") and len(str(item.get("description") or "").strip()) >= 120
+            ]
+            summary_skipped_no_pdf = sum(
+                1 for item in candidates
+                if not item.get("pdf_url") or len(str(item.get("description") or "").strip()) < 120
+            )
+        else:
+            # Normal source refresh avoids charging for unchanged listings.
+            with connect() as db:
+                existing = db.execute("""SELECT l.source_url,s.source_url AS reference_url
+                    FROM listings l LEFT JOIN listing_sources s ON s.listing_id=l.id
+                    WHERE COALESCE(l.ai_readable_content,'')<>''""").fetchall()
+            summarized_urls = {
+                str(value) for row in existing for value in (row["source_url"], row["reference_url"])
+                if value
+            }
+            pending_summaries = [
+                item for item in candidates
+                if not item.get("ai_readable_content")
+                and item.get("source_url") not in summarized_urls
+                and item.get("source_reference_url") not in summarized_urls
+            ]
         summary_attempted = len(pending_summaries)
         with ThreadPoolExecutor(max_workers=3) as pool:
             futures = {
@@ -917,8 +932,10 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                     if summary:
                         item["ai_readable_content"] = summary
                         summary_created += 1
+                    else:
+                        summary_failed += 1
                 except Exception:
-                    continue
+                    summary_failed += 1
     checked = source_checked_at()
     with connect() as db:
         # Remove source-link rows left behind by older databases where the FK did not cascade.
@@ -1036,7 +1053,8 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
             "additional_sources_linked":linked,"duplicates_skipped":duplicates,
             "refreshed_existing":refreshed_existing,"failed_candidates":failed,"failure_samples":failure_samples,
             "ai_enabled":ai_enabled(),"summary_candidates_attempted":summary_attempted,
-            "summary_candidates_created":summary_created,"ai_candidates_attempted":ai_attempted,"ai_candidates_enriched":ai_enriched,
+            "summary_candidates_created":summary_created,"summary_candidates_failed":summary_failed,
+            "summary_candidates_skipped_no_pdf":summary_skipped_no_pdf,"ai_candidates_attempted":ai_attempted,"ai_candidates_enriched":ai_enriched,
             "analysis_mode":"rule_based" + ("+optional_ai" if ai_enabled() else ""),
             "rule_based_candidates_attempted":rule_based_attempted,
             "rule_based_candidates_enriched":rule_based_enriched,
@@ -1111,7 +1129,7 @@ def ingest_memurobotu(background_tasks: BackgroundTasks, request: Request,
 
 _MEMUROBOTU_REFRESH_JOB = {"status":"idle","started_at":None,"finished_at":None,"result":None,"error":None}
 
-def _run_memurobotu_refresh():
+def _run_memurobotu_refresh(force_summary_refresh=False):
     try:
         candidates = fetch_memurobotu_announcements()
         # Also revisit every archived MemuRobotu detail URL already linked to a record.
@@ -1135,7 +1153,7 @@ def _run_memurobotu_refresh():
                     except Exception:
                         continue
         candidates.extend(historical_rows)
-        result = _ingest_candidates(candidates, "MemuRobotu")
+        result = _ingest_candidates(candidates, "MemuRobotu", force_summary_refresh=force_summary_refresh)
         result["historical_source_pages_checked"] = len(historical_rows)
         result["historical_source_pages_found"] = len(historical_urls)
         _MEMUROBOTU_REFRESH_JOB.update({"status":"completed","finished_at":source_checked_at(),"result":result,"error":None})
@@ -1170,8 +1188,8 @@ def backfill_all_notice_summaries(background_tasks: BackgroundTasks, request: Re
         return {"status":"running"}
     _MEMUROBOTU_REFRESH_JOB.update({"status":"running","started_at":source_checked_at(),
                                     "finished_at":None,"result":None,"error":None})
-    background_tasks.add_task(_run_memurobotu_refresh)
-    return {"status":"started","message":"Geçmiş ilanlar PDF kaynaklarından yeniden okunup özetlenecek."}
+    background_tasks.add_task(_run_memurobotu_refresh, True)
+    return {"status":"started","message":"Geçmiş ilanların PDF özetleri yeniden oluşturulacak."}
 
 
 @app.get("/admin/refresh/memurobotu/status")
