@@ -24,7 +24,7 @@ const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const api=async(path,options={})=>{const response=await fetch(path,{...options,credentials:'same-origin',headers:{'Accept':'application/json',...(options.body?{'Content-Type':'application/json'}:{}),...(options.headers||{})}});const raw=await response.text();let data={};try{data=raw?JSON.parse(raw):{}}catch{data={detail:raw}}if(!response.ok)throw new Error(data.detail||('HTTP '+response.status));return data};
 $('scan-now').onclick=()=>parent.postMessage({type:'KAMUPUSULA_RUN_MEMUROBOTU'},location.origin);
-window.addEventListener('message',event=>{if(event.origin!==location.origin||!event.data)return;if(event.data.type==='KAMUPUSULA_THEME')document.body.classList.toggle('dark',!!event.data.dark);if(event.data.type==='KAMUPUSULA_SCAN_BUSY')$('scan-now').disabled=!!event.data.busy;if(event.data.type==='KAMUPUSULA_SCAN_STATUS_REFRESH'){refreshScan();loadLiveListings();refreshAiQueue();refreshWorkflowTable();refreshWorkflowTable();refreshWorkflowTable()}});
+window.addEventListener('message',event=>{if(event.origin!==location.origin||!event.data)return;if(event.data.type==='KAMUPUSULA_THEME')document.body.classList.toggle('dark',!!event.data.dark);if(event.data.type==='KAMUPUSULA_SCAN_BUSY')$('scan-now').disabled=!!event.data.busy;if(event.data.type==='KAMUPUSULA_SCAN_STATUS_REFRESH'){refreshScan();loadLiveListings();refreshAiQueue();refreshWorkflowTable()}});
 
 async function refreshWorkflowTable(){
  try{
