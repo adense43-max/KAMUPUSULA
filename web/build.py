@@ -1132,7 +1132,7 @@ def main():
       <div class="home-layout">
         <section class="home-feed" aria-label="Güncel kamu ilanları">
           {home_map_compass}
-          <section class="section"><div class="section-heading"><div><h2>Güncel kamu ilanları</h2><p>En son eklenen personel alım duyuruları.</p></div><a class="section-link" href="/ilanlar/">Tüm ilanları gör →</a></div><div class="job-grid">{all_cards}</div></section>
+          <section class="section"><div class="section-heading"><div><h2>Güncel kamu ilanları</h2><p>En son eklenen personel alım duyuruları.</p></div><a class="section-link" href="/ilanlar/">Tüm ilanları gör →</a></div><div class="job-grid" data-live-home-feed>{all_cards}</div></section>
           <section class="section deadline-timeline"><div class="section-heading"><div><h2>Yaklaşan son başvuru tarihleri</h2><p>Son tarihi yaklaşan, güncel ilanlardan ayrı ve tarih sırasına göre.</p></div><a class="section-link" href="/ilanlar/?sort=deadline">Tüm tarihleri gör →</a></div><div class="deadline-timeline-list">{upcoming_cards}</div></section>
         </section>
         <aside class="home-side" aria-label="İlan keşif bağlantıları">
@@ -1154,7 +1154,23 @@ def main():
       <div class="notice">KamuPusula bağımsız bir bilgilendirme platformudur; resmî kurum değildir. İlan koşulları ve başvuru süreçlerinde ilgili kurumun güncel duyurusu esastır.</div>
     </main>'''
     home = home.replace('      <div class="home-layout">', homepage_experience_panel(jobs) + '\n      <div class="home-layout">', 1)
-    (OUT/"index.html").write_text(shell("KamuPusula | Güncel Kamu Personel ve Memur İlanları","Türkiye'deki güncel kamu personel alımı, memur, sözleşmeli personel ve kamu iş ilanlarını kurum, şehir ve alım türüne göre keşfedin.","/",home),encoding="utf-8")
+    home_page = shell("KamuPusula | Güncel Kamu Personel ve Memur İlanları","Türkiye'deki güncel kamu personel alımı, memur, sözleşmeli personel ve kamu iş ilanlarını kurum, şehir ve alım türüne göre keşfedin.","/",home)
+    # Refresh the server-rendered homepage feed from the public approved-listings API.
+    live_home_script = r"""
+<script>
+(function(){
+ const grid=document.querySelector('[data-live-home-feed]');if(!grid)return;
+ const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const slug=v=>String(v||'kamu-ilani').toLocaleLowerCase('tr-TR').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,85)||'kamu-ilani';
+ const date=v=>{if(!v)return 'Belirtilmemiş';const d=new Date(String(v).slice(0,10)+'T12:00:00+03:00');return isNaN(d)?'Belirtilmemiş':d.toLocaleDateString('tr-TR')};
+ function render(j){const url='/ilan/'+slug(j.title)+'-'+encodeURIComponent(j.id)+'/';return '<article class="job-card"><div class="job-card-top"><span class="job-type">'+esc(j.recruitment_type||'Personel alımı')+'</span><span class="source-trust">Yayında</span></div><div class="job-card-content"><p class="job-institution">'+esc(j.institution||'Kurum bilgisi')+'</p><h3><a href="'+url+'">'+esc(j.title||'Kamu personel alımı')+'</a></h3><div class="job-meta"><span>'+esc(j.city||'Belirtilmemiş')+'</span><span>Son başvuru: '+date(j.application_end_date||j.deadline)+'</span></div></div><div class="job-card-bottom"><a class="button-primary" href="'+url+'">İlan detayları →</a></div></article>'}
+ async function refresh(){try{const r=await fetch('https://kamupusula-api.onrender.com/listings',{cache:'no-store'});if(!r.ok)return;const data=await r.json();if(!Array.isArray(data))return;const ids=data.map(x=>x.id).join(',');if(grid.dataset.liveSignature!==ids){grid.innerHTML=data.map(render).join('')||'<p class="muted">Şu anda yayında ilan bulunmuyor.</p>';grid.dataset.liveSignature=ids}const n=data.length.toLocaleString('tr-TR');const count=document.querySelector('.hero-count');if(count)count.textContent=n;const stat=document.querySelector('.stats .stat strong');if(stat)stat.textContent=n;const heading=document.querySelector('.hero h1');if(heading)heading.textContent='Güncel '+n+' kamu ilanını tek yerde bul.'}catch(e){}}
+ refresh();setInterval(refresh,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+})();
+</script>
+""";
+    home_page = home_page.replace("</body>", live_home_script + "</body>")
+    (OUT/"index.html").write_text(home_page,encoding="utf-8")
     # Main searchable directory: server-rendered cards, not JS-only content.
     cards = []
     for j in jobs:
