@@ -640,7 +640,7 @@ def main():
  if(form){
   const params=new URLSearchParams(location.search);
   ['q','city','kind','education','kpss','sort'].forEach(k=>{const el=form.elements[k];if(el&&params.get(k))el.value=params.get(k)});
-  const cards=[...document.querySelectorAll('.job-grid [data-job]')],grid=cards[0]?.parentElement;
+  const cards=[...document.querySelectorAll('.listing-page-grid .job-grid [data-job]')],grid=document.querySelector('.listing-page-grid .job-grid');
   const fitPanel=$('#fit-mode-panel'),fitToggle=$('[data-fit-toggle]'),fitGroups=fitPanel?.querySelector('.fit-groups');
   const fitFields={education:$('#fit-education'),kpss:$('#fit-kpss'),city:$('#fit-city')};
   const savedFit=read('kp_fit_profile',{});
