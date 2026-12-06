@@ -164,7 +164,7 @@ def job_residency(job):
             return str(value)
     if rules.get("residency_required") is True or job.get("residency_required") is True:
         return "İkamet şartı var (il belirtilmemiş)"
-    text = " ".join(str(job.get(k) or "") for k in ("description", "ai_readable_content", "requirements"))
+    text = " ".join(str(job.get(k) or "") for k in ("description", "requirements"))
     match = re.search(r"(?i)([^.!?]{0,70}(?:ikamet|adres kaydı)[^.!?]{0,90})", text)
     return re.sub(r"\s+", " ", match.group(1)).strip() if match else "Belirtilmemiş"
 
@@ -406,7 +406,7 @@ def job_card(job):
         <span class="decision-badge"><b>İkamet</b> {esc(residency_raw)}</span>
         <span class="decision-badge"><b>Yaş</b> {esc(age_raw)}</span>
       </div>
-      <div class="job-card-bottom"><div><strong class="deadline">{esc("Son başvuru: "+date_label(deadline) if deadline else "Son başvuru tarihi belirtilmemiş")}</strong><div>{deadline_badge(deadline)}</div><small class="last-checked">Kaynak kontrolü: {esc(checked)}</small></div><div class="job-actions"><button type="button" class="icon-action favorite-action" data-favorite="{esc(job.get("id"))}" aria-label="Favorilere ekle" title="Favorilere ekle">{star_svg}<span>Kaydet</span></button><button type="button" class="share-action" data-share-title="{title}" data-share-url="{esc(BASE+url)}" title="WhatsApp'ta paylaş">{whatsapp_svg}<span>WhatsApp'ta paylaş</span></button><button type="button" class="compare-action" data-compare="{esc(job.get("id"))}" aria-pressed="false">Karşılaştır</button><a class="text-link" href="{url}">İlan detayları <span aria-hidden="true">→</span></a></div></div>
+      <div class="job-card-bottom"><div><strong class="deadline">{esc("Son başvuru: "+date_label(deadline) if deadline else "Son başvuru tarihi belirtilmemiş")}</strong><div>{deadline_badge(deadline)}</div></div><div class="job-actions"><button type="button" class="icon-action favorite-action" data-favorite="{esc(job.get("id"))}" aria-label="Favorilere ekle" title="Favorilere ekle">{star_svg}<span>Kaydet</span></button><button type="button" class="share-action" data-share-title="{title}" data-share-url="{esc(BASE+url)}" title="WhatsApp'ta paylaş">{whatsapp_svg}<span>WhatsApp'ta paylaş</span></button><button type="button" class="compare-action" data-compare="{esc(job.get("id"))}" aria-pressed="false">Karşılaştır</button><a class="text-link" href="{url}">İlan detayları <span aria-hidden="true">→</span></a></div></div>
 
     </article>'''
 
