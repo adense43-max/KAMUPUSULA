@@ -60,7 +60,7 @@ def test_invalid_seo_metadata_is_not_saved():
 
 def test_evidence_validation_discards_fields_without_verbatim_official_quote():
     official = "https://kurum.gov.tr/duyuru/personel-alimi"
-    text = "Başvurular 10 Aralık 2026 tarihinde başlayacak ve 20 Aralık 2026 tarihinde sona erecektir. Ankara'da 5 büro personeli alınacaktır."
+    text = "[RESMÎ KURUM SAYFASI: "+official+"]\nBaşvurular 10 Aralık 2026 tarihinde başlayacak ve 20 Aralık 2026 tarihinde sona erecektir. Ankara'da 5 büro personeli alınacaktır."
     facts = _clean_facts({
         "summary": "Kurum, Ankara ilinde beş büro personeli alımı yapacağını duyurmuştur. Başvurular belirtilen tarihler arasında kabul edilecek ve adayların resmî duyuruyu incelemesi gerekecektir.",
         "institution": "Örnek Kurum",
@@ -100,3 +100,25 @@ def test_normalise_request_url_percent_encodes_non_ascii_path_and_query():
     url = _normalise_request_url("https://www.ilan.gov.tr/duyuru/başvuru\u00a0şartları?q=öğretmen")
     assert "ba%C5%9Fvuru%C2%A0%C5%9Fartlar%C4%B1" in url
     assert "q=%C3%B6%C4%9Fretmen" in url
+
+
+def test_evidence_quote_must_belong_to_the_attributed_official_page():
+    first = "https://birinci.gov.tr/duyuru"
+    second = "https://ikinci.gov.tr/duyuru"
+    text = (
+        "[RESMÎ KURUM SAYFASI: " + first + "]\\n"
+        "Ankara'da beş büro personeli alınacaktır.\\n"
+        "[RESMÎ KURUM SAYFASI: " + second + "]\\n"
+        "Başvurular 20 Aralık 2026 tarihinde sona erecektir."
+    )
+    facts = _clean_facts({
+        "summary": "Kurum personel alımına ilişkin duyurusunda kadro ve başvuru takvimini açıklamıştır. Adayların başvuru öncesinde resmî sayfadaki koşulları dikkatle incelemesi gerekir.",
+        "city": "Ankara",
+        "deadline": "2026-12-20",
+        "evidence": [
+            {"field": "city", "quote": "Ankara'da beş büro personeli alınacaktır.", "source_url": first},
+            {"field": "deadline", "quote": "Başvurular 20 Aralık 2026 tarihinde sona erecektir.", "source_url": first},
+        ],
+    }, [], [first, second], text)
+    assert facts["city"] == "Ankara"
+    assert facts["deadline"] is None
