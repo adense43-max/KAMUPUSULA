@@ -338,6 +338,27 @@ def _card_metadata(card_label):
     return result
 
 
+def _extract_kpss_facts(text):
+    """Extract only explicit KPSS score types and explicit minimum-score thresholds."""
+    source = re.sub(r"\s+", " ", str(text or ""))
+    score_types = sorted({f"P{value}" for value in re.findall(r"\bKPSS\s*P\s*(\d{1,3})\b", source, re.I)})
+    minimum = None
+    minimum_patterns = (
+        r"\bKPSS\s*P\s*\d{1,3}\s*(?:puan(?:ı|i|u|ü)?(?:\s+türünden)?|puan\s+türünden)?\s*(?:en az|en düşük|minimum)\s*[:：-]?\s*(\d{2,3})(?:[.,]\d+)?\s*(?:puan)?\b",
+        r"\bKPSS\s*(?:puan(?:ı|i|u|ü)?|puan\s+türü)\s*(?:en az|en düşük|minimum)\s*[:：-]?\s*(\d{2,3})(?:[.,]\d+)?\s*(?:puan)?\b",
+        r"\bKPSS(?:['’]den|den)?\s*(?:en az|en düşük|minimum)\s*[:：-]?\s*(\d{2,3})(?:[.,]\d+)?\s*puan\b",
+        r"\b(?:en az|en düşük|minimum)\s*(\d{2,3})(?:[.,]\d+)?\s*puan\s+(?:almak|almış olmak|KPSS)",
+    )
+    for pattern in minimum_patterns:
+        match = re.search(pattern, source, re.I)
+        if match:
+            value = int(match.group(1))
+            if 0 <= value <= 100:
+                minimum = value
+                break
+    return {"kpss_score_types": score_types, "kpss_min_score": minimum}
+
+
 def _is_official_host(host):
     host = (host or "").lower().rstrip(".")
     return any(host == suffix or host.endswith("." + suffix)
@@ -528,13 +549,16 @@ def _detail(url, card_label=""):
     ):
         value = _labeled_value(notice_blocks, text, labels)
         if value: rules[key] = value[:500]
-    if not multi_position_notice:
-        scores = sorted(set(x.upper() for x in re.findall(r"\bKPSS\s*(P\d{1,3})\b", text, re.I)))
-        if scores: rules["kpss_score_types"] = scores
-        year_match = re.search(r"KPSS.{0,100}?(20\d{2})\s*yılı", text, re.I)
-        if year_match: rules["kpss_year"] = int(year_match.group(1))
-        minimum = re.search(r"(?:KPSS\s*P\d{1,3}.{0,60}?en az|en az)\s*(\d{2,3})(?:\s*puan)?", text, re.I)
-        if minimum: rules["minimum_kpss_score"] = int(minimum.group(1))
+    # Common KPSS facts are retained for multi-position notices when the notice
+    # states them globally. A weighted percentage is not an eligibility threshold.
+    kpss_facts = _extract_kpss_facts(text)
+    if kpss_facts["kpss_score_types"]:
+        rules["kpss_score_types"] = kpss_facts["kpss_score_types"]
+    if kpss_facts["kpss_min_score"] is not None:
+        rules["kpss_min_score"] = kpss_facts["kpss_min_score"]
+    year_match = re.search(r"KPSS.{0,100}?(20\d{2})\s*yılı", text, re.I)
+    if year_match:
+        rules["kpss_year"] = int(year_match.group(1))
     # Province comes from explicit location syntax, not every city name mentioned in the notice.
     city_match = re.search(r"\b([A-ZÇĞİÖŞÜ][a-zçğıöşü]+)\s+ili\s+[A-ZÇĞİÖŞÜ]", text)
     if not city_match:
@@ -552,9 +576,6 @@ def _detail(url, card_label=""):
         rules.pop("gender", None)
         rules.pop("minimum_age", None)
         rules.pop("maximum_age", None)
-        for key in ("kpss_score_types", "kpss_year", "minimum_kpss_score", "score_requirement",
-                    "department_requirement", "position_grade", "driving_license"):
-            rules.pop(key, None)
         # Store concise position names separately; keep full requirements in eligibility_rules.
         positions = list(dict.fromkeys(x["title"] for x in position_details if x.get("title")))
         first_position = position_details[0]

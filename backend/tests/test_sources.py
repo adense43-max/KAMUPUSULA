@@ -308,3 +308,40 @@ def test_detail_finds_pdf_linked_from_selected_official_notice(monkeypatch):
     row = official._detail("https://memurobotu.com/ilan/personel-alimi")
     assert row["pdf_url"] == "https://kurum.gov.tr/dosyalar/ilan.pdf"
     assert "Üniversitemize personel alımı" in row["description"]
+
+
+
+def test_kpss_extractor_reads_score_type_without_inventing_minimum_from_weighted_score():
+    text = """
+    Var ise 2026 yılına ait KPSS P3 belgesi.
+    KPSSP3 puanının yüzde yetmişi (%70) esas alınarak sıralama yapılacaktır.
+    KPSS puanı olmayan adayın KPSS puanı 70 olarak dikkate alınır.
+    Sınavdan en az 70 puan alınması zorunludur.
+    """
+    facts = official._extract_kpss_facts(text)
+    assert facts["kpss_score_types"] == ["P3"]
+    assert facts["kpss_min_score"] is None
+
+
+def test_kpss_extractor_reads_explicit_minimum_thresholds():
+    assert official._extract_kpss_facts("KPSS P3 puan türünden en az 60 puan almak gerekir.") == {
+        "kpss_score_types": ["P3"], "kpss_min_score": 60
+    }
+    assert official._extract_kpss_facts("KPSS puanı en az 65 olmalıdır.")["kpss_min_score"] == 65
+
+
+def test_multi_position_notice_keeps_common_kpss_requirements(monkeypatch):
+    html = """
+    <h1>İki Pozisyon İçin Personel Alımı</h1>
+    <h2>Kadrolar</h2>
+    <table><tbody>
+      <tr><th scope="row">Bilişim Personeli 1</th><td data-label="Kontenjan">1 kişi</td><td data-label="Eğitim">Lisans</td></tr>
+      <tr><th scope="row">Bilişim Personeli 2</th><td data-label="Kontenjan">1 kişi</td><td data-label="Eğitim">Lisans</td></tr>
+    </tbody></table>
+    <p>Başvuru değerlendirmesinde KPSSP3 puanının yüzde yetmişi (%70) esas alınacaktır.</p>
+    <p>KPSS puanı olmayan adayın puanı 70 olarak dikkate alınır.</p>
+    """
+    monkeypatch.setattr(official, "_get", lambda url: html)
+    row = official._detail("https://memurobotu.com/ilan/iki-pozisyon")
+    assert row["eligibility_rules"]["kpss_score_types"] == ["P3"]
+    assert "kpss_min_score" not in row["eligibility_rules"]

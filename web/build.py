@@ -132,6 +132,22 @@ def job_kpss_label(job):
     return "KPSS'siz" if any(term in text for term in explicit_free) else "Belirtilmemiş"
 
 
+def job_kpss_min_score(job):
+    rules = job_rule_data(job)
+    if rules.get("kpss_required") is False or job.get("kpss_required") is False:
+        return "Yok"
+    value = rules.get("kpss_min_score")
+    if value is None:
+        value = rules.get("min_kpss_score", rules.get("minimum_kpss_score"))
+    if value in (None, ""):
+        return "Belirtilmemiş"
+    try:
+        number = float(value)
+        return f"En az {int(number) if number.is_integer() else number}"
+    except (TypeError, ValueError):
+        return str(value)
+
+
 def job_age_limit(job):
     rules = job_rule_data(job)
     for key in ("age_limit", "age_requirement", "age_condition", "yas_sarti"):
@@ -346,6 +362,7 @@ def job_card(job):
     education_raw = job_education(job)
     education_label = education_raw if education_raw not in ("İlanda belirtilmemiş", "Belirtilmemiş") else "Belirtilmemiş"
     kpss_raw = job_kpss_label(job)
+    kpss_min_raw = job_kpss_min_score(job)
     age_raw = job_age_limit(job)
     residency_raw = job_residency(job)
     education_filter = esc(job_education_filter(job))
@@ -399,6 +416,7 @@ def job_card(job):
       <div class="job-meta"><span>{pin_svg} {city}</span><span>Kontenjan: {vacancy}</span></div>
       <div class="decision-badges" aria-label="Başvuru için önemli koşullar">
         <span class="decision-badge {kpss_class}"><b>KPSS</b> {esc(kpss_raw)}</span>
+        <span class="decision-badge"><b>Asgari KPSS</b> {esc(kpss_min_raw)}</span>
         <span class="decision-badge"><b>Eğitim</b> {esc(education_label)}</span>
         <span class="decision-badge"><b>İkamet</b> {esc(residency_raw)}</span>
         <span class="decision-badge"><b>Yaş</b> {esc(age_raw)}</span>
@@ -1018,14 +1036,14 @@ def main():
         if isinstance(rules,str):
             try: rules=json.loads(rules)
             except Exception: rules={}
-        facts = f'''<div class="detail-facts"><div class="fact"><span>Kurum</span><strong>{esc(institution)}</strong></div><div class="fact"><span>Kurum türü</span><strong>{esc(job_institution_type(j))}</strong></div><div class="fact"><span>Şehir</span><strong>{esc(city)}</strong></div><div class="fact"><span>Alım türü</span><strong>{esc(kind)}</strong></div><div class="fact"><span>Kontenjan</span><strong>{esc(j.get("vacancy_count") or "Kaynakta belirtilmemiş")}</strong></div><div class="fact"><span>Öğrenim düzeyi</span><strong>{esc(job_education(j))}</strong></div><div class="fact"><span>KPSS puan türü</span><strong>{esc(job_kpss_label(j))}</strong></div><div class="fact"><span>İkamet şartı</span><strong>{esc(job_residency(j))}</strong></div><div class="fact"><span>Yaş şartı</span><strong>{esc(job_age_limit(j))}</strong></div><div class="fact"><span>Duyuru tarihi</span><strong>{date_label(j.get("announcement_start_date"))}</strong></div><div class="fact"><span>Başvuru başlangıcı</span><strong>{date_label(j.get("application_start_date"))}</strong></div><div class="fact"><span>Son başvuru</span><strong>{date_label(deadline)}</strong></div></div>'''
+        facts = f'''<div class="detail-facts"><div class="fact"><span>Kurum</span><strong>{esc(institution)}</strong></div><div class="fact"><span>Kurum türü</span><strong>{esc(job_institution_type(j))}</strong></div><div class="fact"><span>Şehir</span><strong>{esc(city)}</strong></div><div class="fact"><span>Alım türü</span><strong>{esc(kind)}</strong></div><div class="fact"><span>Kontenjan</span><strong>{esc(j.get("vacancy_count") or "Kaynakta belirtilmemiş")}</strong></div><div class="fact"><span>Öğrenim düzeyi</span><strong>{esc(job_education(j))}</strong></div><div class="fact"><span>KPSS puan türü</span><strong>{esc(job_kpss_label(j))}</strong></div><div class="fact"><span>Asgari KPSS puanı</span><strong>{esc(job_kpss_min_score(j))}</strong></div><div class="fact"><span>İkamet şartı</span><strong>{esc(job_residency(j))}</strong></div><div class="fact"><span>Yaş şartı</span><strong>{esc(job_age_limit(j))}</strong></div><div class="fact"><span>Duyuru tarihi</span><strong>{date_label(j.get("announcement_start_date"))}</strong></div><div class="fact"><span>Başvuru başlangıcı</span><strong>{date_label(j.get("application_start_date"))}</strong></div><div class="fact"><span>Son başvuru</span><strong>{date_label(deadline)}</strong></div></div>'''
         positions_html = ""
         if positions:
             positions_html = "<h2>Pozisyonlar</h2><ul>" + "".join("<li>"+esc(x)+"</li>" for x in positions if x) + "</ul>"
         rules_html = ""
         if isinstance(rules,dict) and rules:
             bits=[]
-            for key,label in [("education_levels","Öğrenim düzeyi"),("departments","Bölüm"),("kpss_score_types","KPSS puan türü"),("min_kpss_score","Asgari KPSS puanı"),("age_limit","Yaş şartı"),("exam_type","Sınav türü")]:
+            for key,label in [("education_levels","Öğrenim düzeyi"),("departments","Bölüm"),("kpss_score_types","KPSS puan türü"),("kpss_min_score","Asgari KPSS puanı"),("age_limit","Yaş şartı"),("exam_type","Sınav türü")]:
                 val=rules.get(key)
                 if val: bits.append("<li><b>"+label+":</b> "+esc(", ".join(map(str,val)) if isinstance(val,list) else val)+"</li>")
             if bits: rules_html="<h2>Yapılandırılmış başvuru koşulları</h2><ul>"+"".join(bits)+"</ul><p>Bu alanlar yalnızca ilanda yapılandırılmış bilgilerden oluşur. İlanın bütün özel şartları için resmî metni okuyun.</p>"
