@@ -848,17 +848,16 @@ def list_listings(
                     sources_by_listing.setdefault(source["listing_id"], []).append(dict(source))
         for item in items:
             primary_url = item.get("source_url")
-            links = ([{
-                "source_url": primary_url,
-                "source_name": item.get("source_name") or "Kaynak",
-                "last_checked_at": item.get("last_checked_at"),
-            }] if primary_url else [])
-            seen = {primary_url} if primary_url else set()
-            for source in sources_by_listing.get(item["id"], []):
-                url = source["source_url"]
-                if url not in seen:
-                    seen.add(url)
-                    links.append({key: source[key] for key in ("source_url","source_name","last_checked_at")})
+            official_sources = sources_by_listing.get(item["id"], [])
+            links = [{key: source[key] for key in ("source_url","source_name","last_checked_at")}
+                     for source in official_sources]
+            seen = {link["source_url"] for link in links}
+            primary_host = (urlsplit(str(primary_url or "")).hostname or "").lower().rstrip(".")
+            if primary_url and primary_url not in seen and not (
+                (primary_host == "memurobotu.com" or primary_host.endswith(".memurobotu.com")) and links
+            ):
+                links.append({"source_url": primary_url, "source_name": item.get("source_name") or "Kaynak",
+                              "last_checked_at": item.get("last_checked_at")})
             item["source_links"] = links
         return items
 
@@ -875,11 +874,7 @@ def get_listing_detail(listing_id: int):
             UNION SELECT source_url,source_name,last_checked_at FROM listing_sources WHERE listing_id=?""",
             (listing_id,listing_id)).fetchall()
         links=[]
-        primary=item.get("source_url")
-        if primary:
-            links.append({"source_url":primary,"source_name":item.get("source_name") or "Kaynak",
-                          "last_checked_at":item.get("last_checked_at")})
-        seen={primary} if primary else set()
+        seen=set()
         for source in source_rows:
             url=str(source["source_url"] or "")
             parsed=urlsplit(url)
@@ -891,6 +886,13 @@ def get_listing_detail(listing_id: int):
             if official and url not in seen:
                 seen.add(url)
                 links.append(dict(source))
+        primary=item.get("source_url")
+        primary_host=(urlsplit(str(primary or "")).hostname or "").lower().rstrip(".")
+        if primary and primary not in seen and not (
+            (primary_host=="memurobotu.com" or primary_host.endswith(".memurobotu.com")) and links
+        ):
+            links.append({"source_url":primary,"source_name":item.get("source_name") or "Kaynak",
+                          "last_checked_at":item.get("last_checked_at")})
         item["source_links"]=links
         return item
 
@@ -1626,7 +1628,7 @@ def list_reminders(user_id: str):
 
 @app.get("/listings/{listing_id}/sources")
 def listing_source_links(listing_id: int):
-    """Expose one primary source per listing; never enumerate fuzzy related-source rows."""
+    """Return verified official destinations before any aggregator fallback."""
     with connect() as db:
         row = db.execute(
             f"SELECT source_name,source_url,last_checked_at FROM listings WHERE id=? AND status='approved' AND {_ACTIVE_DEADLINE_SQL}",
@@ -1634,7 +1636,30 @@ def listing_source_links(listing_id: int):
         ).fetchone()
         if not row:
             raise HTTPException(404, "Yayımlanmış ilan bulunamadı")
-        return ([dict(row)] if row["source_url"] else [])
+        sources = db.execute(
+            """SELECT source_name,source_url,last_checked_at FROM listing_ai_sources
+               WHERE listing_id=? AND source_name NOT IN ('Web araması adayı','Groq web araması adayı')
+               UNION SELECT source_name,source_url,last_checked_at FROM listing_sources WHERE listing_id=?""",
+            (listing_id, listing_id)
+        ).fetchall()
+        links=[]
+        seen=set()
+        for source in sources:
+            url=str(source["source_url"] or "")
+            parsed=urlsplit(url)
+            host=(parsed.hostname or "").lower().rstrip(".")
+            if parsed.scheme=="https" and any(host==suffix or host.endswith("."+suffix)
+                    for suffix in ("gov.tr","edu.tr","bel.tr","k12.tr")) and url not in seen:
+                seen.add(url)
+                links.append(dict(source))
+        primary=dict(row)
+        primary_host=(urlsplit(str(primary.get("source_url") or "")).hostname or "").lower().rstrip(".")
+        if primary.get("source_url") and primary["source_url"] not in seen and not (
+            (primary_host=="memurobotu.com" or primary_host.endswith(".memurobotu.com")) and links
+        ):
+            links.append(primary)
+        return links
+
 
 @app.get("/users/{user_id}/favorites")
 def get_favorites(user_id: str):
