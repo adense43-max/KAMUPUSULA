@@ -477,6 +477,14 @@ def parsed_date(value):
 def job_publication_date(job):
     # Only a real, non-future publication date from the notice is sortable as "new".
     published = parsed_date(job.get('announcement_start_date') or job.get('published_at') or job.get('publication_date') or job.get('date_published'))
+    if not published:
+        raw = job_source_text(job)
+        match = re.search(
+            r"(?i)(?:ilan|yayın|duyuru)\\s+tarihi\\s*[:：-]?\\s*(\\d{1,2}[./-]\\d{1,2}[./-]\\d{4}|\\d{4}-\\d{2}-\\d{2})",
+            raw,
+        )
+        if match:
+            published = parsed_date(match.group(1).replace("/", ".") if "-" not in match.group(1) or match.group(1).count("-") == 2 and match.group(1).startswith("20") is False else match.group(1))
     return published if published and published <= today_local() else None
 
 def job_publication_sort_key(job):
