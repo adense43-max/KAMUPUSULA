@@ -263,12 +263,22 @@ def _detail(url, card_label=""):
                 institution = value; break
 
     official = None
+    application_portal = None
     for href, label in p.links:
-        if not href: continue
-        target = urljoin(url, href); host = urlparse(target).hostname
-        if host not in HOSTS and target.startswith("https://") and any(
-            w in label.casefold() for w in ("resmî ilan", "resmi ilan", "başvuru", "kariyer kapısı")):
-            official = target; break
+        if not href:
+            continue
+        target = urljoin(url, href)
+        host = urlparse(target).hostname
+        label_folded = label.casefold()
+        if host not in HOSTS and target.startswith("https://"):
+            if application_portal is None and any(
+                word in label_folded for word in ("başvuru yap", "başvuru sistemi", "online başvuru", "başvuru adresi")
+            ):
+                application_portal = target
+            if official is None and any(
+                word in label_folded for word in ("resmî ilan", "resmi ilan", "ilan metni", "kurum duyurusu")
+            ):
+                official = target
 
     announcement_start = _labeled_date(p.blocks, text, ("İlan başlangıç tarihi", "İlan başlangıç", "İlan başlangıcı", "Yayın tarihi", "Yayımlanma tarihi"))
     application_start = _labeled_date(p.blocks, text, ("Başvuru başlangıç tarihi", "Başvuru başlangıcı", "Başvuruların başlangıç tarihi", "Başvuruların başlangıcı", "Başlangıç tarihi"))
@@ -431,8 +441,10 @@ def fetch_memurobotu_announcements(progress_callback=None):
                 rows[i] = {"title":(label or "Kamu personel alım ilanı")[:240],
                   "institution":"Kurum bilgisi ilan detayında doğrulanacak",
                   "description":"MemuRobotu listesinde bulundu; detay sayfası geçici olarak okunamadı. Resmî ilan metnini kontrol edin.",
-                  "source_url":url,"source_reference_url":url,"source_name":SOURCE_NAME,"pdf_url":None,"eligibility_rules":{},
-                  "city":None,"deadline":None,"recruitment_type":None,"vacancy_count":None,"application_method":None}
+                   "source_url":url,"source_reference_url":url,"source_name":"MemuRobotu (ikincil kaynak)","pdf_url":None,"eligibility_rules":{},
+                  "city":None,"deadline":None,"recruitment_type":None,"vacancy_count":None,"application_method":None,
+                  "announcement_start_date":None,"application_start_date":None,"application_end_date":None,"positions":[],
+                  "last_checked_at":checked_at()}
             completed_details += 1
             report("details", 20 + 60 * completed_details / max(1, len(found)),
                    completed_details, len(found), len(found))
