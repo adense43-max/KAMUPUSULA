@@ -70,6 +70,10 @@ async function watchSummaryBackfill(){
   const x=s.result||{};
   if(s.status==='completed'){
    say('PDF özetleme tamamlandı · bulunan: '+(x.found||0)+' · PDF metni uygun: '+(x.summary_candidates_attempted||0)+' · oluşturulan: '+(x.summary_candidates_created||0)+' · başarısız: '+(x.summary_candidates_failed||0)+' · PDF/metin bulunamadı: '+(x.summary_candidates_skipped_no_pdf||0)+' · güncellenen ilan: '+(x.refreshed_existing||0));
+   if(x.summary_failure_reasons&&Object.keys(x.summary_failure_reasons).length){
+    const reasons=Object.entries(x.summary_failure_reasons).map(([reason,count])=>count+'× '+reason).join(' | ');
+    say('Özetleme hata ayrıntısı: '+reasons,true);
+   }
    await loadListings();await loadDashboard();
   }else if(s.status==='failed'){say('PDF özetleme başarısız: '+(s.error||'Bilinmeyen hata'),true)}
  }catch(e){say(e.message,true);setTimeout(watchSummaryBackfill,5000)}
