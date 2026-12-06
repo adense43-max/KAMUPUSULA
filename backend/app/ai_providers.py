@@ -29,10 +29,14 @@ def configured_providers():
         from .secret_store import get_provider_api_key
         gemini_key = get_provider_api_key("gemini")
         groq_key = get_provider_api_key("groq")
+        exa_key = get_provider_api_key("exa")
     except Exception:
         gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
         groq_key = os.getenv("GROQ_API_KEY", "").strip()
-    keys = {"gemini": gemini_key, "groq": groq_key, "openai": _openai_key()}
+        exa_key = os.getenv("EXA_API_KEY", "").strip()
+    # Exa is a web-search credential, not an LLM provider. Expose its
+    # availability to queue status without adding it to the AI model order.
+    keys = {"gemini": gemini_key, "groq": groq_key, "exa": exa_key, "openai": _openai_key()}
     configured = {name for name, key in keys.items() if key}
     requested = [x.strip().lower() for x in os.getenv(
         "KAMUPUSULA_AI_PROVIDER_ORDER", "gemini"
