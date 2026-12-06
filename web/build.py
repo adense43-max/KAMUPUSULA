@@ -143,7 +143,7 @@ def job_kpss_min_score(job):
         return "Belirtilmemiş"
     try:
         number = float(value)
-        return f"En az {int(number) if number.is_integer() else number:g}"
+        return f"En az {int(number) if number.is_integer() else number}"
     except (TypeError, ValueError):
         return str(value)
 
