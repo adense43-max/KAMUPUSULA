@@ -18,13 +18,18 @@ def clean_listing_text(value) -> str:
         "",
         value,
     )
-    ignored_labels = {"kesfet", "yasal", "destek"}
+    removable_trailing_labels = {"kesfet", "yasal", "destek"}
     paragraphs = []
     for paragraph in re.split(r"\n\s*\n|\r\n|\r", value):
         clean = re.sub(r"\s+", " ", paragraph).strip(" \t|–—-")
-        if not clean or _normalized_label(clean) in ignored_labels:
-            continue
-        paragraphs.append(clean)
+        if clean:
+            paragraphs.append(clean)
+
+    # Only strip source navigation/footer labels when they form the final
+    # standalone paragraphs. Keep the same words everywhere in the actual
+    # announcement, including full sentences and paragraphs before the end.
+    while paragraphs and _normalized_label(paragraphs[-1]) in removable_trailing_labels:
+        paragraphs.pop()
     return "\n\n".join(paragraphs).strip()
 
 
