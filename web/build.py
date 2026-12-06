@@ -658,7 +658,8 @@ def main():
    if(!fitFields.education?.value&&!fitFields.kpss?.value&&!fitFields.city?.value)uncertain=true;
    const wantedEdu=fitFields.education?.value||'',wantedScore=fitFields.kpss?.value||'',wantedCity=fitFields.city?.value||'';
    if(wantedEdu){if(!edu||edu.includes('belirtilmemis'))uncertain=true;else if(!edu.includes(norm(wantedEdu)))wrong=true}
-   if(wantedScore){if(score.includes('belirtilmemis'))uncertain=true;else if(wantedScore==='kpsssiz'){if(!score.includes('kpss siz'))wrong=true}else if(!score.includes(norm(wantedScore))&&!score.includes('kpss siz'))wrong=true}
+   const noKpss=score.includes('siz')||score.includes('aranmaz')||score.includes('istenmez');
+   if(wantedScore){if(score.includes('belirtilmemis'))uncertain=true;else if(wantedScore==='kpsssiz'){if(!noKpss)wrong=true}else if(!score.includes(norm(wantedScore))&&!noKpss)wrong=true}
    if(wantedCity){if(!city||city.includes('belirtilmemis'))uncertain=true;else if(!city.includes(norm(wantedCity))&&!city.includes('turkiye geneli'))wrong=true}
    return wrong?'bad':uncertain?'unknown':'good';
   };
