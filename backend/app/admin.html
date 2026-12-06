@@ -72,7 +72,7 @@ async function runScan(){try{const started=await api('/admin/ingest/memurobotu',
 async function watchSummaryBackfill(){
  try{
   const s=await api('/admin/summaries/queue/status');
-  if(s.queued||s.processing){say('Yapay zekâ ilan zenginleştirme kuyruğu · sırada: '+(s.queued||0)+' · işleniyor: '+(s.processing||0)+' · tamamlanan: '+(s.completed||0)+' · başarısız: '+(s.failed||0)+' · yeniden denenen: '+(s.retrying||0)+' · web araması: '+(s.web_search_available?'aktif':'Groq anahtarı yok'));setTimeout(watchSummaryBackfill,5000);return}
+  if(s.queued||s.processing){say('Yapay zekâ ilan zenginleştirme kuyruğu · sırada: '+(s.queued||0)+' · işleniyor: '+(s.processing||0)+' · tamamlanan: '+(s.completed||0)+' · başarısız: '+(s.failed||0)+' · yeniden denenen: '+(s.retrying||0)+' · web araması: '+(s.web_search_available?'Groq anahtarı kayıtlı':'Groq anahtarı yok'));setTimeout(watchSummaryBackfill,5000);return}
   say('İlan bilgi kuyruğu güncel · eksik: '+(s.missing_summaries||0)+' · tamamlanan: '+(s.completed||0)+' · başarısız: '+(s.failed||0)+' · yeniden denenen: '+(s.retrying||0)+' · web araması: '+(s.web_search_available?'aktif':'Groq anahtarı yok'));
   await loadListings();await loadDashboard();
  }catch(e){say(e.message,true);setTimeout(watchSummaryBackfill,10000)}
