@@ -129,13 +129,13 @@ def admin_delete_openai_key(request: Request, x_admin_token: str | None = Header
 def admin_ai_key_status(request: Request, x_admin_token: str | None = Header(default=None)):
     require_admin(request, x_admin_token)
     from .secret_store import provider_api_key_status
-    return {provider: provider_api_key_status(provider) for provider in ("gemini", "groq")}
+    return {provider: provider_api_key_status(provider) for provider in ("gemini", "groq", "exa")}
 
 
 @app.post("/admin/settings/ai-keys/{provider}")
 def admin_save_ai_key(provider: str, payload: dict, request: Request, x_admin_token: str | None = Header(default=None)):
     require_admin(request, x_admin_token)
-    if provider not in {"gemini", "groq"}:
+    if provider not in {"gemini", "groq", "exa"}:
         raise HTTPException(404, "Desteklenmeyen yapay zekâ sağlayıcısı.")
     api_key = str(payload.get("api_key") or "").strip()
     if len(api_key) < 20 or len(api_key) > 500 or any(ch.isspace() for ch in api_key):

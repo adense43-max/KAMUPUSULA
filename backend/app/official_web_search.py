@@ -192,6 +192,47 @@ def _duckduckgo_candidates(listing, timeout=12):
         return [], f"DuckDuckGo araması başarısız: {type(exc).__name__}"+(f" ({str(reason)[:100]})" if reason else "")
 
 
+def discover_official_sources(listing, timeout=45):
+    """Use Exa to search and extract official page text in one request."""
+    try:
+        from .secret_store import get_provider_api_key
+        api_key = get_provider_api_key("exa")
+    except Exception:
+        api_key = os.getenv("EXA_API_KEY", "").strip()
+    if not api_key:
+        return [], "Exa API anahtarı kayıtlı değil"
+    title = str(listing.get("title") or "").strip()[:250]
+    institution = str(listing.get("institution") or "").strip()[:180]
+    payload = {
+        "query": f'"{title}" "{institution}" Türkiye kamu personel alımı resmî duyuru',
+        "type": "auto",
+        "numResults": 8,
+        "includeDomains": ["gov.tr", "edu.tr", "bel.tr", "k12.tr"],
+        "contents": {"text": {"maxCharacters": 12000}}
+    }
+    request = Request(
+        "https://api.exa.ai/search",
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={"x-api-key": api_key, "Content-Type": "application/json", "Accept": "application/json"},
+        method="POST",
+    )
+    try:
+        body = _read_json_response(request, timeout)
+        sources = []
+        seen = set()
+        for result in body.get("results", []):
+            official = _filter_official_urls([result.get("url")])
+            text = str(result.get("text") or "").strip()
+            if not official or not text or official[0] in seen:
+                continue
+            seen.add(official[0])
+            sources.append({"url": official[0], "title": str(result.get("title") or "")[:300],
+                            "text": text[:12000]})
+        return sources, None if sources else "Exa resmî alan adlarında metin içeren sonuç bulamadı"
+    except (HTTPError, URLError, TimeoutError, KeyError, TypeError, ValueError) as exc:
+        return [], _safe_error("Exa arama", exc)
+
+
 def discover_official_urls(listing, timeout=45):
     keys, _order = configured_providers()
     api_key = keys.get("groq")
