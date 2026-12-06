@@ -1309,6 +1309,11 @@ def main():
             source = safe_http_url(official_links[0].get("source_url")) or source
             source_name = str(official_links[0].get("source_name") or "Resmî kurum kaynağı")
         source_host = (urlparse(source).hostname or "").lower() if source else ""
+        # MemuRobotu is an aggregator, not the application/source destination.
+        if source_host == "memurobotu.com" or source_host.endswith(".memurobotu.com"):
+            source = ""
+            source_name = ""
+            source_host = ""
         secondary_source = source_host.endswith("memurobotu.com") or "ikincil" in fold(source_name)
         source_heading = "Yapay zekâ tarafından erişilip doğrulanan resmî kurum sayfaları" if official_links else ("İlanın kaynak sayfası (ikincil kaynak)" if secondary_source else ("Resmî kurum kaynağı" if job_source_is_official(source) else "Kaynak bağlantısı (resmîliği doğrulanmadı)"))
         source_action = "Resmî duyuruyu aç" if official_links or job_source_is_official(source) else ("Kaynak sayfasına git" if secondary_source else "Kaynak bağlantısına git")
@@ -1329,17 +1334,17 @@ def main():
             return value if value not in (None, "") else "Belirtilmemiş"
         for item in (position_details if isinstance(position_details, list) else []):
             if not isinstance(item, dict): continue
-            title = item.get("position") or item.get("title") or item.get("name") or "Pozisyon"
-            position_rows.append("<tr><td>"+esc(title)+"</td><td>"+esc(item.get("vacancy_count") or item.get("vacancy") or "Belirtilmemiş")+"</td><td>"+esc(position_value(item.get("education_levels") or item.get("education")))+"</td><td>"+esc(position_value(item.get("exam_type") or item.get("kpss_score_types")))+"</td><td>"+esc(position_value(item.get("duty") or item.get("description") or "—"))+"</td></tr>")
+            title = item.get("position") or item.get("position_name") or item.get("title") or item.get("name") or "Pozisyon"
+            position_rows.append("<tr><td>"+esc(title)+"</td><td>"+esc(item.get("vacancy_count") or item.get("vacancy") or item.get("quota") or item.get("count") or "Belirtilmemiş")+"</td><td>"+esc(position_value(item.get("education_levels") or item.get("required_education") or item.get("education")))+"</td><td>"+esc(position_value(item.get("exam_type") or item.get("kpss_score_types") or item.get("score_types")))+"</td><td>"+esc(position_value(item.get("duty") or item.get("duties") or item.get("description") or "—"))+"</td></tr>")
         if not position_rows:
             raw_positions = positions if isinstance(positions, list) else [positions] if positions else []
             for value in raw_positions:
                 if isinstance(value, dict):
-                    title = value.get("position") or value.get("title") or value.get("name") or "Pozisyon"
-                    count = value.get("vacancy_count") or value.get("vacancy") or "Belirtilmemiş"
-                    education = value.get("education_levels") or value.get("education") or "Belirtilmemiş"
-                    exam = value.get("exam_type") or value.get("kpss_score_types") or "Belirtilmemiş"
-                    duty = value.get("duty") or value.get("description") or "—"
+                    title = value.get("position") or value.get("position_name") or value.get("title") or value.get("name") or "Pozisyon"
+                    count = value.get("vacancy_count") or value.get("vacancy") or value.get("quota") or value.get("count") or "Belirtilmemiş"
+                    education = value.get("education_levels") or value.get("required_education") or value.get("education") or "Belirtilmemiş"
+                    exam = value.get("exam_type") or value.get("kpss_score_types") or value.get("score_types") or "Belirtilmemiş"
+                    duty = value.get("duty") or value.get("duties") or value.get("description") or "—"
                 else:
                     title, count, education, exam, duty = value, "Belirtilmemiş", "Belirtilmemiş", "Belirtilmemiş", "—"
                 position_rows.append("<tr><td>"+esc(title)+"</td><td>"+esc(count)+"</td><td>"+esc(position_value(education))+"</td><td>"+esc(position_value(exam))+"</td><td>"+esc(position_value(duty))+"</td></tr>")
@@ -1347,7 +1352,7 @@ def main():
             positions_html += '<h2>Pozisyon bilgileri</h2><div class="position-table-wrap"><table class="position-data-table"><thead><tr><th>Pozisyon / Unvan</th><th>Kontenjan</th><th>Öğrenim</th><th>Sınav / KPSS</th><th>Görev tanımı</th></tr></thead><tbody>'+"".join(position_rows)+'</tbody></table></div>'
         departments = rules.get("departments") or j.get("departments") or []
         if isinstance(departments, str): departments = [x.strip() for x in re.split(r"[,;/|]", departments) if x.strip()]
-        department_conditions = rules.get("department_conditions") or rules.get("department_requirements") or []
+        department_conditions = rules.get("department_conditions") or rules.get("department_requirements") or rules.get("department_requirement") or rules.get("department_condition") or []
         if isinstance(department_conditions, str): department_conditions = [department_conditions]
         department_rows = []
         for index, department in enumerate(departments if isinstance(departments, list) else []):
