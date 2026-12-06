@@ -215,3 +215,10 @@ def test_detail_parser_extracts_explicit_application_portal_as_separate_link(mon
     row = official._detail("https://memurobotu.com/ilan/akademik-alim")
     assert row["source_url"] == "https://memurobotu.com/ilan/akademik-alim"
     assert row["application_method"] == "https://ubys.medeniyet.edu.tr/"
+
+
+
+def test_invalid_calendar_dates_are_rejected():
+    assert official._date("31.02.2026") is None
+    assert official._date("29 Şubat 2026") is None
+    assert official._date("28 Şubat 2024") == "2024-02-28"
