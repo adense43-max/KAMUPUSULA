@@ -584,32 +584,13 @@ def list_listings(
     with connect() as db:
         rows = db.execute(sql, args).fetchall()
         items = [listing_dict(row) for row in rows]
-        if items:
-            ids = [item["id"] for item in items]
-            placeholders = ",".join("?" for _ in ids)
-            source_rows = db.execute(
-                f"SELECT listing_id,source_url,source_name,last_checked_at FROM listing_sources "
-                f"WHERE listing_id IN ({placeholders}) ORDER BY id",
-                tuple(ids),
-            ).fetchall()
-            grouped = {listing_id: [] for listing_id in ids}
-            for source_row in source_rows:
-                entry = {"source_url": source_row["source_url"],
-                         "source_name": source_row["source_name"],
-                         "last_checked_at": source_row["last_checked_at"]}
-                if entry["source_url"] and not any(
-                    existing["source_url"] == entry["source_url"] for existing in grouped[source_row["listing_id"]]
-                ):
-                    grouped[source_row["listing_id"]].append(entry)
-            for item in items:
-                primary_url = item.get("source_url")
-                if primary_url and not any(x["source_url"] == primary_url for x in grouped[item["id"]]):
-                    grouped[item["id"]].insert(0, {
-                        "source_url": primary_url,
-                        "source_name": item.get("source_name") or "Ana kaynak",
-                        "last_checked_at": item.get("last_checked_at"),
-                    })
-                item["source_links"] = grouped[item["id"]]
+        for item in items:
+            primary_url = item.get("source_url")
+            item["source_links"] = ([{
+                "source_url": primary_url,
+                "source_name": item.get("source_name") or "Kaynak",
+                "last_checked_at": item.get("last_checked_at"),
+            }] if primary_url else [])
         return items
 
 @app.post("/listings/{listing_id}/eligibility")
@@ -787,6 +768,39 @@ def _find_duplicate(db, item):
     return None
 
 
+def _sanitize_candidate_facts(item):
+    """Discard contradictory dates and guessed application links before persistence."""
+    from datetime import date
+    def as_date(value):
+        try:
+            return date.fromisoformat(str(value or "")[:10])
+        except (TypeError, ValueError):
+            return None
+    for field in ("announcement_start_date", "application_start_date", "application_end_date", "deadline"):
+        if item.get(field) and as_date(item.get(field)) is None:
+            item[field] = None
+            item[f"_invalid_{field}"] = True
+    published = as_date(item.get("announcement_start_date"))
+    end = as_date(item.get("application_end_date") or item.get("deadline"))
+    start = as_date(item.get("application_start_date"))
+    if published and end and published > end:
+        item["_invalid_announcement_start_date"] = True
+        item["announcement_start_date"] = None
+    if start and end and start > end:
+        item["_invalid_application_start_date"] = True
+        item["application_start_date"] = None
+    if item.get("application_end_date"):
+        item["deadline"] = item["application_end_date"]
+        item.pop("_invalid_deadline", None)
+    method = str(item.get("application_method") or "").strip()
+    if method:
+        from urllib.parse import urlparse
+        parsed = urlparse(method)
+        host = (parsed.hostname or "").lower()
+        if (parsed.scheme not in ("http", "https") or not host or host.endswith("memurobotu.com") or host.endswith("kamuilan.sbb.gov.tr")):
+            item["application_method"] = None
+
+
 def _ingest_candidates(candidates, source_label, progress_callback=None):
     # Apply idempotent schema upgrades before any candidate is written.
     init_db()
@@ -831,6 +845,8 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
             except Exception:
                 # AI is an optional enrichment layer; source parsing must still ingest.
                 continue
+    for item in candidates:
+        _sanitize_candidate_facts(item)
     # Always run the local deterministic parser; this path needs no API key or network.
     rule_based_attempted = 0
     rule_based_enriched = 0
@@ -842,6 +858,8 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
         except Exception:
             # A malformed notice must not interrupt the source ingestion batch.
             continue
+    for item in candidates:
+        _sanitize_candidate_facts(item)
     checked = source_checked_at()
     with connect() as db:
         # Remove source-link rows left behind by older databases where the FK did not cascade.
@@ -861,7 +879,11 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                         try: old_rules = json.loads(old_rules)
                         except (TypeError, ValueError): old_rules = {}
                     merged_rules = dict(old_rules) if isinstance(old_rules, dict) else {}
-                    merged_rules.update({k: v for k, v in (item.get("eligibility_rules") or {}).items()
+                    fresh_rules = item.get("eligibility_rules") or {}
+                    for uncertain_key in ("gender", "minimum_age", "maximum_age", "min_age", "max_age", "education_levels", "age_limit", "age_requirement", "age_condition", "yas_sarti", "driving_license", "department_requirement", "position_grade", "position_details", "estimated_salary", "salary_estimate", "salary", "base_salary", "monthly_salary"):
+                        if not fresh_rules.get(uncertain_key):
+                            merged_rules.pop(uncertain_key, None)
+                    merged_rules.update({k: v for k, v in fresh_rules.items()
                                          if v not in (None, "", [], {})})
                     rules_value = merged_rules
                     if USE_POSTGRES:
@@ -879,29 +901,32 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                     db.execute("""UPDATE listings SET
                         institution=CASE WHEN institution LIKE 'Kurum bilgisi%%' THEN ? ELSE institution END,
                         description=CASE WHEN description='' THEN ? ELSE description END,
-                        last_checked_at=?,
-                        city=COALESCE(city,?),
-                        recruitment_type=COALESCE(recruitment_type,?),
-                        announcement_start_date=COALESCE(announcement_start_date,?),
-                        application_start_date=COALESCE(application_start_date,?),
-                        application_end_date=COALESCE(application_end_date,?),
-                        deadline=COALESCE(deadline,?),
-                        pdf_url=COALESCE(pdf_url,?),
-                        application_method=COALESCE(application_method,?),
-                        vacancy_count=COALESCE(vacancy_count,?),
-                        positions=CASE WHEN positions IS NULL OR positions='[]' THEN ? ELSE positions END,
+                        source_url=?,source_name=?,last_checked_at=?,
+                        city=COALESCE(?,city),
+                        recruitment_type=COALESCE(?,recruitment_type),
+                        announcement_start_date=CASE WHEN ? THEN NULL ELSE COALESCE(?,announcement_start_date) END,
+                        application_start_date=CASE WHEN ? THEN NULL ELSE COALESCE(?,application_start_date) END,
+                        application_end_date=CASE WHEN ? THEN NULL ELSE COALESCE(?,application_end_date) END,
+                        deadline=CASE WHEN ? THEN NULL ELSE COALESCE(?,deadline) END,
+                        pdf_url=COALESCE(?,pdf_url),
+                        application_method=?,
+                        vacancy_count=COALESCE(?,vacancy_count),
+                        positions=?,
                         ai_readable_content=COALESCE(?,ai_readable_content)
                         WHERE id=?""",
-                        (item.get("institution"),item.get("description") or "",checked,
+                        (item.get("institution"),item.get("description") or "",item["source_url"],
+                         item.get("source_name") or source_label,item.get("last_checked_at") or checked,
                          item.get("city"),item.get("recruitment_type"),
-                         item.get("announcement_start_date"),item.get("application_start_date"),
-                         item.get("application_end_date"),item.get("deadline"),item.get("pdf_url"),
-                         item.get("application_method"),item.get("vacancy_count"),
-                         positions_value,item.get("ai_readable_content"),duplicate["id"]))
+                         bool(item.get("_invalid_announcement_start_date")),item.get("announcement_start_date"),
+                         bool(item.get("_invalid_application_start_date")),item.get("application_start_date"),
+                         bool(item.get("_invalid_application_end_date")),item.get("application_end_date"),
+                         bool(item.get("_invalid_deadline")),item.get("deadline"),item.get("pdf_url"),item.get("application_method"),
+                         item.get("vacancy_count"),positions_value,
+                         item.get("ai_readable_content"),duplicate["id"]))
                     cur_source = db.execute("""INSERT INTO listing_sources
                         (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
                         ON CONFLICT DO NOTHING""",
-                        (duplicate["id"],item.get("source_reference_url") or item["source_url"],item.get("source_name") or source_label,checked))
+                        (duplicate["id"],item.get("source_reference_url") or item["source_url"],"MemuRobotu (ikincil kaynak)" if item.get("source_reference_url") else (item.get("source_name") or source_label),item.get("last_checked_at") or checked))
                     if cur_source.rowcount:
                         linked += 1
                     else:
@@ -921,7 +946,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                     cur = db.execute("""INSERT INTO listings
                         (title,institution,description,source_url,last_checked_at,status,source_name,pdf_url,eligibility_rules,city,deadline,recruitment_type,vacancy_count,application_method,announcement_start_date,application_start_date,application_end_date,positions,ai_readable_content)
                         VALUES(?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-                        (item["title"],item["institution"],item.get("description",""),item["source_url"],checked,
+                        (item["title"],item["institution"],item.get("description",""),item["source_url"],item.get("last_checked_at") or checked,
                          item.get("source_name") or source_label,item.get("pdf_url"),rules_value,item.get("city"),
                          item.get("deadline"),item.get("recruitment_type"),item.get("vacancy_count"),item.get("application_method"),
                          item.get("announcement_start_date"),item.get("application_start_date"),
@@ -929,7 +954,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                     db.execute("""INSERT INTO listing_sources
                         (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
                         ON CONFLICT DO NOTHING""",
-                        (cur.lastrowid,item.get("source_reference_url") or item["source_url"],item.get("source_name") or source_label,checked))
+                        (cur.lastrowid,item.get("source_reference_url") or item["source_url"],"MemuRobotu (ikincil kaynak)" if item.get("source_reference_url") else (item.get("source_name") or source_label),item.get("last_checked_at") or checked))
                     inserted += 1
                 db.execute(f"RELEASE SAVEPOINT {savepoint}")
             except Exception as exc:

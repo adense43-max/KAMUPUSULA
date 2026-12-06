@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 BASE_URL = "https://memurobotu.com/ilanlar/tumu"
 HOSTS = {"memurobotu.com", "www.memurobotu.com"}
-SOURCE_NAME = "MemuRobotu – Tüm kamu personel ilanları"
+SOURCE_NAME = "MemuRobotu (ikincil kaynak)"
 MAX_PAGES = 100
 MAX_LISTINGS = 3000
 _LAST_STATUS = {}
@@ -55,7 +55,7 @@ class _HTML(HTMLParser):
 
 
 def checked_at():
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(timezone.utc).isoformat(timespec="microseconds")
 
 
 def page_url(page=1):
@@ -86,13 +86,19 @@ def _date(text):
     numeric = re.search(r"\b(\d{1,2})[./-](\d{1,2})[./-](20\d{2})\b", text)
     if numeric:
         day, month, year = map(int, numeric.groups())
-        if 1 <= day <= 31 and 1 <= month <= 12:
-            return f"{year:04d}-{month:02d}-{day:02d}"
+        try:
+            return datetime(year, month, day).date().isoformat()
+        except ValueError:
+            return None
     months = {"ocak":"01","şubat":"02","mart":"03","nisan":"04","mayıs":"05","haziran":"06",
       "temmuz":"07","ağustos":"08","eylül":"09","ekim":"10","kasım":"11","aralık":"12"}
     m = re.search(r"\b(\d{1,2})\s+([a-zçğıöşü]+)\s+(20\d{2})\b", text, re.I)
-    if not m or m.group(2).casefold() not in months: return None
-    return f"{m.group(3)}-{months[m.group(2).casefold()]}-{int(m.group(1)):02d}"
+    if not m or m.group(2).casefold() not in months:
+        return None
+    try:
+        return datetime(int(m.group(3)), int(months[m.group(2).casefold()]), int(m.group(1))).date().isoformat()
+    except ValueError:
+        return None
 
 def _listing_links(html):
     p = _HTML(); p.feed(html); p.close()
@@ -207,11 +213,6 @@ def _card_metadata(card_label):
     category = next((x for x in categories if re.search(rf"\b{re.escape(x)}\b", label, re.I)), None)
     if category:
         result["recruitment_type"] = category
-    education = [x for x in ("Ortaöğretim", "İlköğretim", "Ön lisans", "Önlisans", "Lisans")
-                 if re.search(rf"\b{re.escape(x)}\b", label, re.I)]
-    rules = {}
-    if education:
-        rules["education_levels"] = education
     scores = sorted(set(x.upper() for x in re.findall(r"\bKPSS\s*(P\d{1,3})\b", label, re.I)))
     if scores:
         rules["kpss_score_types"] = scores
@@ -263,12 +264,29 @@ def _detail(url, card_label=""):
                 institution = value; break
 
     official = None
+    application_portal = None
+    has_application_context = any(
+        re.search(r"(?:başvuru yeri|başvuru adresi|başvuru sistemi|başvuru bağlantısı)", block, re.I)
+        for block in blocks
+    )
     for href, label in p.links:
-        if not href: continue
-        target = urljoin(url, href); host = urlparse(target).hostname
-        if host not in HOSTS and target.startswith("https://") and any(
-            w in label.casefold() for w in ("resmî ilan", "resmi ilan", "başvuru", "kariyer kapısı")):
-            official = target; break
+        if not href:
+            continue
+        target = urljoin(url, href)
+        host = urlparse(target).hostname
+        label_folded = label.casefold()
+        if host not in HOSTS and not (host or "").endswith("kamuilan.sbb.gov.tr") and target.startswith("https://"):
+            label_host = re.sub(r"^https?://", "", label_folded).strip("/").split("/")[0]
+            label_is_host = bool(re.fullmatch(r"[a-z0-9.-]+\.[a-z]{2,}", label_host))
+            if application_portal is None and (
+                any(word in label_folded for word in ("başvuru yap", "başvuru sistemi", "online başvuru", "başvuru adresi", "kariyer kapısı"))
+                or (has_application_context and label_is_host)
+            ):
+                application_portal = target
+            if official is None and any(
+                word in label_folded for word in ("resmî ilan", "resmi ilan", "ilan metni", "kurum duyurusu")
+            ):
+                official = target
 
     announcement_start = _labeled_date(p.blocks, text, ("İlan başlangıç tarihi", "İlan başlangıç", "İlan başlangıcı", "Yayın tarihi", "Yayımlanma tarihi"))
     application_start = _labeled_date(p.blocks, text, ("Başvuru başlangıç tarihi", "Başvuru başlangıcı", "Başvuruların başlangıç tarihi", "Başvuruların başlangıcı", "Başlangıç tarihi"))
@@ -297,12 +315,28 @@ def _detail(url, card_label=""):
             if x.casefold() in category_text), None)
     # Merge fields visible on the source listing card; detail-page values take priority.
     category = category or card.get("recruitment_type")
-    education = [x for x in ("Ortaöğretim","Lise","Ön lisans","Önlisans","Lisans","Yüksek lisans","Doktora")
-        if x.casefold() in text.casefold()]
+    # Do not infer a notice-wide education level from a title or arbitrary mention.
+    education = []
+    for label, pattern in (
+        ("Ortaöğretim", r"(?:ortaöğretim|lise) mezunu olmak"),
+        ("Ön lisans", r"ön\s*lisans mezunu olmak|önlisans mezunu olmak"),
+        ("Lisans", r"lisans mezunu olmak"),
+        ("Yüksek lisans", r"yüksek lisans mezunu olmak|yüksek lisans derecesine sahip olmak"),
+        ("Doktora", r"doktora mezunu olmak|doktora derecesine sahip olmak"),
+    ):
+        if len(positions) <= 1 and re.search(pattern, text, re.I):
+            education.append(label)
     rules = dict(card.get("eligibility_rules") or {})
-    if education: rules["education_levels"] = sorted(set(education))
+    if education:
+        rules["education_levels"] = list(dict.fromkeys(education))
     position_details = _extract_position_details(html)
-    if position_details: rules["position_details"] = position_details
+    if position_details:
+        rules["position_details"] = position_details
+        rules.pop("education_levels", None)
+        # Gender/age may belong to a single row; do not publish as a global rule.
+        rules.pop("gender", None)
+        rules.pop("minimum_age", None)
+        rules.pop("maximum_age", None)
     # Copy the same summary-card values shown on the source listing page.
     for key, labels in (
         ("score_requirement", ("Puan şartı", "KPSS puan şartı")),
@@ -310,7 +344,8 @@ def _detail(url, card_label=""):
         ("application_place", ("Başvuru yeri", "Başvuru adresi")),
     ):
         value = _labeled_value(p.blocks, text, labels)
-        if value: rules[key] = value[:500]
+        if value and not (key == "application_place" and "kamuilan.sbb.gov.tr" in value.casefold()):
+            rules[key] = value[:500]
     scores = sorted(set(x.upper() for x in re.findall(r"\bKPSS\s*(P\d{1,3})\b", text, re.I)))
     if scores: rules["kpss_score_types"] = scores
     year_match = re.search(r"KPSS.{0,100}?(20\d{2})\s*yılı", text, re.I)
@@ -330,28 +365,32 @@ def _detail(url, card_label=""):
                 "education":row_match.group(3),"exam_type":None,"duty":"","preferences":"","other_conditions":""}]
     if position_details:
         rules["position_details"] = position_details
+        rules.pop("education_levels", None)
+        rules.pop("gender", None)
+        rules.pop("minimum_age", None)
+        rules.pop("maximum_age", None)
         # Store concise position names separately; keep full requirements in eligibility_rules.
         positions = list(dict.fromkeys(x["title"] for x in position_details if x.get("title")))
         first_position = position_details[0]
         if first_position.get("vacancy") and not count:
             count_match = re.search(r"\d+", first_position["vacancy"])
             if count_match: count = int(count_match.group())
-        if first_position.get("education"):
-            rules["education_levels"] = [first_position["education"]]
-    department = re.search(r"((?:mimarlık|mühendislik|hukuk|iktisat|işletme|bilgisayar|elektrik|makine|inşaat|hemşirelik|öğretmenlik)[^.]{0,140}?(?:programından|bölümünden|alanından)[^.]{0,40}?mezun olmak)", text, re.I)
+        # Keep each position's education requirement inside position_details.
+        # Do not promote the first row's requirement to every position in the notice.
+    department = re.search(r"((?:mimarlık|mühendislik|hukuk|iktisat|işletme|bilgisayar|elektrik|makine|inşaat|hemşirelik|öğretmenlik)[^.]{0,140}?(?:programından|bölümünden|alanından)[^.]{0,40}?mezun olmak)", text, re.I) if len(positions) <= 1 and not position_details else None
     if department:
         rules["department_requirement"] = department.group(0).strip()[:300]
-    grade = re.search(r"\b(?:kadro\s+derecesi|derecesi)\s*[:：-]?\s*(\d{1,2})\b", text, re.I)
-    if not grade:
+    grade = re.search(r"\b(?:kadro\s+derecesi|derecesi)\s*[:：-]?\s*(\d{1,2})\b", text, re.I) if len(positions) <= 1 and not position_details else None
+    if not grade and len(positions) <= 1 and not position_details:
         grade = re.search(r"\b(?:TH|GİH|GİH|SH|AH)\s+(\d{1,2})\s+\d+\s+P\d", text, re.I)
     if grade: rules["position_grade"] = int(grade.group(1))
-    license_match = re.search(r"\b([A-Z])\s*sınıfı\s+sürücü\s+belges", text, re.I)
+    license_match = re.search(r"\b([A-Z])\s*sınıfı\s+sürücü\s+belges", text, re.I) if len(positions) <= 1 and not position_details else None
     if license_match: rules["driving_license"] = license_match.group(1).upper()
-    gender_match = re.search(r"\b(Kadın\s*/\s*Erkek|Kadın|Erkek)\b", text, re.I)
+    gender_match = re.search(r"(?:cinsiyet|cinsiyet şartı)\s*[:：-]?\s*(Kadın\s*/\s*Erkek|Kadın|Erkek)", text, re.I) if len(positions) <= 1 and not position_details else None
     if gender_match: rules["gender"] = re.sub(r"\s+", " ", gender_match.group(1))
     district_match = re.search(r"\b(?:ili|ilçesi)\s+([A-ZÇĞİÖŞÜ][a-zçğıöşü]+)\s+(?:Belediye|Kaymakamlık)", text)
     if district_match: rules["district"] = district_match.group(1)
-    age_range = re.search(r"(\d{1,2})\s*[-–]\s*(\d{1,2})\s*yaş", text, re.I)
+    age_range = re.search(r"(?:yaş şartı|yaş koşulu)\s*[:：-]?\s*(\d{1,2})\s*[-–]\s*(\d{1,2})\s*yaş", text, re.I) if len(positions) <= 1 and not position_details else None
     if age_range:
         rules["minimum_age"] = int(age_range.group(1))
         rules["maximum_age"] = int(age_range.group(2))
@@ -368,19 +407,32 @@ def _detail(url, card_label=""):
     for value in blocks:
         clean = re.sub(r"\s+", " ", value).strip()
         key = clean.casefold()
-        if len(clean) < 3 or key == title.casefold() or key in ignored or key in seen_blocks:
+        if (len(clean) < 3 or key == title.casefold() or key in ignored or key in seen_blocks
+                or re.search(r"başvuru\s*(?:şekli|yeri|adresi)\s*[:：-].*(?:www\.)?kamuilan\.sbb\.gov\.tr", clean, re.I)):
             continue
         seen_blocks.add(key)
         desc.append(clean)
         if len(desc) >= 100:
             break
     description = clean_listing_text("\n\n".join(desc)[:10000])
+    # Contradictory chronology is not repaired by guessing a likely month.
+    invalid_announcement_start = bool(announcement_start and application_end and announcement_start > application_end)
+    if invalid_announcement_start:
+        announcement_start = None
+    invalid_application_start = bool(application_start and application_end and application_start > application_end)
+    if invalid_application_start:
+        application_start = None
+    checked = checked_at()
+    source_url = official or url
+    source_name = "Resmî kurum duyurusu" if official else "MemuRobotu (ikincil kaynak)"
     return {"title":title[:240], "institution":institution, "description":description,
-      "source_url":official or url, "source_reference_url":url, "source_name":SOURCE_NAME, "pdf_url":pdf_url, "eligibility_rules":rules,
+      "source_url":source_url, "source_reference_url":url, "source_name":source_name, "pdf_url":pdf_url, "eligibility_rules":rules,
       "city":city, "deadline":deadline,
       "announcement_start_date":announcement_start, "application_start_date":application_start,
       "application_end_date":application_end, "positions":positions,
-      "recruitment_type":category, "vacancy_count":count, "application_method":official}
+      "recruitment_type":category, "vacancy_count":count, "application_method":application_portal,
+      "last_checked_at":checked, "_invalid_announcement_start_date":invalid_announcement_start,
+      "_invalid_application_start_date":invalid_application_start}
 
 
 def fetch_memurobotu_announcements(progress_callback=None):
@@ -431,8 +483,10 @@ def fetch_memurobotu_announcements(progress_callback=None):
                 rows[i] = {"title":(label or "Kamu personel alım ilanı")[:240],
                   "institution":"Kurum bilgisi ilan detayında doğrulanacak",
                   "description":"MemuRobotu listesinde bulundu; detay sayfası geçici olarak okunamadı. Resmî ilan metnini kontrol edin.",
-                  "source_url":url,"source_reference_url":url,"source_name":SOURCE_NAME,"pdf_url":None,"eligibility_rules":{},
-                  "city":None,"deadline":None,"recruitment_type":None,"vacancy_count":None,"application_method":None}
+                   "source_url":url,"source_reference_url":url,"source_name":"MemuRobotu (ikincil kaynak)","pdf_url":None,"eligibility_rules":{},
+                  "city":None,"deadline":None,"recruitment_type":None,"vacancy_count":None,"application_method":None,
+                  "announcement_start_date":None,"application_start_date":None,"application_end_date":None,"positions":[],
+                  "last_checked_at":checked_at()}
             completed_details += 1
             report("details", 20 + 60 * completed_details / max(1, len(found)),
                    completed_details, len(found), len(found))
@@ -467,3 +521,10 @@ def fetch_ilan_gov_announcements():
 
 def fetch_all_announcements():
     return fetch_memurobotu_announcements()
+
+
+
+def test_invalid_calendar_dates_are_rejected():
+    assert official._date("31.02.2026") is None
+    assert official._date("29 Şubat 2026") is None
+    assert official._date("28 Şubat 2024") == "2024-02-28"

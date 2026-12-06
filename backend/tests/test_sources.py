@@ -49,9 +49,11 @@ def test_detail_parser_extracts_official_link_deadline_quota_and_rules(monkeypat
     assert row["deadline"] == "2026-12-03"
     assert row["vacancy_count"] == 7
     assert row["recruitment_type"] == "Sözleşmeli personel"
-    assert row["application_method"] == "https://kariyerkapisi.gov.tr/isealim"
+    assert row["application_method"] is None
+    assert row["source_url"] == "https://kariyerkapisi.gov.tr/isealim"
+    assert row["source_name"] == "Resmî kurum duyurusu"
+    assert row["last_checked_at"]
     assert row["eligibility_rules"]["kpss_score_types"] == ["P3"]
-    assert row["source_name"] == "MemuRobotu – Tüm kamu personel ilanları"
 
 
 def test_fetch_scans_every_page_and_reports_complete(monkeypatch):
@@ -165,5 +167,60 @@ def test_detail_parser_uses_listing_card_metadata_when_detail_is_sparse(monkeypa
     assert row["recruitment_type"] == "Sözleşmeli personel"
     assert row["vacancy_count"] == 7
     assert row["deadline"] == "2026-12-03"
-    assert row["eligibility_rules"]["education_levels"] == ["Lisans"]
+    assert "education_levels" not in row["eligibility_rules"]
     assert row["eligibility_rules"]["kpss_score_types"] == ["P3"]
+
+
+
+def test_detail_parser_does_not_treat_application_portal_as_official_notice(monkeypatch):
+    html = """
+    <h1>Öğretim Üyesi Alımı</h1>
+    <p>İlan başlangıç tarihi: 24 Aralık 2026</p>
+    <p>Son başvuru tarihi: 7 Aralık 2026</p>
+    <p>Cinsiyet şartı: Kadın</p>
+    <p>Başvuru yeri: İstanbul Medeniyet Üniversitesi UBYS</p>
+    <p>Başvuru şekli: kamuilan.sbb.gov.tr</p>
+    <a href="https://ubys.medeniyet.edu.tr/">Başvuru sistemi</a>
+    <p>Erkek adaylar için özel koşullar uygulanır.</p>
+    """
+    monkeypatch.setattr(official, "_get", lambda url: html)
+    row = official._detail("https://memurobotu.com/ilan/ogretim-uyesi")
+    assert row["announcement_start_date"] is None
+    assert row["application_end_date"] == "2026-12-07"
+    assert row["source_url"] == "https://memurobotu.com/ilan/ogretim-uyesi"
+    assert row["application_method"] == "https://ubys.medeniyet.edu.tr/"
+    assert "kamuilan.sbb.gov.tr" not in row["description"]
+    assert row["eligibility_rules"]["gender"] == "Kadın"
+    assert row["source_name"] == "MemuRobotu (ikincil kaynak)"
+
+
+def test_detail_parser_does_not_infer_gender_from_unlabelled_position_text(monkeypatch):
+    html = """
+    <h1>Öğretim Üyesi Alımı</h1>
+    <p>Erkek adaylar için özel koşullar uygulanır.</p>
+    <p>Son başvuru tarihi: 7 Aralık 2026</p>
+    """
+    monkeypatch.setattr(official, "_get", lambda url: html)
+    row = official._detail("https://memurobotu.com/ilan/akademik-alim")
+    assert "gender" not in row["eligibility_rules"]
+
+
+
+def test_detail_parser_extracts_explicit_application_portal_as_separate_link(monkeypatch):
+    html = """
+    <h1>Öğretim Üyesi Alımı</h1>
+    <p>Başvuru yeri: İstanbul Medeniyet Üniversitesi UBYS</p>
+    <a href="https://ubys.medeniyet.edu.tr/">ubys.medeniyet.edu.tr</a>
+    <a href="https://kamuilan.sbb.gov.tr/">Kamu İlan Sistemi</a>
+    """
+    monkeypatch.setattr(official, "_get", lambda url: html)
+    row = official._detail("https://memurobotu.com/ilan/akademik-alim")
+    assert row["source_url"] == "https://memurobotu.com/ilan/akademik-alim"
+    assert row["application_method"] == "https://ubys.medeniyet.edu.tr/"
+
+
+
+def test_invalid_calendar_dates_are_rejected():
+    assert official._date("31.02.2026") is None
+    assert official._date("29 Şubat 2026") is None
+    assert official._date("28 Şubat 2024") == "2024-02-28"
