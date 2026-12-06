@@ -702,6 +702,39 @@ def list_listings(
             item["source_links"] = links
         return items
 
+@app.get("/listings/{listing_id}", response_model=ListingOut)
+def get_listing_detail(listing_id: int):
+    """Return one approved listing with its full AI evidence and official source links."""
+    with connect() as db:
+        row=db.execute("SELECT * FROM listings WHERE id=? AND status='approved'",(listing_id,)).fetchone()
+        if row is None:
+            raise HTTPException(404,"Yayımlanmış ilan bulunamadı")
+        item=listing_dict(row)
+        source_rows=db.execute("""SELECT source_url,source_name,last_checked_at FROM listing_ai_sources
+            WHERE listing_id=? AND source_name <> 'Groq web araması adayı'
+            UNION SELECT source_url,source_name,last_checked_at FROM listing_sources WHERE listing_id=?""",
+            (listing_id,listing_id)).fetchall()
+        links=[]
+        primary=item.get("source_url")
+        if primary:
+            links.append({"source_url":primary,"source_name":item.get("source_name") or "Kaynak",
+                          "last_checked_at":item.get("last_checked_at")})
+        seen={primary} if primary else set()
+        for source in source_rows:
+            url=str(source["source_url"] or "")
+            parsed=urlsplit(url)
+            host=(parsed.hostname or "").lower().rstrip(".")
+            official=parsed.scheme=="https" and any(
+                host==suffix or host.endswith("."+suffix)
+                for suffix in ("gov.tr","edu.tr","bel.tr","k12.tr")
+            )
+            if official and url not in seen:
+                seen.add(url)
+                links.append(dict(source))
+        item["source_links"]=links
+        return item
+
+
 @app.post("/listings/{listing_id}/eligibility")
 def check_listing_eligibility(listing_id: int, profile: EligibilityProfile):
     # Profile data is used only for this request and is never written to the database.
