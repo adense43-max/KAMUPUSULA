@@ -17,7 +17,7 @@ from .text_cleaning import clean_listing_text
 from .eligibility import evaluate_eligibility
 from .schemas import (EligibilityProfile, ListingCreate, ListingOut, FavoriteOut,
                       UserProfile, SavedSearchCreate, ApplicationCreate, ReminderCreate)
-from .sources.official import fetch_memurobotu_announcements, fetch_all_announcements, source_status, checked_at as source_checked_at
+from .sources.official import fetch_memurobotu_announcements, fetch_all_announcements, source_status, checked_at as source_checked_at, _get_pdf
 from .ai_parser import ai_enabled, enrich_candidate, enrich_candidate_with_rules, max_ai_candidates, summarize_notice
 
 ADMIN_TOKEN = os.getenv("KAMUPUSULA_ADMIN_TOKEN")
@@ -106,6 +106,14 @@ def update_listing(listing_id: int, payload: ListingCreate, request: Request, x_
     require_admin(request, x_admin_token)
     rules_value = payload.eligibility_rules
     positions_value = payload.positions
+    description = clean_listing_text(payload.description)
+    pdf_text = ""
+    if payload.pdf_url:
+        try:
+            pdf_text = _get_pdf(str(payload.pdf_url))
+        except Exception:
+            pdf_text = ""
+    summary = summarize_notice(payload.model_dump(), pdf_text or description)
     if USE_POSTGRES:
         from psycopg.types.json import Jsonb
         rules_value = Jsonb(rules_value)
@@ -120,7 +128,7 @@ def update_listing(listing_id: int, payload: ListingCreate, request: Request, x_
             application_method=?, pdf_url=?, announcement_start_date=?, application_start_date=?,
             application_end_date=?, positions=?
             WHERE id=?""",
-            (payload.title, payload.institution, clean_listing_text(payload.description), str(payload.source_url),
+            (payload.title, payload.institution, description, str(payload.source_url),
              payload.last_checked_at, payload.deadline, rules_value, payload.city,
              payload.institution_type, payload.recruitment_type, payload.vacancy_count,
              payload.application_method, str(payload.pdf_url) if payload.pdf_url else None,
@@ -631,14 +639,14 @@ def submit_listing(payload: ListingCreate, request: Request, x_admin_token: str 
             """INSERT INTO listings
             (title,institution,description,source_url,last_checked_at,deadline,status,eligibility_rules,
              city,institution_type,recruitment_type,vacancy_count,application_method,pdf_url,
-             announcement_start_date,application_start_date,application_end_date,positions)
-            VALUES(?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?)""",
+             announcement_start_date,application_start_date,application_end_date,positions,ai_readable_content)
+            VALUES(?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?)""",
             (payload.title, payload.institution, clean_listing_text(payload.description), str(payload.source_url),
              payload.last_checked_at, payload.deadline, rules_value,
              payload.city, payload.institution_type, payload.recruitment_type, payload.vacancy_count,
              payload.application_method, str(payload.pdf_url) if payload.pdf_url else None,
              payload.announcement_start_date, payload.application_start_date,
-             payload.application_end_date, positions_value),
+             payload.application_end_date, positions_value, summary),
         )
         row = db.execute("SELECT * FROM listings WHERE id=?", (cur.lastrowid,)).fetchone()
         return listing_dict(row)
