@@ -86,5 +86,13 @@ class WebBuildTests(unittest.TestCase):
         self.assertIn('data-font="larger"', build.nav())
 
 
+    def test_mobile_home_map_and_compass_are_constrained_to_viewport(self):
+        css = (Path(__file__).resolve().parent / "design.css").read_text(encoding="utf-8")
+        mobile_rules = css[css.rfind("/* Fix homepage map and city compass overflow"):]
+        self.assertIn(".map-canvas-scroll{display:block;width:100%;max-width:100%;min-width:0;overflow:hidden", mobile_rules)
+        self.assertIn(".turkey-map{display:block;width:100%;min-width:0;max-width:100%", mobile_rules)
+        self.assertIn(".compass-panel{display:flex;flex-direction:column", mobile_rules)
+
+
 if __name__ == "__main__":
     unittest.main()
