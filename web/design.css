@@ -360,3 +360,40 @@ button,.job-actions a,.job-actions button,.filter-extra button,.nav-link,.mobile
 
 .menu-toggle .ui-icon{width:20px;height:20px}
 .feature-icon .ui-icon{width:21px;height:21px}
+
+
+/* Responsive audit: keep discovery, cards and form controls inside the viewport. */
+@media(max-width:900px){
+  .discovery-section,.discovery-grid,.map-panel,.compass-panel{width:100%;max-width:100%;min-width:0}
+  .discovery-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+}
+@media(max-width:700px){
+  .home-layout,.home-feed,.home-side,.listing-page-grid,.content-layout,
+  .fit-mode-panel,.fit-mode-heading,.fit-profile-fields,.fit-groups{
+    width:100%;max-width:100%;min-width:0
+  }
+  .discovery-grid{grid-template-columns:minmax(0,1fr)}
+  .map-panel{overflow:hidden;padding:12px}
+  .map-panel-top{min-width:0;flex-wrap:wrap;align-items:flex-start;gap:4px 8px}
+  .map-panel-top b,.map-panel-top span{min-width:0;max-width:100%;overflow-wrap:anywhere}
+  .map-canvas-scroll{display:block;width:100%;max-width:100%;min-width:0;overflow:hidden;contain:layout paint}
+  .turkey-map{display:block;width:100%;min-width:0;max-width:100%;height:auto;max-height:none;margin:5px 0 0;overflow:hidden}
+  .compass-panel{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;padding:16px;text-align:center;overflow:hidden}
+  .compass-kicker,.compass-select-label,.compass-panel #kp-city-select,
+  .compass-panel .compass-location-button,.compass-panel .compass-summary,
+  .compass-panel .compass-results-link{width:100%;max-width:100%;min-width:0;grid-column:auto}
+  .compass-graphic{flex:0 0 auto;width:138px;height:138px;max-width:100%;margin:5px auto 8px}
+  .compass-panel #kp-city-select,.compass-panel .compass-location-button{box-sizing:border-box}
+  .compass-panel .compass-summary,.compass-panel .compass-results-link{overflow-wrap:anywhere}
+  .job-card,.widget,.feature,.detail-panel,.side-card{min-width:0;overflow-wrap:anywhere}
+  .job-card h3,.institution,.decision-badge,.timeline-content,.section-heading{min-width:0;overflow-wrap:anywhere}
+  img,svg,video,canvas{max-width:100%}
+  input,select,textarea{max-width:100%;box-sizing:border-box}
+}
+@media(max-width:360px){
+  .map-panel{padding:9px}
+  .compass-panel{padding:12px}
+  .map-footnote{overflow-wrap:anywhere}
+  .decision-badges{grid-template-columns:minmax(0,1fr)}
+  .job-actions{grid-template-columns:minmax(0,1fr)}
+}

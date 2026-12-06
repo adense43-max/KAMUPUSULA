@@ -159,5 +159,16 @@ class WebBuildTests(unittest.TestCase):
         self.assertIn("Uygun değil", page)
         self.assertIn("Uygun", page)
 
+
+    def test_responsive_layout_prevents_mobile_map_and_content_overflow(self):
+        css = (Path(__file__).resolve().parent / "design.css").read_text(encoding="utf-8")
+        self.assertIn("@media(max-width:900px)", css)
+        self.assertIn(".discovery-grid{grid-template-columns:minmax(0,1fr)", css)
+        self.assertIn(".map-canvas-scroll{display:block;width:100%;max-width:100%;min-width:0;overflow:hidden", css)
+        self.assertIn(".turkey-map{display:block;width:100%;min-width:0;max-width:100%", css)
+        self.assertIn(".compass-panel{display:flex;flex-direction:column", css)
+        self.assertIn("input,select,textarea{max-width:100%;box-sizing:border-box}", css)
+        self.assertIn("@media(max-width:360px)", css)
+
 if __name__ == "__main__":
     unittest.main()
