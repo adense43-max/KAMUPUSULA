@@ -792,6 +792,8 @@ def _sanitize_candidate_facts(item):
     if item.get("application_end_date"):
         item["deadline"] = item["application_end_date"]
         item.pop("_invalid_deadline", None)
+    if item.get("_invalid_announcement_start_date"):
+        item["announcement_start_date"] = None
     method = str(item.get("application_method") or "").strip()
     if method:
         from urllib.parse import urlparse
