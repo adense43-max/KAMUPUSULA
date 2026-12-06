@@ -919,7 +919,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                     cur_source = db.execute("""INSERT INTO listing_sources
                         (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
                         ON CONFLICT DO NOTHING""",
-                        (duplicate["id"],item.get("source_reference_url") or item["source_url"],item.get("source_name") or source_label,item.get("last_checked_at") or checked))
+                        (duplicate["id"],item.get("source_reference_url") or item["source_url"],"MemuRobotu (ikincil kaynak)" if item.get("source_reference_url") else (item.get("source_name") or source_label),item.get("last_checked_at") or checked))
                     if cur_source.rowcount:
                         linked += 1
                     else:
@@ -947,7 +947,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                     db.execute("""INSERT INTO listing_sources
                         (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
                         ON CONFLICT DO NOTHING""",
-                        (cur.lastrowid,item.get("source_reference_url") or item["source_url"],item.get("source_name") or source_label,item.get("last_checked_at") or checked))
+                        (cur.lastrowid,item.get("source_reference_url") or item["source_url"],"MemuRobotu (ikincil kaynak)" if item.get("source_reference_url") else (item.get("source_name") or source_label),item.get("last_checked_at") or checked))
                     inserted += 1
                 db.execute(f"RELEASE SAVEPOINT {savepoint}")
             except Exception as exc:
