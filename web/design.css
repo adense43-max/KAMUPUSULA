@@ -565,3 +565,13 @@ button,.job-actions a,.job-actions button,.filter-extra button,.nav-link,.mobile
  .home-main>.home-layout~.career-center{order:2}
  .home-main>.home-layout~*:not(.career-center){order:3}
 }
+
+
+/* Mobile career sections: keep the three insight panels in a clear vertical sequence. */
+@media(max-width:700px){
+  .career-insights{grid-template-columns:minmax(0,1fr)}
+  .career-insight-card{width:100%;min-width:0;box-sizing:border-box}
+  .candidate-checklist-panel{grid-template-columns:minmax(0,1fr)}
+  .candidate-checklist{grid-template-columns:minmax(0,1fr)}
+  .candidate-progress{grid-column:1}
+}
