@@ -275,7 +275,7 @@ def _detail(url, card_label=""):
         target = urljoin(url, href)
         host = urlparse(target).hostname
         label_folded = label.casefold()
-        if host not in HOSTS and !host.endswith("kamuilan.sbb.gov.tr") and target.startswith("https://"):
+        if host not in HOSTS and not (host or "").endswith("kamuilan.sbb.gov.tr") and target.startswith("https://"):
             label_host = re.sub(r"^https?://", "", label_folded).strip("/").split("/")[0]
             label_is_host = bool(re.fullmatch(r"[a-z0-9.-]+\.[a-z]{2,}", label_host))
             if application_portal is None and (
