@@ -37,6 +37,55 @@ def _filter_official_urls(candidates):
     return urls
 
 
+def _generic_search_html(base_url, query, parameter, provider_name, timeout=8):
+    url = base_url + "?" + urlencode({parameter: query, "hl": "tr", "num": 10})
+    request = Request(
+        url,
+        headers={
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.7",
+        },
+    )
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            status = response.getcode()
+            raw = response.read(500_000).decode("utf-8", "replace")
+        if status != 200:
+            return [], f"{provider_name} HTTP {status}"
+        candidates = []
+        for href in re.findall(r'href=["\']([^"\']+)', raw, flags=re.IGNORECASE):
+            href = unescape(href)
+            parsed = urlsplit(urljoin(base_url, href))
+            if parsed.hostname and ("google." in parsed.hostname or "search.yahoo.com" in parsed.hostname):
+                params = parse_qs(parsed.query)
+                target = (params.get("q") or params.get("url") or params.get("RU") or [None])[0]
+                if target:
+                    candidates.append(unescape(target))
+                    continue
+            candidates.append(parsed.geturl())
+        if not candidates:
+            return [], f"{provider_name} sonuç vermedi veya otomatik erişimi engelledi"
+        return candidates, None
+    except (HTTPError, URLError, TimeoutError, ValueError) as exc:
+        reason = getattr(exc, "reason", None)
+        return [], f"{provider_name} araması başarısız: {type(exc).__name__}"+(f" ({str(reason)[:100]})" if reason else "")
+
+
+def _google_candidates(listing, timeout=8):
+    title = str(listing.get("title") or "").strip()[:250]
+    institution = str(listing.get("institution") or "").strip()[:180]
+    query = f'"{title}" "{institution}" (site:gov.tr OR site:edu.tr OR site:bel.tr OR site:k12.tr)'
+    return _generic_search_html("https://www.google.com/search", query, "q", "Google", timeout)
+
+
+def _yahoo_candidates(listing, timeout=8):
+    title = str(listing.get("title") or "").strip()[:250]
+    institution = str(listing.get("institution") or "").strip()[:180]
+    query = f'"{title}" "{institution}" (site:gov.tr OR site:edu.tr OR site:bel.tr OR site:k12.tr)'
+    return _generic_search_html("https://search.yahoo.com/search", query, "p", "Yahoo", timeout)
+
+
 def _bing_rss_candidates(listing, timeout=12):
     title = str(listing.get("title") or "").strip()[:250]
     institution = str(listing.get("institution") or "").strip()[:180]
@@ -206,7 +255,7 @@ def discover_official_urls(listing, timeout=45):
             groq_error = _safe_error("Groq web arama", exc)
 
     fallback_errors = []
-    for provider_name, provider in (("Bing RSS", _bing_rss_candidates), ("Bing", _bing_candidates), ("DuckDuckGo", _duckduckgo_candidates)):
+    for provider_name, provider in (("Bing RSS", _bing_rss_candidates), ("Bing", _bing_candidates), ("Google", _google_candidates), ("Yahoo", _yahoo_candidates), ("DuckDuckGo", _duckduckgo_candidates)):
         candidates, provider_error = provider(listing)
         urls = _filter_official_urls(candidates)
         if urls:
