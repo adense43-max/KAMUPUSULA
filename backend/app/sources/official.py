@@ -772,10 +772,16 @@ def _detail(url, card_label=""):
         announcement_start = None
     if application_start and application_end and application_start > application_end:
         application_start = None
+    # Keep provenance explicit: a PDF mirrored by the aggregator is not itself an official-hosted document.
+    pdf_is_official = bool(pdf_url and _is_official_host(urlparse(pdf_url).hostname))
+    rules["notice_text_source"] = "pdf" if pdf_text else "official_html" if official_text else "source_html"
+    rules["pdf_extraction_status"] = "text_extracted" if pdf_text else "text_unavailable" if pdf_url else "not_found"
+    rules["official_notice_verified"] = bool(official)
     checked = checked_at()
     source_url = official or pdf_url or url
-    source_name = ("Resmî ilan PDF'i" if pdf_url else
-                   "Resmî kurum duyurusu" if official else "MemuRobotu (ikincil kaynak)")
+    source_name = ("Resmî ilan PDF'i" if pdf_is_official else
+                   "Resmî kurum duyurusu" if official else
+                   "İlan PDF belgesi (ikincil kaynak)" if pdf_url else "MemuRobotu (ikincil kaynak)")
     return {"title":title[:240], "institution":institution, "description":description,
       "source_url":source_url, "source_reference_url":url, "source_name":source_name, "pdf_url":pdf_url,
       "summary_source": "pdf" if pdf_text else "official_html" if official_text else None, "eligibility_rules":rules,
