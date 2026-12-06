@@ -281,5 +281,18 @@ class WebBuildTests(unittest.TestCase):
         self.assertIn("Bilgisayar Mühendisliği", build.job_department_label(job))
 
 
+    def test_education_and_age_are_extracted_from_original_announcement(self):
+        job = {"description": "Lisans mezunu olmak gerekir. Adayların 35 yaşını doldurmamış olması şarttır."}
+        self.assertEqual(build.job_education(job), "Lisans")
+        self.assertIn("35 yaş", build.job_age_limit(job))
+
+    def test_source_text_helper_combines_only_notice_fields(self):
+        job = {"description": "KPSS P3", "requirements": "En az 70 puan", "application_method": "Online başvuru"}
+        text_value = build.job_source_text(job)
+        self.assertIn("KPSS P3", text_value)
+        self.assertIn("En az 70 puan", text_value)
+        self.assertIn("Online başvuru", text_value)
+
+
 if __name__ == "__main__":
     unittest.main()
