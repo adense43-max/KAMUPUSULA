@@ -72,8 +72,8 @@ async function runScan(){try{const started=await api('/admin/ingest/memurobotu',
 async function watchSummaryBackfill(){
  try{
   const s=await api('/admin/summaries/queue/status');
-  if(s.queued||s.processing){say('Yapay zekâ ilan zenginleştirme kuyruğu · sırada: '+(s.queued||0)+' · işleniyor: '+(s.processing||0)+' · tamamlanan: '+(s.completed||0)+' · yeniden denenen: '+(s.retrying||0));setTimeout(watchSummaryBackfill,5000);return}
-  say('İlan bilgi kuyruğu güncel · eksik: '+(s.missing_summaries||0)+' · tamamlanan: '+(s.completed||0)+' · yeniden denenen: '+(s.retrying||0));
+  if(s.queued||s.processing){say('Yapay zekâ ilan zenginleştirme kuyruğu · sırada: '+(s.queued||0)+' · işleniyor: '+(s.processing||0)+' · tamamlanan: '+(s.completed||0)+' · başarısız: '+(s.failed||0)+' · yeniden denenen: '+(s.retrying||0));setTimeout(watchSummaryBackfill,5000);return}
+  say('İlan bilgi kuyruğu güncel · eksik: '+(s.missing_summaries||0)+' · tamamlanan: '+(s.completed||0)+' · başarısız: '+(s.failed||0)+' · yeniden denenen: '+(s.retrying||0));
   await loadListings();await loadDashboard();
  }catch(e){say(e.message,true);setTimeout(watchSummaryBackfill,10000)}
 }
@@ -97,7 +97,7 @@ async function runDateBackfill(){
  }catch(e){say(e.message,true)}
 }
 async function runSummaryBackfill(){
- if(!confirm('Tüm ilanlar resmî kurum sayfaları ve ilişkili belgelerden bir kez analiz edilecek. Gemini yanıt vermezse Groq denenecek; başarısız işler otomatik yeniden denenecek. SEO başlığı ve açıklaması da hazırlanacak. Devam edilsin mi?'))return;
+ if(!confirm('Tüm ilanlar resmî kurum sayfaları ve ilişkili belgelerden bir kez analiz edilecek. Gemini yanıt vermezse Groq denenecek; başarısız işler en fazla 4 kez denenecek, sonra hata olarak işaretlenecek. SEO başlığı ve açıklaması da hazırlanacak. Devam edilsin mi?'))return;
  try{
   const r=await api('/admin/summaries/backfill',{method:'POST'});
   say('İlanlar AI + SEO kuyruğuna alındı · yeni eklenen: '+(r.added||0)+' · sırada: '+(r.queue?.queued||0));
