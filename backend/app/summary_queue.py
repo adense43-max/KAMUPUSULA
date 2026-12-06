@@ -74,6 +74,17 @@ def _is_official_host(host):
     host=(host or "").lower().rstrip(".")
     return any(host==suffix or host.endswith("."+suffix) for suffix in OFFICIAL_SUFFIXES)
 
+def _normalise_request_url(url):
+    """Percent-encode Unicode path/query characters before urllib builds an ASCII request."""
+    try:
+        parts=urlsplit(str(url or "").strip())
+        path=quote(parts.path,safe="/%:@&=+$,-_.!~*'()")
+        query=quote(parts.query,safe="/?&=%:@+$,-_.!~*'()[]")
+        return urlunsplit((parts.scheme,parts.netloc,path,query,""))
+    except (TypeError,ValueError):
+        return ""
+
+
 def _safe_https(url):
     p=urlparse(str(url or ""))
     return p.scheme=="https" and _is_official_host(p.hostname) and not p.username and not p.password
@@ -186,13 +197,13 @@ def _collect_official_sources(listing):
     from .sources.official import _HTML, _detail
     seeds=[]
     for raw in [listing.get("source_url"),*[x.get("source_url") for x in listing.get("_source_links",[])]]:
-        url=str(raw or "").strip()
+        url=_normalise_request_url(raw)
         if _safe_https(url) and url not in seeds:seeds.append(url)
         elif url.startswith("https://") and urlparse(url).hostname in {"memurobotu.com","www.memurobotu.com"}:
             try:
                 detail=_detail(url)
                 for key in ("source_url",):
-                    candidate=str(detail.get(key) or "")
+                    candidate=_normalise_request_url(detail.get(key))
                     if _safe_https(candidate) and candidate not in seeds:seeds.append(candidate)
             except Exception:pass
     if not seeds:
@@ -201,7 +212,7 @@ def _collect_official_sources(listing):
     texts=[];source_urls=[];application_urls=[];fetch_errors=[]
     visited=set();queue=deque(seeds)
     while queue and len(visited)<MAX_PAGES and sum(len(x) for x in texts)<MAX_SOURCE_CHARS:
-        url=urldefrag(queue.popleft())[0]
+        url=_normalise_request_url(urldefrag(queue.popleft())[0])
         if url in visited or not _safe_https(url):continue
         visited.add(url); parsed=urlparse(url);host=parsed.hostname
         # PDF links are deliberately ignored; research uses official HTML pages only.
@@ -218,7 +229,7 @@ def _collect_official_sources(listing):
             texts.append("[RESMÎ KURUM SAYFASI: "+url+"]\n"+page_text[:18000]);source_urls.append(url)
         for href,label in parser.links:
             if not href:continue
-            target=urldefrag(urljoin(url,href))[0]
+            target=_normalise_request_url(urldefrag(urljoin(url,href))[0])
             tp=urlparse(target);label=(label or "").strip();fold=(label+" "+tp.path+" "+tp.query).casefold()
             if tp.scheme!="https" or tp.username or tp.password:continue
             # External application portals are recorded only when the official page
