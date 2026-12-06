@@ -562,7 +562,7 @@ button,.job-actions a,.job-actions button,.filter-extra button,.nav-link,.mobile
 @media(max-width:760px){
  .home-main{display:flex;flex-direction:column}
  .home-main>.home-layout{order:1}
- .home-main>.home-layout~.career-center{order:2}
+ .home-main>.career-center{order:2}
  .home-main>.home-layout~*:not(.career-center){order:3}
 }
 
