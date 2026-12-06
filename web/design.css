@@ -454,3 +454,83 @@ button,.job-actions a,.job-actions button,.filter-extra button,.nav-link,.mobile
 .source-box li{margin:7px 0;font-size:12px;line-height:1.6}
 .source-box a{font-weight:800}
 @media(max-width:700px){.position-detail-list{grid-template-columns:1fr}}
+
+
+/* İlan detay sayfası: kısa özet alanında taşmayı önle, metni rahat okunur yap */
+.ai-summary-panel,
+.ai-summary-panel *{
+  box-sizing:border-box;
+  min-width:0;
+  max-width:100%;
+}
+.ai-summary-panel{
+  width:100%;
+  overflow:hidden;
+  padding:clamp(18px,3vw,28px);
+  margin:24px 0;
+  border:1px solid #dce6f5;
+  border-radius:18px;
+  background:#fff;
+  color:#24324a;
+  font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+}
+.ai-summary-panel h2{
+  margin:6px 0 16px;
+  color:#173b78;
+  font-size:clamp(19px,2.2vw,23px);
+  line-height:1.35;
+  font-weight:800;
+  letter-spacing:-.35px;
+  overflow-wrap:anywhere;
+}
+.ai-summary-panel p,
+.ai-summary-panel li,
+.ai-summary-body{
+  color:#35445b;
+  font-size:15px;
+  font-weight:400;
+  line-height:1.85;
+  letter-spacing:0;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  word-break:normal;
+  hyphens:auto;
+}
+.ai-summary-panel p{margin:0 0 13px}
+.ai-summary-panel ul,
+.ai-summary-panel ol{
+  margin:8px 0 16px;
+  padding-left:23px;
+}
+.ai-summary-panel li{padding-left:3px;margin:0 0 8px}
+.ai-summary-panel h3{
+  margin:19px 0 8px;
+  color:#203b65;
+  font-size:16px;
+  line-height:1.45;
+  font-weight:800;
+}
+.ai-summary-panel .ai-summary-heading{
+  align-items:center;
+  gap:8px 14px;
+}
+.ai-summary-panel .ai-summary-source{
+  line-height:1.5;
+  overflow-wrap:anywhere;
+}
+.ai-summary-panel .ai-summary-note{
+  margin:18px 0 0;
+  padding:12px 14px;
+  border:1px solid #e0e9f7;
+  border-radius:11px;
+  background:#f3f7fd;
+  color:#53647d;
+  font-size:12px;
+  line-height:1.7;
+}
+@media(max-width:640px){
+  .ai-summary-panel{padding:17px 15px;margin:18px 0;border-radius:15px}
+  .ai-summary-panel p,.ai-summary-panel li,.ai-summary-body{font-size:14px;line-height:1.8}
+  .ai-summary-panel h2{font-size:19px}
+  .ai-summary-panel ul,.ai-summary-panel ol{padding-left:20px}
+}
