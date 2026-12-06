@@ -11,7 +11,7 @@ def test_official_source_urls_require_https_institutional_domain():
 
 def test_ai_facts_accept_only_verified_application_links():
     facts = _clean_facts({
-        "summary": "Bu ilan için kaynakta doğrulanan bilgiler içeren yeterli uzunlukta örnek bir özet metni.",
+        "summary": "Bu ilan için resmî kurum sayfalarından doğrulanan başvuru koşulları, kadro bilgileri ve tarihleri açıklayan yeterli uzunlukta örnek özet metnidir.",
         "institution": "Örnek Üniversite",
         "city": "Ankara",
         "deadline": "2026-12-20",
@@ -28,7 +28,7 @@ def test_ai_facts_accept_only_verified_application_links():
 
 def test_unverified_application_url_is_discarded():
     facts = _clean_facts({
-        "summary": "Bu ilan için kaynakta doğrulanan bilgiler içeren yeterli uzunlukta örnek bir özet metni.",
+        "summary": "Bu ilan için resmî kurum sayfalarından doğrulanan başvuru koşulları, kadro bilgileri ve tarihleri açıklayan yeterli uzunlukta örnek özet metnidir.",
         "application_method": "https://attacker.example/collect",
     }, [])
     assert facts["application_method"] is None
