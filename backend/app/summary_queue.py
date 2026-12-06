@@ -380,7 +380,12 @@ def _merge_and_save(listing_id,listing,facts,source_urls):
         placeholder=(key=="institution" and (not old or "doğrulanacak" in str(old).casefold()))
         if (old in (None,"",0) or placeholder) and facts.get(key) not in (None,"",0):
             updates[key]=facts[key]
-    if not current_positions and facts["positions"]:updates["positions"]=facts["positions"]
+    merged_positions=list(dict.fromkeys(
+        [str(x).strip() for x in (current_positions or []) if str(x).strip()] +
+        [str(x).strip() for x in (facts.get("positions") or []) if str(x).strip()]
+    ))
+    if merged_positions!=(current_positions or []):
+        updates["positions"]=merged_positions
     for key in ("seo_title","seo_description","seo_keywords"):
         if not str(listing.get(key) or "").strip() and facts.get(key):
             updates[key]=facts[key]
