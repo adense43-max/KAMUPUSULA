@@ -126,14 +126,15 @@ def update_listing(listing_id: int, payload: ListingCreate, request: Request, x_
             title=?, institution=?, description=?, source_url=?, last_checked_at=?, deadline=?,
             eligibility_rules=?, city=?, institution_type=?, recruitment_type=?, vacancy_count=?,
             application_method=?, pdf_url=?, announcement_start_date=?, application_start_date=?,
-            application_end_date=?, positions=?
+            application_end_date=?, positions=?,
+            ai_readable_content=CASE WHEN ?<>'' THEN ? ELSE ai_readable_content END
             WHERE id=?""",
             (payload.title, payload.institution, description, str(payload.source_url),
              payload.last_checked_at, payload.deadline, rules_value, payload.city,
              payload.institution_type, payload.recruitment_type, payload.vacancy_count,
              payload.application_method, str(payload.pdf_url) if payload.pdf_url else None,
              payload.announcement_start_date, payload.application_start_date,
-             payload.application_end_date, positions_value, listing_id))
+             payload.application_end_date, positions_value, summary or "", summary or "", listing_id))
         if cur.rowcount == 0:
             raise HTTPException(404, "İlan bulunamadı")
         return listing_dict(db.execute("SELECT * FROM listings WHERE id=?", (listing_id,)).fetchone())
@@ -627,6 +628,14 @@ def submit_listing(payload: ListingCreate, request: Request, x_admin_token: str 
     require_admin(request, x_admin_token)
     rules_value = payload.eligibility_rules
     positions_value = payload.positions
+    description = clean_listing_text(payload.description)
+    pdf_text = ""
+    if payload.pdf_url:
+        try:
+            pdf_text = _get_pdf(str(payload.pdf_url))
+        except Exception:
+            pdf_text = ""
+    summary = summarize_notice(payload.model_dump(), pdf_text or description)
     if USE_POSTGRES:
         from psycopg.types.json import Jsonb
         rules_value = Jsonb(rules_value)
@@ -641,7 +650,7 @@ def submit_listing(payload: ListingCreate, request: Request, x_admin_token: str 
              city,institution_type,recruitment_type,vacancy_count,application_method,pdf_url,
              announcement_start_date,application_start_date,application_end_date,positions,ai_readable_content)
             VALUES(?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?)""",
-            (payload.title, payload.institution, clean_listing_text(payload.description), str(payload.source_url),
+            (payload.title, payload.institution, description, str(payload.source_url),
              payload.last_checked_at, payload.deadline, rules_value,
              payload.city, payload.institution_type, payload.recruitment_type, payload.vacancy_count,
              payload.application_method, str(payload.pdf_url) if payload.pdf_url else None,
