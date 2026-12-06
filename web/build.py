@@ -684,7 +684,7 @@ def footer():
     return f'''<footer class="site-footer"><div class="container footer-grid">
       <div class="footer-brand"><a class="brand brand-light" href="/"><span class="brand-mark">K</span><span>KamuPusula<small>KAMU İLANLARI PLATFORMU</small></span></a><p>Kamu personel alım duyurularını keşfetmenize yardımcı olan bağımsız bilgilendirme platformu. Başvuru öncesinde daima kurumun resmî duyurusunu esas alın.</p></div>
       <div><h3>Keşfet</h3><a href="/ilanlar/">Güncel ilanlar</a><a href="/kpss-rehberi/">KPSS rehberi</a><a href="/kpss-p3-lisans/">KPSS P3 lisans</a><a href="/kpss-p93-onlisans/">KPSS P93 ön lisans</a><a href="/kpss-p94-lise/">KPSS P94 lise</a><a href="/sozlesmeli-personel-alimi/">Sözleşmeli personel alımı</a><a href="/belediye-personel-alimi/">Belediye personel alımı</a><a href="/ilan-dogrulama/">İlanlar nasıl doğrulanır?</a><a href="/sss/">Sık sorulan sorular</a></div>
-      <div><h3>KamuPusula</h3><a href="/hakkimizda/">Hakkımızda</a><a href="/iletisim/">İletişim</a><a href="/kullanim-kosullari/">Kullanım koşulları</a><a href="{PRIVACY_URL}">Gizlilik politikası</a></div>
+      <div><h3>KamuPusula</h3><a href="/hakkimizda/">Hakkımızda</a><a href="/iletisim/">İletişim</a><a href="/kullanim-kosullari/">Kullanım koşulları</a><a href="/site-haritasi/">Site haritası</a><a href="{PRIVACY_URL}">Gizlilik politikası</a></div>
       <div><h3>Önemli bilgi</h3><p>KamuPusula resmî kurum veya işe alım mercii değildir. İlan koşulları, tarihler ve başvuru işlemlerinde yalnızca ilgili kurumun güncel duyurusu geçerlidir.</p></div>
     </div><div class="container footer-bottom"><span>© {datetime.now().year} KamuPusula</span><span>Bağımsız kamu ilanı bilgilendirme platformu</span></div></footer>'''
 
@@ -1624,7 +1624,34 @@ def main():
     urls.extend(city_pages)
     urls.extend(institution_pages)
     urls.extend(guide_paths)
+    # Add a crawlable HTML directory so search engines can discover every canonical page
+    # through ordinary links as well as the XML sitemap.
+    urls.append("/site-haritasi/")
     unique=list(dict.fromkeys(urls))
+    sitemap_items = []
+    for route in unique:
+        if route == "/site-haritasi/":
+            continue
+        if route == "/":
+            label = "Ana sayfa"
+        elif route == "/ilanlar/":
+            label = "Güncel kamu personel ilanları"
+        else:
+            label = route.strip("/").replace("/", " ").replace("-", " ").replace("_", " ").title()
+        sitemap_items.append(f'<li><a href="{esc(route)}">{esc(label)}</a></li>')
+    sitemap_inner = (
+        '<h2>KamuPusula sayfaları</h2>'
+        '<p>Güncel ilanlara, kurum sayfalarına, şehir listelerine ve KPSS rehberlerine buradan ulaşabilirsiniz.</p>'
+        '<ul class="html-sitemap-list">' + "".join(sitemap_items) + '</ul>'
+    )
+    make_content_page(
+        "/site-haritasi/",
+        "Site haritası",
+        "KamuPusula üzerindeki güncel kamu personel ilanları, kurum sayfaları, şehir sayfaları ve başvuru rehberleri.",
+        "",
+        sitemap_inner,
+        crumb="Site haritası",
+    )
     # Fail the build rather than publish sitemap entries that point to missing files.
     missing_sitemap_pages = []
     for route in unique:
