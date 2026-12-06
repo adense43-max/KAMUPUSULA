@@ -633,6 +633,7 @@ def main():
   const classify=card=>{
    const edu=norm(card.dataset.education),score=norm(card.dataset.kpss),city=norm(card.dataset.city);
    let uncertain=false,wrong=false;
+   if(!fitFields.education?.value&&!fitFields.kpss?.value&&!fitFields.city?.value)uncertain=true;
    const wantedEdu=fitFields.education?.value||'',wantedScore=fitFields.kpss?.value||'',wantedCity=fitFields.city?.value||'';
    if(wantedEdu){if(!edu||edu.includes('belirtilmemis'))uncertain=true;else if(!edu.includes(norm(wantedEdu)))wrong=true}
    if(wantedScore){if(score.includes('belirtilmemis'))uncertain=true;else if(wantedScore==='kpsssiz'){if(!score.includes('kpss siz'))wrong=true}else if(!score.includes(norm(wantedScore))&&!score.includes('kpss siz'))wrong=true}
@@ -648,8 +649,8 @@ def main():
    if(fitMode&&fitGroups){
     const buckets={good:[],unknown:[],bad:[]};
     visible.forEach(card=>{const state=classify(card);buckets[state].push(card);let mark=card.querySelector('.fit-status');if(!mark){mark=document.createElement('span');mark.className='fit-status';card.querySelector('.job-card-top')?.appendChild(mark)}mark.textContent=state==='good'?'Uygun':state==='unknown'?'Şartı belirsiz':'Uygun değil';mark.dataset.fitState=state});
-    Object.keys(buckets).forEach(key=>{const target=fitGroups.querySelector('[data-fit-results="'+key+'"]');buckets[key].forEach(card=>target.appendChild(card));target.parentElement.hidden=buckets[key].length===0});
-    fitGroups.hidden=false;grid.hidden=true;
+    Object.keys(buckets).forEach(key=>{const target=fitGroups.querySelector('[data-fit-results="'+key+'"]');target.replaceChildren();buckets[key].forEach(card=>target.appendChild(card));target.parentElement.hidden=buckets[key].length===0});
+    fitGroups.hidden=n===0;grid.hidden=n!==0;
    }else{
     cards.forEach(card=>{const mark=card.querySelector('.fit-status');if(mark)mark.remove();grid.insertBefore(card,empty)});
     grid.hidden=false;if(fitGroups)fitGroups.hidden=true;
@@ -657,7 +658,7 @@ def main():
    empty.hidden=n!==0;
    const out=$('#result-count');if(out)out.textContent=fitMode?(n+' ilan · '+fitGroups.querySelectorAll('[data-fit-state="good"]').length+' uygun'):(n+' ilan gösteriliyor');
   };
-  form.addEventListener('submit',e=>{e.preventDefault();run();const p=new URLSearchParams(new FormData(form));history.replaceState({},'',location.pathname+'?'+p.toString());document.querySelector('.filter-sheet')?.classList.remove('is-open');document.querySelector('[data-filter-toggle]')?.setAttribute('aria-expanded','false')});
+  form.addEventListener('submit',e=>{e.preventDefault();run();const p=new URLSearchParams(new FormData(form));history.replaceState({},'',location.pathname+'?'+p.toString());document.querySelector('.filter-sheet')?.classList.remove('is-open');const t=document.querySelector('[data-filter-toggle]');if(t){t.setAttribute('aria-expanded','false');t.innerHTML='Filtreleri aç <span aria-hidden="true">⌃</span>'}});
   form.addEventListener('change',run);form.addEventListener('input',e=>{if(e.target.name==='q'||e.target.name==='city')run()});
   fitToggle?.addEventListener('click',()=>{fitMode=!fitMode;fitToggle.setAttribute('aria-pressed',String(fitMode));fitToggle.textContent=fitMode?'Sana uygun modunu kapat':'Sana uygun modunu aç';if(fitGroups)fitGroups.hidden=!fitMode;run()});
   Object.entries(fitFields).forEach(([key,field])=>field?.addEventListener('change',()=>{const profile={};Object.entries(fitFields).forEach(([k,v])=>profile[k]=v?.value||'');write('kp_fit_profile',profile);if(fitMode)run()}));
