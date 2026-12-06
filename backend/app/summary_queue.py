@@ -416,7 +416,8 @@ def _merge_and_save(listing_id,listing,facts,source_urls):
         checked=datetime.now(timezone.utc).isoformat(timespec="seconds")
         for source_url in source_urls:
             db.execute("""INSERT INTO listing_ai_sources(listing_id,source_url,source_name,last_checked_at)
-                VALUES(?,?,?,?) ON CONFLICT DO NOTHING""",
+                VALUES(?,?,?,?) ON CONFLICT(listing_id,source_url) DO UPDATE SET
+                source_name=excluded.source_name,last_checked_at=excluded.last_checked_at""",
                 (listing_id,source_url,"Resmî kurum kaynağı (AI incelemesi)",checked))
 
 def _process_one_job():
