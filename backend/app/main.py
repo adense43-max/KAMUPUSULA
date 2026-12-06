@@ -584,32 +584,13 @@ def list_listings(
     with connect() as db:
         rows = db.execute(sql, args).fetchall()
         items = [listing_dict(row) for row in rows]
-        if items:
-            ids = [item["id"] for item in items]
-            placeholders = ",".join("?" for _ in ids)
-            source_rows = db.execute(
-                f"SELECT listing_id,source_url,source_name,last_checked_at FROM listing_sources "
-                f"WHERE listing_id IN ({placeholders}) ORDER BY id",
-                tuple(ids),
-            ).fetchall()
-            grouped = {listing_id: [] for listing_id in ids}
-            for source_row in source_rows:
-                entry = {"source_url": source_row["source_url"],
-                         "source_name": source_row["source_name"],
-                         "last_checked_at": source_row["last_checked_at"]}
-                if entry["source_url"] and not any(
-                    existing["source_url"] == entry["source_url"] for existing in grouped[source_row["listing_id"]]
-                ):
-                    grouped[source_row["listing_id"]].append(entry)
-            for item in items:
-                primary_url = item.get("source_url")
-                if primary_url and not any(x["source_url"] == primary_url for x in grouped[item["id"]]):
-                    grouped[item["id"]].insert(0, {
-                        "source_url": primary_url,
-                        "source_name": item.get("source_name") or "Ana kaynak",
-                        "last_checked_at": item.get("last_checked_at"),
-                    })
-                item["source_links"] = grouped[item["id"]]
+        for item in items:
+            primary_url = item.get("source_url")
+            item["source_links"] = ([{
+                "source_url": primary_url,
+                "source_name": item.get("source_name") or "Kaynak",
+                "last_checked_at": item.get("last_checked_at"),
+            }] if primary_url else [])
         return items
 
 @app.post("/listings/{listing_id}/eligibility")
@@ -799,6 +780,7 @@ def _sanitize_candidate_facts(item):
     end = as_date(item.get("application_end_date") or item.get("deadline"))
     start = as_date(item.get("application_start_date"))
     if published and end and published > end:
+        item["_invalid_announcement_start_date"] = True
         item["announcement_start_date"] = None
     if start and end and start > end:
         item["application_start_date"] = None
@@ -891,7 +873,11 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                         try: old_rules = json.loads(old_rules)
                         except (TypeError, ValueError): old_rules = {}
                     merged_rules = dict(old_rules) if isinstance(old_rules, dict) else {}
-                    merged_rules.update({k: v for k, v in (item.get("eligibility_rules") or {}).items()
+                    fresh_rules = item.get("eligibility_rules") or {}
+                    for uncertain_key in ("gender", "minimum_age", "maximum_age", "education_levels"):
+                        if not fresh_rules.get(uncertain_key):
+                            merged_rules.pop(uncertain_key, None)
+                    merged_rules.update({k: v for k, v in fresh_rules.items()
                                          if v not in (None, "", [], {})})
                     rules_value = merged_rules
                     if USE_POSTGRES:
@@ -909,25 +895,27 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                     db.execute("""UPDATE listings SET
                         institution=CASE WHEN institution LIKE 'Kurum bilgisi%%' THEN ? ELSE institution END,
                         description=CASE WHEN description='' THEN ? ELSE description END,
-                        last_checked_at=?,
-                        city=COALESCE(city,?),
-                        recruitment_type=COALESCE(recruitment_type,?),
-                        announcement_start_date=COALESCE(announcement_start_date,?),
-                        application_start_date=COALESCE(application_start_date,?),
-                        application_end_date=COALESCE(application_end_date,?),
-                        deadline=COALESCE(deadline,?),
-                        pdf_url=COALESCE(pdf_url,?),
-                        application_method=COALESCE(application_method,?),
-                        vacancy_count=COALESCE(vacancy_count,?),
-                        positions=CASE WHEN positions IS NULL OR positions='[]' THEN ? ELSE positions END,
+                        source_url=?,source_name=?,last_checked_at=?,
+                        city=COALESCE(?,city),
+                        recruitment_type=COALESCE(?,recruitment_type),
+                        announcement_start_date=CASE WHEN ? THEN NULL ELSE COALESCE(announcement_start_date,?) END,
+                        application_start_date=COALESCE(?,application_start_date),
+                        application_end_date=COALESCE(?,application_end_date),
+                        deadline=COALESCE(?,deadline),
+                        pdf_url=COALESCE(?,pdf_url),
+                        application_method=?,
+                        vacancy_count=COALESCE(?,vacancy_count),
+                        positions=CASE WHEN ? THEN ? ELSE positions END,
                         ai_readable_content=COALESCE(?,ai_readable_content)
                         WHERE id=?""",
-                        (item.get("institution"),item.get("description") or "",item.get("last_checked_at") or checked,
+                        (item.get("institution"),item.get("description") or "",item["source_url"],
+                         item.get("source_name") or source_label,item.get("last_checked_at") or checked,
                          item.get("city"),item.get("recruitment_type"),
-                         item.get("announcement_start_date"),item.get("application_start_date"),
-                         item.get("application_end_date"),item.get("deadline"),item.get("pdf_url"),
-                         item.get("application_method"),item.get("vacancy_count"),
-                         positions_value,item.get("ai_readable_content"),duplicate["id"]))
+                         bool(item.get("_invalid_announcement_start_date")),item.get("announcement_start_date"),
+                         item.get("application_start_date"),item.get("application_end_date"),
+                         item.get("deadline"),item.get("pdf_url"),item.get("application_method"),
+                         item.get("vacancy_count"),bool(item.get("positions")),positions_value,
+                         item.get("ai_readable_content"),duplicate["id"]))
                     cur_source = db.execute("""INSERT INTO listing_sources
                         (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
                         ON CONFLICT DO NOTHING""",
