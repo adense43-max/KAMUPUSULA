@@ -18,7 +18,7 @@ from .official_web_search import discover_official_urls, discover_official_sourc
 
 logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 4
-ANALYSIS_VERSION = 5
+ANALYSIS_VERSION = 6
 MAX_PAGES = 12
 MAX_SOURCE_CHARS = 80000
 OFFICIAL_SUFFIXES = ("gov.tr", "edu.tr", "bel.tr", "k12.tr")
@@ -46,17 +46,34 @@ DOĞRULUK:
 - Kaynaklar çelişiyorsa ilgili alanı boş bırak ve çelişkiyi özette belirt.
 
 ÖZET DİLİ:
-- Türkçe yazım ve noktalama kurallarına uy; kurum ve kadro adlarını doğru yaz.
-- Kısa, net, tarafsız ve adayın karar vermesine yardımcı ol. Reklam dili, abartı ve tekrar kullanma.
+- Türkçe yazım ve noktalama kurallarına uy; kurum, kadro, bölüm ve yer adlarını kaynakta geçtiği biçimde doğru yaz.
+- Kısa özet üretmek uğruna adayın kararını etkileyen hiçbir şartı atlama. Kaynakta bulunan tüm önemli bilgileri kapsayan, düzenli ve ayrıntılı bir özet yaz.
 - Özeti şu başlıklarla düzenle; yalnızca kaynakta bilgi varsa bölümü yaz:
-## İlanın özeti
+## Genel bilgiler
+Kurumun tam adı, merkezi, görev yeri/bölgesi, kadro adı, kontenjan, çalışma şekli, sözleşme türü ve süre.
 ## Kadro ve kontenjan
+Her pozisyonu, kontenjanını ve görev yerini ayrı yaz.
+## Başvuru şartları
+Genel şartlar, vatandaşlık, yaş, askerlik, güvenlik, deneyim ve diğer özel şartlar.
+## Eğitim ve bölümler
+Eğitim düzeyi ile kabul edilen tüm bölüm/program adlarını eksiksiz listele.
+## KPSS şartı
+KPSS gerekip gerekmediği, puan türlerinin tamamı, taban puan, puan yılı ve varsa sıralama şartı. Puan türü ile taban puanı birbirine karıştırma.
+## Yabancı dil ve diğer belgeler
+Dil seviyesi, sınav türü, geçerlilik süresi, denklik ve istenen belgeler.
 ## Başvuru takvimi
-## Kimler başvurabilir?
-## Başvuru şekli ve belgeler
-## Önemli notlar
-- Başvuru için kritik şartları belirt. Birden fazla kadro varsa her kadronun şartlarını ayrı anlat.
+Duyuru tarihi, başvuru başlangıcı, son başvuru tarihi ve saati. Birbirinden farklı tarihleri ayrı göster; başlık ve metin çelişirse çelişkiyi açıkça belirt.
+## Başvuru şekli
+Başvuru portalı, başvuru adresi, izlenecek adımlar ve kabul edilmeyen başvuru yöntemleri.
+## Sınav ve değerlendirme
+Sınav türü, yeri, tarihi/duyuru yöntemi, başarı barajı ve değerlendirme yöntemi.
+## İletişim ve resmî bağlantılar
+Telefon, e-posta ve doğrulanmış resmî bağlantılar.
+- Birden fazla kadro varsa her kadronun şartlarını birbirine karıştırmadan ayrı anlat.
+- Bölüm, KPSS puan türü, puan, şehir ve tarih gibi alanlarda kaynakta geçen tüm değerleri koru; özetlemek için listeyi daraltma.
 - Eksik bilgi için "İlanda belirtilmemiş" de; kesin bilgi gibi sunma.
+- Kaynaklar çelişiyorsa iki ifadeyi ve hangi sayfada geçtiğini belirt; kendin karar verip birini seçme.
+- summary için evidence dizisine en az iki adet, özetin ana şartlarını destekleyen, kaynakta birebir geçen 15-30 kelimelik alıntı ekle. Her alıntıyı geldiği resmî sayfanın tam URL'sine bağla.
 - Sonunda "Bu özet bilgilendirme amaçlıdır; kesin koşullar için resmî duyuruyu esas alın." uyarısını ekle.
 
 SEO:
@@ -316,6 +333,8 @@ def _clean_facts(data, application_urls, source_urls=None, source_text=""):
             evidence.append(record)
             evidence_by_field.setdefault(field,[]).append(record)
     validate_evidence=bool(source_text)
+    if validate_evidence and len(evidence_by_field.get("summary", [])) < 2:
+        raise ValueError("Ayrıntılı özet için en az iki birebir kaynak kanıtı doğrulanamadı")
 
     def supported(field):
         return not validate_evidence or bool(evidence_by_field.get(field))
@@ -422,39 +441,51 @@ def _clean_facts(data, application_urls, source_urls=None, source_text=""):
     return facts
 
 def _merge_and_save(listing_id,listing,facts,source_urls):
-    current_rules=_parse_json_field(listing,"eligibility_rules",{})
-    current_positions=_parse_json_field(listing,"positions",[])
     updates={}
-    for key in ("institution","institution_type","city","recruitment_type","announcement_start_date","application_start_date",
-                "application_end_date","deadline","vacancy_count","application_method"):
-        old=listing.get(key)
-        placeholder=(key=="institution" and (not old or "doğrulanacak" in str(old).casefold()))
-        if (old in (None,"",0) or placeholder) and facts.get(key) not in (None,"",0):
-            updates[key]=facts[key]
-    merged_positions=list(dict.fromkeys(
-        [str(x).strip() for x in (current_positions or []) if str(x).strip()] +
-        [str(x).strip() for x in (facts.get("positions") or []) if str(x).strip()]
-    ))
-    if merged_positions!=(current_positions or []):
-        updates["positions"]=merged_positions
-    for key in ("seo_title","seo_description"):
+    # AI facts are only marked verified after every accepted field has an exact,
+    # page-specific quote. Replace stale values instead of preserving wrong card data.
+    if facts.get("structured_verified"):
+        for key in ("institution","institution_type","city","recruitment_type","announcement_start_date",
+                    "application_start_date","application_end_date","deadline","vacancy_count","application_method"):
+            value=facts.get(key)
+            if key=="institution" and not value:
+                value=listing.get(key)
+            updates[key]=value
+        updates["positions"]=facts.get("positions") or []
+        updates["eligibility_rules"]=facts.get("eligibility_rules") or {}
+        updates["ai_evidence"]=facts.get("evidence") or []
+    else:
+        # Safe local fallback cannot assert structured fields; it only fills blanks.
+        for key in ("institution","institution_type","city","recruitment_type","announcement_start_date",
+                    "application_start_date","application_end_date","deadline","vacancy_count","application_method"):
+            if listing.get(key) in (None,"",0) and facts.get(key) not in (None,"",0):
+                updates[key]=facts[key]
+        current_positions=_parse_json_field(listing,"positions",[])
+        updates["positions"]=list(dict.fromkeys(
+            [str(x).strip() for x in (current_positions or []) if str(x).strip()] +
+            [str(x).strip() for x in (facts.get("positions") or []) if str(x).strip()]
+        ))
+        current_rules=_parse_json_field(listing,"eligibility_rules",{})
+        merged_rules=dict(current_rules or {})
+        for key,value in (facts.get("eligibility_rules") or {}).items():
+            if merged_rules.get(key) in (None,"",[],{}):
+                merged_rules[key]=value
+        updates["eligibility_rules"]=merged_rules
+        if facts.get("evidence"):
+            updates["ai_evidence"]=facts["evidence"]
+
+    for key in ("seo_title","seo_description","seo_keywords"):
         if facts.get(key):
-            # Analysis v5 replaces older model-generated metadata with source-derived values.
             updates[key]=facts[key]
-    if not str(listing.get("seo_keywords") or "").strip() and facts.get("seo_keywords"):
-        updates["seo_keywords"]=facts["seo_keywords"]
-    merged_rules=dict(current_rules or {})
-    for key,value in facts["eligibility_rules"].items():
-        if merged_rules.get(key) in (None,"",[],{}):merged_rules[key]=value
-    if merged_rules!=(current_rules or {}):updates["eligibility_rules"]=merged_rules
-    if facts.get("evidence"):
-        updates["ai_evidence"]=facts["evidence"]
-    if USE_POSTGRES and updates:
+    if USE_POSTGRES:
         from psycopg.types.json import Jsonb
         for key in ("eligibility_rules","positions","ai_evidence"):
-            if key in updates:updates[key]=Jsonb(updates[key])
-    elif updates and "ai_evidence" in updates:
-        updates["ai_evidence"]=json.dumps(updates["ai_evidence"],ensure_ascii=False)
+            if key in updates:
+                updates[key]=Jsonb(updates[key])
+    else:
+        for key in ("eligibility_rules","positions","ai_evidence"):
+            if key in updates:
+                updates[key]=json.dumps(updates[key],ensure_ascii=False)
     with connect() as db:
         if updates:
             assignments=", ".join(f"{key}=?" for key in updates)
@@ -607,21 +638,20 @@ def _process_one_job():
         if data:
             try:
                 facts=_clean_facts(data,application_urls,source_urls,source_text)
-                # Never publish a free-form model paraphrase as a fact-checked summary.
-                source_facts=_local_fallback_facts(listing,source_text,source_urls)
-                facts["summary"]=source_facts["summary"]
-                facts["seo_title"]=source_facts["seo_title"]
-                facts["seo_description"]=source_facts["seo_description"]
-                facts["evidence"]=(facts.get("evidence") or [])+source_facts["evidence"]
+                facts["structured_verified"]=True
+                # Keep the detailed, model-written summary only after exact source
+                # evidence for the summary and every accepted structured field passed.
                 if not facts.get("seo_title"):
-                    raise ValueError("Kaynak başlığından geçerli SEO başlığı üretilemedi")
-                logger.info("AI structured fields validated; extractive summary saved listing_id=%s provider=%s",listing_id,provider)
+                    facts["seo_title"]=str(listing.get("title") or "Kamu personel ilanı")[:70]
+                logger.info("AI summary and structured fields passed source-evidence validation listing_id=%s provider=%s",listing_id,provider)
             except (ValueError, TypeError) as validation_error:
                 facts=_local_fallback_facts(listing,source_text,source_urls)
+                facts["structured_verified"]=False
                 logger.warning("AI output failed evidence/schema validation; local source-only summary used listing_id=%s reason=%s",
                                listing_id,str(validation_error)[:160])
         else:
             facts=_local_fallback_facts(listing,source_text,source_urls)
+            facts["structured_verified"]=False
             logger.warning("Hosted AI unavailable; completed with evidence-only local summary listing_id=%s reason=%s",
                            listing_id,(error or "provider unavailable")[:180])
         _merge_and_save(listing_id,listing,facts,source_urls)
