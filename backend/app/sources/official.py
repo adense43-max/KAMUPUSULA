@@ -213,6 +213,7 @@ def _card_metadata(card_label):
     category = next((x for x in categories if re.search(rf"\b{re.escape(x)}\b", label, re.I)), None)
     if category:
         result["recruitment_type"] = category
+    rules = {}
     scores = sorted(set(x.upper() for x in re.findall(r"\bKPSS\s*(P\d{1,3})\b", label, re.I)))
     if scores:
         rules["kpss_score_types"] = scores
@@ -231,17 +232,6 @@ def _card_metadata(card_label):
     if city_match:
         result["city"] = city_match.group(1)
 
-    deadline_match = re.search(r"Son gün\s+(\d{1,2})\s+([A-Za-zÇĞİÖŞÜçğıöşü]+)", label, re.I)
-    if deadline_match:
-        months = {"ocak":"01","şubat":"02","mart":"03","nisan":"04","mayıs":"05","haziran":"06",
-            "temmuz":"07","ağustos":"08","eylül":"09","ekim":"10","kasım":"11","aralık":"12"}
-        month = months.get(deadline_match.group(2).casefold())
-        if month:
-            year = datetime.now(timezone.utc).year
-            result["deadline"] = f"{year:04d}-{month}-{int(deadline_match.group(1)):02d}"
-    vacancy = re.search(r"\b(\d{1,3})\s+(?=(?:Uzman|Destek|Memur|Mühendis|İşçi|Personel|Araştırma|Öğretim|Temizlik|Beden|Tekniker|Teknisyen|Şoför|Avukat|Veteriner|Telesiyej)\b)", label, re.I)
-    if vacancy:
-        result["vacancy_count"] = int(vacancy.group(1))
     return result
 
 
@@ -279,7 +269,7 @@ def _detail(url, card_label=""):
             label_is_host = bool(re.fullmatch(r"[a-z0-9.-]+\.[a-z]{2,}", label_folded))
             if application_portal is None and (
                 any(word in label_folded for word in ("başvuru yap", "başvuru sistemi", "online başvuru", "başvuru adresi"))
-                or (has_application_context and label_is_host)
+                or (has_application_context and (label_is_host or "ubys" in label_folded or "başvuru" in label_folded))
             ):
                 application_portal = target
             if official is None and any(
