@@ -359,7 +359,7 @@ def _card_metadata(card_label):
 
 def _extract_kpss_facts(text):
     """Extract every explicitly listed KPSS score type and any explicit minimum score."""
-    source = re.sub(r"\s+, " ", str(text or ""))
+    source = re.sub(r"\\s+,", ",", str(text or ""))
     score_types = set()
 
     # A KPSS label often governs a comma-separated list, e.g.:
