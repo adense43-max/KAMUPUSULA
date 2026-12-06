@@ -14,17 +14,17 @@ def clean_listing_text(value) -> str:
         return ""
     # This sentence is source-site boilerplate, not part of a public institution's notice.
     value = re.sub(
-        r"(?i)memurobotu\\s+bir\\s+kamu\\s+kurumu\\s+sitesi\\s+değildir\\s*\\.?",
+        r"(?i)memurobotu\s+bir\s+kamu\s+kurumu\s+sitesi\s+değildir\s*\.?",
         "",
         value,
     )
     ignored_labels = {"kesfet", "yasal", "destek"}
     paragraphs = []
-    for paragraph in re.split(r"\\n\\s*\\n|\\r\\n|\\r", value):
-        clean = re.sub(r"\\s+", " ", paragraph).strip(" \\t|–—-")
+    for paragraph in re.split(r"\n\s*\n|\r\n|\r", value):
+        clean = re.sub(r"\s+", " ", paragraph).strip(" \t|–—-")
         if not clean or _normalized_label(clean) in ignored_labels:
             continue
         paragraphs.append(clean)
-    return "\\n\\n".join(paragraphs).strip()
+    return "\n\n".join(paragraphs).strip()
 
 
