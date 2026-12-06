@@ -18,7 +18,7 @@ from .official_web_search import discover_official_urls, discover_official_sourc
 
 logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 4
-ANALYSIS_VERSION = 7
+ANALYSIS_VERSION = 8
 MAX_PAGES = 12
 MAX_SOURCE_CHARS = 80000
 OFFICIAL_SUFFIXES = ("gov.tr", "edu.tr", "bel.tr", "k12.tr")
@@ -621,7 +621,7 @@ def _local_structured_facts(listing, pages):
                     prove("kpss_score_types", sentence, url)
             if score_types:
                 rules["kpss_score_types"] = score_types
-            prove("kpss_required", kpss_sentences[0][1], kpss_sentences[0][0])
+            prove("kpss_required", kpss_rows[0][1], kpss_rows[0][0])
 
     education, departments = [], []
     for url, sentence in sentences:
