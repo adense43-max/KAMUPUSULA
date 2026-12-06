@@ -71,12 +71,12 @@ def date_label(value):
 
 def relative_date_label(value):
     d = parsed_date(value)
-    if not d: return "Yayın tarihi belirtilmemiş"
-    delta = (date.today() - d).days
+    today = today_local()
+    if not d or d > today: return "Yayın tarihi belirtilmemiş"
+    delta = (today - d).days
     if delta == 0: return "Bugün yayımlandı"
     if delta == 1: return "Dün yayımlandı"
-    if delta > 1: return f"{delta} gün önce"
-    return date_label(value)
+    return f"{delta} gün önce" if delta > 1 else date_label(value)
 
 def job_education(job):
     rules = job.get("eligibility_rules") or {}
@@ -264,8 +264,9 @@ def parsed_date(value):
     return None
 
 def job_publication_date(job):
-    # Use the source's actual publication date, never crawl time or record ID.
-    return parsed_date(job.get('announcement_start_date') or job.get('published_at') or job.get('publication_date') or job.get('date_published'))
+    # Only a real, non-future publication date from the notice is sortable as "new".
+    published = parsed_date(job.get('announcement_start_date') or job.get('published_at') or job.get('publication_date') or job.get('date_published'))
+    return published if published and published <= today_local() else None
 
 def job_publication_sort_key(job):
     published = job_publication_date(job)
@@ -385,7 +386,7 @@ def job_card(job):
     else:
         source_html = '<span class="source-mini muted">Kaynak bağlantısı bulunamadı</span>'
     company_note = '<p class="company-note">Şirket tüzel kişiliği: kamu kurumu kadrosu ve işveren statüsünü resmî ilandan doğrulayın.</p>' if institution_type_raw == "Şirket tüzel kişiliği" else ""
-    posted_date = parsed_date(job.get("announcement_start_date"))
+    posted_date = job_publication_date(job)
     deadline_date = parsed_date(deadline)
     whatsapp_svg = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M20.5 3.5A11.8 11.8 0 0 0 12.1 0C5.6 0 .3 5.3.3 11.8c0 2.1.5 4.1 1.6 5.9L.2 24l6.4-1.7a11.8 11.8 0 0 0 5.5 1.4h.1c6.5 0 11.8-5.3 11.8-11.8 0-3.2-1.2-6.2-3.5-8.4ZM12.1 21.7a9.8 9.8 0 0 1-5-1.4l-.4-.2-3.8 1 1-3.7-.2-.4a9.8 9.8 0 0 1-1.5-5.2c0-5.4 4.4-9.8 9.9-9.8a9.8 9.8 0 0 1 7 2.9 9.8 9.8 0 0 1 2.9 7c0 5.4-4.5 9.8-9.9 9.8Zm5.4-7.4c-.3-.1-1.8-.9-2-.9-.3-.1-.5-.2-.7.1-.2.3-.8 1-1 1.2-.1.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.2-.7-1.7-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.3-.7.3-1.3.2-1.4-.1-.1-.3-.2-.6-.4Z"/></svg>'
     star_svg = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 2.7 2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.26l-5.7 3 1.09-6.35-4.62-4.5 6.38-.93L12 2.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>'
@@ -903,9 +904,19 @@ def main():
     city_chips = "".join(f'<a class="chip" href="/ilanlar/?city={slugify(c)}">{esc(c)} <b>{n}</b></a>' for c,n in cities.most_common(8))
     kind_chips = "".join(f'<a class="chip" href="/ilanlar/?kind={slugify(k)}">{esc(k)}</a>' for k,n in kinds.most_common(10))
     institutions = Counter((j.get("institution") or "").strip() for j in jobs if (j.get("institution") or "").strip())
-    today = date.today()
+    today = today_local()
     from datetime import timedelta
-    today_added = sum(1 for j in jobs if parsed_date(j.get("announcement_start_date") or j.get("created_at")) == today)
+    def record_created_local_date(value):
+        if not value: return None
+        try:
+            created = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+            if created.tzinfo is None:
+                created = created.replace(tzinfo=ZoneInfo("UTC"))
+            return created.astimezone(ZoneInfo("Europe/Istanbul")).date()
+        except (TypeError, ValueError):
+            return None
+    # "Bugün eklenen" counts records ingested today, not notices published today.
+    today_added = sum(1 for j in jobs if record_created_local_date(j.get("created_at")) == today)
     week_deadlines = sum(1 for j in jobs if parsed_date(j.get("application_end_date") or j.get("deadline")) and today <= parsed_date(j.get("application_end_date") or j.get("deadline")) <= today + timedelta(days=7))
     institution_chips = "".join(f'<a class="chip institution-chip" href="/ilanlar/?q={slugify(name)}"><span title="{esc(name)}">{esc(name[:42] + ("…" if len(name)>42 else ""))}</span><b>{n} ilan</b></a>' for name,n in institutions.most_common(8)) + '<a class="chip institution-chip institution-all" href="/kurumlar/">Tüm kurumlar <span aria-hidden="true">→</span></a>'
     # Search-intent tag cloud: visible crawlable internal links based on common public recruitment queries.
