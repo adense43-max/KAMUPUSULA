@@ -72,13 +72,15 @@ def test_evidence_validation_discards_fields_without_verbatim_official_quote():
             {"field": "vacancy_count", "quote": "Ankara'da 5 büro personeli alınacaktır.", "source_url": official},
             {"field": "deadline", "quote": "20 Aralık 2026 tarihinde sona erecektir.", "source_url": official},
             {"field": "institution", "quote": "Örnek Kurum", "source_url": official},
+            {"field": "summary", "quote": "Başvurular 10 Aralık 2026 tarihinde başlayacak ve 20 Aralık 2026 tarihinde sona erecektir.", "source_url": official},
+            {"field": "summary", "quote": "Ankara'da 5 büro personeli alınacaktır.", "source_url": official},
         ],
     }, [], [official], text)
     assert facts["city"] == "Ankara"
     assert facts["vacancy_count"] == 5
     assert facts["deadline"] == "2026-12-20"
     assert facts["institution"] is None
-    assert len(facts["evidence"]) == 3
+    assert len(facts["evidence"]) == 5
 
 
 def test_position_quotas_can_fill_total_only_when_every_position_has_count():
@@ -117,7 +119,9 @@ def test_evidence_quote_must_belong_to_the_attributed_official_page():
         "deadline": "2026-12-20",
         "evidence": [
             {"field": "city", "quote": "Ankara'da beş büro personeli alınacaktır.", "source_url": first},
-            {"field": "deadline", "quote": "Başvurular 20 Aralık 2026 tarihinde sona erecektir.", "source_url": first},
+            {"field": "deadline", "quote": "Başvurular 20 Aralık 2026 tarihinde sona erecektir.", "source_url": second},
+            {"field": "summary", "quote": "Ankara'da beş büro personeli alınacaktır.", "source_url": first},
+            {"field": "summary", "quote": "Başvurular 20 Aralık 2026 tarihinde sona erecektir.", "source_url": second},
         ],
     }, [], [first, second], text)
     assert facts["city"] == "Ankara"
