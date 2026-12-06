@@ -18,7 +18,7 @@ from .official_web_search import discover_official_urls, discover_official_sourc
 
 logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 4
-ANALYSIS_VERSION = 6
+ANALYSIS_VERSION = 7
 MAX_PAGES = 12
 MAX_SOURCE_CHARS = 80000
 OFFICIAL_SUFFIXES = ("gov.tr", "edu.tr", "bel.tr", "k12.tr")
