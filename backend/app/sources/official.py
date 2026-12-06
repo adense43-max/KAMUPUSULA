@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 BASE_URL = "https://memurobotu.com/ilanlar/tumu"
 HOSTS = {"memurobotu.com", "www.memurobotu.com"}
-SOURCE_NAME = "MemuRobotu – Tüm kamu personel ilanları"
+SOURCE_NAME = "MemuRobotu (ikincil kaynak)"
 MAX_PAGES = 100
 MAX_LISTINGS = 3000
 _LAST_STATUS = {}
@@ -278,7 +278,7 @@ def _detail(url, card_label=""):
         if host not in HOSTS and target.startswith("https://"):
             label_is_host = bool(re.fullmatch(r"[a-z0-9.-]+\.[a-z]{2,}", label_folded))
             if application_portal is None and (
-                any(word in label_folded for word in ("başvuru yap", "başvuru sistemi", "online başvuru", "başvuru adresi"))
+                any(word in label_folded for word in ("başvuru yap", "başvuru sistemi", "online başvuru", "başvuru adresi", "kariyer kapısı"))
                 or (has_application_context and label_is_host)
             ):
                 application_portal = target
