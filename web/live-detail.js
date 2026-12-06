@@ -1,0 +1,157 @@
+(function(){
+  const script=document.currentScript;
+  const api=script&&script.dataset.api;
+  const listingId=Number(script&&script.dataset.listingId);
+  if(!api||!listingId)return;
+  const $=selector=>document.querySelector(selector);
+  const esc=value=>String(value==null?'':value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  const list=value=>Array.isArray(value)?value.filter(Boolean).join(', '):(value==null?'':String(value));
+  const safeUrl=value=>{try{const u=new URL(String(value||''));return u.protocol==='https:'?u.href:''}catch(e){return ''}};
+  const officialUrl=value=>{
+    const url=safeUrl(value);if(!url)return '';
+    try{const host=new URL(url).hostname.toLowerCase();return ['gov.tr','edu.tr','bel.tr','k12.tr'].some(s=>host===s||host.endsWith('.'+s))?url:''}catch(e){return ''}
+  };
+  const officialSources=item=>(Array.isArray(item.source_links)?item.source_links:[])
+    .map(x=>({url:officialUrl(x&&x.source_url),name:String(x&&x.source_name||'Resmî kurum sayfası')}))
+    .filter(x=>x.url);
+  const date=value=>{
+    if(!value)return 'Belirtilmemiş';
+    const d=new Date(String(value).slice(0,10)+'T12:00:00+03:00');
+    return isNaN(d.getTime())?'Belirtilmemiş':d.toLocaleDateString('tr-TR');
+  };
+  function summaryHtml(value){
+    const lines=String(value||'').split(/\r?\n/),out=[];
+    let inList=false,paragraph=[];
+    const flush=()=>{if(paragraph.length){out.push('<p>'+esc(paragraph.join(' '))+'</p>');paragraph=[]}};
+    const close=()=>{if(inList){out.push('</ul>');inList=false}};
+    lines.forEach(raw=>{
+      const line=raw.trim();
+      if(!line){flush();close()}
+      else if(line.startsWith('## ')){flush();close();out.push('<h3>'+esc(line.slice(3))+'</h3>')}
+      else if(line.startsWith('- ')||line.startsWith('* ')){flush();if(!inList){out.push('<ul>');inList=true}out.push('<li>'+esc(line.slice(2))+'</li>')}
+      else{close();paragraph.push(line)}
+    });
+    flush();close();
+    return out.join('')||'<p>Özet henüz hazırlanmadı.</p>';
+  }
+  function fact(label,value){
+    const wrap=document.createElement('div');wrap.className='fact';
+    const name=document.createElement('span');name.textContent=label;
+    const val=document.createElement('strong');val.textContent=value==null||value===''?'Belirtilmemiş':String(value);
+    wrap.append(name,val);return wrap;
+  }
+  function updateSummary(item,links){
+    const body=$('#live-ai-summary'),panel=$('#live-ai-summary-panel');
+    if(!body||!panel)return;
+    if(item.ai_readable_content){body.innerHTML=summaryHtml(item.ai_readable_content)}
+    const label=panel.querySelector('.ai-summary-source');
+    if(label)label.textContent='Kaynak: '+(links.length?'Resmî kurum sayfaları doğrulandı':'ilan metni');
+  }
+  function updateFacts(item,rules){
+    const target=$('#live-detail-facts');if(!target)return;
+    const facts=[
+      ['Kurum',item.institution],['Şehir',item.city],['Alım türü',item.recruitment_type],
+      ['Kontenjan',item.vacancy_count],['İlan tarihi',date(item.announcement_start_date)],
+      ['Başvuru başlangıcı',date(item.application_start_date)],['Son başvuru',date(item.application_end_date||item.deadline)],
+      ['KPSS puan türü',list(rules.kpss_score_types)],['Asgari KPSS puanı',rules.kpss_min_score],
+      ['KPSS yılı',rules.kpss_year],['Öğrenim',list(rules.education_levels)],['Bölüm',list(rules.departments)],
+      ['Yaş',rules.age_min||rules.age_max?String(rules.age_min||'—')+' - '+String(rules.age_max||'—'):'' ],
+      ['Cinsiyet',rules.gender],['Ehliyet',list(rules.driving_license)],['İkamet şartı',rules.residency_requirement]
+    ];
+    target.replaceChildren();facts.forEach(([label,value])=>target.append(fact(label,value)));
+  }
+  function updatePositions(item,rules){
+    const target=$('#live-position-section');if(!target)return;
+    target.replaceChildren();
+    const positions=Array.isArray(rules.position_details)?rules.position_details:[];
+    if(!positions.length){
+      const names=Array.isArray(item.positions)?item.positions:[];
+      if(!names.length)return;
+      const heading=document.createElement('h2');heading.textContent='Pozisyonlar';target.append(heading);
+      const ul=document.createElement('ul');names.forEach(name=>{const li=document.createElement('li');li.textContent=name;ul.append(li)});target.append(ul);return;
+    }
+    const heading=document.createElement('h2');heading.textContent='Kadro bazında kontenjan ve şartlar';target.append(heading);
+    const grid=document.createElement('div');grid.className='position-detail-list';
+    positions.forEach(item=>{
+      const card=document.createElement('section');card.className='position-detail-card';
+      const title=document.createElement('h3');title.textContent=item.position||'Kadro';card.append(title);
+      const ul=document.createElement('ul');
+      [['Kontenjan',item.vacancy_count],['Öğrenim',list(item.education_levels)],['Bölüm',list(item.departments)],
+       ['KPSS',list(item.kpss_score_types)],['Asgari KPSS',item.kpss_min_score],['Özel şartlar',list(item.special_conditions)]]
+       .forEach(([label,value])=>{if(value!==''&&value!=null){const li=document.createElement('li'),b=document.createElement('b');b.textContent=label+': ';li.append(b,document.createTextNode(String(value)));ul.append(li)}});
+      card.append(ul);grid.append(card);
+    });
+    target.append(grid);
+  }
+  function updateRules(rules){
+    const target=$('#live-rules');if(!target)return;
+    target.replaceChildren();
+    const labels=[['kpss_year','KPSS yılı'],['age_as_of','Yaşın hesaplanacağı tarih'],['gender','Cinsiyet'],
+      ['residency_requirement','İkamet şartı'],['exam_type','Sınav türü'],['experience','Deneyim'],
+      ['military_status','Askerlik'],['application_place','Başvuru yeri'],['application_method_detail','Başvuru yöntemi'],
+      ['contact_info','İletişim']];
+    const rows=[];
+    labels.forEach(([key,label])=>{if(rules[key])rows.push([label,String(rules[key])])});
+    [['kpss_score_types','KPSS puan türü'],['education_levels','Öğrenim düzeyi'],['departments','Bölüm'],
+     ['driving_license','Ehliyet'],['special_conditions','Özel şartlar'],['required_documents','Gerekli belgeler'],
+     ['application_steps','Başvuru adımları'],['language_requirements','Yabancı dil şartı'],['other_conditions','Diğer koşullar']]
+     .forEach(([key,label])=>{const value=list(rules[key]);if(value)rows.push([label,value])});
+    if(!rows.length)return;
+    const heading=document.createElement('h2');heading.textContent='Yapılandırılmış başvuru koşulları';
+    const ul=document.createElement('ul');
+    rows.forEach(([label,value])=>{const li=document.createElement('li'),b=document.createElement('b');b.textContent=label+': ';li.append(b,document.createTextNode(value));ul.append(li)});
+    const note=document.createElement('p');note.textContent='Bu alanlar resmî duyuru metninden yapılandırılmıştır. İlanın bütün özel şartları için resmî metni okuyun.';
+    target.append(heading,ul,note);
+  }
+  function updateEvidence(item){
+    const current=$('#live-ai-evidence');if(!current)return;
+    const entries=Array.isArray(item.ai_evidence)?item.ai_evidence:[];
+    const details=document.createElement('details');details.id='live-ai-evidence';details.className='ai-evidence';
+    if(!entries.length){details.hidden=true;current.replaceWith(details);return}
+    const summary=document.createElement('summary');summary.textContent='Yapay zekâ özetinin dayandığı kaynak alıntıları ('+entries.length+')';
+    const ul=document.createElement('ul');
+    entries.slice(0,10).forEach(entry=>{
+      const url=officialUrl(entry.source_url);if(!url)return;
+      const li=document.createElement('li'),q=document.createElement('q');q.textContent=entry.quote||'';
+      const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Kaynağı aç';
+      li.append(q,document.createTextNode(' '),a);ul.append(li);
+    });
+    details.append(summary,ul);current.replaceWith(details);
+  }
+  function updateSources(item,links){
+    const box=$('#live-source-box');if(!box||!links.length)return;
+    let panel=box.querySelector('.source-box');
+    if(!panel){panel=document.createElement('div');panel.className='source-box';box.replaceChildren(panel)}
+    let heading=panel.querySelector('strong');if(!heading){heading=document.createElement('strong');panel.append(heading)}
+    heading.textContent='Yapay zekâ tarafından erişilip doğrulanan resmî kurum sayfaları';
+    let note=panel.querySelector('p');if(!note){note=document.createElement('p');panel.append(note)}
+    note.textContent='Yapay zekâ incelemesinde kullanılan resmî kurum sayfaları. Başvuru yapmadan önce güncel duyuruyu kurumun sitesinden kontrol edin.';
+    let ul=panel.querySelector('#live-official-source-list');if(!ul){ul=document.createElement('ul');ul.id='live-official-source-list';panel.append(ul)}
+    ul.replaceChildren();
+    links.slice(0,8).forEach(source=>{const li=document.createElement('li'),a=document.createElement('a');a.href=source.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=source.name;li.append(a);ul.append(li)});
+  }
+  function updateApplication(item,rules){
+    const target=$('#live-application-method');if(!target)return;
+    target.replaceChildren();
+    const url=safeUrl(item.application_method);
+    if(url){const h=document.createElement('h2');h.textContent='Başvuru sistemi';const p=document.createElement('p'),a=document.createElement('a');a.className='button-primary';a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Doğrudan başvuru portalına git →';p.append(a);target.append(h,p)}
+    else if(rules.application_method_detail){const h=document.createElement('h2');h.textContent='Başvuru yöntemi';const p=document.createElement('p');p.textContent=rules.application_method_detail;target.append(h,p)}
+  }
+  function apply(item){
+    const rules=item.eligibility_rules&&typeof item.eligibility_rules==='object'?item.eligibility_rules:{};
+    const links=officialSources(item);
+    updateSummary(item,links);updateFacts(item,rules);updatePositions(item,rules);
+    updateRules(rules);updateEvidence(item);updateSources(item,links);updateApplication(item,rules);
+  }
+  let signature='';
+  async function refresh(){
+    try{
+      const response=await fetch(api+'/listings',{cache:'no-store'});if(!response.ok)return;
+      const rows=await response.json();if(!Array.isArray(rows))return;
+      const item=rows.find(row=>Number(row.id)===listingId);if(!item)return;
+      const next=JSON.stringify([item.ai_readable_content,item.ai_evidence,item.city,item.vacancy_count,item.eligibility_rules,item.source_links,item.application_method]);
+      if(next!==signature){signature=next;apply(item)}
+    }catch(e){}
+  }
+  refresh();setInterval(refresh,20000);
+})();
