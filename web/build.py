@@ -26,6 +26,20 @@ TODAY = date.today().isoformat()
 def today_local():
     return datetime.now(ZoneInfo('Europe/Istanbul')).date()
 
+
+def icon_svg(name):
+    paths = {
+        "search": '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+        "map-pin": '<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
+        "check": '<path d="m5 12 4 4L19 6"/>',
+        "refresh": '<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2"/>',
+        "compass": '<circle cx="12" cy="12" r="10"/><path d="m16.2 7.8-2.8 6.4-5.6 2.8 2.8-6.4 5.6-2.8Z"/>',
+        "building": '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 21V9h6v12M8 7h.01M12 7h.01M16 7h.01"/>',
+        "arrow-up-right": '<path d="M7 17 17 7M7 7h10v10"/>',
+    }
+    path = paths.get(name, paths["check"])
+    return '<svg class="ui-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg>'
+
 def esc(value):
     return html.escape(str(value if value is not None else ""), quote=True)
 
@@ -334,16 +348,16 @@ def nav(active=""):
     </div><nav class="mobile-nav container" aria-label="Mobil menü">{items}</nav></header>'''
 def mobile_quick_nav(active=""):
     links = [
-        ("Keşfet", "/ilanlar/", "ilanlar", "⌕"),
-        ("Tercih", "/tercih-robotu/", "tercih", "◎"),
-        ("Kaydedilen", "/ilanlar/?favorites=1", "favoriler", "☆"),
-        ("Kurumlar", "/kurumlar/", "kurumlar", "▦"),
+        ("Keşfet", "/ilanlar/", "ilanlar", "search"),
+        ("Tercih", "/tercih-robotu/", "tercih", "compass"),
+        ("Kaydedilen", "/ilanlar/?favorites=1", "favoriler", "check"),
+        ("Kurumlar", "/kurumlar/", "kurumlar", "building"),
     ]
     items = ""
     for label, url, key, icon in links:
         current = ' aria-current="page"' if key == active else ""
         selected = " active" if key == active else ""
-        items += f'<a class="mobile-quick-link{selected}" href="{url}"{current}><span class="mobile-quick-icon" aria-hidden="true">{icon}</span><span>{label}</span></a>'
+        items += f'<a class="mobile-quick-link{selected}" href="{url}"{current}><span class="mobile-quick-icon">{icon_svg(icon)}</span><span>{label}</span></a>'
     return f'<nav class="mobile-quick-nav" aria-label="Hızlı gezinme">{items}</nav>'
 
 
@@ -396,7 +410,7 @@ def page_hero(title, subtitle, path, crumb="Ana sayfa"):
 
 def ad_slot(name, placement="display"):
     # AdSense Auto ads chooses responsive placements automatically; do not render empty placeholders.
-    return '<div class="ad-slot" data-ad-placement="' + esc(name) + '"><span class="ad-label">Reklam</span></div>'
+    return '<div class="ad-slot ad-slot-' + esc(placement) + '" data-ad-placement="' + esc(name) + '"><span class="ad-label">Reklam</span></div>'
 
 def make_content_page(path, title, desc, active, inner, crumb=None, robots="index,follow", schema=None):
     body = page_hero(title, desc, path, crumb or title) + f'<main class="container"><div class="content-layout"><article class="prose">{inner}</article><aside class="side-stack"><div class="side-card"><h3>Güncel kamu ilanları</h3><p>Yeni personel alımlarını inceleyin, son başvuru tarihlerini kontrol edin.</p><a class="button-primary" href="/ilanlar/">İlanları görüntüle →</a></div>{ad_slot("guide-sidebar","rectangle")}<div class="side-card"><h3>Güvenli başvuru hatırlatması</h3><p>Başvurunuzu yalnızca ilgili kurumun resmî sistemi üzerinden yapın. KamuPusula sizden ücret veya başvuru bilgisi istemez.</p></div></aside></div></main>'
