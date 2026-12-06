@@ -576,7 +576,7 @@ def _detail(url, card_label=""):
         if not href:
             continue
         candidate = urlparse(urljoin(url, href))
-        label_text = re.sub(r"\\s+", " ", label or "").strip().casefold()
+        label_text = " ".join((label or "").split()).casefold()
         if (candidate.scheme == "https" and _is_official_host(candidate.hostname)
                 and ("resmî ilan" in label_text or "resmi ilan" in label_text
                      or "resmî duyuru" in label_text or "resmi duyuru" in label_text)):
