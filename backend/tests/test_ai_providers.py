@@ -16,6 +16,23 @@ def test_provider_order_excludes_blocked_groq_by_default(monkeypatch):
     assert keys["groq"] == "groq-test"
 
 
+def test_exa_key_is_reported_without_becoming_an_ai_provider(monkeypatch):
+    from app import secret_store
+
+    monkeypatch.setattr(
+        secret_store,
+        "get_provider_api_key",
+        lambda provider: {"gemini": "gemini-test", "exa": "exa-test"}.get(provider, ""),
+    )
+    monkeypatch.setattr(ai_providers, "_openai_key", lambda: "")
+    monkeypatch.setenv("KAMUPUSULA_AI_PROVIDER_ORDER", "gemini")
+    monkeypatch.delenv("KAMUPUSULA_ENABLE_GROQ", raising=False)
+
+    keys, order = ai_providers.configured_providers()
+    assert keys["exa"] == "exa-test"
+    assert order == ["gemini"]
+
+
 def test_ai_disabled_without_any_provider_key(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
