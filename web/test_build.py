@@ -231,3 +231,20 @@ class WebBuildTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_job_card_displays_extracted_kpss_type_and_minimum_score_separately(self):
+        job = {
+            "id": 41, "title": "Bilişim Personeli", "institution": "Örnek Üniversite",
+            "source_url": "https://example.edu.tr/ilan",
+            "eligibility_rules": {"kpss_score_types": ["P3"], "kpss_min_score": 60},
+        }
+        self.assertEqual(build.job_kpss_label(job), "P3")
+        self.assertEqual(build.job_kpss_min_score(job), "En az 60")
+        card = build.job_card(job)
+        self.assertIn("<b>KPSS</b> P3", card)
+        self.assertIn("<b>Asgari KPSS</b> En az 60", card)
+
+    def test_missing_kpss_minimum_is_not_guessed_from_weighted_score(self):
+        job = {"eligibility_rules": {"kpss_score_types": ["P3"]}}
+        self.assertEqual(build.job_kpss_min_score(job), "Belirtilmemiş")
