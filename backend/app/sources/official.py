@@ -207,11 +207,6 @@ def _card_metadata(card_label):
     category = next((x for x in categories if re.search(rf"\b{re.escape(x)}\b", label, re.I)), None)
     if category:
         result["recruitment_type"] = category
-    education = [x for x in ("Ortaöğretim", "İlköğretim", "Ön lisans", "Önlisans", "Lisans")
-                 if re.search(rf"\b{re.escape(x)}\b", label, re.I)]
-    rules = {}
-    if education:
-        rules["education_levels"] = education
     scores = sorted(set(x.upper() for x in re.findall(r"\bKPSS\s*(P\d{1,3})\b", label, re.I)))
     if scores:
         rules["kpss_score_types"] = scores
@@ -275,7 +270,7 @@ def _detail(url, card_label=""):
         host = urlparse(target).hostname
         label_folded = label.casefold()
         if host not in HOSTS and target.startswith("https://"):
-            label_is_host = bool(re.fullmatch(r"[a-z0-9.-]+\\.[a-z]{2,}", label_folded))
+            label_is_host = bool(re.fullmatch(r"[a-z0-9.-]+\.[a-z]{2,}", label_folded))
             if application_portal is None and (
                 any(word in label_folded for word in ("başvuru yap", "başvuru sistemi", "online başvuru", "başvuru adresi"))
                 or (has_application_context and (label_is_host or "başvuru" in label_folded))
@@ -313,12 +308,28 @@ def _detail(url, card_label=""):
             if x.casefold() in category_text), None)
     # Merge fields visible on the source listing card; detail-page values take priority.
     category = category or card.get("recruitment_type")
-    education = [x for x in ("Ortaöğretim","Lise","Ön lisans","Önlisans","Lisans","Yüksek lisans","Doktora")
-        if x.casefold() in text.casefold()]
+    # Do not infer a notice-wide education level from a title or arbitrary mention.
+    education = []
+    for label, pattern in (
+        ("Ortaöğretim", r"(?:ortaöğretim|lise) mezunu olmak"),
+        ("Ön lisans", r"ön\s*lisans mezunu olmak|önlisans mezunu olmak"),
+        ("Lisans", r"lisans mezunu olmak"),
+        ("Yüksek lisans", r"yüksek lisans mezunu olmak|yüksek lisans derecesine sahip olmak"),
+        ("Doktora", r"doktora mezunu olmak|doktora derecesine sahip olmak"),
+    ):
+        if re.search(pattern, text, re.I):
+            education.append(label)
     rules = dict(card.get("eligibility_rules") or {})
-    if education: rules["education_levels"] = sorted(set(education))
+    if education:
+        rules["education_levels"] = list(dict.fromkeys(education))
     position_details = _extract_position_details(html)
-    if position_details: rules["position_details"] = position_details
+    if position_details:
+        rules["position_details"] = position_details
+        rules.pop("education_levels", None)
+        # Gender/age may belong to a single row; do not publish as a global rule.
+        rules.pop("gender", None)
+        rules.pop("minimum_age", None)
+        rules.pop("maximum_age", None)
     # Copy the same summary-card values shown on the source listing page.
     for key, labels in (
         ("score_requirement", ("Puan şartı", "KPSS puan şartı")),
