@@ -403,7 +403,8 @@ def _detail(url, card_label=""):
             break
     description = clean_listing_text("\n\n".join(desc)[:10000])
     # Contradictory chronology is not repaired by guessing a likely month.
-    if announcement_start and application_end and announcement_start > application_end:
+    invalid_announcement_start = bool(announcement_start and application_end and announcement_start > application_end)
+    if invalid_announcement_start:
         announcement_start = None
     if application_start and application_end and application_start > application_end:
         application_start = None
@@ -416,7 +417,7 @@ def _detail(url, card_label=""):
       "announcement_start_date":announcement_start, "application_start_date":application_start,
       "application_end_date":application_end, "positions":positions,
       "recruitment_type":category, "vacancy_count":count, "application_method":application_portal,
-      "last_checked_at":checked}
+      "last_checked_at":checked, "_invalid_announcement_start_date":invalid_announcement_start}
 
 
 def fetch_memurobotu_announcements(progress_callback=None):
