@@ -86,5 +86,41 @@ class WebBuildTests(unittest.TestCase):
         self.assertIn('data-font="larger"', build.nav())
 
 
+
+    def test_job_card_shows_all_decision_facts_even_when_unknown(self):
+        card = build.job_card({
+            "id": 27, "title": "Beden İşçisi Alımı", "institution": "Örnek Belediye A.Ş.",
+            "source_url": "https://example.gov.tr/ilan"
+        })
+        for label in ("KPSS", "Eğitim", "İkamet", "Yaş"):
+            with self.subTest(label=label):
+                self.assertIn(f"<b>{label}</b>", card)
+        self.assertIn("Kontenjan: Belirtilmemiş", card)
+        self.assertIn("KPSS</b> Belirtilmemiş", card)
+        self.assertIn("Eğitim</b> Belirtilmemiş", card)
+        self.assertIn("İkamet</b> Belirtilmemiş", card)
+        self.assertIn("Yaş</b> Belirtilmemiş", card)
+
+    def test_explicit_kpss_free_announcement_is_not_marked_unknown(self):
+        self.assertEqual(build.job_kpss_label({"description": "Başvuruda KPSS puanı aranmaz."}), "KPSS'siz")
+
+    def test_age_and_residency_requirements_are_extracted(self):
+        job = {"eligibility_rules": {"age_limit": "35 yaşını doldurmamış olmak", "residency_requirement": "Ankara'da ikamet etmek"}}
+        self.assertEqual(build.job_age_limit(job), "35 yaşını doldurmamış olmak")
+        self.assertEqual(build.job_residency(job), "Ankara'da ikamet etmek")
+
+    def test_navigation_icons_are_inline_accessible_svg(self):
+        icon = build.icon_svg("search")
+        self.assertIn("<svg", icon)
+        self.assertIn('aria-hidden="true"', icon)
+        self.assertIn('focusable="false"', icon)
+        self.assertIn("icon_svg(icon)", build.mobile_quick_nav())
+
+    def test_ad_slots_have_a_clear_label_and_reserved_placement(self):
+        slot = build.ad_slot("home-top", "leaderboard")
+        self.assertIn('class="ad-slot ad-slot-leaderboard"', slot)
+        self.assertIn(">Reklam</span>", slot)
+
+
 if __name__ == "__main__":
     unittest.main()
