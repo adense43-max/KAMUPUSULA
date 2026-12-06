@@ -437,9 +437,12 @@ def _merge_and_save(listing_id,listing,facts,source_urls):
     ))
     if merged_positions!=(current_positions or []):
         updates["positions"]=merged_positions
-    for key in ("seo_title","seo_description","seo_keywords"):
-        if not str(listing.get(key) or "").strip() and facts.get(key):
+    for key in ("seo_title","seo_description"):
+        if facts.get(key):
+            # Analysis v5 replaces older model-generated metadata with source-derived values.
             updates[key]=facts[key]
+    if not str(listing.get("seo_keywords") or "").strip() and facts.get("seo_keywords"):
+        updates["seo_keywords"]=facts["seo_keywords"]
     merged_rules=dict(current_rules or {})
     for key,value in facts["eligibility_rules"].items():
         if merged_rules.get(key) in (None,"",[],{}):merged_rules[key]=value
