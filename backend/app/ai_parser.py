@@ -20,7 +20,7 @@ def max_ai_candidates():
 ALLOWED_FIELDS = {
     "institution", "city", "recruitment_type", "vacancy_count", "deadline",
     "announcement_start_date", "application_start_date", "application_end_date",
-    "positions", "eligibility_rules", "readable_content",
+    "eligibility_rules",
 }
 SYSTEM_PROMPT = """Sen Türkiye'deki kamu personel alım ilanlarını yapılandırılmış veriye dönüştüren bir bilgi çıkarım uzmanısın.
 Yalnızca verilen ilan metninde AÇIKÇA bulunan bilgileri çıkar. Tahmin yürütme; eksik alanı null veya boş liste/nesne yap. Unvanlardan (ör. profesör, doktor, uzman) eğitim, cinsiyet, yaş veya maaş şartı çıkarma. Birden fazla kadro içeren ilanda şartları tüm kadrolara genelleme; kadroya özel şartları yalnızca ilgili pozisyonun altında tut. Başvuru bağlantısı olarak yalnızca doğrudan başvuru portalını ver; ilanı listeleyen/toplayan siteyi başvuru adresi olarak yazma.
@@ -120,7 +120,14 @@ def enrich_candidate(candidate, extractor=extract_with_ai):
         current_rules = {}
     new_rules = extracted.get("eligibility_rules") or {}
     merged = dict(current_rules)
+    ai_untrusted_rules = {
+        "gender", "minimum_age", "maximum_age", "age_limit", "age_requirement",
+        "education_levels", "driving_license", "department_requirement",
+        "position_grade", "position_details",
+    }
     for key, value in new_rules.items():
+        if key in ai_untrusted_rules:
+            continue
         if key not in merged or merged[key] in (None, "", [], {}):
             merged[key] = value
             changed = True
@@ -234,7 +241,7 @@ def enrich_candidate_with_rules(candidate):
         fill_rule("minimum_age", int(age_range.group(1)))
         fill_rule("maximum_age", int(age_range.group(2)))
     else:
-        max_age = _first_match([r"(?:yaş şartı|yaş koşulu)[^.!?]{0,50}?(\d{1,2})\s*yaşını\s*(?:doldurmamış|bitirmemiş)"], description)
+        max_age = _first_match([r"(?:yaş şartı|yaş koşulu)[^.!?]{0,50}?(\d{1,2})\s*yaşını\s*(?:doldurmamış|bitirmemiş)"], description) if not position_specific else None
         if max_age:
             fill_rule("maximum_age", int(max_age.group(1)))
     gender = _first_match([r"(?:cinsiyet|cinsiyet şartı)\s*[:：-]?\s*(Kadın\s*/\s*Erkek|Kadın|Erkek)"], description) if not position_specific else None
