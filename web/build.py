@@ -70,16 +70,8 @@ def date_label(value):
         return esc(value)
 
 def relative_date_label(value):
-    d = parsed_date(value)
-    if not d:
-        return "Yayın tarihi belirtilmemiş"
-    today = today_local()
-    if d > today:
-        return f"Yayımlanacak: {date_label(value)}"
-    delta = (today - d).days
-    if delta == 0: return "Bugün yayımlandı"
-    if delta == 1: return "Dün yayımlandı"
-    return f"{delta} gün önce" if delta > 1 else date_label(value)
+    # Always show the source publication date as a calendar date, never an age.
+    return date_label(value) if parsed_date(value) else "Yayın tarihi belirtilmemiş"
 
 def job_education(job):
     rules = job.get("eligibility_rules") or {}

@@ -418,7 +418,7 @@ def _detail(url, card_label=""):
     announcement_start = (
         _pdf_publication_date(pdf_text)
         or _html_publication_date(html, html_blocks, html_text)
-        or _labeled_date(html_blocks, html_text, ("İlan başlangıç tarihi", "İlan başlangıç", "İlan başlangıcı"))
+        # Do not treat an ambiguous "İlan başlangıç" field as publication date.
     )
     application_start = _labeled_date(notice_blocks, text, ("Başvuru başlangıç tarihi", "Başvuru başlangıcı", "Başvuruların başlangıç tarihi", "Başvuruların başlangıcı", "Başlangıç tarihi"))
     application_end = _labeled_date(notice_blocks, text, ("Başvuru bitiş tarihi", "Başvuru bitiş", "İlan bitiş tarihi", "İlan bitiş", "Son başvuru tarihi", "Son başvuru"))

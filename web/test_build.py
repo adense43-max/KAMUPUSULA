@@ -21,6 +21,10 @@ class WebBuildTests(unittest.TestCase):
         ordered = sorted(jobs, key=build.job_publication_sort_key)
         self.assertEqual([x["id"] for x in ordered], [3, 2, 1, 100, 99])
 
+    def test_publication_date_label_is_an_absolute_calendar_date(self):
+        self.assertEqual(build.relative_date_label("2025-12-02"), "02.12.2025")
+        self.assertEqual(build.relative_date_label(None), "Yayın tarihi belirtilmemiş")
+
     def test_publication_sort_does_not_treat_crawl_time_as_publication_date(self):
         self.assertIsNone(build.job_publication_date({
             "last_checked_at": "2026-12-06T12:00:00Z",
