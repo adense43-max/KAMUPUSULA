@@ -268,6 +268,8 @@ def job_kpss_min_score(job):
         rf"(?i)KPSS[^.\n;]{{0,160}}?{number}\s*(?:puan(?:ı|inin|ının|indan|ından)?\s*)?(?:ve üzeri|ve yukarısı|ve üstü|olması|olmak|altında olmamak)",
         rf"(?i){number}\s*puan(?:ı|indan|ından)?\s*(?:ve üzeri|ve yukarısı|ve üstü|altında olmamak|az olmamak)",
         rf"(?i)KPSS[^.\n;]{{0,160}}?{number}\s*(?:puanından|puanindan)\s*(?:az|düşük|dusuk)\s*olmamak",
+        # Some notices assign a default KPSS score to applicants without a score document.
+        rf"(?i)KPSS[^.\n;]{{0,220}}?{number}\s*(?:olarak\s*)?(?:dikkate alınır|kabul edilir|esas alınır)",
     )
     for pattern in patterns:
         match = re.search(pattern, raw)
