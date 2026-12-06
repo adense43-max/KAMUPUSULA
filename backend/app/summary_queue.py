@@ -73,10 +73,17 @@ def summary_queue_stats():
         seo_missing=db.execute("SELECT COUNT(*) AS n FROM listings WHERE COALESCE(seo_title,'')='' OR COALESCE(seo_description,'')=''").fetchone()["n"]
         seo_ready=db.execute("SELECT COUNT(*) AS n FROM listings WHERE COALESCE(seo_title,'')<>'' AND COALESCE(seo_description,'')<>''").fetchone()["n"]
         rows=db.execute("SELECT status,COUNT(*) AS n,SUM(CASE WHEN attempts>0 THEN 1 ELSE 0 END) AS retried FROM ai_summary_jobs GROUP BY status").fetchall()
+        recent_errors=db.execute("""SELECT j.listing_id,COALESCE(l.title,'İlan') AS title,
+            j.last_error,j.attempts,j.updated_at
+            FROM ai_summary_jobs j LEFT JOIN listings l ON l.id=j.listing_id
+            WHERE COALESCE(j.last_error,'')<>'' ORDER BY j.updated_at DESC LIMIT 5""").fetchall()
     counts={row["status"]:int(row["n"]) for row in rows}
     return {"missing_summaries":int(missing),"seo_missing":int(seo_missing),"seo_ready":int(seo_ready),
             "queued":counts.get("queued",0),"processing":counts.get("processing",0),
             "completed":counts.get("completed",0),"retrying":sum(int(row["retried"] or 0) for row in rows),
+            "recent_errors":[{"listing_id":r["listing_id"],"title":r["title"],
+                "error":str(r["last_error"] or "")[:240],"attempts":int(r["attempts"] or 0),
+                "updated_at":r["updated_at"]} for r in recent_errors],
             "ai_configured":bool(ai_enabled())}
 
 def _claim_job():
