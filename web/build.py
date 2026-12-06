@@ -480,7 +480,7 @@ def job_publication_date(job):
     if not published:
         raw = job_source_text(job)
         match = re.search(
-            r"(?i)(?:ilan|yayın|duyuru)\\s+tarihi\\s*[:：-]?\\s*(\\d{1,2}[./-]\\d{1,2}[./-]\\d{4}|\\d{4}-\\d{2}-\\d{2})",
+            r"(?i)(?:ilan|yayın|duyuru)\s+tarihi\s*[:：-]?\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4}|\d{4}-\d{2}-\d{2})",
             raw,
         )
         if match:
