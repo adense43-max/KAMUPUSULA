@@ -6,7 +6,7 @@ from datetime import datetime
 class ListingCreate(BaseModel):
     title: str = Field(min_length=3, max_length=240)
     institution: str = Field(min_length=2, max_length=180)
-    description: str = Field(default="", max_length=10000)
+    description: str = Field(default="", max_length=80000)
     source_url: HttpUrl
     last_checked_at: str = Field(min_length=10, max_length=40)
     deadline: str | None = None
