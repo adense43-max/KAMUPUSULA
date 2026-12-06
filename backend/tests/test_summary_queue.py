@@ -119,7 +119,7 @@ def test_evidence_quote_must_belong_to_the_attributed_official_page():
         "deadline": "2026-12-20",
         "evidence": [
             {"field": "city", "quote": "Ankara'da beş büro personeli alınacaktır.", "source_url": first},
-            {"field": "deadline", "quote": "Başvurular 20 Aralık 2026 tarihinde sona erecektir.", "source_url": second},
+            {"field": "deadline", "quote": "Başvurular 20 Aralık 2026 tarihinde sona erecektir.", "source_url": first},
             {"field": "summary", "quote": "Ankara'da beş büro personeli alınacaktır.", "source_url": first},
             {"field": "summary", "quote": "Başvurular 20 Aralık 2026 tarihinde sona erecektir.", "source_url": second},
         ],
