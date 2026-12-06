@@ -397,3 +397,40 @@ button,.job-actions a,.job-actions button,.filter-extra button,.nav-link,.mobile
   .decision-badges{grid-template-columns:minmax(0,1fr)}
   .job-actions{grid-template-columns:minmax(0,1fr)}
 }
+
+
+/* İlan detayındaki paylaşım/işlem butonları: mobilde tek satır, eşit genişlik. */
+@media(max-width:700px){
+  .detail-share-actions{
+    display:grid;
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    flex-wrap:nowrap;
+    gap:6px;
+    padding:8px;
+    min-width:0;
+  }
+  .detail-share-actions>*{
+    min-width:0;
+    width:100%;
+    max-width:100%;
+    white-space:nowrap;
+    overflow:hidden;
+    justify-content:center;
+  }
+  .detail-share-actions .icon-action,
+  .detail-share-actions .share-action,
+  .detail-share-actions .reading-toggle{
+    min-width:0;
+    padding:8px 3px;
+    gap:3px;
+    font-size:9px;
+    line-height:1.1;
+  }
+  .detail-share-actions svg{width:13px;height:13px;flex:0 0 13px}
+}
+@media(max-width:360px){
+  .detail-share-actions{gap:4px;padding:6px}
+  .detail-share-actions .icon-action,
+  .detail-share-actions .share-action,
+  .detail-share-actions .reading-toggle{padding:7px 2px;font-size:8px}
+}
