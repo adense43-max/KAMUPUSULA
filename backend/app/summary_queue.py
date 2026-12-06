@@ -18,7 +18,7 @@ from .official_web_search import discover_official_urls, discover_official_sourc
 
 logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 4
-ANALYSIS_VERSION = 8
+ANALYSIS_VERSION = 9
 MAX_PAGES = 12
 MAX_SOURCE_CHARS = 80000
 OFFICIAL_SUFFIXES = ("gov.tr", "edu.tr", "bel.tr", "k12.tr")
@@ -501,7 +501,7 @@ def _merge_and_save(listing_id,listing,facts,source_urls):
                 (listing_id,source_url,"Resmî kurum kaynağı (AI incelemesi)",checked))
 
 def _local_structured_facts(listing, pages):
-    """Extract conservative card fields locally, retaining exact source-page evidence."""
+    """Extract every high-value card field from official HTML text with page-level evidence."""
     months = {"ocak":1,"şubat":2,"subat":2,"mart":3,"nisan":4,"mayıs":5,"mayis":5,
               "haziran":6,"temmuz":7,"ağustos":8,"agustos":8,"eylül":9,"eylul":9,
               "ekim":10,"kasım":11,"kasim":11,"aralık":12,"aralik":12}
@@ -524,9 +524,11 @@ def _local_structured_facts(listing, pages):
     date_pattern = r"\b(?:\d{1,2}[./-]\d{1,2}[./-]\d{4}|\d{4}-\d{2}-\d{2}|\d{1,2}\s+[A-Za-zÇĞİÖŞÜçğıöşü]+\s+\d{4})\b"
     sentences = []
     for url, page_text in pages.items():
-        for raw in re.split(r"(?<=[.!?])\s+|\n+", page_text):
-            sentence = re.sub(r"\s+", " ", raw).strip(" -•\t")
-            if len(sentence) >= 18:
+        # Keep list items and table-like rows intact; splitting only on sentence
+        # boundaries used to lose department names and application date ranges.
+        for raw in re.split(r"\n+|(?<=[.!?])\s+(?=[A-ZÇĞİÖŞÜ0-9])", page_text):
+            sentence = re.sub(r"\s+", " ", raw).strip(" -•▪◦\t")
+            if len(sentence) >= 12:
                 sentences.append((url, sentence))
 
     facts = {
@@ -536,25 +538,26 @@ def _local_structured_facts(listing, pages):
         "application_end_date": None, "deadline": None, "vacancy_count": None,
         "application_method": None, "positions": [],
     }
-    rules = {}
-    evidence = []
+    rules, evidence = {}, []
 
     def prove(field, sentence, url):
-        if len(sentence) >= 18 and not any(x["field"] == field and x["quote"] == sentence for x in evidence):
-            evidence.append({"field": field, "quote": sentence[:500], "source_url": url})
+        quote = str(sentence or "").strip()
+        if len(quote) >= 12 and not any(x["field"] == field and x["quote"] == quote for x in evidence):
+            evidence.append({"field": field, "quote": quote[:500], "source_url": url})
 
-    # Prefer the actual duty location over the institution's headquarters.
+    # Work location takes precedence over institution headquarters.
     for url, sentence in sentences:
         office = re.search(r"\b([A-ZÇĞİÖŞÜ][a-zçğıöşü]+)\s+(?:Yatırım Destek Ofisi|Hizmet Birimi|Bölge Müdürlüğü)", sentence)
         region = re.search(r"\bTR\s*\d{2}\s*(?:Bölgesi)?\b", sentence, re.I)
-        place = re.search(r"(?i)(?:görev yeri|çalışma yeri|istihdam yeri)\s*[:：-]\s*([^,;.]{2,100})", sentence)
-        explicit = re.search(r"\b([A-ZÇĞİÖŞÜ][a-zçğıöşü]+)\s+ilinde\s+(?:görev|çalış|istihdam)", sentence)
-        city = office.group(1) if office else (place.group(1).strip() if place else (explicit.group(1) if explicit else None))
-        if city:
-            facts["city"] = city + (" / " + re.sub(r"\s+", " ", region.group(0)).strip() if region else "")
+        place = re.search(r"(?i)(?:görev yeri|çalışma yeri|istihdam yeri|görev yapılacak yer)\s*[:：-]\s*([^,;.]{2,120})", sentence)
+        explicit = re.search(r"\b([A-ZÇĞİÖŞÜ][a-zçğıöşü]+)\s+il(?:inde|inde)\s+(?:görev|çalış|istihdam)", sentence, re.I)
+        location = office.group(1) if office else (place.group(1).strip() if place else (explicit.group(1) if explicit else None))
+        if location:
+            facts["city"] = location + (" / " + re.sub(r"\s+", " ", region.group(0)).strip() if region else "")
             prove("city", sentence, url)
             break
 
+    # Announcement/publication date is separate from application dates.
     for url, sentence in sentences:
         if re.search(r"(?i)(ilan|yayın|duyuru)\s+tarihi", sentence):
             tokens = [parse_date_token(m.group(0)) for m in re.finditer(date_pattern, sentence, re.I)]
@@ -567,20 +570,20 @@ def _local_structured_facts(listing, pages):
     ranges, start_single, end_single = [], None, None
     for url, sentence in sentences:
         folded = sentence.casefold()
-        if "başvuru" not in folded and "basvuru" not in folded:
+        if not any(x in folded for x in ("başvuru", "basvuru", "müracaat")):
             continue
         tokens = [(m.group(0), parse_date_token(m.group(0))) for m in re.finditer(date_pattern, sentence, re.I)]
         tokens = [(raw, value) for raw, value in tokens if value]
         if len(tokens) >= 2:
             ranges.append((tokens[0][1], tokens[-1][1], sentence, url))
         elif len(tokens) == 1:
-            if any(x in folded for x in ("son başvuru", "son gün", "sona ere", "bitiş", "kadar")):
+            if any(x in folded for x in ("son başvuru", "son gün", "sona ere", "bitiş", "kadar", "son tarih")):
                 end_single = (tokens[0][1], sentence, url)
-            elif any(x in folded for x in ("başlay", "başlangıç", "itibaren")):
+            elif any(x in folded for x in ("başlay", "başlangıç", "itibaren", "başvuruların alın")):
                 start_single = (tokens[0][1], sentence, url)
     if ranges:
-        start, end, quote, url = ranges[-1]
-        facts.update({"application_start_date": start, "application_end_date": end, "deadline": end})
+        start_date, end_date, quote, url = ranges[-1]
+        facts.update({"application_start_date": start_date, "application_end_date": end_date, "deadline": end_date})
         for field in ("application_start_date", "application_end_date", "deadline"):
             prove(field, quote, url)
     else:
@@ -592,38 +595,41 @@ def _local_structured_facts(listing, pages):
             prove("application_end_date", end_single[1], end_single[2])
             prove("deadline", end_single[1], end_single[2])
 
+    # KPSS score types and threshold are extracted independently.
     kpss_rows = [(url, sentence) for url, sentence in sentences if "kpss" in sentence.casefold()]
     if kpss_rows:
-        combined = " ".join(s for _u, s in kpss_rows).casefold()
+        combined = " ".join(sentence for _url, sentence in kpss_rows).casefold()
         no_kpss = any(x in combined for x in ("kpss şartı aranmaz", "kpss puanı aranmaz", "kpss puanı istenmez", "kpss'siz", "kpss siz", "kpss olmadan"))
         rules["kpss_required"] = not no_kpss
-        if no_kpss:
-            prove("kpss_required", kpss_rows[0][1], kpss_rows[0][0])
-        else:
-            score_types = []
-            for url, sentence in kpss_rows:
-                for item in re.findall(r"\bP\s*\d{1,2}\b", sentence.upper()):
-                    item = re.sub(r"\s+", "", item)
-                    if item not in score_types:
-                        score_types.append(item)
-                minimum = re.search(r"(?i)(?:en az|asgari|taban|minimum)\s*(?:puan(?:ı)?\s*)?(\d{2,3}(?:[,.]\d+)?)", sentence)
-                if not minimum:
-                    minimum = re.search(r"(?i)(\d{2,3}(?:[,.]\d+)?)\s*puan\s*(?:ve üzeri|ve üstü|olmak|olması|altında olmamak)", sentence)
-                if minimum and "kpss puanının %" not in sentence.casefold():
-                    try:
-                        score = float(minimum.group(1).replace(",", "."))
-                        if 0 <= score <= 100:
-                            rules["kpss_min_score"] = score
-                            prove("kpss_min_score", sentence, url)
-                    except ValueError:
-                        pass
-                if score_types:
-                    prove("kpss_score_types", sentence, url)
+        prove("kpss_required", kpss_rows[0][1], kpss_rows[0][0])
+        score_types = []
+        for url, sentence in kpss_rows:
+            for item in re.findall(r"\bP\s*\d{1,2}\b", sentence.upper()):
+                item = re.sub(r"\s+", "", item)
+                if item not in score_types:
+                    score_types.append(item)
+            minimum = re.search(r"(?i)(?:en az|asgari|taban|minimum)\s*(?:KPSS\s*)?(?:puan(?:ı)?\s*)?(\d{2,3}(?:[,.]\d+)?)", sentence)
+            if not minimum:
+                minimum = re.search(r"(?i)(\d{2,3}(?:[,.]\d+)?)\s*(?:KPSS\s*)?puan(?:ı)?\s*(?:ve üzeri|ve üstü|olmak|olması|altında olmamak)", sentence)
+            if minimum and "kpss puanının %" not in sentence.casefold():
+                try:
+                    score = float(minimum.group(1).replace(",", "."))
+                    if 0 <= score <= 100:
+                        rules["kpss_min_score"] = score
+                        prove("kpss_min_score", sentence, url)
+                except ValueError:
+                    pass
             if score_types:
-                rules["kpss_score_types"] = score_types
-            prove("kpss_required", kpss_rows[0][1], kpss_rows[0][0])
+                prove("kpss_score_types", sentence, url)
+        if score_types and not no_kpss:
+            rules["kpss_score_types"] = score_types
 
+    # Education level and department names are separate card values.
     education, departments = [], []
+    department_terms = ("iktisat", "ekonomi", "işletme", "kamu yönetimi", "uluslararası ilişkiler",
+        "istatistik", "siyaset bilimi", "mühendisliği", "mühendislik", "hukuk", "maliye",
+        "sosyoloji", "psikoloji", "çalışma ekonomisi", "büro yönetimi", "bilgisayar",
+        "elektrik", "elektronik", "hemşirelik", "öğretmenliği", "öğretmenlik")
     for url, sentence in sentences:
         folded = sentence.casefold()
         for term, label in (("ön lisans","Ön lisans"),("önlisans","Ön lisans"),
@@ -632,39 +638,51 @@ def _local_structured_facts(listing, pages):
             if term in folded and label not in education:
                 education.append(label)
                 prove("education_levels", sentence, url)
-        if any(term in folded for term in ("bölüm", "program", "fakülte", "mezunu olmak", "mezun olmak")):
+        if any(term in folded for term in ("bölüm", "program", "fakülte", "mezunu olmak", "mezun olmak", "alanlarından")):
+            # Preserve the complete official requirement, then also extract named
+            # disciplines so the card can display concise, searchable chips.
             if sentence not in departments:
                 departments.append(sentence)
-                prove("departments", sentence, url)
+            for term in department_terms:
+                if term in folded and term not in departments:
+                    departments.append(term.title())
+            prove("departments", sentence, url)
     if education:
         rules["education_levels"] = education
     if departments:
-        rules["departments"] = departments[:30]
+        rules["departments"] = list(dict.fromkeys(departments))[:60]
 
+    # Collect all distinct position titles; old logic stopped at the first match.
     position_terms = ("uzman personel","destek personeli","büro personeli","mühendis","tekniker",
-                      "teknisyen","memur","işçi","öğretim görevlisi","araştırma görevlisi","hemşire","şoför")
+        "teknisyen","memur","işçi","öğretim görevlisi","araştırma görevlisi","hemşire","şoför",
+        "sözleşmeli personel","koruma ve güvenlik görevlisi","avukat","programcı","çözümleyici")
+    position_counts = {}
     for url, sentence in sentences:
+        folded = sentence.casefold()
         for term in position_terms:
-            if term in sentence.casefold():
+            if term in folded and term.title() not in facts["positions"]:
                 facts["positions"].append(term.title())
                 count = re.search(r"(?i)\b(\d{1,4})\s+(?:adet\s+)?" + re.escape(term) + r"\b", sentence)
                 if count:
-                    facts["vacancy_count"] = int(count.group(1))
+                    position_counts[term.title()] = int(count.group(1))
                     prove("vacancy_count", sentence, url)
                 prove("positions", sentence, url)
-                break
-        if facts["positions"]:
-            break
-
+    if position_counts:
+        if len(position_counts) == len(facts["positions"]):
+            facts["vacancy_count"] = sum(position_counts.values())
+        elif len(position_counts) == 1:
+            facts["vacancy_count"] = next(iter(position_counts.values()))
     if facts["positions"]:
-        facts["recruitment_type"] = position_terms[next(i for i, term in enumerate(position_terms) if term in facts["positions"][0].casefold())].title()
-    if facts["positions"] and facts["vacancy_count"]:
+        facts["recruitment_type"] = facts["positions"][0]
+    if facts["positions"] and position_counts:
         rules["position_details"] = [{
-            "position": facts["positions"][0], "vacancy_count": facts["vacancy_count"],
-            "education_levels": rules.get("education_levels", []), "departments": rules.get("departments", []),
-            "kpss_score_types": rules.get("kpss_score_types", []), "kpss_min_score": rules.get("kpss_min_score"),
+            "position": position, "vacancy_count": position_counts.get(position),
+            "education_levels": rules.get("education_levels", []),
+            "departments": rules.get("departments", []),
+            "kpss_score_types": rules.get("kpss_score_types", []),
+            "kpss_min_score": rules.get("kpss_min_score"),
             "special_conditions": [],
-        }]
+        } for position in facts["positions"]]
 
     for url, sentence in sentences:
         folded = sentence.casefold()
@@ -686,11 +704,10 @@ def _local_structured_facts(listing, pages):
 
     for key in ("language_requirements", "special_conditions"):
         if key in rules:
-            rules[key] = list(dict.fromkeys(rules[key]))[:30]
+            rules[key] = list(dict.fromkeys(rules[key]))[:40]
     facts["eligibility_rules"] = rules
     facts["evidence"] = evidence[:100]
     return facts
-
 
 def _local_fallback_facts(listing, source_text, source_urls):
     """Build a strictly extractive summary with exact, page-specific source evidence."""
@@ -735,10 +752,10 @@ def _local_fallback_facts(listing, source_text, source_urls):
         if key in seen:
             continue
         seen.add(key)
-        if sum(len(item[0]) for item in selected) + len(sentence) > 7600:
+        if sum(len(item[0]) for item in selected) + len(sentence) > 8400:
             continue
         selected.append((sentence, source_url))
-        if len(selected) >= 28:
+        if len(selected) >= 48:
             break
     if not selected:
         raise ValueError("Resmî kaynaklarda kanıt olarak gösterilebilecek ilan cümlesi bulunamadı")
