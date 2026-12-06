@@ -30,7 +30,7 @@ def test_ai_extraction_only_fills_missing_fields():
     assert candidate["city"] == "Ankara"
     assert candidate["positions"] == []
     assert candidate["eligibility_rules"]["kpss_score_types"] == ["P3"]
-    assert candidate["eligibility_rules"]["minimum_kpss_score"] == 70
+    assert "minimum_kpss_score" not in candidate["eligibility_rules"]
     assert "ai_readable_content" not in candidate
     assert "readable_content" not in candidate
 
