@@ -311,6 +311,27 @@ def job_department_label(job):
     match = re.search(r"(?i)([^.\n]{0,100}(?:bölümünden|programından|mezunu|mezun olmak)[^.\n]{0,100})", job_source_text(job))
     return re.sub(r"\s+", " ", match.group(1)).strip() if match else "Belirtilmemiş"
 
+def job_city_label(job):
+    raw = str(job.get("city") or "").strip()
+    if raw:
+        return raw
+    text = job_source_text(job)
+    # Preserve both a named duty location and a wider region when the notice
+    # explicitly allows assignment across multiple provinces.
+    region = re.search(r"\b(TR\s*\d{2}\s*(?:Bölgesi)?)\b", text, re.I)
+    office = re.search(r"\b([A-ZÇĞİÖŞÜ][a-zçğıöşü]+)\s+(?:Yatırım Destek Ofisi|Hizmet Birimi|Bölge Müdürlüğü)", text)
+    if office and region:
+        return f"{office.group(1)} / {region.group(1).replace('  ', ' ').strip()}"
+    for pattern in (
+        r"(?i)(?:görev|çalışma|istihdam)\s+yeri\s*[:：-]\s*([^.;\n]{2,100})",
+        r"(?i)(?:görev yapacağı|çalışacağı|istihdam edileceği)\s+(?:il|yer)\s*[:：-]?\s*([^.;\n]{2,100})",
+        r"\b([A-ZÇĞİÖŞÜ][a-zçğıöşü]+)\s+ilinde\s+(?:görev|çalış|istihdam)",
+    ):
+        match = re.search(pattern, text)
+        if match:
+            return re.sub(r"\s+", " ", match.group(1) if match.lastindex else match.group(0)).strip()
+    return "Belirtilmemiş"
+
 def job_application_period(job):
     start = parsed_date(job.get("application_start_date"))
     end = parsed_date(job.get("application_end_date") or job.get("deadline"))
@@ -446,7 +467,7 @@ def parsed_date(value):
     if not value:
         return None
     raw = str(value).strip()[:10]
-    for fmt in ("%Y-%m-%d", "%d.%m.%Y", "%Y/%m/%d"):
+    for fmt in ("%Y-%m-%d", "%d.%m.%Y", "%d-%m-%Y", "%Y/%m/%d"):
         try:
             return datetime.strptime(raw, fmt).date()
         except ValueError:
@@ -456,6 +477,14 @@ def parsed_date(value):
 def job_publication_date(job):
     # Only a real, non-future publication date from the notice is sortable as "new".
     published = parsed_date(job.get('announcement_start_date') or job.get('published_at') or job.get('publication_date') or job.get('date_published'))
+    if not published:
+        raw = job_source_text(job)
+        match = re.search(
+            r"(?i)(?:ilan|yayın|duyuru)\s+tarihi\s*[:：-]?\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4}|\d{4}-\d{2}-\d{2})",
+            raw,
+        )
+        if match:
+            published = parsed_date(match.group(1).replace("/", "."))
     return published if published and published <= today_local() else None
 
 def job_publication_sort_key(job):
@@ -531,7 +560,7 @@ def job_card(job):
     title = esc(title_raw)
     institution_raw = str(job.get("institution") or "Kurum bilgisi")
     institution = esc(institution_raw)
-    city_raw = str(job.get("city") or "Belirtilmemiş")
+    city_raw = job_city_label(job)
     city = esc(city_raw)
     kind = esc(job.get("recruitment_type") or "Personel alımı")
     institution_type_raw = job_institution_type(job)

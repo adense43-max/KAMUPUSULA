@@ -72,13 +72,15 @@ def test_evidence_validation_discards_fields_without_verbatim_official_quote():
             {"field": "vacancy_count", "quote": "Ankara'da 5 büro personeli alınacaktır.", "source_url": official},
             {"field": "deadline", "quote": "20 Aralık 2026 tarihinde sona erecektir.", "source_url": official},
             {"field": "institution", "quote": "Örnek Kurum", "source_url": official},
+            {"field": "summary", "quote": "Başvurular 10 Aralık 2026 tarihinde başlayacak ve 20 Aralık 2026 tarihinde sona erecektir.", "source_url": official},
+            {"field": "summary", "quote": "Ankara'da 5 büro personeli alınacaktır.", "source_url": official},
         ],
     }, [], [official], text)
     assert facts["city"] == "Ankara"
     assert facts["vacancy_count"] == 5
     assert facts["deadline"] == "2026-12-20"
     assert facts["institution"] is None
-    assert len(facts["evidence"]) == 3
+    assert len(facts["evidence"]) == 5
 
 
 def test_position_quotas_can_fill_total_only_when_every_position_has_count():
@@ -118,6 +120,8 @@ def test_evidence_quote_must_belong_to_the_attributed_official_page():
         "evidence": [
             {"field": "city", "quote": "Ankara'da beş büro personeli alınacaktır.", "source_url": first},
             {"field": "deadline", "quote": "Başvurular 20 Aralık 2026 tarihinde sona erecektir.", "source_url": first},
+            {"field": "summary", "quote": "Ankara'da beş büro personeli alınacaktır.", "source_url": first},
+            {"field": "summary", "quote": "Başvurular 20 Aralık 2026 tarihinde sona erecektir.", "source_url": second},
         ],
     }, [], [first, second], text)
     assert facts["city"] == "Ankara"
@@ -142,6 +146,8 @@ def test_local_fallback_summary_uses_only_source_text_and_finishes_without_ai():
     )
     assert "10 Aralık 2026" in facts["summary"]
     assert "KPSS P3" in facts["summary"]
+    assert "## KPSS şartı" in facts["summary"]
+    assert "## Başvuru takvimi" in facts["summary"]
     assert facts["seo_title"]
     assert facts["seo_description"]
     assert facts["evidence"]
@@ -161,3 +167,76 @@ def test_local_fallback_refuses_unattributed_source_text():
             "Başvurular 10 Aralık 2026 tarihinde başlayacaktır. Adayların KPSS P3 puanı olmalıdır.",
             ["https://kurum.gov.tr/duyuru"],
         )
+
+
+
+def test_verified_source_facts_replace_stale_card_values(monkeypatch):
+    import json
+    import re
+    import app.summary_queue as queue
+
+    calls = []
+
+    class FakeDB:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def execute(self, sql, args=()):
+            calls.append((sql, args))
+            return self
+
+    monkeypatch.setattr(queue, "connect", lambda: FakeDB())
+    monkeypatch.setattr(queue, "USE_POSTGRES", False)
+
+    old_listing = {
+        "institution": "Yanlış Kurum",
+        "institution_type": "Yanlış tür",
+        "city": "İstanbul",
+        "recruitment_type": "Yanlış kadro",
+        "announcement_start_date": "2026-01-01",
+        "application_start_date": "2026-01-02",
+        "application_end_date": "2026-01-03",
+        "deadline": "2026-01-03",
+        "vacancy_count": 9,
+        "application_method": "https://old.example/",
+        "positions": '["Yanlış pozisyon"]',
+        "eligibility_rules": '{"kpss_score_types":["P3"],"departments":["Yanlış bölüm"]}',
+    }
+    facts = {
+        "structured_verified": True,
+        "institution": "Doğru Kurum",
+        "institution_type": "Kalkınma Ajansı",
+        "city": "Rize / TR90 Bölgesi",
+        "recruitment_type": "Uzman Personel",
+        "announcement_start_date": "2026-11-23",
+        "application_start_date": "2026-11-23",
+        "application_end_date": "2026-12-06",
+        "deadline": "2026-12-06",
+        "vacancy_count": 1,
+        "application_method": "https://kariyerkapisi.gov.tr/",
+        "positions": ["Uzman Personel"],
+        "eligibility_rules": {"kpss_score_types": ["P12", "P14", "P24", "P29", "P34"],
+                              "kpss_min_score": 80, "departments": ["İktisat", "İşletme"]},
+        "evidence": [{"field": "city", "quote": "Rize'de görev yapacaktır.", "source_url": "https://doka.org.tr/ilan"}],
+        "summary": "Kaynak metinden doğrulanmış ayrıntılı ilan özeti.",
+        "seo_title": "Doğru Kurum Uzman Personel Alımı",
+        "seo_description": "Doğru Kurum uzman personel alımı başvuru koşulları ve tarihleri.",
+        "seo_keywords": "uzman personel, KPSS",
+    }
+
+    queue._merge_and_save(1844, old_listing, facts, ["https://doka.org.tr/ilan"])
+
+    update_sql, update_args = calls[0]
+    columns = re.search(r"SET (.+) WHERE id=", update_sql).group(1).split(", ")
+    saved = dict(zip(columns, update_args))
+    assert saved["institution"] == "Doğru Kurum"
+    assert saved["city"] == "Rize / TR90 Bölgesi"
+    assert saved["deadline"] == "2026-12-06"
+    assert saved["vacancy_count"] == 1
+    assert json.loads(saved["positions"]) == ["Uzman Personel"]
+    rules = json.loads(saved["eligibility_rules"])
+    assert rules["kpss_score_types"] == ["P12", "P14", "P24", "P29", "P34"]
+    assert rules["departments"] == ["İktisat", "İşletme"]
