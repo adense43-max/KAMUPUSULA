@@ -1,6 +1,7 @@
 import html
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -130,6 +131,27 @@ class WebBuildTests(unittest.TestCase):
         self.assertIn("min-height:44px", css)
         self.assertIn(".filter-sheet.is-open", css)
         self.assertIn("summary_large_image", build.shell("Başlık", "Açıklama", "/", ""))
+
+    def test_preference_robot_marks_missing_eligibility_rules_as_uncertain(self):
+        original_out = build.OUT
+        with tempfile.TemporaryDirectory() as tmp:
+            build.OUT = Path(tmp)
+            try:
+                build.publish_preference_robot([{
+                    "id": 1,
+                    "title": "Örnek Personel Alımı",
+                    "institution": "Örnek Kurum",
+                    "city": "Ankara",
+                    "eligibility_rules": {},
+                }])
+                page = (Path(tmp) / "tercih-robotu" / "index.html").read_text(encoding="utf-8")
+            finally:
+                build.OUT = original_out
+        self.assertIn("İlanın öğrenim şartı yapılandırılmamış", page)
+        self.assertIn("İlanın KPSS şartı yapılandırılmamış", page)
+        self.assertIn("Şartı belirsiz", page)
+        self.assertIn("Uygun değil", page)
+        self.assertIn("Uygun", page)
 
 if __name__ == "__main__":
     unittest.main()
