@@ -153,7 +153,9 @@ def test_local_fallback_summary_uses_only_source_text_and_finishes_without_ai():
     assert facts["evidence"]
     assert all(item["field"] == "summary" and item["source_url"] == official for item in facts["evidence"])
     assert facts["vacancy_count"] is None
-    assert facts["eligibility_rules"] == {}
+    assert facts["eligibility_rules"]["kpss_required"] is True
+    assert facts["eligibility_rules"]["kpss_score_types"] == ["P3"]
+    assert facts["eligibility_rules"]["kpss_min_score"] == 70
     assert official in {item["source_url"] for item in facts["evidence"]}
 
 
@@ -240,3 +242,37 @@ def test_verified_source_facts_replace_stale_card_values(monkeypatch):
     rules = json.loads(saved["eligibility_rules"])
     assert rules["kpss_score_types"] == ["P12", "P14", "P24", "P29", "P34"]
     assert rules["departments"] == ["İktisat", "İşletme"]
+
+
+
+def test_local_fallback_extracts_doka_style_card_fields_without_ai():
+    from app.summary_queue import _local_fallback_facts
+
+    official = "https://doka.org.tr/duyuru/personel-alimi"
+    text = (
+        "[RESMÎ KURUM SAYFASI: " + official + "]\\n"
+        "Rize Yatırım Destek Ofisi'nde görevlendirilecek, ancak TR90 Bölgesi'ndeki herhangi bir ilde çalışmayı kabul etmiş sayılacak.\\n"
+        "1 Uzman Personel alınacaktır.\\n"
+        "Başvurular 23/11/2026 ile 06/12/2026 saat 23:59 arasında alınacaktır.\\n"
+        "Kabul edilen bölümler İktisat, Ekonomi, İşletme, Kamu Yönetimi, Uluslararası İlişkiler, İstatistik ve Siyaset Bilimidir.\\n"
+        "KPSS P12, P14, P24, P29 veya P34 puan türlerinden en az 80 puan alınmalıdır.\\n"
+        "Son beş yıl içinde YDS veya e-YDS İngilizce sınavından en az C düzeyi belge istenir."
+    )
+    facts = _local_fallback_facts(
+        {"title": "Doğu Karadeniz Kalkınma Ajansı DOKA Personel Alımı", "institution": "Doğu Karadeniz Kalkınma Ajansı"},
+        text,
+        [official],
+    )
+
+    assert facts["city"] == "Rize / TR90 Bölgesi"
+    assert facts["positions"] == ["Uzman Personel"]
+    assert facts["vacancy_count"] == 1
+    assert facts["application_start_date"] == "2026-11-23"
+    assert facts["application_end_date"] == "2026-12-06"
+    assert facts["deadline"] == "2026-12-06"
+    assert facts["eligibility_rules"]["kpss_score_types"] == ["P12", "P14", "P24", "P29", "P34"]
+    assert facts["eligibility_rules"]["kpss_min_score"] == 80
+    assert any("İktisat" in value and "İşletme" in value for value in facts["eligibility_rules"]["departments"])
+    assert facts["eligibility_rules"]["education_levels"] == ["Lisans"]
+    assert facts["eligibility_rules"]["language_requirements"]
+    assert any(item["field"] == "city" and item["source_url"] == official for item in facts["evidence"])
