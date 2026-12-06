@@ -124,11 +124,14 @@ def job_rule_data(job):
 
 
 def job_kpss_label(job):
+    rules = job_rule_data(job)
+    if rules.get("kpss_required") is False or job.get("kpss_required") is False:
+        return "KPSS'siz"
     values = job_kpss(job)
     if values != "Belirtilmemiş":
         return values
     text = fold(" ".join(str(job.get(k) or "") for k in ("description", "ai_readable_content", "requirements")))
-    explicit_free = ("kpss siz", "kpss sız", "kpss puani aranmaz", "kpss sarti aranmaz", "kpss olmadan")
+    explicit_free = ("kpss siz", "kpss sizdir", "kpss siz olarak", "kpss puani aranmaz", "kpss sarti aranmaz", "kpss sarti aranmaksizin", "kpss olmadan")
     return "KPSS'siz" if any(term in text for term in explicit_free) else "Belirtilmemiş"
 
 
@@ -138,6 +141,14 @@ def job_age_limit(job):
         value = rules.get(key) or job.get(key)
         if value:
             return str(value)
+    min_age = rules.get("min_age") or job.get("min_age")
+    max_age = rules.get("max_age") or job.get("max_age")
+    if min_age and max_age:
+        return f"{min_age}-{max_age} yaş"
+    if min_age:
+        return f"En az {min_age} yaş"
+    if max_age:
+        return f"En fazla {max_age} yaş"
     text = " ".join(str(job.get(k) or "") for k in ("description", "ai_readable_content", "requirements"))
     patterns = (r"(?i)(\d{1,2})\s*yaşından\s*(?:gün\s*)?almamış", r"(?i)(\d{1,2})\s*yaşını\s*doldurmamış", r"(?i)(\d{1,2})\s*[-–]\s*(\d{1,2})\s*yaş")
     for pattern in patterns:
@@ -149,10 +160,14 @@ def job_age_limit(job):
 
 def job_residency(job):
     rules = job_rule_data(job)
-    for key in ("residency_requirement", "residence_requirement", "residency_condition", "ikamet_sarti", "ikamet"):
+    if rules.get("residency_required") is False or rules.get("residence_required") is False:
+        return "İkamet şartı yok"
+    for key in ("residency_requirement", "residence_requirement", "residency_condition", "residency", "residence", "ikamet_sarti", "ikamet"):
         value = rules.get(key) or job.get(key)
         if value:
             return str(value)
+    if rules.get("residency_required") is True or job.get("residency_required") is True:
+        return "İkamet şartı var (il belirtilmemiş)"
     text = " ".join(str(job.get(k) or "") for k in ("description", "ai_readable_content", "requirements"))
     match = re.search(r"(?i)([^.!?]{0,70}(?:ikamet|adres kaydı)[^.!?]{0,90})", text)
     return re.sub(r"\s+", " ", match.group(1)).strip() if match else "Belirtilmemiş"
