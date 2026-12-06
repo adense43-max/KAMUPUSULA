@@ -254,6 +254,7 @@ def _detail(url, card_label=""):
                 institution = value; break
 
     official = None
+    official_candidates = []
     application_portal = None
     has_application_context = any(
         re.search(r"(?:başvuru yeri|başvuru adresi|başvuru sistemi|başvuru bağlantısı)", block, re.I)
@@ -263,19 +264,31 @@ def _detail(url, card_label=""):
         if not href:
             continue
         target = urljoin(url, href)
-        host = urlparse(target).hostname
+        parsed_target = urlparse(target)
+        host = (parsed_target.hostname or "").lower()
         label_folded = label.casefold()
-        if host not in HOSTS and target.startswith("https://"):
+        if host not in HOSTS and parsed_target.scheme == "https":
             label_is_host = bool(re.fullmatch(r"[a-z0-9.-]+\.[a-z]{2,}", label_folded))
-            if application_portal is None and (
+            is_application_link = (
                 any(word in label_folded for word in ("başvuru yap", "başvuru sistemi", "online başvuru", "başvuru adresi"))
                 or (has_application_context and (label_is_host or "ubys" in label_folded or "başvuru" in label_folded))
-            ):
+            )
+            if application_portal is None and is_application_link:
                 application_portal = target
-            if official is None and any(
-                word in label_folded for word in ("resmî ilan", "resmi ilan", "ilan metni", "kurum duyurusu")
-            ):
-                official = target
+            if not is_application_link:
+                score = 0
+                if any(word in label_folded for word in ("resmî ilan", "resmi ilan", "ilan metni", "kurum duyurusu", "duyuru metni")):
+                    score += 100
+                if host.endswith(".gov.tr"):
+                    score += 80
+                elif host.endswith((".edu.tr", ".bel.tr", ".k12.tr")):
+                    score += 70
+                if institution and any(part and part in host for part in re.findall(r"[a-z0-9]+", institution.casefold()) if len(part) >= 5):
+                    score += 15
+                if score:
+                    official_candidates.append((score, target))
+    if official_candidates:
+        official = sorted(official_candidates, key=lambda item: (-item[0], item[1]))[0][1]
 
     announcement_start = _labeled_date(p.blocks, text, ("İlan başlangıç tarihi", "İlan başlangıç", "İlan başlangıcı", "Yayın tarihi", "Yayımlanma tarihi"))
     application_start = _labeled_date(p.blocks, text, ("Başvuru başlangıç tarihi", "Başvuru başlangıcı", "Başvuruların başlangıç tarihi", "Başvuruların başlangıcı", "Başlangıç tarihi"))
@@ -422,8 +435,9 @@ def _detail(url, card_label=""):
     if application_start and application_end and application_start > application_end:
         application_start = None
     checked = checked_at()
-    source_url = official or url
-    source_name = "Resmî kurum duyurusu" if official else "MemuRobotu (ikincil kaynak)"
+    source_url = official or pdf_url or url
+    source_name = ("Resmî kurum duyurusu" if official else
+                   "Resmî ilan PDF'i" if pdf_url else "MemuRobotu (ikincil kaynak)")
     return {"title":title[:240], "institution":institution, "description":description,
       "source_url":source_url, "source_reference_url":url, "source_name":source_name, "pdf_url":pdf_url, "eligibility_rules":rules,
       "city":city, "deadline":deadline,
