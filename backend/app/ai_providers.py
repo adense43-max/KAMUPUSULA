@@ -6,6 +6,7 @@ storage or environment variables.
 """
 import json
 import os
+import re
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
@@ -47,7 +48,16 @@ def _read_json_response(request, timeout):
 
 def _safe_error(provider, exc):
     if isinstance(exc, HTTPError):
-        return f"{provider} HTTP {exc.code}"
+        detail=""
+        try:
+            payload=json.loads(exc.read(1200).decode("utf-8","replace"))
+            error=payload.get("error",{}) if isinstance(payload,dict) else {}
+            detail=str(error.get("message") or payload.get("message") or "")
+        except Exception:
+            detail=""
+        detail=re.sub(r"(?i)bearer\\s+[^\\s,;]+","Bearer [redacted]",detail)
+        detail=re.sub(r"\\b(?:gsk|AIza|sk)-[A-Za-z0-9_-]{8,}\\b","[redacted]",detail)
+        return f"{provider} HTTP {exc.code}"+(f": {detail[:180]}" if detail else "")
     if isinstance(exc, URLError):
         return f"{provider} bağlantı hatası"
     if isinstance(exc, TimeoutError):
