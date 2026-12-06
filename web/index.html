@@ -76,11 +76,15 @@ function card(x){
  const exams=[rules.exam_type,...positions.map(p=>p.exam_type)].filter(Boolean);
  if(exams.length)facts.push('Sınav: '+[...new Set(exams)].join(', '));
  if(x.vacancy_count)facts.push('Kontenjan: '+x.vacancy_count);
+ if(rules.notice_text_source==='pdf')facts.push('PDF metni incelendi');
+ else if(rules.notice_text_source==='official_html')facts.push('Resmî duyuru metni incelendi');
+ if(rules.pdf_extraction_status==='text_unavailable')facts.push('PDF metni okunamadı');
  const departmentText=departments.length?departments.join(', '):(rules.department_requirement||'');
  const sourceLabel=String(x.source_name||'').toLocaleLowerCase('tr').includes('resmî')?'Resmî duyuru':'Kaynak ilan';
  const details=[
   departmentText?'<p><strong>Bölüm şartı:</strong> '+safe(departmentText)+'</p>':'',
   rules.yds_language?'<p><strong>Yabancı dil:</strong> '+safe(rules.yds_language)+'</p>':'',
+  rules.pdf_extraction_status==='text_unavailable'?'<p><strong>Belge notu:</strong> PDF bulundu ancak metni otomatik okunamadı; şartlar resmî belgeden manuel kontrol edilmelidir.</p>':'',
   rules.application_place?'<p><strong>Başvuru yeri:</strong> '+safe(rules.application_place)+'</p>':'',
   rules.application_documents?'<p><strong>Belgeler:</strong> '+safe(rules.application_documents)+'</p>':'',
   rules.other_conditions?'<p><strong>Diğer şartlar:</strong> '+safe(rules.other_conditions)+'</p>':'',
