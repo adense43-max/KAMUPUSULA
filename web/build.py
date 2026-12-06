@@ -1246,7 +1246,7 @@ def main():
  const slug=v=>String(v||'kamu-ilani').toLocaleLowerCase('tr-TR').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,85)||'kamu-ilani';
  const date=v=>{if(!v)return 'Belirtilmemiş';const d=new Date(String(v).slice(0,10)+'T12:00:00+03:00');return isNaN(d)?'Belirtilmemiş':d.toLocaleDateString('tr-TR')};
  function render(j){
-  const url='/ilan-detay/?id='+encodeURIComponent(j.id),r=j.eligibility_rules||{};
+  const url='/ilan/'+slug(j.title)+'-'+encodeURIComponent(j.id)+'/',r=j.eligibility_rules||{};
   const list=v=>Array.isArray(v)?v.join(', '):(v||'');
   const education=list(r.education_levels)||'Belirtilmemiş',departments=list(r.departments)||'Belirtilmemiş';
   const kpss=list(r.kpss_score_types)||(r.kpss_required===false?'KPSS şartı yok':'Belirtilmemiş');
