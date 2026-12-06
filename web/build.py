@@ -1210,7 +1210,7 @@ def main():
       <div class="home-layout">
         <section class="home-feed" aria-label="Güncel kamu ilanları">
           {home_map_compass}
-          <section class="section"><div class="section-heading"><div><h2>Güncel kamu ilanları</h2><p>En son eklenen personel alım duyuruları.</p></div><a class="section-link" href="/ilanlar/">Tüm ilanları gör →</a></div><div class="job-grid" data-live-home-feed>{all_cards}</div></section>
+          <section class="section"><div class="section-heading"><div><h2>Güncel kamu ilanları</h2><p>En son eklenen personel alım duyuruları.</p></div><a class="section-link" href="/ilanlar/">Tüm ilanları gör →</a></div><div class="job-grid" data-live-home-feed>{all_cards}</div><nav class="home-pagination" data-home-pagination aria-label="Anasayfa ilan sayfaları"><button type="button" data-home-prev disabled>← Önceki</button><span data-home-page-label>Sayfa 1 / 1</span><button type="button" data-home-next disabled>Sonraki →</button></nav></section>
           <section class="section deadline-timeline"><div class="section-heading"><div><h2>Yaklaşan son başvuru tarihleri</h2><p>Son tarihi yaklaşan, güncel ilanlardan ayrı ve tarih sırasına göre.</p></div><a class="section-link" href="/ilanlar/?sort=deadline">Tüm tarihleri gör →</a></div><div class="deadline-timeline-list">{upcoming_cards}</div></section>
         </section>
         <aside class="home-side" aria-label="İlan keşif bağlantıları">
@@ -1241,6 +1241,29 @@ def main():
  const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const slug=v=>String(v||'kamu-ilani').toLocaleLowerCase('tr-TR').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,85)||'kamu-ilani';
  const date=v=>{if(!v)return 'Belirtilmemiş';const d=new Date(String(v).slice(0,10)+'T12:00:00+03:00');return isNaN(d)?'Belirtilmemiş':d.toLocaleDateString('tr-TR')};
+ const pager=document.querySelector('[data-home-pagination]');
+ let homePage=1;
+ function paginateHome(){
+  if(!grid)return;
+  const cards=[...grid.children].filter(el=>el.matches('.job-card'));
+  const total=Math.max(1,Math.ceil(cards.length/7));
+  homePage=Math.min(Math.max(1,homePage),total);
+  cards.forEach((card,index)=>{card.hidden=index<((homePage-1)*7)||index>=(homePage*7)});
+  const label=pager?.querySelector('[data-home-page-label]');
+  const prev=pager?.querySelector('[data-home-prev]'),next=pager?.querySelector('[data-home-next]');
+  if(label)label.textContent='Sayfa '+homePage+' / '+total;
+  if(prev)prev.disabled=homePage===1;
+  if(next)next.disabled=homePage===total;
+  if(pager)pager.hidden=cards.length<=7;
+ }
+ pager?.addEventListener('click',e=>{
+  if(e.target.closest('[data-home-prev]'))homePage=Math.max(1,homePage-1);
+  if(e.target.closest('[data-home-next]'))homePage++;
+  paginateHome();
+  grid.scrollIntoView({behavior:'smooth',block:'start'});
+ });
+ const homeFeedObserver=new MutationObserver(()=>{homePage=1;paginateHome()});
+ homeFeedObserver.observe(grid,{childList:true});
  function render(j){
   const url='/ilan/'+slug(j.title)+'-'+encodeURIComponent(j.id)+'/',r=j.eligibility_rules||{};
   const list=v=>Array.isArray(v)?v.join(', '):(v||'Belirtilmemiş');
@@ -1255,7 +1278,7 @@ def main():
   return '<article class="job-card" data-job data-id="'+esc(j.id)+'"><div class="job-card-top"><span class="pill">'+esc(j.recruitment_type||'Personel alımı')+'</span><span class="posted-date">'+date(j.announcement_start_date)+'</span></div><h3><a href="'+url+'">'+esc(j.title||'Kamu personel alımı')+'</a></h3><div class="institution">'+esc(j.institution||'Kurum bilgisi')+'</div><div class="institution-kind"><span class="institution-type-label">'+esc(j.institution_type||'Kamu kurumu')+'</span><span class="source-trust">'+(official?'Resmî kurum sayfası doğrulandı':'Kaynak kontrol ediliyor')+'</span></div><div class="job-meta"><span>'+esc(j.city||'Belirtilmemiş')+'</span><span>Kontenjan: '+esc(vacancy)+'</span></div><div class="decision-badges">'+badges.map(x=>'<span class="decision-badge"><b>'+esc(x[0])+'</b> '+esc(x[1])+'</span>').join('')+'</div><div class="job-card-bottom"><div><strong class="deadline">Son başvuru: '+deadline+'</strong></div><div class="job-actions">'+actions+'</div></div></article>'
  }
  async function refresh(){try{const r=await fetch('https://kamupusula-api.onrender.com/listings',{cache:'no-store'});if(!r.ok)return;const data=await r.json();if(!Array.isArray(data))return;const ids=JSON.stringify(data.map(x=>[x.id,x.ai_readable_content,x.vacancy_count,x.city,x.positions,x.eligibility_rules,x.source_links]));if(grid.dataset.liveSignature!==ids){grid.innerHTML=data.map(render).join('')||'<p class="muted">Şu anda yayında ilan bulunmuyor.</p>';grid.dataset.liveSignature=ids}const n=data.length.toLocaleString('tr-TR');const count=document.querySelector('.hero-count');if(count)count.textContent=n;const stat=document.querySelector('.stats .stat strong');if(stat)stat.textContent=n;const heading=document.querySelector('.hero h1');if(heading)heading.textContent='Güncel '+n+' kamu ilanını tek yerde bul.'}catch(e){}}
- refresh();setInterval(refresh,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+ paginateHome();refresh();setInterval(refresh,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 })();
 </script>
 """;
