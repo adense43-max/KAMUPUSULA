@@ -345,3 +345,27 @@ def test_multi_position_notice_keeps_common_kpss_requirements(monkeypatch):
     row = official._detail("https://memurobotu.com/ilan/iki-pozisyon")
     assert row["eligibility_rules"]["kpss_score_types"] == ["P3"]
     assert "kpss_min_score" not in row["eligibility_rules"]
+
+
+def test_detail_uses_official_html_when_no_pdf_is_available(monkeypatch):
+    source_html = """
+    <h1>Personel alım ilanı</h1>
+    <p>Selçuk Üniversitesi</p>
+    <a href="https://www.selcuk.edu.tr/duyuru/personel-alimi">Resmî ilan metni</a>
+    """
+    official_text = (
+        "Selçuk Üniversitesi sözleşmeli bilişim personeli alacaktır. "
+        "Adayların başvuruları elektronik ortamda alınacaktır. "
+        "Başvuru şartları arasında ilgili lisans programından mezuniyet ve "
+        "KPSS P3 puan türü bulunmaktadır. Son başvuru tarihi kurum duyurusunda belirtilmiştir."
+    )
+    monkeypatch.setattr(official, "_get", lambda url: source_html)
+    monkeypatch.setattr(official, "_find_official_pdf", lambda url: None)
+    monkeypatch.setattr(official, "_get_official_notice_text",
+                        lambda url: (official_text, [("p", official_text)]))
+
+    item = official._detail("https://memurobotu.com/ilan/selcuk-universitesi-personel-alimi/")
+
+    assert item["pdf_url"] is None
+    assert item["summary_source"] == "official_html"
+    assert "Selçuk Üniversitesi sözleşmeli bilişim personeli" in item["description"]
