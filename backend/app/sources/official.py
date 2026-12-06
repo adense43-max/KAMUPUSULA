@@ -357,6 +357,10 @@ def _detail(url, card_label=""):
                 "education":row_match.group(3),"exam_type":None,"duty":"","preferences":"","other_conditions":""}]
     if position_details:
         rules["position_details"] = position_details
+        rules.pop("education_levels", None)
+        rules.pop("gender", None)
+        rules.pop("minimum_age", None)
+        rules.pop("maximum_age", None)
         # Store concise position names separately; keep full requirements in eligibility_rules.
         positions = list(dict.fromkeys(x["title"] for x in position_details if x.get("title")))
         first_position = position_details[0]
@@ -365,14 +369,14 @@ def _detail(url, card_label=""):
             if count_match: count = int(count_match.group())
         # Keep each position's education requirement inside position_details.
         # Do not promote the first row's requirement to every position in the notice.
-    department = re.search(r"((?:mimarlık|mühendislik|hukuk|iktisat|işletme|bilgisayar|elektrik|makine|inşaat|hemşirelik|öğretmenlik)[^.]{0,140}?(?:programından|bölümünden|alanından)[^.]{0,40}?mezun olmak)", text, re.I)
+    department = re.search(r"((?:mimarlık|mühendislik|hukuk|iktisat|işletme|bilgisayar|elektrik|makine|inşaat|hemşirelik|öğretmenlik)[^.]{0,140}?(?:programından|bölümünden|alanından)[^.]{0,40}?mezun olmak)", text, re.I) if len(positions) <= 1 and not position_details else None
     if department:
         rules["department_requirement"] = department.group(0).strip()[:300]
-    grade = re.search(r"\b(?:kadro\s+derecesi|derecesi)\s*[:：-]?\s*(\d{1,2})\b", text, re.I)
+    grade = re.search(r"\b(?:kadro\s+derecesi|derecesi)\s*[:：-]?\s*(\d{1,2})\b", text, re.I) if len(positions) <= 1 and not position_details else None
     if not grade:
         grade = re.search(r"\b(?:TH|GİH|GİH|SH|AH)\s+(\d{1,2})\s+\d+\s+P\d", text, re.I)
     if grade: rules["position_grade"] = int(grade.group(1))
-    license_match = re.search(r"\b([A-Z])\s*sınıfı\s+sürücü\s+belges", text, re.I)
+    license_match = re.search(r"\b([A-Z])\s*sınıfı\s+sürücü\s+belges", text, re.I) if len(positions) <= 1 and not position_details else None
     if license_match: rules["driving_license"] = license_match.group(1).upper()
     gender_match = re.search(r"(?:cinsiyet|cinsiyet şartı)\s*[:：-]?\s*(Kadın\s*/\s*Erkek|Kadın|Erkek)", text, re.I) if len(positions) <= 1 and not position_details else None
     if gender_match: rules["gender"] = re.sub(r"\s+", " ", gender_match.group(1))
