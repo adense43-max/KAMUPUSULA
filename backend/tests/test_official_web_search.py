@@ -57,3 +57,29 @@ def test_search_uses_keyless_fallback_without_groq_key(monkeypatch):
     urls, error = official_web_search.discover_official_urls({"title": "Personel alımı"})
     assert urls == ["https://ornek.gov.tr/duyuru/1"]
     assert error is None
+
+
+def test_groq_search_does_not_open_secondary_source_url(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(
+        official_web_search,
+        "configured_providers",
+        lambda: ({"groq": "secret-test-key"}, ["groq"]),
+    )
+
+    def capture_request(request, timeout):
+        import json
+        captured["payload"] = json.loads(request.data.decode("utf-8"))
+        return {"choices": [{"message": {"content": '{"official_urls":["https://kurum.gov.tr/duyuru"]}'}}]}
+
+    monkeypatch.setattr(official_web_search, "_read_json_response", capture_request)
+    urls, error = official_web_search.discover_official_urls({
+        "title": "Personel alımı",
+        "institution": "Örnek Kurum",
+        "source_url": "https://memurobotu.com/ilanlar/ornek",
+    })
+    prompt = captured["payload"]["messages"][1]["content"]
+    assert "memurobotu.com" not in prompt
+    assert "Mevcut ilan bağlantısını açmaya çalışma" in prompt
+    assert urls == ["https://kurum.gov.tr/duyuru"]
+    assert error is None
