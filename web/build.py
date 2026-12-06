@@ -1356,6 +1356,11 @@ def main():
         if not department_rows and department_conditions:
             for condition in department_conditions if isinstance(department_conditions, list) else []:
                 department_rows.append("<tr><td>Belirtilen bölüm şartı</td><td>"+esc(condition)+"</td></tr>")
+        for item in (position_details if isinstance(position_details, list) else []):
+            if not isinstance(item, dict): continue
+            condition = item.get("preferences") or item.get("other_conditions")
+            if condition:
+                department_rows.append("<tr><td>"+esc(item.get("title") or item.get("position") or "Pozisyon için bölüm şartı")+"</td><td>"+esc(condition)+"</td></tr>")
         if department_rows:
             positions_html += '<h2>Bölüm şartları</h2><div class="position-table-wrap"><table class="position-data-table"><thead><tr><th>Bölüm / Program</th><th>Aranan şart</th></tr></thead><tbody>'+"".join(department_rows)+'</tbody></table></div>'
         rules_html = ""
