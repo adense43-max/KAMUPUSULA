@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+<title id="title">KamuPusula — Güncel kamu ilanları</title>
+<desc id="desc">Kamu personel ilanlarını kurum, şehir, eğitim ve KPSS şartlarına göre keşfedin.</desc>
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0c2348"/><stop offset=".58" stop-color="#1746a2"/><stop offset="1" stop-color="#2f70cb"/></linearGradient>
+ <radialGradient id="glow"><stop stop-color="#80b7ff" stop-opacity=".5"/><stop offset="1" stop-color="#80b7ff" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1200" height="630" fill="url(#bg)"/>
+<circle cx="1030" cy="70" r="350" fill="url(#glow)"/>
+<circle cx="1030" cy="70" r="220" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="2"/>
+<circle cx="1030" cy="70" r="275" fill="none" stroke="#fff" stroke-opacity=".09" stroke-width="2"/>
+<g transform="translate(82 82)">
+ <rect width="76" height="76" rx="20" fill="#fff"/>
+ <path d="M18 57V19h11l9 12 9-12h11v38H47V37L38 49 29 37v20Z" fill="#1746a2"/>
+ <text x="98" y="35" fill="#fff" font-family="Arial,sans-serif" font-size="36" font-weight="700">KamuPusula</text>
+ <text x="100" y="61" fill="#d8e7ff" font-family="Arial,sans-serif" font-size="13" font-weight="700" letter-spacing="3">KAMU İLANLARI PLATFORMU</text>
+</g>
+<g transform="translate(84 255)">
+ <text x="0" y="0" fill="#dceaff" font-family="Arial,sans-serif" font-size="20" font-weight="700" letter-spacing="2">GÜNCEL KAMU PERSONEL ALIMLARI</text>
+ <text x="0" y="83" fill="#fff" font-family="Arial,sans-serif" font-size="58" font-weight="700">Aradığın kamu ilanı</text>
+ <text x="0" y="151" fill="#fff" font-family="Arial,sans-serif" font-size="58" font-weight="700">tek yerde.</text>
+ <text x="0" y="205" fill="#e4efff" font-family="Arial,sans-serif" font-size="23">Kurum, şehir, eğitim ve KPSS şartlarına göre keşfet.</text>
+</g>
+<g transform="translate(84 535)">
+ <rect width="215" height="48" rx="12" fill="#fff" fill-opacity=".14" stroke="#fff" stroke-opacity=".35"/>
+ <text x="22" y="31" fill="#fff" font-family="Arial,sans-serif" font-size="17" font-weight="700">Resmî kaynak bağlantıları</text>
+</g>
+<g transform="translate(930 340)">
+ <circle cx="90" cy="90" r="85" fill="#fff" fill-opacity=".12" stroke="#fff" stroke-opacity=".35" stroke-width="3"/>
+ <circle cx="90" cy="90" r="62" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="2"/>
+ <path d="M90 26 110 96 90 85 70 96Z" fill="#fff"/>
+ <path d="M90 154 70 84 90 95 110 84Z" fill="#8bbaff"/>
+ <circle cx="90" cy="90" r="8" fill="#fff"/>
+ <text x="90" y="18" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif" font-size="12" font-weight="700">K</text>
+</g>
+</svg>

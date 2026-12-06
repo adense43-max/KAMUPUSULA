@@ -1,6 +1,7 @@
 import html
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -85,6 +86,78 @@ class WebBuildTests(unittest.TestCase):
         self.assertIn('data-theme-toggle', build.nav())
         self.assertIn('data-font="larger"', build.nav())
 
+
+
+    def test_job_card_shows_all_decision_facts_even_when_unknown(self):
+        card = build.job_card({
+            "id": 27, "title": "Beden İşçisi Alımı", "institution": "Örnek Belediye A.Ş.",
+            "source_url": "https://example.gov.tr/ilan"
+        })
+        for label in ("KPSS", "Eğitim", "İkamet", "Yaş"):
+            with self.subTest(label=label):
+                self.assertIn(f"<b>{label}</b>", card)
+        self.assertIn("Kontenjan: Belirtilmemiş", card)
+        self.assertIn("KPSS</b> Belirtilmemiş", card)
+        self.assertIn("Eğitim</b> Belirtilmemiş", card)
+        self.assertIn("İkamet</b> Belirtilmemiş", card)
+        self.assertIn("Yaş</b> Belirtilmemiş", card)
+
+    def test_explicit_kpss_free_announcement_is_not_marked_unknown(self):
+        job = {"id": 28, "title": "KPSS'siz Personel Alımı", "institution": "Örnek Kurum",
+               "description": "Başvuruda KPSS puanı aranmaz."}
+        self.assertEqual(build.job_kpss_label(job), "KPSS'siz")
+        card = build.job_card(job)
+        self.assertIn('data-kpss="kpss siz"', card)
+        source = Path(build.__file__).read_text(encoding="utf-8")
+        self.assertIn("const noKpss=score.includes('siz')", source)
+
+    def test_age_and_residency_requirements_are_extracted(self):
+        job = {"eligibility_rules": {"age_limit": "35 yaşını doldurmamış olmak", "residency_requirement": "Ankara'da ikamet etmek"}}
+        self.assertEqual(build.job_age_limit(job), "35 yaşını doldurmamış olmak")
+        self.assertEqual(build.job_residency(job), "Ankara'da ikamet etmek")
+
+    def test_navigation_icons_are_inline_accessible_svg(self):
+        icon = build.icon_svg("search")
+        self.assertIn("<svg", icon)
+        self.assertIn('aria-hidden="true"', icon)
+        self.assertIn('focusable="false"', icon)
+        self.assertIn("<svg", build.mobile_quick_nav())
+        self.assertIn('aria-hidden="true"', build.mobile_quick_nav())
+
+    def test_ad_slots_have_a_clear_label_and_reserved_placement(self):
+        slot = build.ad_slot("home-top", "leaderboard")
+        self.assertIn('class="ad-slot ad-slot-leaderboard"', slot)
+        self.assertIn(">Reklam</span>", slot)
+
+
+
+    def test_mobile_filter_sheet_and_fit_mode_are_present(self):
+        markup = build.icon_svg("search") + build.nav()
+        css = (Path(__file__).resolve().parent / "design.css").read_text(encoding="utf-8")
+        self.assertIn("min-height:44px", css)
+        self.assertIn(".filter-sheet.is-open", css)
+        self.assertIn("summary_large_image", build.shell("Başlık", "Açıklama", "/", ""))
+
+    def test_preference_robot_marks_missing_eligibility_rules_as_uncertain(self):
+        original_out = build.OUT
+        with tempfile.TemporaryDirectory() as tmp:
+            build.OUT = Path(tmp)
+            try:
+                build.publish_preference_robot([{
+                    "id": 1,
+                    "title": "Örnek Personel Alımı",
+                    "institution": "Örnek Kurum",
+                    "city": "Ankara",
+                    "eligibility_rules": {},
+                }])
+                page = (Path(tmp) / "tercih-robotu" / "index.html").read_text(encoding="utf-8")
+            finally:
+                build.OUT = original_out
+        self.assertIn("İlanın öğrenim şartı yapılandırılmamış", page)
+        self.assertIn("İlanın KPSS şartı yapılandırılmamış", page)
+        self.assertIn("Şartı belirsiz", page)
+        self.assertIn("Uygun değil", page)
+        self.assertIn("Uygun", page)
 
 if __name__ == "__main__":
     unittest.main()

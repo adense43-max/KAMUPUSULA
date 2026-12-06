@@ -26,6 +26,25 @@ TODAY = date.today().isoformat()
 def today_local():
     return datetime.now(ZoneInfo('Europe/Istanbul')).date()
 
+
+def icon_svg(name):
+    paths = {
+        "search": '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+        "map-pin": '<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
+        "check": '<path d="m5 12 4 4L19 6"/>',
+        "refresh": '<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2"/>',
+        "compass": '<circle cx="12" cy="12" r="10"/><path d="m16.2 7.8-2.8 6.4-5.6 2.8 2.8-6.4 5.6-2.8Z"/>',
+        "building": '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 21V9h6v12M8 7h.01M12 7h.01M16 7h.01"/>',
+        "arrow-up-right": '<path d="M7 17 17 7M7 7h10v10"/>',
+        "calendar": '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/>',
+        "bookmark": '<path d="M6 4h12v17l-6-4-6 4z"/>',
+        "clock": '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+        "menu": '<path d="M4 6h16M4 12h16M4 18h16"/>',
+        "file-text": '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/>',
+    }
+    path = paths.get(name, paths["check"])
+    return '<svg class="ui-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg>'
+
 def esc(value):
     return html.escape(str(value if value is not None else ""), quote=True)
 
@@ -73,7 +92,8 @@ def job_education_filter(job):
     levels = []
     if any(x in raw for x in ("lise","ortaogretim")): levels.append("lise")
     if "onlisans" in raw or "on lisans" in raw or "on egitim" in raw: levels.append("on lisans")
-    if "lisans" in raw and "on lisans" not in raw and "onlisans" not in raw: levels.append("lisans")
+    remaining = raw.replace("on lisans", "").replace("onlisans", "")
+    if "lisans" in remaining.split(): levels.append("lisans")
     return " ".join(levels) or raw
 
 def timestamp_label(value):
@@ -95,15 +115,75 @@ def job_kpss(job):
     if isinstance(vals, str): vals = [x.strip() for x in re.split(r"[,;/|]", vals) if x.strip()]
     return ", ".join(str(x) for x in vals if x) or "Belirtilmemiş"
 
+
+
+def job_rule_data(job):
+    rules = job.get("eligibility_rules") or {}
+    if isinstance(rules, str):
+        try: rules = json.loads(rules)
+        except Exception: rules = {}
+    return rules if isinstance(rules, dict) else {}
+
+
+def job_kpss_label(job):
+    rules = job_rule_data(job)
+    if rules.get("kpss_required") is False or job.get("kpss_required") is False:
+        return "KPSS'siz"
+    values = job_kpss(job)
+    if values != "Belirtilmemiş":
+        return values
+    text = fold(" ".join(str(job.get(k) or "") for k in ("description", "ai_readable_content", "requirements")))
+    explicit_free = ("kpss siz", "kpss sizdir", "kpss siz olarak", "kpss puani aranmaz", "kpss puani istenmez", "kpss puani istenmemektedir", "kpss sarti aranmaz", "kpss sarti aranmaksizin", "kpss sarti aranmamaktadir", "kpss sarti yoktur", "kpss olmadan")
+    return "KPSS'siz" if any(term in text for term in explicit_free) else "Belirtilmemiş"
+
+
+def job_age_limit(job):
+    rules = job_rule_data(job)
+    for key in ("age_limit", "age_requirement", "age_condition", "yas_sarti"):
+        value = rules.get(key) or job.get(key)
+        if value:
+            return str(value)
+    min_age = rules.get("min_age") or job.get("min_age")
+    max_age = rules.get("max_age") or job.get("max_age")
+    if min_age and max_age:
+        return f"{min_age}-{max_age} yaş"
+    if min_age:
+        return f"En az {min_age} yaş"
+    if max_age:
+        return f"En fazla {max_age} yaş"
+    text = " ".join(str(job.get(k) or "") for k in ("description", "ai_readable_content", "requirements"))
+    patterns = (r"(?i)(\d{1,2})\s*yaşından\s*(?:gün\s*)?almamış", r"(?i)(\d{1,2})\s*yaşını\s*doldurmamış", r"(?i)(\d{1,2})\s*[-–]\s*(\d{1,2})\s*yaş")
+    for pattern in patterns:
+        match = re.search(pattern, text)
+        if match:
+            return match.group(0)
+    return "Belirtilmemiş"
+
+
+def job_residency(job):
+    rules = job_rule_data(job)
+    if rules.get("residency_required") is False or rules.get("residence_required") is False:
+        return "İkamet şartı yok"
+    for key in ("residency_requirement", "residence_requirement", "residency_condition", "residency", "residence", "ikamet_sarti", "ikamet"):
+        value = rules.get(key) or job.get(key)
+        if value:
+            return str(value)
+    if rules.get("residency_required") is True or job.get("residency_required") is True:
+        return "İkamet şartı var (il belirtilmemiş)"
+    text = " ".join(str(job.get(k) or "") for k in ("description", "ai_readable_content", "requirements"))
+    match = re.search(r"(?i)([^.!?]{0,70}(?:ikamet|adres kaydı)[^.!?]{0,90})", text)
+    return re.sub(r"\s+", " ", match.group(1)).strip() if match else "Belirtilmemiş"
+
+
 def job_institution_type(job):
     raw = str(job.get("institution_type") or "").strip()
     text = fold(raw + " " + str(job.get("institution") or ""))
-    if "belediye sirket" in text or "belediye as" in text: return raw or "Belediye şirketi"
-    if "universite" in text: return raw or "Üniversite"
-    if "belediye" in text: return raw or "Belediye"
-    if "bakanlik" in text: return raw or "Bakanlık"
-    if "valilik" in text or "kaymakamlik" in text: return raw or "Mülki idare"
-    if re.search(r"\b(a\.?s\.?|anonim sirket|ltd|limited sirket)\b", text) or " a s " in (" "+text+" "): return raw or "Şirket tüzel kişiliği"
+    if "belediye sirket" in text or ("belediye" in text and " a s " in (" "+text+" ")): return "Belediye şirketi"
+    if "universite" in text: return "Üniversite"
+    if "belediye" in text: return "Belediye"
+    if "bakanlik" in text: return "Bakanlık"
+    if "valilik" in text or "kaymakamlik" in text: return "Mülki idare"
+    if "anonim sirket" in text or "limited sirket" in text or " ltd " in (" "+text+" ") or " a s " in (" "+text+" ") or " company " in (" "+text+" "): return "Şirket tüzel kişiliği"
     return raw or "Kurum türü belirtilmemiş"
 
 def deadline_badge(value):
@@ -227,44 +307,55 @@ def job_card(job):
     title = esc(title_raw)
     institution_raw = str(job.get("institution") or "Kurum bilgisi")
     institution = esc(institution_raw)
-    city = esc(job.get("city") or "Türkiye geneli")
+    city_raw = str(job.get("city") or "Belirtilmemiş")
+    city = esc(city_raw)
     kind = esc(job.get("recruitment_type") or "Personel alımı")
     institution_type_raw = job_institution_type(job)
     institution_type = esc(institution_type_raw)
     deadline = job.get("application_end_date") or job.get("deadline")
     posted = relative_date_label(job.get("announcement_start_date") or job.get("created_at"))
     education_raw = job_education(job)
-    kpss_raw = job_kpss(job)
-    education = esc(education_raw)
+    education_label = education_raw if education_raw not in ("İlanda belirtilmemiş", "Belirtilmemiş") else "Belirtilmemiş"
+    kpss_raw = job_kpss_label(job)
+    age_raw = job_age_limit(job)
+    residency_raw = job_residency(job)
     education_filter = esc(job_education_filter(job))
-    kpss = esc(kpss_raw)
-    vacancy = esc(job.get("vacancy_count") if job.get("vacancy_count") else "Kaynakta belirtilmemiş")
+    kpss_filter = esc(fold(kpss_raw))
+    vacancy_value = job.get("vacancy_count")
+    vacancy = esc(vacancy_value if vacancy_value not in (None, "", 0, "0") else "Belirtilmemiş")
     checked = timestamp_label(job.get("last_checked_at"))
     url = job_url(job)
     source = safe_http_url(job.get("source_url"))
-    source_html = f'<a class="source-mini" href="{esc(source)}" target="_blank" rel="noopener noreferrer">↗ Resmî kaynağa git</a>' if source else '<span class="source-mini muted">Resmî kaynak bağlantısı yok</span>'
+    source_icon = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    source_html = f'<a class="source-mini" href="{esc(source)}" target="_blank" rel="noopener noreferrer">{source_icon} Resmî kaynağa git</a>' if source else '<span class="source-mini muted">Resmî kaynak bağlantısı yok</span>'
     company_note = '<p class="company-note">Şirket tüzel kişiliği: kamu kurumu kadrosu ve işveren statüsünü resmî ilandan doğrulayın.</p>' if institution_type_raw == "Şirket tüzel kişiliği" else ""
     posted_date = parsed_date(job.get("announcement_start_date") or job.get("created_at"))
     deadline_date = parsed_date(deadline)
-    whatsapp_svg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.5 3.5A11.8 11.8 0 0 0 12.1 0C5.6 0 .3 5.3.3 11.8c0 2.1.5 4.1 1.6 5.9L.2 24l6.4-1.7a11.8 11.8 0 0 0 5.5 1.4h.1c6.5 0 11.8-5.3 11.8-11.8 0-3.2-1.2-6.2-3.5-8.4ZM12.1 21.7a9.8 9.8 0 0 1-5-1.4l-.4-.2-3.8 1 1-3.7-.2-.4a9.8 9.8 0 0 1-1.5-5.2c0-5.4 4.4-9.8 9.9-9.8a9.8 9.8 0 0 1 7 2.9 9.8 9.8 0 0 1 2.9 7c0 5.4-4.5 9.8-9.9 9.8Zm5.4-7.4c-.3-.1-1.8-.9-2-.9-.3-.1-.5-.2-.7.1-.2.3-.8 1-1 1.2-.1.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.2-.7-1.7-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.3-.7.3-1.3.2-1.4-.1-.1-.3-.2-.6-.4Z"/></svg>'
-    star_svg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.7 2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.26l-5.7 3 1.09-6.35-4.62-4.5 6.38-.93L12 2.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>'
-    positions_raw = job.get("positions") or ""
-    search_text = " ".join(str(value or "") for value in (
-        title_raw, institution_raw, job.get("description"), job.get("ai_readable_content"),
-        job.get("city"), job.get("recruitment_type"), institution_type_raw,
-        positions_raw, education_raw, kpss_raw
-    ))
+    whatsapp_svg = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M20.5 3.5A11.8 11.8 0 0 0 12.1 0C5.6 0 .3 5.3.3 11.8c0 2.1.5 4.1 1.6 5.9L.2 24l6.4-1.7a11.8 11.8 0 0 0 5.5 1.4h.1c6.5 0 11.8-5.3 11.8-11.8 0-3.2-1.2-6.2-3.5-8.4ZM12.1 21.7a9.8 9.8 0 0 1-5-1.4l-.4-.2-3.8 1 1-3.7-.2-.4a9.8 9.8 0 0 1-1.5-5.2c0-5.4 4.4-9.8 9.9-9.8a9.8 9.8 0 0 1 7 2.9 9.8 9.8 0 0 1 2.9 7c0 5.4-4.5 9.8-9.9 9.8Zm5.4-7.4c-.3-.1-1.8-.9-2-.9-.3-.1-.5-.2-.7.1-.2.3-.8 1-1 1.2-.1.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.2-.7-1.7-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.3-.7.3-1.3.2-1.4-.1-.1-.3-.2-.6-.4Z"/></svg>'
+    star_svg = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 2.7 2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.26l-5.7 3 1.09-6.35-4.62-4.5 6.38-.93L12 2.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>'
+    pin_svg = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="10" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>'
+    check_svg = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    search_text = " ".join(str(value or "") for value in (title_raw, institution_raw, job.get("description"), job.get("ai_readable_content"), job.get("city"), job.get("recruitment_type"), institution_type_raw, job.get("positions") or "", education_raw, kpss_raw, age_raw, residency_raw))
     search_index = esc(fold(search_text)[:12000])
-    return f'''<article class="job-card" data-job data-id="{esc(job.get("id"))}" data-search="{search_index}" data-city="{esc(fold(job.get("city") or ""))}" data-kind="{esc(fold(kind))}" data-education="{education_filter}" data-kpss="{esc(fold(kpss_raw))}" data-deadline="{esc(deadline_date.isoformat() if deadline_date else "")}" data-posted="{esc(posted_date.isoformat() if posted_date else "")}" data-vacancy="{esc(job.get("vacancy_count") or 0)}">
+    kpss_class = "known" if kpss_raw != "Belirtilmemiş" else "unknown"
+    return f'''<article class="job-card" data-job data-id="{esc(job.get("id"))}" data-search="{search_index}" data-city="{esc(fold(city_raw))}" data-kind="{esc(fold(kind))}" data-education="{education_filter}" data-kpss="{kpss_filter}" data-deadline="{esc(deadline_date.isoformat() if deadline_date else "")}" data-posted="{esc(posted_date.isoformat() if posted_date else "")}" data-vacancy="{esc(job.get("vacancy_count") or 0)}" data-residency="{esc(fold(residency_raw))}">
       <div class="job-card-top"><span class="pill">{kind}</span><span class="posted-date">{esc(posted)}</span></div>
       <h3><a href="{url}">{title}</a></h3>
       <div class="institution" title="{institution}">{institution}</div>
-      <div class="institution-kind"><span>▣ {institution_type}</span><span class="verified-mark">✓ Kaynak bağlantısı</span></div>
+      <div class="institution-kind"><span class="institution-type-label">{institution_type}</span><span class="verified-mark">{check_svg} Kaynak bağlantısı</span></div>
       {company_note}
-      <div class="job-meta"><span>⌖ {city}</span><span>Kontenjan: {vacancy}</span><span>Öğrenim: {education}</span><span>KPSS: {kpss}</span></div>
-      <div class="job-card-bottom"><div><strong class="deadline">{esc("Son başvuru: "+date_label(deadline) if deadline else "Son başvuru tarihi belirtilmemiş")}</strong><div>{deadline_badge(deadline)}</div><small class="last-checked">Son kontrol: {esc(checked)}</small></div><div class="job-actions"><button type="button" class="icon-action favorite-action" data-favorite="{esc(job.get("id"))}" aria-label="Favorilere ekle" title="Favorilere ekle">{star_svg}<span>Kaydet</span></button><button type="button" class="share-action" data-share-title="{title}" data-share-url="{esc(BASE+url)}" title="WhatsApp'ta paylaş">{whatsapp_svg}<span>WhatsApp'ta paylaş</span></button><button type="button" class="compare-action" data-compare="{esc(job.get("id"))}" aria-pressed="false">＋ Karşılaştır</button><a class="text-link" href="{url}">İlan detayları <span aria-hidden="true">→</span></a></div></div>
+      <div class="job-meta"><span>{pin_svg} {city}</span><span>Kontenjan: {vacancy}</span></div>
+      <div class="decision-badges" aria-label="Başvuru için önemli koşullar">
+        <span class="decision-badge {kpss_class}"><b>KPSS</b> {esc(kpss_raw)}</span>
+        <span class="decision-badge"><b>Eğitim</b> {esc(education_label)}</span>
+        <span class="decision-badge"><b>İkamet</b> {esc(residency_raw)}</span>
+        <span class="decision-badge"><b>Yaş</b> {esc(age_raw)}</span>
+      </div>
+      <div class="job-card-bottom"><div><strong class="deadline">{esc("Son başvuru: "+date_label(deadline) if deadline else "Son başvuru tarihi belirtilmemiş")}</strong><div>{deadline_badge(deadline)}</div><small class="last-checked">Son kontrol: {esc(checked)}</small></div><div class="job-actions"><button type="button" class="icon-action favorite-action" data-favorite="{esc(job.get("id"))}" aria-label="Favorilere ekle" title="Favorilere ekle">{star_svg}<span>Kaydet</span></button><button type="button" class="share-action" data-share-title="{title}" data-share-url="{esc(BASE+url)}" title="WhatsApp'ta paylaş">{whatsapp_svg}<span>WhatsApp'ta paylaş</span></button><button type="button" class="compare-action" data-compare="{esc(job.get("id"))}" aria-pressed="false">Karşılaştır</button><a class="text-link" href="{url}">İlan detayları <span aria-hidden="true">→</span></a></div></div>
       <div class="job-source-row">{source_html}</div>
-    </article>''' 
+    </article>'''
+
+
 
 def nav(active=""):
     links = [("İlanlar","/ilanlar/","ilanlar"),("Tercih Robotu","/tercih-robotu/","tercih"),("Kurumlar","/kurumlar/","kurumlar"),("KPSS Rehberi","/kpss-rehberi/","rehber"),("İlan doğrulama","/ilan-dogrulama/","dogrulama"),("SSS","/sss/","sss"),("Hakkımızda","/hakkimizda/","hakkimizda"),("İletişim","/iletisim/","iletisim")]
@@ -272,22 +363,22 @@ def nav(active=""):
     return f'''<header class="site-header"><div class="container nav-wrap">
       <a class="brand" href="/" aria-label="KamuPusula ana sayfa"><span class="brand-mark">K</span><span>KamuPusula<small>KAMU İLANLARI PLATFORMU</small></span></a>
       <nav class="desktop-nav" aria-label="Ana menü">{items}</nav>
-<div class="site-tools"><button type="button" data-theme-toggle aria-label="Koyu temayı aç">◐ Tema</button><button type="button" data-font="smaller" aria-label="Yazıyı küçült">A−</button><button type="button" data-font="larger" aria-label="Yazıyı büyüt">A+</button></div>
-            <a class="nav-button" href="/ilanlar/">İlanları keşfet <span aria-hidden="true">↗</span></a>
-      <button class="menu-toggle" aria-label="Menüyü aç" aria-expanded="false" type="button" onclick="document.body.classList.toggle('menu-open');this.setAttribute('aria-expanded',document.body.classList.contains('menu-open'))">☰</button>
+<div class="site-tools"><button type="button" data-theme-toggle aria-label="Koyu temayı aç">Tema</button><button type="button" data-font="smaller" aria-label="Yazıyı küçült">A−</button><button type="button" data-font="larger" aria-label="Yazıyı büyüt">A+</button></div>
+            
+      <button class="menu-toggle" aria-label="Menüyü aç" aria-expanded="false" type="button" onclick="document.body.classList.toggle('menu-open');this.setAttribute('aria-expanded',document.body.classList.contains('menu-open'))">{icon_svg("menu")}</button>
     </div><nav class="mobile-nav container" aria-label="Mobil menü">{items}</nav></header>'''
 def mobile_quick_nav(active=""):
     links = [
-        ("Keşfet", "/ilanlar/", "ilanlar", "⌕"),
-        ("Tercih", "/tercih-robotu/", "tercih", "◎"),
-        ("Kaydedilen", "/ilanlar/?favorites=1", "favoriler", "☆"),
-        ("Kurumlar", "/kurumlar/", "kurumlar", "▦"),
+        ("Keşfet", "/ilanlar/", "ilanlar", "search"),
+        ("Tercih", "/tercih-robotu/", "tercih", "compass"),
+        ("Kaydedilen", "/ilanlar/?favorites=1", "favoriler", "check"),
+        ("Kurumlar", "/kurumlar/", "kurumlar", "building"),
     ]
     items = ""
     for label, url, key, icon in links:
         current = ' aria-current="page"' if key == active else ""
         selected = " active" if key == active else ""
-        items += f'<a class="mobile-quick-link{selected}" href="{url}"{current}><span class="mobile-quick-icon" aria-hidden="true">{icon}</span><span>{label}</span></a>'
+        items += f'<a class="mobile-quick-link{selected}" href="{url}"{current}><span class="mobile-quick-icon">{icon_svg(icon)}</span><span>{label}</span></a>'
     return f'<nav class="mobile-quick-nav" aria-label="Hızlı gezinme">{items}</nav>'
 
 
@@ -332,15 +423,15 @@ def shell(title, description, path, body, active="", robots="index,follow", sche
     return f'''<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#143b83">
 <title>{esc(title)}</title><meta name="description" content="{esc(description[:300])}"><meta name="robots" content="{robots}"><link rel="canonical" href="{esc(canonical)}"><meta name="google-site-verification" content="NZGyJdZ85vSvgLttz_1owg21U26RekCiClDYCxZL9lc">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23143b83'/%3E%3Cpath d='M22 74V27h13l15 19 15-19h13v47H64V49L50 66 36 49v25z' fill='white'/%3E%3C/svg%3E">
-<meta property="og:type" content="website"><meta property="og:locale" content="tr_TR"><meta property="og:site_name" content="KamuPusula"><meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(description[:200])}"><meta property="og:url" content="{esc(canonical)}"><meta name="twitter:card" content="summary">
+<meta property="og:type" content="website"><meta property="og:locale" content="tr_TR"><meta property="og:site_name" content="KamuPusula"><meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(description[:200])}"><meta property="og:url" content="{esc(canonical)}"><meta property="og:image" content="{esc(BASE + "/assets/og-kamupusula.svg")}"><meta property="og:image:type" content="image/svg+xml"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{esc(title)}"><meta name="twitter:description" content="{esc(description[:200])}"><meta name="twitter:image" content="{esc(BASE + "/assets/og-kamupusula.svg")}">
 {base_schema}{jsonld}<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={ADSENSE_CLIENT}" crossorigin="anonymous"></script><link rel="manifest" href="/site.webmanifest"><link rel="stylesheet" href="/assets/site.css"></head><body>{nav(active)}{body}{footer()}{mobile_quick_nav(active)}<script defer src="/assets/site.js"></script><script>(function(){{try{{var k="kp_analytics_sid",sid=sessionStorage.getItem(k);if(!sid){{sid=(crypto.randomUUID?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,function(z){{var q=Math.random()*16|0;return(z==="x"?q:(q&3|8)).toString(16)}}));sessionStorage.setItem(k,sid)}}var ua=navigator.userAgent||"",device=/tablet|ipad/i.test(ua)?"tablet":/mobile|android|iphone/i.test(ua)?"mobile":"desktop",ref="";try{{ref=document.referrer?new URL(document.referrer).hostname:""}}catch(e){{}}fetch("{API}/analytics/track",{{method:"POST",mode:"cors",headers:{{"Content-Type":"application/json"}},body:JSON.stringify({{visitor_id:sid,path:location.pathname,referrer:ref,device:device}}),keepalive:true}}).catch(function(){{}})}}catch(e){{}}}})();</script></body></html>'''
 
 def page_hero(title, subtitle, path, crumb="Ana sayfa"):
     return f'''<section class="page-hero"><div class="container"><div class="breadcrumbs"><a href="/">Ana sayfa</a> &nbsp;›&nbsp; {esc(crumb)}</div><h1>{esc(title)}</h1><p>{esc(subtitle)}</p></div></section>'''
 
 def ad_slot(name, placement="display"):
-    # AdSense Auto ads chooses responsive placements automatically; do not render empty placeholders.
-    return ""
+    # Reserved, clearly labelled slots prevent layout shifts when an ad is served.
+    return '<div class="ad-slot ad-slot-' + esc(placement) + '" data-ad-placement="' + esc(name) + '"><span class="ad-label">Reklam</span></div>'
 
 def make_content_page(path, title, desc, active, inner, crumb=None, robots="index,follow", schema=None):
     body = page_hero(title, desc, path, crumb or title) + f'<main class="container"><div class="content-layout"><article class="prose">{inner}</article><aside class="side-stack"><div class="side-card"><h3>Güncel kamu ilanları</h3><p>Yeni personel alımlarını inceleyin, son başvuru tarihlerini kontrol edin.</p><a class="button-primary" href="/ilanlar/">İlanları görüntüle →</a></div>{ad_slot("guide-sidebar","rectangle")}<div class="side-card"><h3>Güvenli başvuru hatırlatması</h3><p>Başvurunuzu yalnızca ilgili kurumun resmî sistemi üzerinden yapın. KamuPusula sizden ücret veya başvuru bilgisi istemez.</p></div></aside></div></main>'
@@ -434,13 +525,17 @@ def publish_preference_robot(jobs):
    if(ok){{points+=weight;reasons.push(label+' uyumlu')}}
    else{{reasons.push(label+' ilan şartıyla uyuşmuyor');if(strict)hardFail=true}}
   }}
-  criterion('Öğrenim',30,p.education,r.education_levels);
+  if(arr(r.education_levels).length)criterion('Öğrenim',30,p.education,r.education_levels);
+  else unknown.push('İlanın öğrenim şartı yapılandırılmamış');
   criterion('Bölüm',30,p.department,r.departments);
   const kt=arr(r.kpss_score_types),min=r.kpss_min_score,years=arr(r.kpss_exam_years);
-  if(kt.length||min!==undefined&&min!==null||years.length){{
+  const hasKpssRule=kt.length||min!==undefined&&min!==null||years.length;
+  const jobTextNorm=String(job.text||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/ı/g,'i');
+  const kpssNotRequired=r.kpss_required===false||/kpss\\s*(?:siz|puani\\s*(?:aranmaz|istenmez|aranmamaktadir)|sarti\\s*(?:aranmaz|aranmamaktadir|aranmaksizin|yoktur))/.test(jobTextNorm);
+  if(hasKpssRule){{
    if(!p.scoreType||p.score===null||years.length&&!p.year)unknown.push('KPSS puan türü, puanı ve gerekiyorsa sınav yılı gerekli');
    else{{total+=25;checked++;const typeOk=!kt.length||kt.some(x=>norm(x)===norm(p.scoreType));const scoreOk=min===undefined||min===null||p.score>=Number(min);const yearOk=!years.length||(p.year!==null&&years.some(x=>Number(x)===p.year));const ok=typeOk&&scoreOk&&yearOk;if(ok){{points+=25;reasons.push('KPSS bilgisi yapılandırılmış koşulla uyumlu')}}else{{reasons.push('KPSS puan türü, sınav yılı veya taban puan koşulu uyuşmuyor');hardFail=true}}}}
-  }}
+  }}else if(!kpssNotRequired)unknown.push('İlanın KPSS şartı yapılandırılmamış');
   if(p.city){{total+=10;checked++;if(!job.city)unknown.push('İlanın şehir bilgisi belirtilmemiş');else if(norm(job.city).includes(norm(p.city))||norm(p.city).includes(norm(job.city))){{points+=10;reasons.push('Şehir tercihi uyumlu')}}else reasons.push('Farklı şehir (tercih filtresi)')}}
   if(p.kind){{total+=5;checked++;if(norm(job.kind)===norm(p.kind)){{points+=5;reasons.push('Kadro tercihi uyumlu')}}else reasons.push('Farklı kadro türü (tercih filtresi)')}}
   if(p.department&&!arr(r.departments).length){{
@@ -448,14 +543,14 @@ def publish_preference_robot(jobs):
    if(words.length){{total+=10;checked++;if(words.some(w=>hay.includes(w))){{points+=10;reasons.push('Bölüm anahtar kelimesi ilanda geçiyor')}}else unknown.push('Bölümün için açık mezuniyet şartı yapılandırılmamış')}}
   }}
   const score=total?Math.round(points/total*100):0;
-  const status=hardFail?'Şart uyuşmazlığı':unknown.length?'Detay kontrolü gerekli':checked?'Tercihlerle eşleşiyor':'Profil bilgisi bekleniyor';
+  const status=hardFail?'Uygun değil':unknown.length?'Şartı belirsiz':checked?'Uygun':'Şartı belirsiz';
   return {{score,status,reasons,unknown,hardFail,checked}};
  }}
  function node(tag,cls,txt){{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el}}
  function render(p){{
   const ranked=jobs.map(j=>({{job:j,result:evaluate(j,p)}})).sort((a,b)=>(a.result.hardFail-b.result.hardFail)||(b.result.score-a.result.score));
   const meaningful=ranked.filter(x=>x.result.checked||x.result.unknown.length);
-  count.textContent=meaningful.length+' ilan değerlendirildi · '+ranked.filter(x=>!x.result.hardFail&&x.result.score>=60).length+' güçlü eşleşme adayı';
+  count.textContent=meaningful.length+' ilan değerlendirildi · '+ranked.filter(x=>x.result.status==='Uygun').length+' uygun ilan';
   out.replaceChildren();
   if(!meaningful.length){{out.append(node('div','robot-empty','Henüz değerlendirilebilecek yeterli ilan veya profil bilgisi yok.'));return}}
   meaningful.forEach(({{job,result}})=>{{
@@ -468,7 +563,7 @@ def publish_preference_robot(jobs):
    const explanation=[...result.reasons,...result.unknown.map(x=>'Kontrol: '+x)];card.append(node('p','robot-reasons',explanation.length?explanation.join(' · '):'Bu ilan için yapılandırılmış koşul bulunamadı; resmî metni incele.'));
    if(result.hardFail)card.append(node('p','robot-reasons','Bu ilan mevcut profil bilgilerinle eşleşmiyor. Yine de resmî duyurudaki tüm şartları kontrol edebilirsin.'));
    const links=node('div','robot-card-links'),detail=node('a','', 'İlan detayını incele →');detail.href=job.url;links.append(detail);
-   if(job.source){{const src=node('a','', 'Resmî duyuru ↗');src.href=job.source;src.target='_blank';src.rel='noopener noreferrer';links.append(src)}}
+   if(job.source){{const src=node('a','', 'Resmî duyuru');src.href=job.source;src.target='_blank';src.rel='noopener noreferrer';links.append(src)}}
    card.append(links);out.append(card);
   }});
  }}
@@ -531,6 +626,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT/"assets").mkdir(exist_ok=True)
     (OUT/"assets/turkiye_iller.geojson").write_text((ROOT/"turkiye_iller.geojson").read_text(encoding="utf-8"), encoding="utf-8")
+    (OUT/"assets/og-kamupusula.svg").write_text((ROOT/"og-kamupusula.svg").read_text(encoding="utf-8"), encoding="utf-8")
     (OUT/"assets/site.css").write_text(CSS + "\n" + (ROOT/"design.css").read_text(encoding="utf-8"), encoding="utf-8")
     preference_robot_path = publish_preference_robot(jobs)
     js = r"""
@@ -541,29 +637,57 @@ def main():
  const write=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
  const saved=()=>read('kp_favorites',[]);
  document.addEventListener('click',async e=>{
-  const fav=e.target.closest('[data-favorite]');if(fav){const id=String(fav.dataset.favorite),a=saved(),has=a.includes(id);write('kp_favorites',has?a.filter(x=>x!==id):[...a,id]);fav.classList.toggle('is-saved',!has);const label=fav.querySelector('span');if(label)label.textContent=has?'Kaydet':'Kaydedildi';else fav.textContent=has?'☆':'★';fav.title=has?'Favorilere ekle':'Favorilerden çıkar';return}
+  const fav=e.target.closest('[data-favorite]');if(fav){const id=String(fav.dataset.favorite),a=saved(),has=a.includes(id);write('kp_favorites',has?a.filter(x=>x!==id):[...a,id]);fav.classList.toggle('is-saved',!has);const label=fav.querySelector('span');if(label)label.textContent=has?'Kaydet':'Kaydedildi';else fav.textContent=has?'Kaydet':'Kaydedildi';fav.title=has?'Favorilere ekle':'Favorilerden çıkar';return}
   const share=e.target.closest('[data-share-url]');if(share){const wa='https://wa.me/?text='+encodeURIComponent(share.dataset.shareTitle+' - '+share.dataset.shareUrl);window.open(wa,'_blank','noopener');return}
  });
- document.querySelectorAll('[data-favorite]').forEach(b=>{const yes=saved().includes(String(b.dataset.favorite));b.classList.toggle('is-saved',yes);const label=b.querySelector('span');if(label)label.textContent=yes?'Kaydedildi':(b.closest('.detail-share-actions')?'Favorilere ekle':'Kaydet');else b.textContent=yes?'★':'☆';b.title=yes?'Favorilerden çıkar':'Favorilere ekle'});
+ document.querySelectorAll('[data-favorite]').forEach(b=>{const yes=saved().includes(String(b.dataset.favorite));b.classList.toggle('is-saved',yes);const label=b.querySelector('span');if(label)label.textContent=yes?'Kaydedildi':(b.closest('.detail-share-actions')?'Favorilere ekle':'Kaydet');else b.textContent=yes?'Kaydedildi':'Kaydet';b.title=yes?'Favorilerden çıkar':'Favorilere ekle'});
  function matches(card,f){const d=card.dataset;return (!norm(f.q)||d.search.includes(norm(f.q)))&&(!norm(f.city)||d.city.includes(norm(f.city)))&&(!norm(f.kind)||d.kind.includes(norm(f.kind)))&&(!norm(f.education)||d.education.includes(norm(f.education)))&&(!norm(f.kpss)||d.kpss.includes(norm(f.kpss)))}
  const form=$('#listing-search');
  if(form){
   const params=new URLSearchParams(location.search);
   ['q','city','kind','education','kpss','sort'].forEach(k=>{const el=form.elements[k];if(el&&params.get(k))el.value=params.get(k)});
-  const cards=[...document.querySelectorAll('.job-grid [data-job]')],grid=cards[0]?.parentElement;
+  const cards=[...document.querySelectorAll('.listing-page-grid .job-grid [data-job]')],grid=document.querySelector('.listing-page-grid .job-grid');
+  const fitPanel=$('#fit-mode-panel'),fitToggle=$('[data-fit-toggle]'),fitGroups=fitPanel?.querySelector('.fit-groups');
+  const fitFields={education:$('#fit-education'),kpss:$('#fit-kpss'),city:$('#fit-city')};
+  const savedFit=read('kp_fit_profile',{});
+  Object.keys(fitFields).forEach(k=>{if(fitFields[k]&&savedFit[k])fitFields[k].value=savedFit[k]});
+  let fitMode=false;
+  const classify=card=>{
+   const edu=norm(card.dataset.education),score=norm(card.dataset.kpss),city=norm(card.dataset.city);
+   let uncertain=false,wrong=false;
+   if(!fitFields.education?.value&&!fitFields.kpss?.value&&!fitFields.city?.value)uncertain=true;
+   const wantedEdu=fitFields.education?.value||'',wantedScore=fitFields.kpss?.value||'',wantedCity=fitFields.city?.value||'';
+   if(wantedEdu){if(!edu||edu.includes('belirtilmemis'))uncertain=true;else if(!edu.includes(norm(wantedEdu)))wrong=true}
+   const noKpss=score.includes('siz')||score.includes('aranmaz')||score.includes('istenmez');
+   if(wantedScore){if(score.includes('belirtilmemis'))uncertain=true;else if(wantedScore==='kpsssiz'){if(!noKpss)wrong=true}else if(!score.includes(norm(wantedScore))&&!noKpss)wrong=true}
+   if(wantedCity){if(!city||city.includes('belirtilmemis'))uncertain=true;else if(!city.includes(norm(wantedCity))&&!city.includes('turkiye geneli'))wrong=true}
+   return wrong?'bad':uncertain?'unknown':'good';
+  };
   const empty=document.createElement('div');empty.className='empty';empty.hidden=true;empty.innerHTML='<strong>Bu filtrelerle eşleşen ilan bulunamadı.</strong>Yakın şehirleri deneyin veya filtreleri temizleyin.<div class="empty-actions"><button type="button" id="nearby-empty">Bana yakın ilanları bul</button><button type="button" id="clear-empty">Filtreleri temizle</button></div>';if(grid)grid.appendChild(empty);
   const run=()=>{
    const f={q:form.elements.q.value,city:form.elements.city.value,kind:form.elements.kind.value,education:form.elements.education.value,kpss:form.elements.kpss.value},sort=form.elements.sort.value,favs=saved(),onlyFav=params.get('favorites')==='1';let n=0;
    cards.forEach(card=>{const ok=matches(card,f)&&(!onlyFav||favs.includes(String(card.dataset.id)));card.hidden=!ok;if(ok)n++});
    const visible=cards.filter(x=>!x.hidden);
    visible.sort((a,b)=>sort==='deadline'?(a.dataset.deadline||'9999').localeCompare(b.dataset.deadline||'9999'):sort==='vacancy'?Number(b.dataset.vacancy||0)-Number(a.dataset.vacancy||0):(b.dataset.posted||'').localeCompare(a.dataset.posted||''));
-   visible.forEach(x=>grid.insertBefore(x,empty));empty.hidden=n!==0;
-   const out=$('#result-count');if(out)out.textContent=n+' ilan gösteriliyor';
+   if(fitMode&&fitGroups){
+    const buckets={good:[],unknown:[],bad:[]};
+    visible.forEach(card=>{const state=classify(card);buckets[state].push(card);let mark=card.querySelector('.fit-status');if(!mark){mark=document.createElement('span');mark.className='fit-status';card.querySelector('.job-card-top')?.appendChild(mark)}mark.textContent=state==='good'?'Uygun':state==='unknown'?'Şartı belirsiz':'Uygun değil';mark.dataset.fitState=state});
+    Object.keys(buckets).forEach(key=>{const target=fitGroups.querySelector('[data-fit-results="'+key+'"]');target.replaceChildren();buckets[key].forEach(card=>target.appendChild(card));target.parentElement.hidden=buckets[key].length===0});
+    fitGroups.hidden=n===0;grid.hidden=n!==0;
+   }else{
+    cards.forEach(card=>{const mark=card.querySelector('.fit-status');if(mark)mark.remove();grid.insertBefore(card,empty)});
+    grid.hidden=false;if(fitGroups)fitGroups.hidden=true;
+   }
+   empty.hidden=n!==0;
+   const out=$('#result-count');if(out)out.textContent=fitMode?(n+' ilan · '+fitGroups.querySelectorAll('[data-fit-state="good"]').length+' uygun'):(n+' ilan gösteriliyor');
   };
-  form.addEventListener('submit',e=>{e.preventDefault();run();const p=new URLSearchParams(new FormData(form));history.replaceState({},'',location.pathname+'?'+p.toString())});
-  form.addEventListener('change',run);form.addEventListener('input',e=>{if(e.target.name==='q'||e.target.name==='city')run()});run();
+  form.addEventListener('submit',e=>{e.preventDefault();run();const p=new URLSearchParams(new FormData(form));history.replaceState({},'',location.pathname+'?'+p.toString());document.querySelector('.filter-sheet')?.classList.remove('is-open');const t=document.querySelector('[data-filter-toggle]');if(t){t.setAttribute('aria-expanded','false');t.innerHTML='Filtreleri aç <span aria-hidden="true">⌃</span>'}});
+  form.addEventListener('change',run);form.addEventListener('input',e=>{if(e.target.name==='q'||e.target.name==='city')run()});
+  fitToggle?.addEventListener('click',()=>{fitMode=!fitMode;fitToggle.setAttribute('aria-pressed',String(fitMode));fitToggle.textContent=fitMode?'Sana uygun modunu kapat':'Sana uygun modunu aç';if(fitGroups)fitGroups.hidden=!fitMode;run()});
+  Object.entries(fitFields).forEach(([key,field])=>field?.addEventListener('change',()=>{const profile={};Object.entries(fitFields).forEach(([k,v])=>profile[k]=v?.value||'');write('kp_fit_profile',profile);if(fitMode)run()}));
+  run();
   document.addEventListener('click',e=>{if(e.target.id==='clear-empty'){form.reset();params.delete('favorites');history.replaceState({},'',location.pathname);run()}if(e.target.id==='nearby-empty')$('#nearby-button')?.click()});
-  const near=$('#nearby-button');if(near)near.addEventListener('click',()=>{if(!navigator.geolocation){alert('Bu tarayıcı konum bilgisini desteklemiyor.');return}near.disabled=true;near.textContent='Konum alınıyor…';navigator.geolocation.getCurrentPosition(pos=>{let best=null,dist=Infinity;Object.entries(CITY_CENTERS).forEach(([name,p])=>{const d=Math.hypot((p[0]-pos.coords.latitude)*111,(p[1]-pos.coords.longitude)*85);if(d<dist){dist=d;best=name}});form.elements.city.value=best||'';near.disabled=false;near.textContent='⌖ Bana yakın';run()},()=>{near.disabled=false;near.textContent='⌖ Bana yakın';alert('Konum izni alınamadı. Şehir alanından il seçebilirsiniz.')},{timeout:9000,maximumAge:600000})});
+  const near=$('#nearby-button');if(near)near.addEventListener('click',()=>{if(!navigator.geolocation){alert('Bu tarayıcı konum bilgisini desteklemiyor.');return}near.disabled=true;near.textContent='Konum alınıyor…';navigator.geolocation.getCurrentPosition(pos=>{let best=null,dist=Infinity;Object.entries(CITY_CENTERS).forEach(([name,p])=>{const d=Math.hypot((p[0]-pos.coords.latitude)*111,(p[1]-pos.coords.longitude)*85);if(d<dist){dist=d;best=name}});form.elements.city.value=best||'';near.disabled=false;near.textContent='Bana yakın';run()},()=>{near.disabled=false;near.textContent='Bana yakın';alert('Konum izni alınamadı. Şehir alanından il seçebilirsiniz.')},{timeout:9000,maximumAge:600000})});
   const alertBtn=$('#save-alert');if(alertBtn)alertBtn.addEventListener('click',async()=>{if(!('Notification'in window)){alert('Tarayıcı bildirimi desteklenmiyor.');return}let permission=Notification.permission;if(permission==='default')permission=await Notification.requestPermission();if(permission!=='granted'){alert('İlan alarmı için tarayıcı bildirim izni gerekli.');return}const f={q:form.elements.q.value,city:form.elements.city.value,kind:form.elements.kind.value,education:form.elements.education.value,kpss:form.elements.kpss.value};const ids=cards.filter(c=>matches(c,f)).map(c=>String(c.dataset.id));const alerts=read('kp_alerts',[]);alerts.push({filters:f,seen:ids,created:Date.now()});write('kp_alerts',alerts);alert('Bu tarayıcıda ilan alarmı kuruldu. Yeni eşleşmeleri görmek için KamuPusula açık olmalı.')});
  }
  const alertCards=[...document.querySelectorAll('[data-job]')],alerts=read('kp_alerts',[]);if(alertCards.length&&alerts.length&&'Notification'in window&&Notification.permission==='granted'){alerts.forEach(a=>{const fresh=alertCards.filter(c=>matches(c,a.filters)&&!a.seen.includes(String(c.dataset.id)));if(fresh.length)new Notification('KamuPusula: yeni uygun ilan',{body:fresh.length+' yeni ilan filtrelerinle eşleşiyor.',tag:'kp-new-jobs'});a.seen=[...new Set([...a.seen,...fresh.map(c=>String(c.dataset.id))])].slice(-300)});write('kp_alerts',alerts)}
@@ -584,7 +708,7 @@ def main():
   if(citySelect)citySelect.value=name;
  };
  if(citySelect){citySelect.addEventListener('change',()=>updateCompass(citySelect.value));}
- const locateCity=()=>{if(!navigator.geolocation){alert('Konum bilgisi bu tarayıcıda desteklenmiyor.');return}const b=$('#kp-location-button');if(b){b.disabled=true;b.textContent='Konum aranıyor…'}navigator.geolocation.getCurrentPosition(pos=>{let best='',dist=Infinity;Object.entries(CITY_CENTERS).forEach(([name,p])=>{const d=Math.hypot((p[0]-pos.coords.latitude)*111,(p[1]-pos.coords.longitude)*85);if(d<dist){dist=d;best=name}});updateCompass(best);if(b){b.disabled=false;b.textContent='⌖ Konumumu bul'}},()=>{if(b){b.disabled=false;b.textContent='⌖ Konumumu bul'}alert('Konum izni alınamadı. Şehrini listeden seçebilirsin.')},{timeout:10000,maximumAge:600000})};
+ const locateCity=()=>{if(!navigator.geolocation){alert('Konum bilgisi bu tarayıcıda desteklenmiyor.');return}const b=$('#kp-location-button');if(b){b.disabled=true;b.textContent='Konum aranıyor…'}navigator.geolocation.getCurrentPosition(pos=>{let best='',dist=Infinity;Object.entries(CITY_CENTERS).forEach(([name,p])=>{const d=Math.hypot((p[0]-pos.coords.latitude)*111,(p[1]-pos.coords.longitude)*85);if(d<dist){dist=d;best=name}});updateCompass(best);if(b){b.disabled=false;b.textContent='Konumumu bul'}},()=>{if(b){b.disabled=false;b.textContent='Konumumu bul'}alert('Konum izni alınamadı. Şehrini listeden seçebilirsin.')},{timeout:10000,maximumAge:600000})};
  const locationButton=$('#kp-location-button');if(locationButton)locationButton.addEventListener('click',locateCity);
  const map=$('#kp-turkey-map');
  if(map){
@@ -659,7 +783,7 @@ def main():
   document.querySelectorAll('[data-compare]').forEach(button=>{
    const selected=comparedListings.has(String(button.dataset.compare));
    button.setAttribute('aria-pressed',String(selected));
-   button.textContent=selected?'✓ Seçildi':'＋ Karşılaştır';
+   button.textContent=selected?'Seçildi':'Karşılaştır';
    button.classList.toggle('is-selected',selected);
   });
  }
@@ -667,7 +791,7 @@ def main():
   if(!comparedListings.size)return;
   ensureCompareUI();
   const table=compareDialog.querySelector('[data-compare-table]');table.replaceChildren();
-  const fields=[['İlan','title'],['Kurum','institution'],['Şehir','city'],['Alım türü','kind'],['Öğrenim','education'],['KPSS','kpss'],['Kontenjan','vacancy'],['Son başvuru','deadline']];
+  const fields=[['İlan','title'],['Kurum','institution'],['Şehir','city'],['Alım türü','kind'],['Öğrenim','education'],['KPSS','kpss'],['İkamet','residency'],['Yaş','age'],['Kontenjan','vacancy'],['Son başvuru','deadline']];
   fields.forEach(([label,key])=>{
    const row=document.createElement('div');row.className='compare-row';
    const heading=document.createElement('strong');heading.textContent=label;row.append(heading);
@@ -685,7 +809,7 @@ def main():
     if(comparedListings.size>=3){window.alert('Aynı anda en fazla 3 ilan karşılaştırabilirsin.');return}
     const card=button.closest('[data-job]');if(!card)return;
     const get=selector=>card.querySelector(selector)?.textContent?.trim()||'';
-    comparedListings.set(id,{title:get('h3'),institution:get('.institution'),city:get('.job-meta span:nth-child(1)'),kind:get('.pill'),education:get('.job-meta span:nth-child(3)'),kpss:get('.job-meta span:nth-child(4)'),vacancy:get('.job-meta span:nth-child(2)'),deadline:get('.deadline')});
+    comparedListings.set(id,{title:get('h3'),institution:get('.institution'),city:get('.job-meta span:nth-child(1)'),kind:get('.pill'),education:get('.decision-badge:nth-child(2)'),kpss:get('.decision-badge:nth-child(1)'),residency:get('.decision-badge:nth-child(3)'),age:get('.decision-badge:nth-child(4)'),vacancy:get('.job-meta span:nth-child(2)'),deadline:get('.deadline')});
    }
    renderCompareUI();return;
   }
@@ -695,15 +819,17 @@ def main():
  });
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&compareDialog&&!compareDialog.hidden)compareDialog.hidden=true});
 
+ const filterSheet=document.querySelector('.filter-sheet');
+ document.addEventListener('click',e=>{const toggle=e.target.closest('[data-filter-toggle]');if(toggle&&filterSheet){const open=filterSheet.classList.toggle('is-open');toggle.setAttribute('aria-expanded',String(open));toggle.innerHTML=open?'Filtreleri kapat <span aria-hidden="true">⌄</span>':'Filtreleri aç <span aria-hidden="true">⌃</span>'}});
  const displayRoot=document.documentElement;
  const displayTheme=read('kp_display_theme','light');
  if(displayTheme==='dark')displayRoot.classList.add('kp-dark');
  const savedFont=Math.max(14,Math.min(20,Number(read('kp_display_font',16))||16));
  displayRoot.style.setProperty('--kp-reading-size',savedFont+'px');
- document.querySelectorAll('[data-theme-toggle]').forEach(button=>{button.textContent=displayRoot.classList.contains('kp-dark')?'☀ Açık tema':'◐ Koyu tema'});
+ document.querySelectorAll('[data-theme-toggle]').forEach(button=>{button.textContent=displayRoot.classList.contains('kp-dark')?'Açık tema':'Koyu tema'});
  document.addEventListener('click',e=>{
   const theme=e.target.closest('[data-theme-toggle]');
-  if(theme){displayRoot.classList.toggle('kp-dark');const value=displayRoot.classList.contains('kp-dark')?'dark':'light';write('kp_display_theme',value);theme.textContent=value==='dark'?'☀ Açık tema':'◐ Koyu tema'}
+  if(theme){displayRoot.classList.toggle('kp-dark');const value=displayRoot.classList.contains('kp-dark')?'dark':'light';write('kp_display_theme',value);theme.textContent=value==='dark'?'Açık tema':'Koyu tema'}
   const font=e.target.closest('[data-font]');
   if(font){const current=parseFloat(getComputedStyle(displayRoot).getPropertyValue('--kp-reading-size'))||16;const next=Math.max(14,Math.min(20,current+(font.dataset.font==='larger'?1:-1)));displayRoot.style.setProperty('--kp-reading-size',next+'px');write('kp_display_font',next)}
   if(e.target.closest('[data-reading-toggle]'))document.body.classList.toggle('kp-reading-mode');
@@ -713,8 +839,9 @@ def main():
 
 """
     all_cards = "".join(job_card(j) for j in jobs[:8]) or '<div class="empty"><strong>Şu anda yayındaki ilan bulunmuyor.</strong>Yeni duyurular eklendikçe burada listelenecektir.</div>'
-    upcoming = sorted([j for j in jobs if (j.get("application_end_date") or j.get("deadline"))], key=lambda j: str(j.get("application_end_date") or j.get("deadline")) or "9999-99-99")[:4]
-    upcoming_cards = "".join(job_card(j) for j in upcoming) or '<div class="empty"><strong>Yaklaşan son başvuru tarihi bulunamadı.</strong></div>'
+    home_ids = {str(j.get("id")) for j in jobs[:8]}
+    upcoming = sorted([j for j in jobs if str(j.get("id")) not in home_ids and (j.get("application_end_date") or j.get("deadline")) and parsed_date(j.get("application_end_date") or j.get("deadline")) and parsed_date(j.get("application_end_date") or j.get("deadline")) >= today_local()], key=lambda j: parsed_date(j.get("application_end_date") or j.get("deadline")))[:8]
+    upcoming_cards = "".join(f'<a class="deadline-timeline-item" href="{job_url(j)}"><span class="timeline-date">{date_label(j.get("application_end_date") or j.get("deadline"))}</span><span class="timeline-content"><b>{esc(j.get("title") or "Personel alımı")}</b><small>{esc(j.get("institution") or "Kurum bilgisi")} · {esc(j.get("city") or "Şehir belirtilmemiş")}</small></span><span class="timeline-arrow" aria-hidden="true">→</span></a>' for j in upcoming) or '<div class="empty"><strong>Yaklaşan son başvuru tarihi bulunamadı.</strong></div>'
     cities = Counter((j.get("city") or "").strip() for j in jobs if (j.get("city") or "").strip())
     kinds = Counter((j.get("recruitment_type") or j.get("institution_type") or "").strip() for j in jobs if (j.get("recruitment_type") or j.get("institution_type") or "").strip())
     city_chips = "".join(f'<a class="chip" href="/ilanlar/?city={slugify(c)}">{esc(c)} <b>{n}</b></a>' for c,n in cities.most_common(8))
@@ -724,7 +851,7 @@ def main():
     from datetime import timedelta
     today_added = sum(1 for j in jobs if parsed_date(j.get("announcement_start_date") or j.get("created_at")) == today)
     week_deadlines = sum(1 for j in jobs if parsed_date(j.get("application_end_date") or j.get("deadline")) and today <= parsed_date(j.get("application_end_date") or j.get("deadline")) <= today + timedelta(days=7))
-    institution_chips = "".join(f'<a class="chip institution-chip" href="/ilanlar/?q={slugify(name)}"><span class="institution-icon">▣</span><span title="{esc(name)}">{esc(name[:42] + ("…" if len(name)>42 else ""))}</span><b>{n}</b></a>' for name,n in institutions.most_common(8))
+    institution_chips = "".join(f'<a class="chip institution-chip" href="/ilanlar/?q={slugify(name)}"><span title="{esc(name)}">{esc(name[:42] + ("…" if len(name)>42 else ""))}</span><b>{n} ilan</b></a>' for name,n in institutions.most_common(8)) + '<a class="chip institution-chip institution-all" href="/kurumlar/">Tüm kurumlar <span aria-hidden="true">→</span></a>'
     # Search-intent tag cloud: visible crawlable internal links based on common public recruitment queries.
     popular_searches = [
         "Sözleşmeli personel", "Memur alımı", "Kamu işçisi", "KPSS 2026",
@@ -773,35 +900,35 @@ def main():
         days_left = (end - today_local()).days
         countdown = "Bugün son gün" if days_left == 0 else f"{days_left} gün kaldı"
         deadline_cards.append(f'<a class="deadline-tile" href="{job_url(job)}" data-deadline-ts="{end_ts}"><span class="deadline-tile-label">{esc(job.get("institution") or "Kamu kurumu")}</span><strong>{esc(job.get("title") or "Personel alımı")}</strong><span class="deadline-tile-time">{countdown}</span></a>')
-    deadline_ribbon = ('<section class="deadline-ribbon" aria-label="Bu hafta son başvuru tarihi olan ilanlar"><div class="deadline-ribbon-head"><div><b>⏳ Bu hafta bitiyor</b><small>Son başvuru tarihi yaklaşan ilanlar</small></div><a href="/ilanlar/">Tüm ilanlar →</a></div><div class="deadline-ribbon-track">' + "".join(deadline_cards) + '</div></section>') if deadline_cards else ""
+    deadline_ribbon = ('<section class="deadline-ribbon" aria-label="Bu hafta son başvuru tarihi olan ilanlar"><div class="deadline-ribbon-head"><div><b>{icon_svg("clock")} Bu hafta bitiyor</b><small>Son başvuru tarihi yaklaşan ilanlar</small></div><a href="/ilanlar/">Tüm ilanlar →</a></div><div class="deadline-ribbon-track">' + "".join(deadline_cards) + '</div></section>') if deadline_cards else ""
     province_options = "".join(f'<option value="{esc(c)}">{esc(c)}</option>' for c in all_provinces)
-    home_map_compass = f'''<section class="section discovery-section"><div class="section-heading"><div><h2>Türkiye ilan haritası</h2><p>81 ilin gerçek sınırları ve şehir adlarıyla ilan yoğunluğunu incele. Bir ile dokunarak ilanlarını görüntüle.</p></div><span class="map-legend"><i></i> İlan yoğunluğu</span></div><div class="discovery-grid"><article class="map-panel"><div class="map-panel-top"><b>81 ilde kamu ilanları</b><span>{sum(city_metrics[x]["count"] for x in all_provinces)} şehir bazlı kayıt</span></div><div class="map-canvas-scroll"><svg id="kp-turkey-map" class="turkey-map" viewBox="0 0 980 500" role="img" aria-label="Türkiye’nin 81 il sınırını ve ilan yoğunluğunu gösteren harita"></svg></div><div class="map-footnote">İl renkleri ilan sayısını gösterir; her il adı seçilebilir. Sınır verisi OpenStreetMap katkıcılarından alınmıştır (ODbL 1.0).</div></article><article class="compass-panel"><div class="compass-kicker">KAMUPUSULA · ŞEHRİNİN PUSULASI</div><div class="compass-graphic" aria-hidden="true"><span class="compass-n">K</span><span class="compass-e">D</span><span class="compass-s">G</span><span class="compass-w">B</span><div class="compass-needle" id="kp-compass-needle"><i></i></div><div class="compass-hub"></div></div><label class="compass-select-label" for="kp-city-select">Şehrini seç</label><select id="kp-city-select"><option value="">Şehir seçin</option>{province_options}</select><button type="button" class="compass-location-button" id="kp-location-button">⌖ Konumumu bul</button><p class="compass-summary" id="kp-city-summary" aria-live="polite">Şehrini seç veya konum izni ver; ilan pusulanı ayarlayalım.</p><a id="kp-city-link" class="compass-results-link" href="/ilanlar/">Şehir ilanlarını görüntüle →</a></article></div></section>'''
-    home = f'''<section class="hero"><div class="container hero-grid"><div><span class="eyebrow"><i class="pulse"></i> KAMU PERSONEL ALIMLARI TEK PLATFORMDA</span><h1>Kamu kariyerindeki<br>yeni fırsatı keşfet.</h1><p>Memur, sözleşmeli personel ve kamu işçisi alım ilanlarını tek yerde incele. Kurum, şehir ve alım türüne göre ara; başvuru öncesinde resmî kaynağı kontrol et.</p><form class="search-panel home-search" action="/ilanlar/" method="get" role="search" aria-label="Kamu personel ilanı ara"><input name="q" list="institution-options" aria-label="Kurum veya pozisyon" placeholder="Kurum veya pozisyon (örn. zabıt katibi)"><datalist id="institution-options">{institution_options}</datalist><div class="home-search-fields"><label><span>Şehir</span><input name="city" list="city-options" aria-label="Şehir" placeholder="Tüm şehirler"><datalist id="city-options">{city_options}</datalist></label><label><span>İlan türü</span><select name="kind" aria-label="İlan türü"><option value="">Tüm ilan türleri</option>{kind_select_options}</select></label></div><button type="submit">İlan ara&nbsp; →</button></form><div class="hero-note">Ücretsiz ilan keşfi · Resmî kaynak bağlantıları · Türkiye geneli</div></div><aside class="hero-visual"><div class="hero-visual-head"><span><i class="live-dot"></i> YAYINDAKİ DUYURULAR</span><span>GÜNCEL</span></div><div class="hero-count">{len(jobs):,}</div><div class="hero-count-label">aktif ilan listeleniyor</div><div class="hero-mini-list"><div class="hero-mini-row"><span class="mini-icon">⌕</span> Kurum ve pozisyona göre arama</div><div class="hero-mini-row"><span class="mini-icon">⌖</span> Şehir ve alım türüne göre filtre</div><div class="hero-mini-row"><span class="mini-icon">✓</span> Resmî duyuruya doğrudan bağlantı</div></div></aside></div></section>
-    <div class="container stats-wrap"><div class="stats"><div class="stat"><strong>{len(jobs):,}</strong><span>AKTİF İLAN</span></div><div class="stat"><strong>{today_added:,}</strong><span>BUGÜN EKLENEN</span></div><div class="stat"><strong>{week_deadlines:,}</strong><span>7 GÜN İÇİNDE BİTECEK</span></div><div class="stat"><strong>{len(cities):,}</strong><span>İLAN BULUNAN ŞEHİR</span></div></div><p class="home-updated">İlan tarihleri ve başvuru koşulları düzenli kaynak kontrolleriyle güncellenir. Başvuru öncesinde resmî duyuruyu doğrulayın.</p>{deadline_ribbon}</div>
+    home_map_compass = f'''<section class="section discovery-section"><div class="section-heading"><div><h2>Türkiye ilan haritası</h2><p>81 ilin gerçek sınırları ve şehir adlarıyla ilan yoğunluğunu incele. Bir ile dokunarak ilanlarını görüntüle.</p></div><span class="map-legend"><i></i> İlan yoğunluğu</span></div><div class="discovery-grid"><article class="map-panel"><div class="map-panel-top"><b>81 ilde kamu ilanları</b><span>{sum(city_metrics[x]["count"] for x in all_provinces)} şehir bazlı kayıt</span></div><div class="map-canvas-scroll"><svg id="kp-turkey-map" class="turkey-map" viewBox="0 0 980 500" role="img" aria-label="Türkiye’nin 81 il sınırını ve ilan yoğunluğunu gösteren harita"></svg></div><div class="map-footnote">İl renkleri ilan sayısını gösterir; her il adı seçilebilir. Sınır verisi OpenStreetMap katkıcılarından alınmıştır (ODbL 1.0).</div></article><article class="compass-panel"><div class="compass-kicker">KAMUPUSULA · ŞEHRİNİN PUSULASI</div><div class="compass-graphic" aria-hidden="true"><span class="compass-n">K</span><span class="compass-e">D</span><span class="compass-s">G</span><span class="compass-w">B</span><div class="compass-needle" id="kp-compass-needle"><i></i></div><div class="compass-hub"></div></div><label class="compass-select-label" for="kp-city-select">Şehrini seç</label><select id="kp-city-select"><option value="">Şehir seçin</option>{province_options}</select><button type="button" class="compass-location-button" id="kp-location-button">{icon_svg("map-pin")} Konumumu bul</button><p class="compass-summary" id="kp-city-summary" aria-live="polite">Şehrini seç veya konum izni ver; ilan pusulanı ayarlayalım.</p><a id="kp-city-link" class="compass-results-link" href="/ilanlar/">Şehir ilanlarını görüntüle →</a></article></div></section>'''
+    home = f'''<section class="hero"><div class="container hero-grid"><div><span class="eyebrow"><i class="pulse"></i> KAMU PERSONEL ALIMLARI TEK PLATFORMDA</span><h1>Güncel {len(jobs):,} kamu ilanını tek yerde bul.</h1><p>Memur, sözleşmeli personel ve kamu işçisi alım ilanlarını tek yerde incele. Kurum, şehir ve alım türüne göre ara; başvuru öncesinde resmî kaynağı kontrol et.</p><form class="search-panel home-search" action="/ilanlar/" method="get" role="search" aria-label="Kamu personel ilanı ara"><input name="q" list="institution-options" aria-label="Kurum veya pozisyon" placeholder="Kurum veya pozisyon (örn. zabıt katibi)"><datalist id="institution-options">{institution_options}</datalist><div class="home-search-fields"><label><span>Şehir</span><input name="city" list="city-options" aria-label="Şehir" placeholder="Tüm şehirler"><datalist id="city-options">{city_options}</datalist></label><label><span>İlan türü</span><select name="kind" aria-label="İlan türü"><option value="">Tüm ilan türleri</option>{kind_select_options}</select></label></div><button type="submit">İlan ara&nbsp; →</button></form><div class="hero-note">Ücretsiz ilan keşfi · Resmî kaynak bağlantıları · Türkiye geneli</div></div><aside class="hero-visual"><div class="hero-visual-head"><span><i class="live-dot"></i> YAYINDAKİ DUYURULAR</span><span>GÜNCEL</span></div><div class="hero-count">{len(jobs):,}</div><div class="hero-count-label">güncel ilan yayında</div><div class="hero-mini-list"><div class="hero-mini-row"><span class="mini-icon">{icon_svg("search")}</span> Kurum ve pozisyona göre arama</div><div class="hero-mini-row"><span class="mini-icon">{icon_svg("map-pin")}</span> Şehir ve alım türüne göre filtre</div><div class="hero-mini-row"><span class="mini-icon">{icon_svg("check")}</span> Resmî duyuruya doğrudan bağlantı</div></div></aside></div></section>
+    <div class="container stats-wrap"><div class="stats"><div class="stat"><strong>{len(jobs):,}</strong><span>AKTİF İLAN</span></div><div class="stat"><strong>{today_added:,}</strong><span>BUGÜN EKLENEN</span></div><div class="stat"><strong>{week_deadlines:,}</strong><span>BU HAFTA KAPANAN</span></div><div class="stat"><strong>{len(cities):,}</strong><span>İLAN BULUNAN ŞEHİR</span></div></div><p class="home-updated">İlan tarihleri ve başvuru koşulları düzenli kaynak kontrolleriyle güncellenir. Başvuru öncesinde resmî duyuruyu doğrulayın.</p>{deadline_ribbon}</div>
     <main class="container">
       {ad_slot("home-top","leaderboard")}
       <div class="home-layout">
         <section class="home-feed" aria-label="Güncel kamu ilanları">
           {home_map_compass}
           <section class="section"><div class="section-heading"><div><h2>Güncel kamu ilanları</h2><p>En son eklenen personel alım duyuruları.</p></div><a class="section-link" href="/ilanlar/">Tüm ilanları gör →</a></div><div class="job-grid">{all_cards}</div></section>
-          <section class="section"><div class="section-heading"><div><h2>Başvuru takvimini kaçırma</h2><p>Son başvuru tarihi bilgisi bulunan ilanlar. Tarihleri resmî kaynaktan doğrulayın.</p></div><a class="section-link" href="/ilanlar/">İlan takvimine git →</a></div><div class="job-grid">{upcoming_cards}</div></section>
+          <section class="section deadline-timeline"><div class="section-heading"><div><h2>Yaklaşan son başvuru tarihleri</h2><p>Son tarihi yaklaşan, güncel ilanlardan ayrı ve tarih sırasına göre.</p></div><a class="section-link" href="/ilanlar/?sort=deadline">Tüm tarihleri gör →</a></div><div class="deadline-timeline-list">{upcoming_cards}</div></section>
         </section>
         <aside class="home-side" aria-label="İlan keşif bağlantıları">
           <section class="widget"><div class="section-heading"><div><h2>Şehre göre ilanlar</h2><p>İlan bulunan şehirleri keşfedin.</p></div></div><div class="chip-list">{city_chips or '<span class="muted small">Şehir bilgileri ilanlarla birlikte listelenecek.</span>'}</div><a class="section-link home-side-link" href="/ilanlar/">Tüm ilanlar →</a></section>
-          <section class="widget"><div class="section-heading"><div><h2>İlan türleri</h2><p>Alım türüne göre göz atın.</p></div></div><div class="chip-list">{kind_chips or '<span class="muted small">Alım türleri ilan verileriyle birlikte listelenecek.</span>'}</div></section>
+          
           <section class="widget"><div class="section-heading"><div><h2>Öne çıkan kurumlar</h2><p>İlan sayısına göre en çok duyuru yayımlayan kurumlar.</p></div><a class="section-link" href="/kurumlar/">Tüm kurumlar →</a></div><div class="chip-list">{institution_chips or '<span class="muted small">Kurum bilgileri ilanlarla birlikte listelenecek.</span>'}</div></section>
           <section class="widget tag-cloud-widget"><div class="section-heading"><div><h2>Popüler ilan aramaları</h2><p>Kamu personel alımlarında en çok aranan konular.</p></div></div><nav class="tag-cloud" aria-label="Popüler kamu personel ilanı aramaları">{tag_cloud}</nav><p class="tag-cloud-note">Etiketleri seçerek ilgili ilanları listeleyebilirsiniz.</p></section>
         </aside>
       </div>
       {ad_slot("home-middle","leaderboard")}
-      <section class="section"><div class="section-heading"><div><h2>KPSS puan türünü tanı</h2><p>Başvuru yapmadan önce ilandaki puan türünü ve öğrenim düzeyini birlikte kontrol et.</p></div><a class="section-link" href="/kpss-rehberi/">KPSS rehberini oku →</a></div><div class="widget-grid"><article class="widget"><span class="widget-kicker">Lisans</span><h3>KPSS P3</h3><p class="muted small">Lisans düzeyindeki alımlarda sık kullanılan puan türü.</p></article><article class="widget"><span class="widget-kicker">Ön lisans</span><h3>KPSS P93</h3><p class="muted small">Ön lisans düzeyindeki alımlarda sık kullanılan puan türü.</p></article><article class="widget"><span class="widget-kicker">Ortaöğretim</span><h3>KPSS P94</h3><p class="muted small">Ortaöğretim düzeyindeki alımlarda sık kullanılan puan türü.</p></article></div><p class="muted small">Bu bilgiler genel rehber niteliğindedir. Her ilanın özel şartları ve istenen puan türü farklı olabilir.</p></section>
+      <section class="section"><div class="section-heading"><div><h2>KPSS puan türünü tanı</h2><p>Başvuru yapmadan önce ilandaki puan türünü ve öğrenim düzeyini birlikte kontrol et.</p></div><a class="section-link" href="/kpss-rehberi/">KPSS rehberini oku →</a></div><div class="widget-grid"><a class="widget kpss-filter-card" href="/ilanlar/?kpss=p3"><span class="widget-kicker">Lisans</span><h3>KPSS P3</h3><p class="muted small">P3 şartı belirtilen ilanları görüntüle →</p></a><a class="widget kpss-filter-card" href="/ilanlar/?kpss=p93"><span class="widget-kicker">Ön lisans</span><h3>KPSS P93</h3><p class="muted small">P93 şartı belirtilen ilanları görüntüle →</p></a><a class="widget kpss-filter-card" href="/ilanlar/?kpss=p94"><span class="widget-kicker">Ortaöğretim</span><h3>KPSS P94</h3><p class="muted small">P94 şartı belirtilen ilanları görüntüle →</p></a></div><p class="muted small">Bu bilgiler genel rehber niteliğindedir. Her ilanın özel şartları ve istenen puan türü farklı olabilir.</p></section>
       <section class="section"><div class="section-heading"><div><h2>KPSS ve kamu personel alımı rehberleri</h2><p>Öğrenim düzeyine ve alım türüne göre ayrıntılı başvuru rehberleri.</p></div></div><div class="chip-list"><a class="chip" href="/kpss-p3-lisans/">KPSS P3 lisans</a><a class="chip" href="/kpss-p93-onlisans/">KPSS P93 ön lisans</a><a class="chip" href="/kpss-p94-lise/">KPSS P94 ortaöğretim</a><a class="chip" href="/lise-mezunu-kamu-personel-alimi/">Lise mezunu kamu alımı</a><a class="chip" href="/onlisans-mezunu-memur-alimi/">Ön lisans memur alımı</a><a class="chip" href="/lisans-mezunu-memur-alimi/">Lisans memur alımı</a><a class="chip" href="/sozlesmeli-personel-alimi/">Sözleşmeli personel alımı</a><a class="chip" href="/belediye-personel-alimi/">Belediye personel alımı</a></div></section>
-      <section class="section"><div class="section-heading"><div><h2>Güncellik ve güvenilir bilgi</h2><p>İlanı keşfederken hangi bilgiyi nereden doğrulayacağını bil.</p></div><a class="section-link" href="/ilan-dogrulama/">Yayın ilkelerimizi oku →</a></div><div class="feature-grid"><article class="feature"><span class="feature-icon">↻</span><h3>Güncel duyuru takibi</h3><p>Başvuru son tarihi geçmiş veya iptal edildiği belirtilen ilanlar ana keşif listesinden çıkarılır. Kaynakta sonradan yapılan değişiklikler için resmî duyuruyu yeniden kontrol et.</p></article><article class="feature"><span class="feature-icon">◎</span><h3>Kaynağa dayalı bilgi</h3><p>İlan kartlarında kurum, şehir, tarih ve kaynak bağlantısı sunulur. Otomatik veri ayrıştırma hatasızlık garantisi vermez.</p></article><article class="feature"><span class="feature-icon">✓</span><h3>Başvuru kurumda yapılır</h3><p>KamuPusula bağımsız bilgilendirme platformudur. Başvuru şartları ve geçerli ilan metni için kurumun resmî duyurusu esastır.</p></article></div></section>
-<section class="section"><div class="section-heading"><div><h2>ÖSYM sınav takvimi</h2><p>KPSS ve diğer sınavların başvuru, sınav ve sonuç tarihlerini resmî takvimden takip edin.</p></div><a class="section-link" href="https://www.osym.gov.tr/Sayfa/SinavTakvimi/tr-TR" target="_blank" rel="noopener noreferrer">ÖSYM takvimini aç ↗</a></div><div class="widget"><span class="widget-kicker">Resmî ve güncel kaynak</span><h3>KPSS, DHBT ve merkezi yerleştirme tarihleri</h3><p class="muted small">Sınav tarihleri ve başvuru takvimi ÖSYM tarafından değiştirilebilir. Güncel takvim için ÖSYM sayfasını esas alın.</p></div></section>
+      <section class="section"><div class="section-heading"><div><h2>Güncellik ve güvenilir bilgi</h2><p>İlanı keşfederken hangi bilgiyi nereden doğrulayacağını bil.</p></div><a class="section-link" href="/ilan-dogrulama/">Yayın ilkelerimizi oku →</a></div><div class="feature-grid"><article class="feature"><span class="feature-icon">{icon_svg("refresh")}</span><h3>Güncel duyuru takibi</h3><p>Başvuru son tarihi geçmiş veya iptal edildiği belirtilen ilanlar ana keşif listesinden çıkarılır. Kaynakta sonradan yapılan değişiklikler için resmî duyuruyu yeniden kontrol et.</p></article><article class="feature"><span class="feature-icon">{icon_svg("compass")}</span><h3>Kaynağa dayalı bilgi</h3><p>İlan kartlarında kurum, şehir, tarih ve kaynak bağlantısı sunulur. Otomatik veri ayrıştırma hatasızlık garantisi vermez.</p></article><article class="feature"><span class="feature-icon">{icon_svg("check")}</span><h3>Başvuru kurumda yapılır</h3><p>KamuPusula bağımsız bilgilendirme platformudur. Başvuru şartları ve geçerli ilan metni için kurumun resmî duyurusu esastır.</p></article></div></section>
+<section class="section"><div class="section-heading"><div><h2>ÖSYM sınav takvimi</h2><p>KPSS ve diğer sınavların başvuru, sınav ve sonuç tarihlerini resmî takvimden takip edin.</p></div><a class="section-link" href="https://www.osym.gov.tr/Sayfa/SinavTakvimi/tr-TR" target="_blank" rel="noopener noreferrer">ÖSYM takvimini aç {icon_svg("arrow-up-right")}</a></div><div class="widget"><span class="widget-kicker">Resmî ve güncel kaynak</span><h3>KPSS, DHBT ve merkezi yerleştirme tarihleri</h3><p class="muted small">Sınav tarihleri ve başvuru takvimi ÖSYM tarafından değiştirilebilir. Güncel takvim için ÖSYM sayfasını esas alın.</p></div></section>
 <section class="section"><div class="section-heading"><div><h2>KPSS net hesaplama</h2><p>Doğru ve yanlış sayılarından netinizi hesaplayın. Bu araç resmî KPSS puanı tahmini değildir.</p></div><a class="section-link" href="/kpss-rehberi/">Puan türlerini öğren →</a></div><div class="widget"><div class="calculator-grid"><label>Genel Yetenek doğru<input id="gy-correct" type="number" min="0" max="120" value="0"></label><label>Genel Yetenek yanlış<input id="gy-wrong" type="number" min="0" max="120" value="0"></label><label>Genel Kültür doğru<input id="gk-correct" type="number" min="0" max="120" value="0"></label><label>Genel Kültür yanlış<input id="gk-wrong" type="number" min="0" max="120" value="0"></label></div><div class="calc-result" id="kpss-net-result">Toplam net: 0,00</div><p class="muted small">Net hesabı: doğru − yanlış / 4. KPSS puanı; sınavın standart sapması, ortalaması ve ÖSYM değerlendirme yöntemiyle hesaplanır. Kesin puan yalnızca ÖSYM sonuç belgesidir.</p></div></section>
 <section class="section"><div class="notice"><b>Dolandırıcılığa karşı dikkat:</b> Kamu kadrosu veya işe yerleştirme vaadiyle kişisel hesaba ücret isteyenlere ödeme yapmayın. KamuPusula başvuru ücreti almaz. Başvuru ve ödeme adımlarını yalnızca kurumun resmî sayfasından yürütün.</div></section>
       <section class="section"><div class="section-heading"><div><h2>Sık sorulan sorular</h2><p>Kamu personel alımları hakkında kısa yanıtlar.</p></div><a class="section-link" href="/sss/">Tüm sorular →</a></div>{home_faq_html}</section>
-      <section class="cta-band"><div><h2>Kamu ilanlarını daha yakından takip et.</h2><p>KamuPusula Android uygulaması ve web sitesiyle duyuruları tek yerden keşfet.</p></div><a class="button-light" href="{app_store_url}" target="_blank" rel="noopener noreferrer">Google Play'de ara ↗</a></section>
+      <section class="cta-band"><div><h2>Kamu ilanlarını daha yakından takip et.</h2><p>Yeni duyuruları takip et, şartları karşılaştır ve resmî başvuru kaynağına ulaş.</p></div><a class="button-light" href="/ilanlar/">Güncel ilanları keşfet →</a></section>
       <div class="notice">KamuPusula bağımsız bir bilgilendirme platformudur; resmî kurum değildir. İlan koşulları ve başvuru süreçlerinde ilgili kurumun güncel duyurusu esastır.</div>
     </main>'''
     home = home.replace('      <div class="home-layout">', homepage_experience_panel(jobs) + '\n      <div class="home-layout">', 1)
@@ -812,7 +939,7 @@ def main():
         search = " ".join(str(j.get(k) or "") for k in ("title","institution","description","ai_readable_content","city","recruitment_type","institution_type","positions")).casefold()
         cards.append(job_card(j))
     listing_body = page_hero("Güncel kamu personel ilanları","Memur, sözleşmeli personel, işçi ve diğer kamu personel alımlarını arayın. İlan ayrıntılarını ve resmî başvuru kaynağını kontrol edin.","/ilanlar/","İlanlar")
-    listing_body += f'''<main class="container"><div class="listing-page-grid"><div><form class="listing-filters" id="listing-search"><div class="filter-row"><input name="q" list="institution-options" placeholder="Kurum veya pozisyon ara..." aria-label="Kurum veya pozisyon ara"><datalist id="institution-options">{institution_options}</datalist><input name="city" list="city-options" placeholder="Tüm şehirler" aria-label="Şehir"><datalist id="city-options">{city_options}</datalist><select name="kind" aria-label="Alım türü"><option value="">Tüm alım türleri</option>{''.join(f'<option value="{esc(slugify(k))}">{esc(k)}</option>' for k,n in kinds.most_common())}</select><select name="education" aria-label="Öğrenim düzeyi"><option value="">Tüm öğrenim düzeyleri</option><option value="lise">Lise / Ortaöğretim</option><option value="on lisans">Ön lisans</option><option value="lisans">Lisans</option></select><select name="kpss" aria-label="KPSS puan türü"><option value="">Tüm KPSS türleri</option><option value="p94">P94</option><option value="p93">P93</option><option value="p3">P3</option></select><button type="submit">Filtrele</button></div><div class="filter-extra"><label>Sırala <select name="sort"><option value="newest">En yeni</option><option value="deadline">Son tarihi yaklaşan</option><option value="vacancy">En çok kontenjan</option></select></label><button type="button" id="nearby-button">⌖ Bana yakın</button><button type="button" id="save-alert" class="alert-button">♧ Bu filtre için ilan alarmı kur</button><a class="text-link" href="/ilanlar/?favorites=1">☆ Kaydedilen ilanlarım</a><span class="muted small">Alarm, bu tarayıcıda bildirim izniyle ve siteyi ziyaret ettiğinizde çalışır.</span></div></form><p class="results-label" id="result-count">{len(jobs)} ilan listeleniyor</p><div class="job-grid" style="grid-template-columns:1fr">{''.join((cards[:8] + [ad_slot("listing-middle","leaderboard")] + cards[8:]) if len(cards)>8 else cards) or '<div class="empty"><strong>Henüz yayındaki ilan bulunmuyor.</strong>Yeni duyurular eklendiğinde burada gösterilecektir.</div>'}</div></div><aside class="side-stack"><div class="side-card"><h3>İlanı nasıl değerlendirmelisin?</h3><p>Öğrenim düzeyi, bölüm, KPSS puan türü, özel şartlar, başvuru belgeleri ve son tarihi birlikte kontrol edin.</p><a class="text-link" href="/kpss-rehberi/">KPSS rehberini oku →</a></div>{ad_slot("listing-sidebar","rectangle")}<div class="side-card"><h3>Başvuru güvenliği</h3><p>Başvurularınızı yalnızca resmî kurum sistemlerinde tamamlayın. KamuPusula sizden ödeme almaz.</p><a class="text-link" href="/ilan-dogrulama/">İlan doğrulama ilkeleri →</a></div></aside></div></main>'''
+    listing_body += f'''<main class="container"><div class="listing-page-grid"><div><form class="listing-filters filter-sheet" id="listing-search"><button type="button" class="filter-sheet-toggle" data-filter-toggle aria-expanded="false" aria-controls="listing-filter-fields">Filtreleri aç <span aria-hidden="true">⌃</span></button><div id="listing-filter-fields"><div class="filter-row"><input name="q" list="institution-options" placeholder="Kurum veya pozisyon ara..." aria-label="Kurum veya pozisyon ara"><datalist id="institution-options">{institution_options}</datalist><input name="city" list="city-options" placeholder="Tüm şehirler" aria-label="Şehir"><datalist id="city-options">{city_options}</datalist><select name="kind" aria-label="Alım türü"><option value="">Tüm alım türleri</option>{''.join(f'<option value="{esc(slugify(k))}">{esc(k)}</option>' for k,n in kinds.most_common())}</select><select name="education" aria-label="Öğrenim düzeyi"><option value="">Tüm öğrenim düzeyleri</option><option value="lise">Lise / Ortaöğretim</option><option value="on lisans">Ön lisans</option><option value="lisans">Lisans</option></select><select name="kpss" aria-label="KPSS puan türü"><option value="">Tüm KPSS türleri</option><option value="p94">P94</option><option value="p93">P93</option><option value="p3">P3</option></select><button type="submit">Filtrele</button></div><div class="filter-extra"><label>Sırala <select name="sort"><option value="newest">En yeni</option><option value="deadline">Son tarihi yaklaşan</option><option value="vacancy">En çok kontenjan</option></select></label><button type="button" id="nearby-button">{icon_svg("map-pin")} Bana yakın</button><button type="button" id="save-alert" class="alert-button">{icon_svg("bookmark")} Bu filtre için ilan alarmı kur</button><a class="text-link" href="/ilanlar/?favorites=1">{icon_svg("bookmark")} Kaydedilen ilanlarım</a><span class="muted small">Alarm, bu tarayıcıda bildirim izniyle ve siteyi ziyaret ettiğinizde çalışır.</span></div></div></form><section class="fit-mode-panel" id="fit-mode-panel"><div class="fit-mode-heading"><div><span class="widget-kicker">KİŞİSEL İLAN EŞLEŞTİRME</span><h2>Sana uygun ilanları bul</h2><p>Eğitimini, KPSS puan türünü ve şehrini seç. Eksik bilgi içeren ilanları ayrıca gösterelim.</p></div><button type="button" class="fit-mode-toggle" data-fit-toggle aria-pressed="false">Sana uygun modunu aç</button></div><div class="fit-profile-fields"><label>Öğrenim düzeyin<select id="fit-education"><option value="">Seçiniz</option><option value="lise">Lise / Ortaöğretim</option><option value="on lisans">Ön lisans</option><option value="lisans">Lisans</option></select></label><label>KPSS puan türün<select id="fit-kpss"><option value="">Seçiniz</option><option value="p94">KPSS P94</option><option value="p93">KPSS P93</option><option value="p3">KPSS P3</option><option value="kpsssiz">KPSS'siz ilanları da göster</option></select></label><label>Şehrin<select id="fit-city"><option value="">Tüm şehirler</option>{province_options}</select></label></div><div class="fit-groups" hidden><section class="fit-group fit-good"><h3>Uygun</h3><div data-fit-results="good"></div></section><section class="fit-group fit-unknown"><h3>Şartı belirsiz</h3><div data-fit-results="unknown"></div></section><section class="fit-group fit-bad"><h3>Uygun değil</h3><div data-fit-results="bad"></div></section></div></section><p class="results-label" id="result-count">{len(jobs)} ilan listeleniyor</p><div class="job-grid" style="grid-template-columns:1fr">{''.join((cards[:8] + [ad_slot("listing-middle","leaderboard")] + cards[8:]) if len(cards)>8 else cards) or '<div class="empty"><strong>Henüz yayındaki ilan bulunmuyor.</strong>Yeni duyurular eklendiğinde burada gösterilecektir.</div>'}</div></div><aside class="side-stack"><div class="side-card"><h3>İlanı nasıl değerlendirmelisin?</h3><p>Öğrenim düzeyi, bölüm, KPSS puan türü, özel şartlar, başvuru belgeleri ve son tarihi birlikte kontrol edin.</p><a class="text-link" href="/kpss-rehberi/">KPSS rehberini oku →</a></div>{ad_slot("listing-sidebar","rectangle")}<div class="side-card"><h3>Başvuru güvenliği</h3><p>Başvurularınızı yalnızca resmî kurum sistemlerinde tamamlayın. KamuPusula sizden ödeme almaz.</p><a class="text-link" href="/ilan-dogrulama/">İlan doğrulama ilkeleri →</a></div></aside></div></main>'''
     (OUT/"ilanlar/index.html").parent.mkdir(parents=True,exist_ok=True)
     (OUT/"ilanlar/index.html").write_text(shell(f"Güncel Kamu Personel İlanları ({len(jobs)}) | KamuPusula","Güncel memur, kamu işçisi ve sözleşmeli personel alımlarını şehir, kurum ve alım türüne göre arayın.","/ilanlar/",listing_body,"ilanlar"),encoding="utf-8")
 
@@ -835,7 +962,7 @@ def main():
         if isinstance(rules,str):
             try: rules=json.loads(rules)
             except Exception: rules={}
-        facts = f'''<div class="detail-facts"><div class="fact"><span>Kurum</span><strong>{esc(institution)}</strong></div><div class="fact"><span>Kurum türü</span><strong>{esc(job_institution_type(j))}</strong></div><div class="fact"><span>Şehir</span><strong>{esc(city)}</strong></div><div class="fact"><span>Alım türü</span><strong>{esc(kind)}</strong></div><div class="fact"><span>Kontenjan</span><strong>{esc(j.get("vacancy_count") or "Kaynakta belirtilmemiş")}</strong></div><div class="fact"><span>Öğrenim düzeyi</span><strong>{esc(job_education(j))}</strong></div><div class="fact"><span>KPSS puan türü</span><strong>{esc(job_kpss(j))}</strong></div><div class="fact"><span>Duyuru tarihi</span><strong>{date_label(j.get("announcement_start_date"))}</strong></div><div class="fact"><span>Başvuru başlangıcı</span><strong>{date_label(j.get("application_start_date"))}</strong></div><div class="fact"><span>Son başvuru</span><strong>{date_label(deadline)}</strong></div><div class="fact"><span>Son kontrol</span><strong>{timestamp_label(j.get("last_checked_at"))}</strong></div></div>'''
+        facts = f'''<div class="detail-facts"><div class="fact"><span>Kurum</span><strong>{esc(institution)}</strong></div><div class="fact"><span>Kurum türü</span><strong>{esc(job_institution_type(j))}</strong></div><div class="fact"><span>Şehir</span><strong>{esc(city)}</strong></div><div class="fact"><span>Alım türü</span><strong>{esc(kind)}</strong></div><div class="fact"><span>Kontenjan</span><strong>{esc(j.get("vacancy_count") or "Kaynakta belirtilmemiş")}</strong></div><div class="fact"><span>Öğrenim düzeyi</span><strong>{esc(job_education(j))}</strong></div><div class="fact"><span>KPSS puan türü</span><strong>{esc(job_kpss_label(j))}</strong></div><div class="fact"><span>İkamet şartı</span><strong>{esc(job_residency(j))}</strong></div><div class="fact"><span>Yaş şartı</span><strong>{esc(job_age_limit(j))}</strong></div><div class="fact"><span>Duyuru tarihi</span><strong>{date_label(j.get("announcement_start_date"))}</strong></div><div class="fact"><span>Başvuru başlangıcı</span><strong>{date_label(j.get("application_start_date"))}</strong></div><div class="fact"><span>Son başvuru</span><strong>{date_label(deadline)}</strong></div><div class="fact"><span>Son kontrol</span><strong>{timestamp_label(j.get("last_checked_at"))}</strong></div></div>'''
         positions_html = ""
         if positions:
             positions_html = "<h2>Pozisyonlar</h2><ul>" + "".join("<li>"+esc(x)+"</li>" for x in positions if x) + "</ul>"
@@ -853,8 +980,8 @@ def main():
         <div class="detail-share-actions"><button type="button" class="icon-action favorite-action" data-favorite="{jid}" aria-label="Favorilere ekle" title="Favorilere ekle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.7 2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.26l-5.7 3 1.09-6.35-4.62-4.5 6.38-.93L12 2.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Favorilere ekle</span></button><button type="button" class="share-action" data-share-title="{esc(title)}" data-share-url="{esc(BASE+path)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.5 3.5A11.8 11.8 0 0 0 12.1 0C5.6 0 .3 5.3.3 11.8c0 2.1.5 4.1 1.6 5.9L.2 24l6.4-1.7a11.8 11.8 0 0 0 5.5 1.4h.1c6.5 0 11.8-5.3 11.8-11.8 0-3.2-1.2-6.2-3.5-8.4ZM12.1 21.7a9.8 9.8 0 0 1-5-1.4l-.4-.2-3.8 1 1-3.7-.2-.4a9.8 9.8 0 0 1-1.5-5.2c0-5.4 4.4-9.8 9.9-9.8a9.8 9.8 0 0 1 7 2.9 9.8 9.8 0 0 1 2.9 7c0 5.4-4.5 9.8-9.9 9.8Zm5.4-7.4c-.3-.1-1.8-.9-2-.9-.3-.1-.5-.2-.7.1-.2.3-.8 1-1 1.2-.1.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.2-.7-1.7-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.3-.7.3-1.3.2-1.4-.1-.1-.3-.2-.6-.4Z"/></svg><span>WhatsApp'ta paylaş</span></button><button type="button" class="reading-toggle" data-reading-toggle>Okuma modu</button><button type="button" class="reading-toggle" data-print-page>Yazdır</button></div>
         <h2>İlan açıklaması</h2>{paragraphs(desc)}{positions_html}{rules_html}
         {('<h2>Başvuru yöntemi</h2>'+paragraphs(application)) if application else ''}
-        {('<div class="source-box"><strong>Resmî ilan ve başvuru kaynağı</strong><p>Başvuru koşulları, belgeler ve güncel tarihler için kurumun yayımladığı duyuruyu açın.</p><a class="button-primary" href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Resmî kaynağı aç ↗</a></div>') if source else ''}
-        {('<p><a class="text-link" href="'+esc(pdf)+'" target="_blank" rel="noopener noreferrer">İlan PDF dosyasını aç ↗</a></p>') if pdf else ''}
+        {('<div class="source-box"><strong>Resmî ilan ve başvuru kaynağı</strong><p>Başvuru koşulları, belgeler ve güncel tarihler için kurumun yayımladığı duyuruyu açın.</p><a class="button-primary" href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Resmî kaynağı aç {icon_svg("arrow-up-right")}</a></div>') if source else ''}
+        {('<p><a class="text-link" href="'+esc(pdf)+'" target="_blank" rel="noopener noreferrer">İlan PDF dosyasını aç {icon_svg("file-text")}</a></p>') if pdf else ''}
         <div class="notice">Önemli: Bu sayfa bilgilendirme amacıyla hazırlanmıştır. Kurum ilanı güncelleyebilir veya iptal edebilir. Başvuru yapmadan önce resmî duyuruyu yeniden kontrol edin. KamuPusula resmî kurum değildir.</div>
         </article><aside class="side-stack"><div class="side-card"><h3>Başvuruya geçmeden önce</h3><p>Mezuniyet, bölüm, KPSS puan türü ve yılı, özel şartlar, belgeler ve son başvuru saatini resmî duyurudan kontrol edin.</p>{('<a class="button-primary" href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Resmî ilanı incele →</a>') if source else ''}</div><div class="side-card"><h3>İlgili sayfalar</h3><div class="side-links"><a href="/ilanlar/">Diğer güncel ilanlar →</a><a href="/kpss-rehberi/">KPSS puan türleri rehberi →</a><a href="/sss/">Sık sorulan sorular →</a></div></div></aside></div></main>'''
         schema = {"@context":"https://schema.org","@type":"WebPage","name":title,"description":(desc[:300] if desc else title),"url":BASE+path,"inLanguage":"tr-TR","breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Ana sayfa","item":BASE+"/"},{"@type":"ListItem","position":2,"name":"İlanlar","item":BASE+"/ilanlar/"},{"@type":"ListItem","position":3,"name":title,"item":BASE+path}]}}
