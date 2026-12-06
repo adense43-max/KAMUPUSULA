@@ -677,28 +677,28 @@ def _detail(url, card_label=""):
         if institution_match: institution = institution_match.group(1).strip()[:180]
     # Preserve the MemuRobotu detail-page content as the imported listing description.
     desc = []
-        if category: desc.append("İlan türü: "+category)
-        if deadline: desc.append("Son başvuru: "+deadline)
-        if count: desc.append("Kontenjan: "+str(count))
-        seen_blocks = set()
-        ignored = {
-            "ana sayfa", "ilanlar", "ilan ara", "giriş yap", "üye ol", "devamını oku",
-            "paylaş", "yazdır", "favorilere ekle", "karşılaştır", "ilanı paylaş",
-            "başvur", "başvuru yap", "ilanı incele", "ilan detayları", "pdf indir",
-            "önceki ilan", "sonraki ilan", "filtrele", "tüm ilanlar",
-        }
-        for value in blocks:
-            clean = re.sub(r"\s+", " ", value).strip()
-            key = clean.casefold()
-            if len(clean) < 3 or key == title.casefold() or key in ignored or key in seen_blocks:
-                continue
-            if re.search(r"^(?:paylaş|yazdır|favori|karşılaştır|başvur|filtrele|giriş yap|üye ol)\b", clean, re.I):
-                continue
-            seen_blocks.add(key)
-            desc.append(clean)
-            if len(desc) >= 100:
-                break
-        description = clean_listing_text("\n\n".join(desc)[:10000])
+    if category: desc.append("İlan türü: "+category)
+    if deadline: desc.append("Son başvuru: "+deadline)
+    if count: desc.append("Kontenjan: "+str(count))
+    seen_blocks = set()
+    ignored = {
+        "ana sayfa", "ilanlar", "ilan ara", "giriş yap", "üye ol", "devamını oku",
+        "paylaş", "yazdır", "favorilere ekle", "karşılaştır", "ilanı paylaş",
+        "başvur", "başvuru yap", "ilanı incele", "ilan detayları", "pdf indir",
+        "önceki ilan", "sonraki ilan", "filtrele", "tüm ilanlar",
+    }
+    for value in blocks:
+        clean = re.sub(r"\s+", " ", value).strip()
+        key = clean.casefold()
+        if len(clean) < 3 or key == title.casefold() or key in ignored or key in seen_blocks:
+            continue
+        if re.search(r"^(?:paylaş|yazdır|favori|karşılaştır|başvur|filtrele|giriş yap|üye ol)\b", clean, re.I):
+            continue
+        seen_blocks.add(key)
+        desc.append(clean)
+        if len(desc) >= 100:
+            break
+    description = clean_listing_text("\n\n".join(desc)[:10000])
     # Contradictory chronology is not repaired by guessing a likely month.
     invalid_announcement_start = bool(announcement_start and application_end and announcement_start > application_end)
     if invalid_announcement_start:
