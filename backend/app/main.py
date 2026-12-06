@@ -898,7 +898,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                         source_url=?,source_name=?,last_checked_at=?,
                         city=COALESCE(?,city),
                         recruitment_type=COALESCE(?,recruitment_type),
-                        announcement_start_date=CASE WHEN ? THEN NULL ELSE COALESCE(announcement_start_date,?) END,
+                        announcement_start_date=CASE WHEN ? THEN NULL ELSE COALESCE(?,announcement_start_date) END,
                         application_start_date=COALESCE(?,application_start_date),
                         application_end_date=COALESCE(?,application_end_date),
                         deadline=COALESCE(?,deadline),
