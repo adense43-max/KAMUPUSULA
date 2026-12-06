@@ -809,7 +809,7 @@ def _sanitize_candidate_facts(item):
         from urllib.parse import urlparse
         parsed = urlparse(method)
         host = (parsed.hostname or "").lower()
-        if parsed.scheme not in ("http", "https") or not host or host.endswith("memurobotu.com"):
+        if (parsed.scheme not in ("http", "https") or not host or host.endswith("memurobotu.com") or host == "kamuilan.sbb.gov.tr"):
             item["application_method"] = None
 
 
