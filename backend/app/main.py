@@ -852,17 +852,9 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                 if duplicate:
                     # Merge newly extracted source-card fields into existing records.
                     existing_row = db.execute("SELECT eligibility_rules FROM listings WHERE id=?", (duplicate["id"],)).fetchone()
-                    old_rules = existing_row["eligibility_rules"] or {}
-                    if isinstance(old_rules, str):
-                        try: old_rules = json.loads(old_rules)
-                        except (TypeError, ValueError): old_rules = {}
-                    merged_rules = dict(old_rules) if isinstance(old_rules, dict) else {}
                     fresh_rules = item.get("eligibility_rules") or {}
-                    for uncertain_key in ("gender", "minimum_age", "maximum_age", "education_levels", "age_limit", "age_requirement", "driving_license", "department_requirement", "position_grade", "position_details"):
-                        if not fresh_rules.get(uncertain_key):
-                            merged_rules.pop(uncertain_key, None)
-                    merged_rules.update({k: v for k, v in fresh_rules.items()
-                                         if v not in (None, "", [], {})})
+                    # Replace, do not preserve stale inferred facts from earlier parser versions.
+                    merged_rules = dict(fresh_rules) if isinstance(fresh_rules, dict) else {}
                     rules_value = merged_rules
                     if USE_POSTGRES:
                         from psycopg.types.json import Jsonb
@@ -878,21 +870,21 @@ def _ingest_candidates(candidates, source_label, progress_callback=None):
                         positions_value = json.dumps(positions_value, ensure_ascii=False)
                     db.execute("""UPDATE listings SET
                         institution=CASE WHEN institution LIKE 'Kurum bilgisi%%' THEN ? ELSE institution END,
-                        description=CASE WHEN description='' THEN ? ELSE description END,
+                        description=CASE WHEN ?<>'' THEN ? ELSE description END,
                         source_url=?,source_name=?,last_checked_at=?,
-                        city=COALESCE(?,city),
-                        recruitment_type=COALESCE(?,recruitment_type),
+                        city=?,
+                        recruitment_type=?,
                         announcement_start_date=CASE WHEN ? THEN NULL ELSE ? END,
                         application_start_date=CASE WHEN ? THEN NULL ELSE ? END,
                         application_end_date=CASE WHEN ? THEN NULL ELSE ? END,
                         deadline=CASE WHEN ? THEN NULL ELSE ? END,
-                        pdf_url=COALESCE(?,pdf_url),
+                        pdf_url=?,
                         application_method=?,
-                        vacancy_count=COALESCE(?,vacancy_count),
+                        vacancy_count=?,
                         positions=?,
                         ai_readable_content=NULL
                         WHERE id=?""",
-                        (item.get("institution"),item.get("description") or "",item["source_url"],
+                        (item.get("institution"),item.get("description") or "",item.get("description") or "",item["source_url"],
                          item.get("source_name") or source_label,item.get("last_checked_at") or checked,
                          item.get("city"),item.get("recruitment_type"),
                          bool(item.get("_invalid_announcement_start_date")),item.get("announcement_start_date"),
