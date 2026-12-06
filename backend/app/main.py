@@ -935,7 +935,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None, force_s
                     if summary:
                         source_label = ("Resmî PDF" if item.get("pdf_url") or item.get("summary_source") == "pdf"
                                         else "Resmî kurum ilan sayfası")
-                        item["ai_readable_content"] = f"Kaynak: {source_label}\\n\\n{summary}"
+                        item["ai_readable_content"] = f"Kaynak: {source_label}\n\n{summary}"
                         summary_created += 1
                     else:
                         summary_failed += 1
