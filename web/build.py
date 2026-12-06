@@ -1244,6 +1244,8 @@ def main():
             schema["dateModified"] = modified.isoformat()
         posting_schema = job_posting_schema(j, title, desc, institution, path, deadline)
         if posting_schema:
+            if seo_page_description:
+                posting_schema["description"] = paragraphs(seo_page_description)
             schema = {"@context":"https://schema.org","@graph":[schema,posting_schema]}
         detail = detail.replace('<div class="notice">Önemli:', application_checklist_markup() + '<div class="notice">Önemli:')
         detail = detail.replace("</main>", ad_slot("job-detail-bottom","leaderboard") + "</main>")
