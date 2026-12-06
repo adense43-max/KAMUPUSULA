@@ -113,12 +113,10 @@ def enrich_candidate(candidate, extractor=extract_with_ai):
         current_rules = {}
     new_rules = extracted.get("eligibility_rules") or {}
     merged = dict(current_rules)
-    ai_untrusted_rules = {
-        "gender", "minimum_age", "maximum_age", "age_limit", "age_requirement",
-        "education_levels", "driving_license", "department_requirement",
-        "position_grade", "position_details",
-    }
+    ai_allowed_rules = {"kpss_score_types", "minimum_kpss_score", "kpss_year", "exam_type", "score_requirement"}
     for key, value in new_rules.items():
+        if key not in ai_allowed_rules:
+            continue
         if key in ai_untrusted_rules:
             continue
         if key not in merged or merged[key] in (None, "", [], {}):
