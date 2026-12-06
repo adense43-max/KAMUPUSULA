@@ -306,7 +306,7 @@ def _detail(url, card_label=""):
     category = category or card.get("recruitment_type")
     rules = dict(card.get("eligibility_rules") or {})
     position_details = _extract_position_details(html)
-    multi_position_notice = len(positions) > 1 or (count is not None and count > 1) or bool(position_details)
+    multi_position_notice = len(positions) > 1 or bool(position_details)
     if multi_position_notice:
         for key in ("education_levels", "gender", "minimum_age", "maximum_age",
                     "age_limit", "age_requirement", "driving_license",
@@ -378,7 +378,7 @@ def _detail(url, card_label=""):
             if count_match: count = int(count_match.group())
         # Keep each position's education requirement inside position_details.
         # Do not promote the first row's requirement to every position in the notice.
-    department = re.search(r"((?:mimarlık|mühendislik|hukuk|iktisat|işletme|bilgisayar|elektrik|makine|inşaat|hemşirelik|öğretmenlik)[^.]{0,140}?(?:programından|bölümünden|alanından)[^.]{0,40}?mezun olmak)", text, re.I) if (len(positions) <= 1 and (count is None or count <= 1)) and not position_details else None
+    department = re.search(r"((?:mimarlık|mühendislik|hukuk|iktisat|işletme|bilgisayar|elektrik|makine|inşaat|hemşirelik|öğretmenlik)[^.]{0,140}?(?:programından|bölümünden|alanından)[^.]{0,40}?mezun olmak)", text, re.I) if not multi_position_notice and not position_details else None
     if department:
         rules["department_requirement"] = department.group(0).strip()[:300]
     grade = re.search(r"\b(?:kadro\s+derecesi|derecesi)\s*[:：-]?\s*(\d{1,2})\b", text, re.I) if (len(positions) <= 1 and (count is None or count <= 1)) and not position_details else None
