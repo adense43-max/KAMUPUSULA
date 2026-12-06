@@ -63,25 +63,39 @@
   function updatePositions(item,rules){
     const target=$('#live-position-section');if(!target)return;
     target.replaceChildren();
-    const positions=Array.isArray(rules.position_details)?rules.position_details:[];
-    if(!positions.length){
-      const names=Array.isArray(item.positions)?item.positions:[];
-      if(!names.length)return;
-      const heading=document.createElement('h2');heading.textContent='Pozisyonlar';target.append(heading);
-      const ul=document.createElement('ul');names.forEach(name=>{const li=document.createElement('li');li.textContent=name;ul.append(li)});target.append(ul);return;
-    }
-    const heading=document.createElement('h2');heading.textContent='Kadro bazında kontenjan ve şartlar';target.append(heading);
-    const grid=document.createElement('div');grid.className='position-detail-list';
-    positions.forEach(item=>{
-      const card=document.createElement('section');card.className='position-detail-card';
-      const title=document.createElement('h3');title.textContent=item.position||'Kadro';card.append(title);
-      const ul=document.createElement('ul');
-      [['Kontenjan',item.vacancy_count],['Öğrenim',list(item.education_levels)],['Bölüm',list(item.departments)],
-       ['KPSS',list(item.kpss_score_types)],['Asgari KPSS',item.kpss_min_score],['Özel şartlar',list(item.special_conditions)]]
-       .forEach(([label,value])=>{if(value!==''&&value!=null){const li=document.createElement('li'),b=document.createElement('b');b.textContent=label+': ';li.append(b,document.createTextNode(String(value)));ul.append(li)}});
-      card.append(ul);grid.append(card);
+    const table=(heading,headers,rows)=>{
+      if(!rows.length)return;
+      const h=document.createElement('h2');h.textContent=heading;target.append(h);
+      const wrap=document.createElement('div');wrap.className='position-table-wrap';
+      const table=document.createElement('table');table.className='position-data-table';
+      const thead=document.createElement('thead'),headRow=document.createElement('tr');
+      headers.forEach(label=>{const th=document.createElement('th');th.textContent=label;headRow.append(th)});
+      thead.append(headRow);table.append(thead);
+      const tbody=document.createElement('tbody');
+      rows.forEach(values=>{const tr=document.createElement('tr');values.forEach(value=>{const td=document.createElement('td');td.textContent=value==null||value===''?'—':String(value);tr.append(td)});tbody.append(tr)});
+      table.append(tbody);wrap.append(table);target.append(wrap);
+    };
+    const details=Array.isArray(rules.position_details)?rules.position_details:[];
+    const raw=Array.isArray(item.positions)?item.positions:[];
+    const positions=details.length?details:raw;
+    const positionRows=positions.map(value=>{
+      const p=value&&typeof value==='object'?value:{};
+      return [p.position||p.title||p.name||String(value||'Pozisyon'),
+        p.vacancy_count||p.vacancy||'Belirtilmemiş',
+        list(p.education_levels||p.education)||'Belirtilmemiş',
+        p.exam_type||list(p.kpss_score_types)||'Belirtilmemiş',
+        p.duty||p.description||'—'];
     });
-    target.append(grid);
+    table('Pozisyon bilgileri',['Pozisyon / Unvan','Kontenjan','Öğrenim','Sınav / KPSS','Görev tanımı'],positionRows);
+    let departments=rules.departments||item.departments||[];
+    if(typeof departments==='string')departments=departments.split(/[,;/|]/).map(x=>x.trim()).filter(Boolean);
+    const conditions=rules.department_conditions||rules.department_requirements||[];
+    const conditionList=Array.isArray(conditions)?conditions:(conditions?[conditions]:[]);
+    const departmentRows=(Array.isArray(departments)?departments:[]).map((department,index)=>[
+      department,conditionList[index]||list(rules.education_levels)||'İlanda ayrıca belirtilmemiş'
+    ]);
+    if(!departmentRows.length)conditionList.forEach(value=>departmentRows.push(['Belirtilen bölüm şartı',value]));
+    table('Bölüm şartları',['Bölüm / Program','Aranan şart'],departmentRows);
   }
   function updateRules(rules){
     const target=$('#live-rules');if(!target)return;
