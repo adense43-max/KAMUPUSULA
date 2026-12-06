@@ -352,7 +352,7 @@ def job_card(job):
     institution_type_raw = job_institution_type(job)
     institution_type = esc(institution_type_raw)
     deadline = job.get("application_end_date") or job.get("deadline")
-    posted = relative_date_label(job.get("announcement_start_date") or job.get("created_at"))
+    posted = relative_date_label(job.get("announcement_start_date"))
     education_raw = job_education(job)
     education_label = education_raw if education_raw not in ("İlanda belirtilmemiş", "Belirtilmemiş") else "Belirtilmemiş"
     kpss_raw = job_kpss_label(job)
@@ -366,9 +366,12 @@ def job_card(job):
     url = job_url(job)
     source = safe_http_url(job.get("source_url"))
     source_icon = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-    source_entries = list(job.get("source_links") or [])
+    # Only the primary URL attached to this exact listing is shown. Related-source
+    # rows can contain fuzzy duplicate matches and must not be presented as this
+    # notice's own official links.
+    source_entries = []
     if source:
-        source_entries.insert(0, {"source_url": source, "source_name": job.get("source_name") or "Ana kaynak"})
+        source_entries.append({"source_url": source, "source_name": job.get("source_name") or "Kaynak"})
     unique_sources = []
     seen_source_urls = set()
     for entry in source_entries:
@@ -376,15 +379,18 @@ def job_card(job):
         if safe_url and safe_url not in seen_source_urls:
             seen_source_urls.add(safe_url)
             unique_sources.append((safe_url, str(entry.get("source_name") or "Kaynak")))
-    if len(unique_sources) > 1:
-        source_html = '<span class="source-count">' + str(len(unique_sources)) + ' kaynakta bulundu</span> ' + ' '.join(
-            f'<a class="source-mini" href="{esc(source_url)}" target="_blank" rel="noopener noreferrer">{esc(source_name)}</a>'
-            for source_url, source_name in unique_sources
-        )
+    if unique_sources:
+        source_label = unique_sources[0][1]
+        source_host = (urlparse(unique_sources[0][0]).hostname or "").lower()
+        if source_host.endswith("memurobotu.com"):
+            source_action = "Kaynak sayfasını aç (MemuRobotu)"
+        else:
+            source_action = "Resmî duyuruyu aç" if "resmî" in fold(source_label) or "resmi" in fold(source_label) else "Kaynak sayfasını aç"
+        source_html = f'<a class="source-mini" href="{esc(unique_sources[0][0])}" target="_blank" rel="noopener noreferrer">{source_icon} {esc(source_action)}</a>'
     else:
-        source_html = f'<a class="source-mini" href="{esc(source)}" target="_blank" rel="noopener noreferrer">{source_icon} Resmî kaynağa git</a>' if source else '<span class="source-mini muted">Resmî kaynak bağlantısı yok</span>'
+        source_html = '<span class="source-mini muted">Kaynak bağlantısı bulunamadı</span>'
     company_note = '<p class="company-note">Şirket tüzel kişiliği: kamu kurumu kadrosu ve işveren statüsünü resmî ilandan doğrulayın.</p>' if institution_type_raw == "Şirket tüzel kişiliği" else ""
-    posted_date = parsed_date(job.get("announcement_start_date") or job.get("created_at"))
+    posted_date = parsed_date(job.get("announcement_start_date"))
     deadline_date = parsed_date(deadline)
     whatsapp_svg = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M20.5 3.5A11.8 11.8 0 0 0 12.1 0C5.6 0 .3 5.3.3 11.8c0 2.1.5 4.1 1.6 5.9L.2 24l6.4-1.7a11.8 11.8 0 0 0 5.5 1.4h.1c6.5 0 11.8-5.3 11.8-11.8 0-3.2-1.2-6.2-3.5-8.4ZM12.1 21.7a9.8 9.8 0 0 1-5-1.4l-.4-.2-3.8 1 1-3.7-.2-.4a9.8 9.8 0 0 1-1.5-5.2c0-5.4 4.4-9.8 9.9-9.8a9.8 9.8 0 0 1 7 2.9 9.8 9.8 0 0 1 2.9 7c0 5.4-4.5 9.8-9.9 9.8Zm5.4-7.4c-.3-.1-1.8-.9-2-.9-.3-.1-.5-.2-.7.1-.2.3-.8 1-1 1.2-.1.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.2-.7-1.7-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.3-.7.3-1.3.2-1.4-.1-.1-.3-.2-.6-.4Z"/></svg>'
     star_svg = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 2.7 2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.26l-5.7 3 1.09-6.35-4.62-4.5 6.38-.93L12 2.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>'
@@ -397,7 +403,7 @@ def job_card(job):
       <div class="job-card-top"><span class="pill">{kind}</span><span class="posted-date">{esc(posted)}</span></div>
       <h3><a href="{url}">{title}</a></h3>
       <div class="institution" title="{institution}">{institution}</div>
-      <div class="institution-kind"><span class="institution-type-label">{institution_type}</span><span class="verified-mark">{check_svg} Kaynak bağlantısı</span></div>
+      <div class="institution-kind"><span class="institution-type-label">{institution_type}</span>{('<a class="verified-mark" href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">'+check_svg+' Kaynak sayfası</a>') if source else '<span class="verified-mark muted">Kaynak bağlantısı yok</span>'}</div>
       {company_note}
       <div class="job-meta"><span>{pin_svg} {city}</span><span>Kontenjan: {vacancy}</span></div>
       <div class="decision-badges" aria-label="Başvuru için önemli koşullar">
@@ -406,7 +412,7 @@ def job_card(job):
         <span class="decision-badge"><b>İkamet</b> {esc(residency_raw)}</span>
         <span class="decision-badge"><b>Yaş</b> {esc(age_raw)}</span>
       </div>
-      <div class="job-card-bottom"><div><strong class="deadline">{esc("Son başvuru: "+date_label(deadline) if deadline else "Son başvuru tarihi belirtilmemiş")}</strong><div>{deadline_badge(deadline)}</div><small class="last-checked">Son kontrol: {esc(checked)}</small></div><div class="job-actions"><button type="button" class="icon-action favorite-action" data-favorite="{esc(job.get("id"))}" aria-label="Favorilere ekle" title="Favorilere ekle">{star_svg}<span>Kaydet</span></button><button type="button" class="share-action" data-share-title="{title}" data-share-url="{esc(BASE+url)}" title="WhatsApp'ta paylaş">{whatsapp_svg}<span>WhatsApp'ta paylaş</span></button><button type="button" class="compare-action" data-compare="{esc(job.get("id"))}" aria-pressed="false">Karşılaştır</button><a class="text-link" href="{url}">İlan detayları <span aria-hidden="true">→</span></a></div></div>
+      <div class="job-card-bottom"><div><strong class="deadline">{esc("Son başvuru: "+date_label(deadline) if deadline else "Son başvuru tarihi belirtilmemiş")}</strong><div>{deadline_badge(deadline)}</div><small class="last-checked">Kaynak kontrolü: {esc(checked)}</small></div><div class="job-actions"><button type="button" class="icon-action favorite-action" data-favorite="{esc(job.get("id"))}" aria-label="Favorilere ekle" title="Favorilere ekle">{star_svg}<span>Kaydet</span></button><button type="button" class="share-action" data-share-title="{title}" data-share-url="{esc(BASE+url)}" title="WhatsApp'ta paylaş">{whatsapp_svg}<span>WhatsApp'ta paylaş</span></button><button type="button" class="compare-action" data-compare="{esc(job.get("id"))}" aria-pressed="false">Karşılaştır</button><a class="text-link" href="{url}">İlan detayları <span aria-hidden="true">→</span></a></div></div>
       <div class="job-source-row">{source_html}</div>
     </article>'''
 
@@ -1016,16 +1022,18 @@ def main():
                 if val: bits.append("<li><b>"+label+":</b> "+esc(", ".join(map(str,val)) if isinstance(val,list) else val)+"</li>")
             if bits: rules_html="<h2>Yapılandırılmış başvuru koşulları</h2><ul>"+"".join(bits)+"</ul><p>Bu alanlar yalnızca ilanda yapılandırılmış bilgilerden oluşur. İlanın bütün özel şartları için resmî metni okuyun.</p>"
         application = str(j.get("application_method") or "").strip()
+        application_url = safe_http_url(application)
+        application_markup = ('<h2>Başvuru sistemi</h2><p><a class="button-primary" href="'+esc(application_url)+'" target="_blank" rel="noopener noreferrer">Doğrudan başvuru portalına git →</a></p>') if application_url else (('<h2>Başvuru yöntemi</h2>'+paragraphs(application)) if application else '')
         pdf = str(j.get("pdf_url") or "").strip()
         detail = f'''<section class="page-hero"><div class="container"><div class="breadcrumbs"><a href="/">Ana sayfa</a> › <a href="/ilanlar/">İlanlar</a> › İlan detayı</div><span class="pill">{esc(kind)}</span><h1 style="margin-top:12px">{esc(title)}</h1><p>{esc(institution)} · {esc(city)}</p></div></section>
-        <main class="container"><div class="content-layout"><article class="detail-panel"><div class="detail-topline"><span class="muted small">Yayın: {esc(relative_date_label(j.get("announcement_start_date") or j.get("created_at")))}</span><span class="muted small">Son kontrol: {timestamp_label(j.get("last_checked_at"))}</span></div><h2 class="detail-title">{esc(title)}</h2><div class="detail-institution">{esc(institution)}</div>{facts}
+        <main class="container"><div class="content-layout"><article class="detail-panel"><div class="detail-topline"><span class="muted small">Yayın: {esc(relative_date_label(j.get("announcement_start_date")))}</span><span class="muted small">Son kontrol: {timestamp_label(j.get("last_checked_at"))}</span></div><h2 class="detail-title">{esc(title)}</h2><div class="detail-institution">{esc(institution)}</div>{facts}
         <div class="detail-share-actions"><button type="button" class="icon-action favorite-action" data-favorite="{jid}" aria-label="Favorilere ekle" title="Favorilere ekle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.7 2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.26l-5.7 3 1.09-6.35-4.62-4.5 6.38-.93L12 2.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Kaydet</span></button><button type="button" class="share-action" data-share-title="{esc(title)}" data-share-url="{esc(BASE+path)}" aria-label="WhatsApp ile paylaş" title="WhatsApp ile paylaş"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.5 3.5A11.8 11.8 0 0 0 12.1 0C5.6 0 .3 5.3.3 11.8c0 2.1.5 4.1 1.6 5.9L.2 24l6.4-1.7a11.8 11.8 0 0 0 5.5 1.4h.1c6.5 0 11.8-5.3 11.8-11.8 0-3.2-1.2-6.2-3.5-8.4ZM12.1 21.7a9.8 9.8 0 0 1-5-1.4l-.4-.2-3.8 1 1-3.7-.2-.4a9.8 9.8 0 0 1-1.5-5.2c0-5.4 4.4-9.8 9.9-9.8a9.8 9.8 0 0 1 7 2.9 9.8 9.8 0 0 1 2.9 7c0 5.4-4.5 9.8-9.9 9.8Zm5.4-7.4c-.3-.1-1.8-.9-2-.9-.3-.1-.5-.2-.7.1-.2.3-.8 1-1 1.2-.1.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.2-.7-1.7-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.3-.7.3-1.3.2-1.4-.1-.1-.3-.2-.6-.4Z"/></svg><span>WhatsApp</span></button><button type="button" class="reading-toggle" data-reading-toggle aria-label="Okuma modunu aç">Okuma</button><button type="button" class="reading-toggle" data-print-page>Yazdır</button></div>
         <h2>İlan açıklaması</h2>{paragraphs(desc)}{positions_html}{rules_html}
-        {('<h2>Başvuru yöntemi</h2>'+paragraphs(application)) if application else ''}
-        {('<div class="source-box"><strong>Resmî ilan ve başvuru kaynağı</strong><p>Başvuru koşulları, belgeler ve güncel tarihler için kurumun yayımladığı duyuruyu açın.</p><a class="button-primary" href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Resmî kaynağı aç {icon_svg("arrow-up-right")}</a></div>') if source else ''}
+        {application_markup}
+        {('<div class="source-box"><strong>Resmî ilan ve başvuru kaynağı</strong><p>Başvuru koşulları, belgeler ve güncel tarihler için kaynak sayfasını açın. MemuRobotu bağlantısı resmî kurum sitesi değildir.</p><a class="button-primary" href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Kaynak sayfasını aç {icon_svg("arrow-up-right")}</a></div>') if source else ''}
         {('<p><a class="text-link" href="'+esc(pdf)+'" target="_blank" rel="noopener noreferrer">İlan PDF dosyasını aç {icon_svg("file-text")}</a></p>') if pdf else ''}
         <div class="notice">Önemli: Bu sayfa bilgilendirme amacıyla hazırlanmıştır. Kurum ilanı güncelleyebilir veya iptal edebilir. Başvuru yapmadan önce resmî duyuruyu yeniden kontrol edin. KamuPusula resmî kurum değildir.</div>
-        </article><aside class="side-stack"><div class="side-card"><h3>Başvuruya geçmeden önce</h3><p>Mezuniyet, bölüm, KPSS puan türü ve yılı, özel şartlar, belgeler ve son başvuru saatini resmî duyurudan kontrol edin.</p>{('<a class="button-primary" href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Resmî ilanı incele →</a>') if source else ''}</div><div class="side-card"><h3>İlgili sayfalar</h3><div class="side-links"><a href="/ilanlar/">Diğer güncel ilanlar →</a><a href="/kpss-rehberi/">KPSS puan türleri rehberi →</a><a href="/sss/">Sık sorulan sorular →</a></div></div></aside></div></main>'''
+        </article><aside class="side-stack"><div class="side-card"><h3>Başvuruya geçmeden önce</h3><p>Mezuniyet, bölüm, KPSS puan türü ve yılı, özel şartlar, belgeler ve son başvuru saatini resmî duyurudan kontrol edin.</p>{('<a class="button-primary" href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Kaynak sayfasını incele →</a>') if source else ''}</div><div class="side-card"><h3>İlgili sayfalar</h3><div class="side-links"><a href="/ilanlar/">Diğer güncel ilanlar →</a><a href="/kpss-rehberi/">KPSS puan türleri rehberi →</a><a href="/sss/">Sık sorulan sorular →</a></div></div></aside></div></main>'''
         schema = {"@context":"https://schema.org","@type":"WebPage","name":title,"description":(desc[:300] if desc else title),"url":BASE+path,"inLanguage":"tr-TR","breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Ana sayfa","item":BASE+"/"},{"@type":"ListItem","position":2,"name":"İlanlar","item":BASE+"/ilanlar/"},{"@type":"ListItem","position":3,"name":title,"item":BASE+path}]}}
         modified = job_modified_date(j)
         if modified:
