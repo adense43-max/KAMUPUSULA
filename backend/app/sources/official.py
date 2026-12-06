@@ -569,9 +569,19 @@ def _detail(url, card_label=""):
             if re.search(r"(Üniversitesi|Belediye Başkanlığı|Genel Müdürlüğü|Bakanlığı|Ajansı)$", value, re.I) and len(value) < 180:
                 institution = value; break
 
-    # The collector is intentionally limited to MemuRobotu listing and detail pages.
-    # It never follows external institutional links and never downloads or inspects PDFs.
+    # Capture the explicitly labelled official notice URL from the aggregator page.
+    # Only retain HTTPS links on recognized public-sector domains; do not follow arbitrary links.
     official = None
+    for href, label in p.links:
+        if not href:
+            continue
+        candidate = urlparse(urljoin(url, href))
+        label_text = re.sub(r"\\s+", " ", label or "").strip().casefold()
+        if (candidate.scheme == "https" and _is_official_host(candidate.hostname)
+                and ("resmî ilan" in label_text or "resmi ilan" in label_text
+                     or "resmî duyuru" in label_text or "resmi duyuru" in label_text)):
+            official = candidate.geturl()
+            break
     application_portal = None
     pdf_url = None
     pdf_text = ""
@@ -737,7 +747,7 @@ def _detail(url, card_label=""):
     source_url = url
     source_name = "MemuRobotu"
     return {"title":title[:240], "institution":institution, "description":description,
-      "source_url":source_url, "source_reference_url":url, "source_name":source_name, "pdf_url":pdf_url,
+      "source_url":source_url, "source_reference_url":url, "source_name":source_name, "official_url":official, "pdf_url":pdf_url,
       "summary_source": None, "eligibility_rules":rules,
       "city":city, "deadline":deadline,
       "announcement_start_date":announcement_start, "application_start_date":application_start,
