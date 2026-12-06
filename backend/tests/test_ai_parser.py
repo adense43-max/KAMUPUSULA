@@ -28,10 +28,10 @@ def test_ai_extraction_only_fills_missing_fields():
     assert candidate["institution"] == "Örnek Belediyesi"
     assert candidate["deadline"] == "2026-12-20"
     assert candidate["city"] == "Ankara"
-    assert candidate["positions"] == ["Büro Personeli"]
+    assert candidate["positions"] == []
     assert candidate["eligibility_rules"]["kpss_score_types"] == ["P3"]
     assert candidate["eligibility_rules"]["minimum_kpss_score"] == 70
-    assert candidate["ai_readable_content"] == "Kurum\\nKadrolar\\nBaşvuru şartları"
+    assert "ai_readable_content" not in candidate
     assert "readable_content" not in candidate
 
 
@@ -46,10 +46,10 @@ def test_ai_clean_result_discards_unknown_and_invalid_values():
     })
     assert cleaned["city"] == "Ankara"
     assert cleaned["vacancy_count"] is None
-    assert cleaned["positions"] == ["Büro Personeli"]
+    assert cleaned["positions"] == []
     assert "private_instruction" not in cleaned
     assert cleaned["eligibility_rules"] == {}
-    assert cleaned["readable_content"] == "Okunaklı ilan"
+    assert "readable_content" not in cleaned
 
 
 def test_ai_extractor_failure_does_not_change_candidate():
