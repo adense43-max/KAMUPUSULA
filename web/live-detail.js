@@ -112,7 +112,7 @@
   }
   function sourceFacts(item){
     const raw=String(item.ai_readable_content||item.description||item.requirements||'')
-      .replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/\\s+/g,' ').trim();
+      .replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/\s+/g,' ').trim();
     const result={};
     const months={ocak:1,'şubat':2,mart:3,nisan:4,'mayıs':5,haziran:6,temmuz:7,'ağustos':8,eylül:9,ekim:10,kasım:11,aralık:12};
     const toIso=(day,month,year)=>{
@@ -125,9 +125,9 @@
     const dateToken='(\\d{1,2}\\s+[A-Za-zÇĞİÖŞÜçğıöşü]+\\s+20\\d{2}|\\d{1,2}[./-]\\d{1,2}[./-]20\\d{2})';
     const parseDate=value=>{
       const s=String(value||'').trim();
-      let m=s.match(/^(\\d{1,2})\\s+([A-Za-zÇĞİÖŞÜçğıöşü]+)\\s+(20\\d{2})$/);
+      let m=s.match(/^(\d{1,2})\s+([A-Za-zÇĞİÖŞÜçğıöşü]+)\s+(20\d{2})$/);
       if(m)return toIso(m[1],m[2],m[3]);
-      m=s.match(/^(\\d{1,2})[./-](\\d{1,2})[./-](20\\d{2})$/);
+      m=s.match(/^(\d{1,2})[./-](\d{1,2})[./-](20\d{2})$/);
       if(!m)return '';
       const d=new Date(Date.UTC(Number(m[3]),Number(m[2])-1,Number(m[1])));
       return d.getUTCFullYear()===Number(m[3])&&d.getUTCMonth()===Number(m[2])-1&&d.getUTCDate()===Number(m[1])
@@ -142,7 +142,7 @@
     ];
     labelled.forEach(([key,re])=>{const m=re.exec(raw);if(m&&!result[key])result[key]=parseDate(m[1]);});
     // Detect structured recruitment tables generically; do not assign table cells to global conditions.
-    result.has_position_table=/(?:bölüm|pozisyon|unvan|kadro)[\\s\\S]{0,180}(?:kpss|puan türü|personel sayısı|kontenjan)[\\s\\S]{0,180}(?:kontenjan|personel sayısı|sınava çağrılacak|puan türü)/i.test(raw);
+    result.has_position_table=/(?:bölüm|pozisyon|unvan|kadro)[\s\S]{0,180}(?:kpss|puan türü|personel sayısı|kontenjan)[\s\S]{0,180}(?:kontenjan|personel sayısı|sınava çağrılacak|puan türü)/i.test(raw);
     return result;
   }
   function updateFacts(item,rules){
@@ -152,8 +152,8 @@
     const hasPositionTable=source.has_position_table||positionRows.length>1||
       (Array.isArray(rules.position_details)&&rules.position_details.length>0)||
       (Array.isArray(item.positions)&&item.positions.length>1);
-    const city=source.city||item.city;
-    const vacancy=source.vacancy_count||item.vacancy_count;
+    const city=item.city;
+    const vacancy=item.vacancy_count;
     const start=item.application_start_date||source.application_start_date;
     const end=item.application_end_date||source.application_end_date||item.deadline;
     const facts=[
