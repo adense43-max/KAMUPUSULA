@@ -75,6 +75,59 @@ class _HTML(HTMLParser):
         self.tag, self.parts = None, []
 
 
+
+class _ArticleContent(HTMLParser):
+    """Read visible text only from the source page's .article-content container."""
+    BLOCK_TAGS = {"p", "br", "div", "section", "article", "h1", "h2", "h3", "h4", "h5", "h6", "li", "tr"}
+    SKIP_TAGS = {"script", "style", "noscript", "svg", "iframe"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.depth = 0
+        self.skip_depth = 0
+        self.parts = []
+
+    def handle_starttag(self, tag, attrs):
+        tag = tag.lower()
+        attrs = dict(attrs)
+        if self.depth:
+            if self.skip_depth:
+                if tag in self.SKIP_TAGS:
+                    self.skip_depth += 1
+                return
+            if tag in self.SKIP_TAGS:
+                self.skip_depth = 1
+                return
+            if tag == "div":
+                self.depth += 1
+            if tag in self.BLOCK_TAGS:
+                self.parts.append("\\n")
+            return
+        if tag == "div" and "article-content" in (attrs.get("class") or "").split():
+            self.depth = 1
+
+    def handle_endtag(self, tag):
+        tag = tag.lower()
+        if not self.depth:
+            return
+        if self.skip_depth:
+            if tag in self.SKIP_TAGS:
+                self.skip_depth = max(0, self.skip_depth - 1)
+            return
+        if tag == "div":
+            self.depth -= 1
+        if tag in self.BLOCK_TAGS:
+            self.parts.append("\\n")
+
+    def handle_data(self, data):
+        if self.depth and not self.skip_depth:
+            self.parts.append(data)
+
+    def text(self):
+        value = "".join(self.parts)
+        lines = [re.sub(r"[ \\t]+", " ", line).strip() for line in value.splitlines()]
+        return clean_listing_text("\\n\\n".join(line for line in lines if line))
+
 def checked_at():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -719,25 +772,11 @@ def _detail(url, card_label=""):
             elif not official_url and not any(host in (parsed.hostname or "") for host in ("kariyerkapisi.gov.tr", "turkiye.gov.tr")):
                 official_url = target
 
-    # Keep the actual article copy, excluding navigation, comments and footer boilerplate.
-    article = []
-    started = False
-    for tag, value in blocks:
-        folded = value.casefold().strip()
-        if tag == "h1":
-            started = True
-            continue
-        if not started:
-            continue
-        if folded in {"yorumunuz", "yorum yaz", "paylaş", "bu ilanı arkadaşlarınla paylaş"}:
-            break
-        if folded in {"memuralım", "ana sayfa", "ilanlar", "giriş yap", "üye ol"}:
-            continue
-        if len(value.strip()) >= 3:
-            article.append(value.strip())
-    description = clean_listing_text("\n\n".join(article)[:40000])
-    if not description:
-        description = clean_listing_text(text[:12000])
+    # Original notice text is read exclusively from the source's .article-content.
+    article_content = _ArticleContent()
+    article_content.feed(html)
+    article_content.close()
+    description = article_content.text()[:40000]
 
     city = None
     city_match = re.search(r"\b(Adana|Ankara|Antalya|Aydın|Bursa|Denizli|Diyarbakır|Erzurum|Eskişehir|Gaziantep|İstanbul|İzmir|Kayseri|Konya|Kütahya|Malatya|Manisa|Mersin|Muğla|Samsun|Trabzon|Van)\b", institution, re.I)
