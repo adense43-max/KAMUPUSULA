@@ -308,10 +308,10 @@
      .forEach(([key,label])=>{const value=list(rules[key]);if(value&&!(hasSeparatePositions&&['kpss_score_types','education_levels','departments'].includes(key)))rows.push([label,value])});
     // Do not erase server-rendered conditions when structured API fields are absent.
     if(!rows.length){target.replaceChildren();return}
-    const heading=document.createElement('h2');heading.textContent='Yapılandırılmış başvuru koşulları';
+    const heading=document.createElement('h2');heading.textContent='Kaynak metinden çıkarılan başvuru koşulları';
     const ul=document.createElement('ul');
     rows.forEach(([label,value])=>{const li=document.createElement('li'),b=document.createElement('b');b.textContent=label+': ';li.append(b,document.createTextNode(value));ul.append(li)});
-    const note=document.createElement('p');note.textContent='Bu alanlar resmî duyuru metninden yapılandırılmıştır. İlanın bütün özel şartları için resmî metni okuyun.';
+    const note=document.createElement('p');note.textContent='Bu bilgiler kaynak metinden otomatik çıkarılmıştır; eksik veya hatalı ayrıştırılmış olabilir. Başvuru öncesinde kaynak duyurudaki şartları kontrol edin.';
     target.replaceChildren(heading,ul,note);
   }
   function updateEvidence(item){
