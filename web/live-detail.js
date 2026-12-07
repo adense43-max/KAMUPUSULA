@@ -173,7 +173,7 @@
       const depMatch=block.match(/\bBölüm\s*[:：]\s*/i);
       let education=depMatch?block.slice(0,depMatch.index).replace(/[|]\s*$/,'').trim():block;
       let departments=depMatch?block.slice(depMatch.index+depMatch[0].length).trim():'';
-      departments=departments.split(/\\s+(?:""|—)\\s*[:：]|\\s+Başvuru şartları\\b/i)[0].trim();
+      departments=departments.split(/[ ]+(?:""|—)[ ]*[:：]|[ ]+Başvuru şartları\b/i)[0].trim();
       const nextHeader=(departments||block).match(titleAndScore);
       if(nextHeader){
         const tail=(departments||block);
