@@ -70,7 +70,7 @@
         grid.append(fact);
       });
       root.append(grid);
-      section('İlanın özeti', item.ai_readable_content || item.description || 'İlan özeti henüz hazırlanmadı.');
+      section('İlanın ayrıntıları', item.description || 'Orijinal ilan açıklaması kaynak sayfadan alınamadı.');
       if (Array.isArray(rules.special_conditions) && rules.special_conditions.length) section('Özel şartlar', rules.special_conditions);
       if (Array.isArray(rules.required_documents) && rules.required_documents.length) section('Gerekli belgeler', rules.required_documents);
       if (Array.isArray(item.positions) && item.positions.length) section('Pozisyonlar', item.positions);
