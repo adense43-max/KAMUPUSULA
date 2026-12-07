@@ -118,15 +118,15 @@
       const value=node.querySelector('strong')?.textContent?.trim();
       if(label&&value&&value!=='Belirtilmemiş')previous.set(label,value);
     });
+    const positionRows=extractNoticePositions(item);
+    const hasSeparatePositions=positionRows.length>1;
     const facts=[
       ['Kurum',item.institution],['Şehir',item.city],['Alım türü',item.recruitment_type],
       ['Kontenjan',item.vacancy_count],['İlan tarihi',date(item.announcement_start_date)],
       ['Başvuru başlangıcı',date(item.application_start_date)],['Son başvuru',date(item.application_end_date||item.deadline)],
-      ['KPSS puan türü',list(rules.kpss_score_types)],[
-        Array.isArray(rules.position_details)&&rules.position_details.length?'Kadroya göre asgari KPSS':'Asgari KPSS puanı',
-        rules.kpss_min_score
-      ],
-      ['KPSS yılı',rules.kpss_year],['Öğrenim',list(rules.education_levels)],['Bölüm',list(rules.departments)],
+      ...(!hasSeparatePositions?[['KPSS puan türü',list(rules.kpss_score_types)],
+        ['Asgari KPSS puanı',rules.kpss_min_score],['KPSS yılı',rules.kpss_year],
+        ['Öğrenim',list(rules.education_levels)],['Bölüm',list(rules.departments)]]:[]),
       ['Yaş',rules.age_min||rules.age_max?String(rules.age_min||'—')+' - '+String(rules.age_max||'—'):'' ],
       ['Cinsiyet',rules.gender],['Ehliyet',list(rules.driving_license)],['İkamet şartı',rules.residency_requirement]
     ];
@@ -141,16 +141,56 @@
     const marker=/Kadro\s*(?:No|Numarası|Numara)\s*[:：#-]?\s*(\d{5,7})/gi;
     const hits=[];let match;
     while((match=marker.exec(raw))!==null)hits.push({id:match[1],start:match.index,end:marker.lastIndex});
-    return hits.map((hit,index)=>{
-      const next=hits[index+1];
-      let text=raw.slice(hit.end,next?next.start:raw.length);
-      text=text.split(/(?:Başvuruda\s+istenen\s+belgeler|Başvuru\s+için\s+gerekli\s+belgeler|İlan\s+metni|Genel\s+ve\s+Özel\s+Şartlar)/i)[0].trim();
-      text=text.replace(/^(?:İlan\s+Açıklaması\s*[:：]?\s*)/i,'').trim();
-      const program=(text.match(/Anabilim\s+dalı\s*\/\s*Program\s*[:：]?\s*([^.;]{3,120})/i)||[])[1];
-      const department=(text.match(/Bölüm\s*[:：]?\s*([^.;]{3,120})/i)||[])[1];
-      const name=(program||department||'Kadro şartları').replace(/\s+/g,' ').trim();
-      return {id:hit.id,name,text};
-    }).filter(x=>x.text.length>15);
+    if(hits.length){
+      return hits.map((hit,index)=>{
+        const next=hits[index+1];
+        const text=raw.slice(hit.end,next?next.start:raw.length).trim();
+        const education=(text.match(/Öğrenim\s*[:：]?\s*([^|]+)/i)||[])[1]||'';
+        const departments=(text.match(/Bölüm\s*[:：]?\s*([^|]+(?:\|[^|]+)*)/i)||[])[1]||'';
+        const score=(text.match(/KPSS\s*(P\d+)\s*(?:(\d{2,3})\s*puandan\s*az\s*olmamak|en\s*az\s*(\d{2,3})\s*puan)?/i)||[]);
+        return {id:hit.id,name:'Kadro No: '+hit.id,education:education.trim(),departments:departments.trim(),scoreType:score[1]||'',minimumScore:score[2]||score[3]||'',text};
+      }).filter(x=>x.text.length>15);
+    }
+
+    // Kadro numarası bulunmayan ilanlarda her Öğrenim alanını ayrı kadro şartı olarak ele al.
+    const edu=/Öğrenim\s*[:：]/gi, marks=[];let em;
+    while((em=edu.exec(raw))!==null)marks.push({start:em.index,valueStart:edu.lastIndex});
+    if(!marks.length)return [];
+    const titleAndScore=/(Destek\s+Personeli(?:\s*\([^)]*\))?|Büro\s+Görevlisi|Koruma\s+ve\s+Güvenlik\s+Görevlisi|Uzman\s+Yardımcısı|Uzman|Mühendis|Mimar|Avukat|Tekniker|Teknisyen|Memur|Şoför|İşçi)\s+KPSS\s*(P\d+)\s*(?:(\d{2,3})\s*puandan\s*az\s*olmamak|en\s*az\s*(\d{2,3})\s*puan)?/i;
+    const scoreOnly=/KPSS\s*(P\d+)\s*(?:(\d{2,3})\s*puandan\s*az\s*olmamak|en\s*az\s*(\d{2,3})\s*puan)?/i;
+    const parsed=[];
+    let pending={name:'',scoreType:'',minimumScore:''};
+    const firstPrefix=raw.slice(0,marks[0].start);
+    const firstHeader=firstPrefix.match(titleAndScore);
+    if(firstHeader)pending={name:firstHeader[1].trim(),scoreType:firstHeader[2].toUpperCase(),minimumScore:firstHeader[3]||firstHeader[4]||''};
+    else {
+      const firstScore=firstPrefix.match(scoreOnly);
+      if(firstScore)pending={name:'',scoreType:firstScore[1].toUpperCase(),minimumScore:firstScore[2]||firstScore[3]||''};
+    }
+    marks.forEach((mark,index)=>{
+      const next=marks[index+1];
+      const block=raw.slice(mark.valueStart,next?next.start:raw.length).trim();
+      const depMatch=block.match(/\bBölüm\s*[:：]\s*/i);
+      let education=depMatch?block.slice(0,depMatch.index).replace(/[|]\s*$/,'').trim():block;
+      let departments=depMatch?block.slice(depMatch.index+depMatch[0].length).trim():'';
+      const nextHeader=(departments||block).match(titleAndScore);
+      if(nextHeader){
+        const tail=(departments||block);
+        departments=tail.slice(0,nextHeader.index).trim();
+      }
+      const ownScore=block.match(scoreOnly);
+      parsed.push({
+        id:String(index+1),
+        name:pending.name||('Kadro '+(index+1)+' · unvan kaynak metinde ayrı belirtilmemiş'),
+        education:education.replace(/^[:：]\s*/,'').trim(),
+        departments:departments.replace(/[|]\s*$/,'').trim(),
+        scoreType:pending.scoreType||(ownScore?ownScore[1].toUpperCase():''),
+        minimumScore:pending.minimumScore||(ownScore?(ownScore[2]||ownScore[3]||''):''),
+        text:[education,departments].filter(Boolean).join(' | ')
+      });
+      pending=nextHeader?{name:nextHeader[1].trim(),scoreType:nextHeader[2].toUpperCase(),minimumScore:nextHeader[3]||nextHeader[4]||''}:{name:'',scoreType:'',minimumScore:''};
+    });
+    return parsed.filter(x=>x.education||x.departments);
   }
   function updatePositions(item,rules){
     const target=$('#live-position-section');if(!target)return;
@@ -168,10 +208,17 @@
         if(index===0)card.open=true;
         const summary=document.createElement('summary');
         const title=document.createElement('span');title.textContent=p.name;
-        const number=document.createElement('b');number.textContent='Kadro No: '+p.id;
+        const number=document.createElement('b');number.textContent=p.id&&/^\d{5,7}$/.test(p.id)?'Kadro No: '+p.id:'Kadro '+(index+1);
         summary.append(title,number);
         const body=document.createElement('div');body.className='position-condition';
-        const paragraph=document.createElement('p');paragraph.textContent=p.text;body.append(paragraph);
+        const fields=[['KPSS puan türü',p.scoreType],['Asgari KPSS puanı',p.minimumScore],['Öğrenim',p.education],['Bölümler',p.departments]]
+          .filter(([,value])=>value&&String(value).trim());
+        fields.forEach(([label,value])=>{
+          const row=document.createElement('p');row.className='position-meta';
+          const b=document.createElement('b');b.textContent=label+': ';
+          row.append(b,document.createTextNode(String(value)));body.append(row);
+        });
+        if(!fields.length){const paragraph=document.createElement('p');paragraph.textContent=p.text||'Kaynak metinde bu kadroya ait ayrıntı ayrıştırılamadı.';body.append(paragraph);}
         card.append(summary,body);cards.append(card);
       });
       content.append(cards);
@@ -201,16 +248,19 @@
         content.append(cards);
       }
     }
-    const departments=rules.departments||item.departments||[];
-    const conditions=rules.department_conditions||rules.department_requirements||rules.department_requirement||rules.department_condition||[];
-    const conditionList=Array.isArray(conditions)?conditions:(conditions?[conditions]:[]);
-    const departmentRows=(Array.isArray(departments)?departments:typeof departments==='string'?departments.split(/[,;/|]/).map(x=>x.trim()).filter(Boolean):[]).map((department,index)=>[department,conditionList[index]||list(rules.education_levels)||'İlanda ayrıca belirtilmemiş']);
-    if(!departmentRows.length)conditionList.forEach(value=>departmentRows.push(['Belirtilen bölüm şartı',value]));
-    if(departmentRows.length){
-      const h=document.createElement('h2');h.textContent='Bölüm şartları';content.append(h);
-      const grid=document.createElement('div');grid.className='position-detail-list';
-      departmentRows.forEach(([name,condition])=>{const card=document.createElement('article');card.className='position-detail-card';const title=document.createElement('h3');title.textContent=name;const p=document.createElement('p');p.textContent=condition;card.append(title,p);grid.append(card)});
-      content.append(grid);
+    // Ayrı kadro kartları oluşturulduysa tüm ilan bölümlerini ikinci kez genel şart gibi gösterme.
+    if(!extracted.length){
+      const departments=rules.departments||item.departments||[];
+      const conditions=rules.department_conditions||rules.department_requirements||rules.department_requirement||rules.department_condition||[];
+      const conditionList=Array.isArray(conditions)?conditions:(conditions?[conditions]:[]);
+      const departmentRows=(Array.isArray(departments)?departments:typeof departments==='string'?departments.split(/[,;/|]/).map(x=>x.trim()).filter(Boolean):[]).map((department,index)=>[department,conditionList[index]||list(rules.education_levels)||'İlanda ayrıca belirtilmemiş']);
+      if(!departmentRows.length)conditionList.forEach(value=>departmentRows.push(['Belirtilen bölüm şartı',value]));
+      if(departmentRows.length){
+        const h=document.createElement('h2');h.textContent='Bölüm şartları';content.append(h);
+        const grid=document.createElement('div');grid.className='position-detail-list';
+        departmentRows.forEach(([name,condition])=>{const card=document.createElement('article');card.className='position-detail-card';const title=document.createElement('h3');title.textContent=name;const p=document.createElement('p');p.textContent=condition;card.append(title,p);grid.append(card)});
+        content.append(grid);
+      }
     }
     if(content.childNodes.length)target.replaceChildren(...content.childNodes);
   }
