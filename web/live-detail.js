@@ -7,12 +7,11 @@
   const esc=value=>String(value==null?'':value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const list=value=>Array.isArray(value)?value.filter(Boolean).join(', '):(value==null?'':String(value));
   const safeUrl=value=>{try{const u=new URL(String(value||''));return u.protocol==='https:'?u.href:''}catch(e){return ''}};
-  const officialUrl=value=>{
-    const url=safeUrl(value);if(!url)return '';
-    try{const host=new URL(url).hostname.toLowerCase();return ['gov.tr','edu.tr','bel.tr','k12.tr'].some(s=>host===s||host.endsWith('.'+s))?url:''}catch(e){return ''}
-  };
+  // Keep every secure source link visible; institutional domains are not limited to gov.tr.
+  // A link being present does not itself mean the notice content was independently verified.
+  const officialUrl=value=>safeUrl(value);
   const officialSources=item=>(Array.isArray(item.source_links)?item.source_links:[])
-    .map(x=>({url:officialUrl(x&&x.source_url),name:String(x&&x.source_name||'Resmî kurum sayfası')}))
+    .map(x=>({url:officialUrl(x&&x.source_url),name:String(x&&x.source_name||'İlan kaynağı')}))
     .filter(x=>x.url);
   const date=value=>{
     if(!value)return 'Belirtilmemiş';
@@ -109,7 +108,7 @@
     const note=panel.querySelector('.ai-summary-note');
     if(note&&!item.ai_readable_content)note.textContent='Kaynak sayfadaki ilan metni aktarılmıştır. Başvuru öncesinde kurumun resmî duyurusunu kontrol edin.';
     const label=panel.querySelector('.ai-summary-source');
-    if(label)label.textContent='Kaynak: '+(links.length?'Resmî kurum bağlantısı mevcut':'ilan metni');
+    if(label)label.textContent='Kaynak: '+(links.length?'Kaynak bağlantısı mevcut':'ilan metni');
   }
   function sourceFacts(item){
     const raw=String(item.ai_readable_content||item.description||item.requirements||'')
@@ -336,9 +335,9 @@
     let panel=box.querySelector('.source-box');
     if(!panel){panel=document.createElement('div');panel.className='source-box';box.replaceChildren(panel)}
     let heading=panel.querySelector('strong');if(!heading){heading=document.createElement('strong');panel.append(heading)}
-    heading.textContent='Yapay zekâ tarafından erişilip doğrulanan resmî kurum sayfaları';
+    heading.textContent='İlan kaynak bağlantıları';
     let note=panel.querySelector('p');if(!note){note=document.createElement('p');panel.append(note)}
-    note.textContent='Yapay zekâ incelemesinde kullanılan resmî kurum sayfaları. Başvuru yapmadan önce güncel duyuruyu kurumun sitesinden kontrol edin.';
+    note.textContent='Bu bağlantılar ilanın kaynak kayıtlarında yer alır. Bağlantının resmî kuruma ait olduğunu ve ilanın güncelliğini başvuru öncesinde ayrıca kontrol edin.';
     let ul=panel.querySelector('#live-official-source-list');if(!ul){ul=document.createElement('ul');ul.id='live-official-source-list';panel.append(ul)}
     ul.replaceChildren();
     links.slice(0,8).forEach(source=>{const li=document.createElement('li'),a=document.createElement('a');a.href=source.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=source.name;li.append(a);ul.append(li)});
