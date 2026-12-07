@@ -20,14 +20,24 @@
     return isNaN(d.getTime())?'Belirtilmemiş':d.toLocaleDateString('tr-TR');
   };
   function summaryHtml(value){
-    const lines=String(value||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-    const hidden=new Set(['ilan türü','son başvuru','başvuru başlangıcı','başvuru başlangıç tarihi','kontenjan','ilan tarihi']);
+    let source=String(value||'').replace(/\s+/g,' ').trim();
+    const formalStart=source.search(/\b(?:başvuru\s+şartları|genel\s+şartlar|özel\s+şartlar)\b/i);
+    if(formalStart>0&&formalStart<1800)source=source.slice(formalStart);
+    source=source
+      .replace(/\s+(?=(?:I\.?\s*)?GENEL\s+ŞARTLAR\s*[:：]?)/gi,'\n\n')
+      .replace(/\s+(?=(?:II\.?\s*)?ÖZEL\s+ŞARTLAR\s*[:：]?)/gi,'\n\n')
+      .replace(/\s+(?=(?:BAŞVURU\s+ŞARTLARI|BAŞVURU\s+ŞEKLİ|SINAV\s+VE\s+SONUÇ\s+TARİHLERİ|İLETİŞİM\s+BİLGİLERİ)\s*[:：]?)/gi,'\n\n')
+      .replace(/\s+(?=\d{1,2}\.\s+)/g,'\n');
+    const lines=source.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+    const hidden=new Set(['ilan türü','son başvuru','başvuru başlangıcı','başvuru başlangıç tarihi','kontenjan','ilan tarihi','sınav türü','başvuru yeri']);
     const paired=new Set(['ilan türü','son başvuru','son başvuru tarihi','başvuru başlangıcı','başvuru başlangıç tarihi','kontenjan','sınav türü','sınav şekli','öğrenim düzeyi','öğrenim durumu','bölüm','başvuru yeri','başvuru yöntemi','başvuru şekli','başvuru adresi','çalışma şekli','deneyim','yabancı dil şartı','gerekli belgeler','başvuru belgeleri','özel şartlar']);
     const facts=[],body=[];let i=0;
     while(i<lines.length){
       const line=lines[i++];
-      if(/\b\d+\s*gün\s*kaldı\b/i.test(line)&&line.length<100)continue;
-      let m=line.match(/^([^:：]{2,55})\s*[:：]\s*(.+)$/);
+      if(/\b\d+\s*gün\s+kaldı\b/i.test(line)&&line.length<100)continue;
+      const heading=/^(?:(?:I|II|III|IV|V)\.?\s*)?(?:GENEL ŞARTLAR|ÖZEL ŞARTLAR|BAŞVURU ŞARTLARI|BAŞVURU ŞEKLİ|SINAV VE SONUÇ TARİHLERİ|İLETİŞİM BİLGİLERİ)\s*[:：]?$/i;
+      if(heading.test(line)){body.push('## '+line);continue}
+      const m=line.match(/^([^:：]{2,55})\s*[:：]\s*(.+)$/);
       if(m){
         const key=m[1].trim().toLocaleLowerCase('tr-TR');
         if(hidden.has(key))continue;
@@ -35,9 +45,9 @@
       }
       const key=line.replace(/[:：]$/,'').trim().toLocaleLowerCase('tr-TR');
       if(paired.has(key)&&i<lines.length){
-        const value=lines[i++];
+        const next=lines[i++];
         if(hidden.has(key))continue;
-        facts.push([line.replace(/[:：]$/,''),value]);continue;
+        facts.push([line.replace(/[:：]$/,''),next]);continue;
       }
       if(/^(?:son başvuru|başvuru başlangıcı|kontenjan|ilan türü)$/i.test(line))continue;
       body.push(line);
