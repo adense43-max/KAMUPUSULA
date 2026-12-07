@@ -70,7 +70,36 @@
         grid.append(fact);
       });
       root.append(grid);
-      section('İlanın ayrıntıları', item.description || 'Orijinal ilan açıklaması kaynak sayfadan alınamadı.');
+      const descriptionSection = el('section', null, 'dynamic-detail-section');
+      descriptionSection.append(el('h2', 'İlanın ayrıntıları'));
+      const descriptionBody = el('div', null, 'listing-description-html');
+      const rawDescription = String(item.description || '');
+      const parsedDescription = new DOMParser().parseFromString(rawDescription, 'text/html');
+      const allowedTags = new Set(['P','BR','DIV','SECTION','ARTICLE','H1','H2','H3','H4','H5','H6','UL','OL','LI','STRONG','B','EM','I','U','BLOCKQUOTE','TABLE','THEAD','TBODY','TFOOT','TR','TH','TD','A','HR','SUP','SUB']);
+      const cleanNode = node => {
+        if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.textContent || '');
+        if (node.nodeType !== Node.ELEMENT_NODE) return document.createDocumentFragment();
+        if (!allowedTags.has(node.tagName)) {
+          const fragment = document.createDocumentFragment();
+          Array.from(node.childNodes).forEach(child => fragment.append(cleanNode(child)));
+          return fragment;
+        }
+        const clean = document.createElement(node.tagName.toLowerCase());
+        if (node.tagName === 'A') {
+          try {
+            const href = new URL(node.getAttribute('href') || '', location.origin);
+            if (href.protocol === 'https:' || (href.origin === location.origin && href.pathname.startsWith('/'))) {
+              clean.href = href.href; clean.target = '_blank'; clean.rel = 'nofollow noopener noreferrer';
+            }
+          } catch (_) {}
+        }
+        Array.from(node.childNodes).forEach(child => clean.append(cleanNode(child)));
+        return clean;
+      };
+      Array.from(parsedDescription.body.childNodes).forEach(node => descriptionBody.append(cleanNode(node)));
+      if (!descriptionBody.childNodes.length) descriptionBody.textContent = 'Orijinal ilan açıklaması kaynak sayfadan alınamadı.';
+      descriptionSection.append(descriptionBody);
+      root.append(descriptionSection);
       if (Array.isArray(rules.special_conditions) && rules.special_conditions.length) section('Özel şartlar', rules.special_conditions);
       if (Array.isArray(rules.required_documents) && rules.required_documents.length) section('Gerekli belgeler', rules.required_documents);
       if (Array.isArray(item.positions) && item.positions.length) section('Pozisyonlar', item.positions);
