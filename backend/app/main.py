@@ -840,10 +840,14 @@ def listing_dict(row):
         item["description"] = clean_listing_text(item["description"])
     # Preserve headings and bullet line breaks in the structured AI summary.
     if isinstance(item.get("ai_readable_content"), str):
-        summary = item["ai_readable_content"].strip()
-        # Hide legacy summaries that accidentally incorporated aggregator UI badges.
-        if (re.search(r"\b\d+\s*gün\s+kaldı\b", summary, re.I)
-                and re.search(r"\bKaynak\s*:\s*(?:Kariyer Kapısı|MemuRobotu)", summary, re.I)):
+        summary = clean_listing_text(item["ai_readable_content"].strip())
+        # Older AI summaries mixed aggregator badges and source attribution into the notice.
+        polluted = (
+            re.search(r"resm[iî]\\s+ilan\\s+sayfası\\s*\\(\\s*pdf\\s+kayd", summary, re.I)
+            or re.search(r"Kaynak\\s*:\\s*(?:Kariyer Kapısı|MemuRobotu|SBB Kamu İlan)", summary, re.I)
+            or re.search(r"\\b\\d+\\s+gün\\s+kaldı\\b", summary, re.I)
+        )
+        if polluted:
             summary = ""
         item["ai_readable_content"] = summary
     for json_field, fallback in (("eligibility_rules", {}), ("positions", []), ("ai_evidence", [])):
