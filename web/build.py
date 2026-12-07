@@ -1434,6 +1434,8 @@ def main():
         jid = int(j.get("id"))
         path = job_url(j)
         title = str(j.get("title") or "Kamu personel alımı")
+        title = re.split(r"\\s+(?=Bölüm\\s*[:：])", title, maxsplit=1, flags=re.I)[0].strip()
+        title = re.sub(r"\\s+", " ", title).strip(" -–—:;,.")
         seo_page_title = str(j.get("seo_title") or "").strip() or (title+" | "+str(j.get("institution") or "KamuPusula")+" | KamuPusula")
         seo_page_description = str(j.get("seo_description") or "").strip()
         seo_page_keywords = str(j.get("seo_keywords") or "").strip()
