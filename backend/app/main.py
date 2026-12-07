@@ -68,18 +68,20 @@ async def lifespan(app: FastAPI):
     # AI enrichment remains disabled; scheduled source scanning is independently configurable.
     init_db()
     seed_default_guide_content()
+    repair_task = asyncio.create_task(_startup_memurobotu_notice_repair())
     scanner_task = None
     if os.getenv("KAMUPUSULA_AUTO_SCAN_ENABLED", "false").lower() == "true":
         scanner_task = asyncio.create_task(_automatic_memurobotu_loop())
     try:
         yield
     finally:
-        if scanner_task:
-            scanner_task.cancel()
-            try:
-                await scanner_task
-            except asyncio.CancelledError:
-                pass
+        for task in (repair_task, scanner_task):
+            if task:
+                task.cancel()
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
 
 
 app = FastAPI(title="KamuPusula API", version="0.2.0", lifespan=lifespan)
@@ -1641,6 +1643,39 @@ def ingest_memurobotu(background_tasks: BackgroundTasks, request: Request,
 
 
 _MEMUROBOTU_REFRESH_JOB = {"status":"idle","started_at":None,"finished_at":None,"result":None,"error":None}
+
+def _run_memurobotu_notice_repair_once():
+    """Re-import current MemuRobotu pages once after the notice parser correction."""
+    with connect() as db:
+        db.execute("""CREATE TABLE IF NOT EXISTS app_migrations (
+            name TEXT PRIMARY KEY, applied_at TEXT NOT NULL
+        )""")
+        applied = db.execute("SELECT name FROM app_migrations WHERE name=?",
+                             ("memurobotu_notice_parser_v2",)).fetchone()
+    if applied:
+        return {"status":"skipped","reason":"already_applied"}
+    candidates = fetch_memurobotu_announcements()
+    result = _ingest_candidates(candidates, "MemuRobotu")
+    with connect() as db:
+        db.execute("INSERT INTO app_migrations(name,applied_at) VALUES(?,?)",
+                   ("memurobotu_notice_parser_v2", source_checked_at()))
+    return result
+
+
+async def _startup_memurobotu_notice_repair():
+    """Refresh existing public records once so the corrected notice parser reaches live pages."""
+    if _MEMUROBOTU_REFRESH_JOB.get("status") == "running":
+        return
+    _MEMUROBOTU_REFRESH_JOB.update({"status":"running","started_at":source_checked_at(),
+                                    "finished_at":None,"result":None,"error":None})
+    try:
+        result = await asyncio.to_thread(_run_memurobotu_notice_repair_once)
+        _MEMUROBOTU_REFRESH_JOB.update({"status":"completed","finished_at":source_checked_at(),
+                                        "result":result,"error":None})
+    except Exception as exc:
+        _MEMUROBOTU_REFRESH_JOB.update({"status":"failed","finished_at":source_checked_at(),
+                                        "result":None,"error":f"{type(exc).__name__}: {str(exc)[:1200]}"})
+
 
 def _run_memurobotu_refresh(force_summary_refresh=False):
     try:
