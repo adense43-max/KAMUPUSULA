@@ -223,13 +223,25 @@ def _date(text):
     except ValueError:
         return None
 
+def _is_recruitment_listing(label):
+    title = re.sub(r"\\s+", " ", str(label or "")).strip()
+    if len(title) < 12 or title.casefold() in {"ilan detayı", "ilan detay", "devamını oku"}:
+        return False
+    if re.search(r"sonuçları|sonuçları açıklandı|sınav takvimi|tercih kılavuzu|rehber|başvuru sonuçları|yerleştirme sonuçları", title, re.I):
+        return False
+    return bool(re.search(
+        r"alım|alımı|alacak|alınacak|personel|memur|işçi|istihdam|öğretmen|hemşire|mühendis|tekniker|teknisyen|şoför|zabıta|itfaiye|güvenlik görevlisi|uzman yardımcısı|sözleşmeli bilişim",
+        title, re.I,
+    ))
+
+
 def _listing_links(html):
     p = _HTML(); p.feed(html); p.close()
     links, seen = [], set()
     for href, label in p.links:
         if not href: continue
         url = urljoin(BASE_URL, href)
-        if _listing_url(url) and url not in seen:
+        if _listing_url(url) and url not in seen and _is_recruitment_listing(label):
             seen.add(url); links.append((url, label))
     return links, p
 
