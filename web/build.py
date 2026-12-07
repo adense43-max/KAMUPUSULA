@@ -763,7 +763,7 @@ def shell(title, description, path, body, active="", robots="index,follow", sche
     canonical = BASE + path
     jsonld = ""
     if schema:
-        jsonld = '<script type="application/ld+json">' + json.dumps(schema, ensure_ascii=False).replace("</", "<\/") + "</script>"
+        jsonld = '<script type="application/ld+json">' + json.dumps(schema, ensure_ascii=False).replace("</", "<\\/") + "</script>"
     org = {"@context":"https://schema.org","@type":"Organization","name":"KamuPusula","url":BASE+"/","description":"Kamu personel alım ilanlarını keşfetmeye yardımcı olan bağımsız bilgilendirme platformu."}
     website = {"@context":"https://schema.org","@type":"WebSite","name":"KamuPusula","url":BASE+"/","inLanguage":"tr-TR","publisher":{"@type":"Organization","name":"KamuPusula"}}
     base_schema = '<script type="application/ld+json">'+json.dumps({"@context":"https://schema.org","@graph":[org,website]},ensure_ascii=False)+'</script>'
@@ -811,7 +811,7 @@ def publish_preference_robot(jobs):
             "url": job_url(job), "source": safe_http_url(job.get("source_url")),
             "rules": rules, "text": str(job_text(job) or "")[:5000]
         })
-    data = json.dumps(records, ensure_ascii=False, separators=(",", ":")).replace("</", "<\/")
+    data = json.dumps(records, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     city_options = "".join(f'<option value="{esc(x)}">{esc(x)}</option>' for x in cities)
     kind_options = "".join(f'<option value="{esc(x)}">{esc(x)}</option>' for x in kinds)
     inner = f"""
