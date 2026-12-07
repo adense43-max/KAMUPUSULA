@@ -110,28 +110,44 @@
     const label=panel.querySelector('.ai-summary-source');
     if(label)label.textContent='Kaynak: '+(links.length?'Resmî kurum sayfaları doğrulandı':'ilan metni');
   }
+  function sourceFacts(item){
+    const raw=String(item.ai_readable_content||item.description||item.requirements||'')
+      .replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/\\s+/g,' ').trim();
+    const result={};
+    const range=raw.match(/Başvuru\\s*Tarihleri\\s*[:：]?\\s*(\\d{1,2})\\s+([A-Za-zÇĞİÖŞÜçğıöşü]+)\\s+(20\\d{2})\\s*[-–]\\s*(\\d{1,2})\\s+([A-Za-zÇĞİÖŞÜçğıöşü]+)\\s+(20\\d{2})/i);
+    const months={ocak:'01','şubat':'02',mart:'03',nisan:'04','mayıs':'05',haziran:'06',temmuz:'07','ağustos':'08',eylül:'09',ekim:'10',kasım:'11',aralık:'12'};
+    const iso=(d,m,y)=>months[String(m).toLocaleLowerCase('tr-TR')]?y+'-'+months[String(m).toLocaleLowerCase('tr-TR')]+'-'+String(d).padStart(2,'0'):'';
+    if(range){result.application_start_date=iso(range[1],range[2],range[3]);result.application_end_date=iso(range[4],range[5],range[6]);}
+    const region=raw.match(/(?:Mardin\\s*,?\\s*Batman\\s*,?\\s*Siirt\\s*(?:ve|,)\\s*Şırnak|Şırnak\\s*,?\\s*Siirt\\s*,?\\s*Batman\\s*(?:ve|,)\\s*Mardin)\\s+illerinde\\s+çalıştırılmak\\s+üzere/i);
+    if(region)result.city='Mardin, Batman, Siirt ve Şırnak';
+    const count=raw.match(/(\\d{1,3})\\s*\\(\\s*[a-zçğıöşü]+\\s*\\)\\s*(?:adet\\s+)?(?:uzman\\s+personel|personel)\\s+alımı/i);
+    if(count)result.vacancy_count=Number(count[1]);
+    result.has_position_table=/Bölüm\\s+Başvuru\\s+Puan Türü\\s+Personel Sayısı\\s+Sınava Çağrılacak Aday Sayısı/i.test(raw);
+    return result;
+  }
   function updateFacts(item,rules){
     const target=$('#live-detail-facts');if(!target)return;
-    const previous=new Map();
-    target.querySelectorAll('.fact').forEach(node=>{
-      const label=node.querySelector('span')?.textContent?.trim();
-      const value=node.querySelector('strong')?.textContent?.trim();
-      if(label&&value&&value!=='Belirtilmemiş')previous.set(label,value);
-    });
+    const source=sourceFacts(item);
     const positionRows=extractNoticePositions(item);
-    const hasSeparatePositions=positionRows.length>1;
+    const hasPositionTable=source.has_position_table||positionRows.length>1;
+    const city=source.city||item.city;
+    const vacancy=source.vacancy_count||item.vacancy_count;
+    const start=item.application_start_date||source.application_start_date;
+    const end=item.application_end_date||source.application_end_date||item.deadline;
     const facts=[
-      ['Kurum',item.institution],['Şehir',item.city],['Alım türü',item.recruitment_type],
-      ['Kontenjan',item.vacancy_count],['İlan tarihi',date(item.announcement_start_date)],
-      ['Başvuru başlangıcı',date(item.application_start_date)],['Son başvuru',date(item.application_end_date||item.deadline)],
-      ...(!hasSeparatePositions?[['KPSS puan türü',list(rules.kpss_score_types)],
+      ['Kurum',item.institution],['Şehir / çalışma bölgesi',city],['Alım türü',item.recruitment_type],
+      ['Kontenjan',vacancy],['İlan tarihi',date(item.announcement_start_date)],
+      ['Başvuru başlangıcı',date(start)],['Son başvuru',date(end)],
+      ...(!hasPositionTable?[['KPSS puan türü',list(rules.kpss_score_types)],
         ['Asgari KPSS puanı',rules.kpss_min_score],['KPSS yılı',rules.kpss_year],
         ['Öğrenim',list(rules.education_levels)],['Bölüm',list(rules.departments)]]:[]),
-      ['Yaş',rules.age_min||rules.age_max?String(rules.age_min||'—')+' - '+String(rules.age_max||'—'):'' ],
-      ['Cinsiyet',rules.gender],['Ehliyet',list(rules.driving_license)],['İkamet şartı',rules.residency_requirement]
+      ...(!hasPositionTable?[
+        ['Yaş',rules.age_min||rules.age_max?String(rules.age_min||'—')+' - '+String(rules.age_max||'—'):'' ],
+        ['Cinsiyet',rules.gender],['Ehliyet',list(rules.driving_license)],['İkamet şartı',rules.residency_requirement]
+      ]:[])
     ];
     const fragment=document.createDocumentFragment();
-    facts.forEach(([label,value])=>fragment.append(fact(label,(value==null||value==='')?previous.get(label)||'Belirtilmemiş':value)));
+    facts.forEach(([label,value])=>fragment.append(fact(label,value==null||value===''?'Belirtilmemiş':value)));
     target.replaceChildren(fragment);
   }
   function extractNoticePositions(item){
@@ -190,7 +206,14 @@
     const target=$('#live-position-section');if(!target)return;
     const content=document.createElement('div');
     const extracted=extractNoticePositions(item);
+    const source=sourceFacts(item);
     const details=Array.isArray(rules.position_details)?rules.position_details:[];
+    if(source.has_position_table&&!extracted.length&&!details.length){
+      const heading=document.createElement('h2');heading.textContent='Kadro ve bölüm tablosu';
+      const note=document.createElement('p');note.className='position-section-intro';
+      note.textContent='Resmî ilanda birden fazla bölüm, KPSS puan türü ve kontenjan grubu bulunuyor. Bu grupların eşleşmesi güvenilir biçimde ayrılamadığı için tek bir KPSS şartı tüm ilana uygulanmadı. Başvuru yapacağınız grubu resmî tablodan kontrol edin.';
+      content.append(heading,note);target.replaceChildren(...content.childNodes);return;
+    }
     const raw=Array.isArray(item.positions)?item.positions:[];
     const positions=extracted.length?extracted:(details.length?details:raw);
     if(extracted.length){
