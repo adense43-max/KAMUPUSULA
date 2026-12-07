@@ -193,7 +193,7 @@ def enrich_candidate_with_rules(candidate):
             raw_score = position.get("kpss_min_score") or position.get("minimum_kpss_score")
             if raw_score in (None, ""):
                 continue
-            match = re.search(r"(?<!\\d)(\\d{2,3})(?!\\d)", str(raw_score))
+            match = re.search(r"(?<!\d)(\d{2,3})(?!\d)", str(raw_score))
             if match and 0 <= int(match.group(1)) <= 100:
                 score_text = str(int(match.group(1)))
                 if score_text not in position_scores:
