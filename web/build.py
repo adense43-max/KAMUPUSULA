@@ -1332,19 +1332,21 @@ def main():
  function render(j){
   const url='/ilan/'+slug(j.title)+'-'+encodeURIComponent(j.id)+'/',r=j.eligibility_rules||{};
   const list=v=>Array.isArray(v)?v.filter(Boolean).join(', '):(v||'');
-  const sourceText=[j.description,j.ai_readable_content,j.requirements,j.application_method].filter(Boolean).join(' ');
+  const positionText=(Array.isArray(j.positions)?j.positions:[]).map(p=>typeof p==='string'?p:(p&&typeof p==='object'?Object.values(p).filter(v=>v!==null&&v!==undefined).join(' '):'')).join(' ');
+  const ruleText=JSON.stringify(r);
   const fold=v=>String(v||'').normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').replace(/ı/g,'i').toLocaleLowerCase('tr-TR');
   let edu=list(r.education_levels||j.education_levels);
   if(!edu){const t=fold(sourceText),levels=[];if(/lise mezunu|ortaogretim|orta ogretim/.test(t))levels.push('Lise');if(/onlisans|on lisans/.test(t))levels.push('Ön lisans');if(/lisans mezunu|lisans program/.test(t))levels.push('Lisans');edu=levels.join(', ')}
   edu=edu||'İlanda belirtilmemiş';
   let dept=list(r.departments||r.department_requirement||r.department_condition||j.departments);
   if(!dept){const m=sourceText.match(/[^.\\n]{0,90}(?:bölümünden|programından|mezunu|mezun olmak)[^.\\n]{0,90}/i);dept=m?m[0].replace(/\\s+/g,' ').trim():'İlanda belirtilmemiş'}
-  let kpss=list(r.kpss_score_types||j.kpss_score_types);
-  if(!kpss){const matches=sourceText.toUpperCase().match(/\\bP[1-9]\\b/g);kpss=matches?[...new Set(matches)].join(', '):(r.kpss_required===false?'KPSS şartı yok':'Belirtilmemiş')}
-  let minScore=r.kpss_min_score??r.min_kpss_score??r.minimum_kpss_score??j.kpss_min_score;
-  const positionScores=Array.isArray(r.position_details)?r.position_details.map(p=>p.kpss_min_score??p.minimum_kpss_score??p.minimum_score).filter(v=>v!==null&&v!==undefined&&v!=='').map(Number).filter(v=>Number.isFinite(v)&&v>=0&&v<=100):[];
+  let kpss=list(r.kpss_score_types||r.kpss_score_type||j.kpss_score_types||j.kpss_score_type);
+  if(!kpss){const matches=[...sourceText.toUpperCase().matchAll(/\\bKPSS\\s*(P\\s*[1-9]{1,2})\\b|\\b(P\\s*[1-9]{1,2})\\b/g)].map(m=>(m[1]||m[2]).replace(/\\s+/g,''));kpss=matches.length?[...new Set(matches)].join(', '):(r.kpss_required===false?'KPSS şartı yok':'Belirtilmemiş')}
+  let minScore=r.kpss_min_score??r.min_kpss_score??r.minimum_kpss_score??r.minimum_score??r.kpss_base_score??j.kpss_min_score??j.minimum_kpss_score;
+  const positionRows=[...(Array.isArray(r.position_details)?r.position_details:[]),...(Array.isArray(r.positions)?r.positions:[]),...(Array.isArray(j.positions)&&j.positions.some(p=>p&&typeof p==='object')?j.positions.filter(p=>p&&typeof p==='object'):[])];
+  const positionScores=positionRows.map(p=>p.kpss_min_score??p.min_kpss_score??p.minimum_kpss_score??p.minimum_score??p.kpss_base_score).filter(v=>v!==null&&v!==undefined&&v!=='').map(Number).filter(v=>Number.isFinite(v)&&v>=0&&v<=100);
   if(minScore===null||minScore===undefined||minScore===''){
-   const found=[];const patterns=[/KPSS[^.\\n;]{0,150}?(?:en az|asgari|taban|minimum)\\s*[:：]?\\s*(\\d{2,3}(?:[,.]\\d+)?)/ig,/(?:en az|asgari|taban|minimum)\\s*[:：]?\\s*(\\d{2,3}(?:[,.]\\d+)?)\\s*(?:KPSS|puan)/ig];
+   const found=[];const patterns=[/KPSS[^.\\n;]{0,180}?(?:en az|asgari|taban|minimum)\\s*[:：]?\\s*(\\d{2,3}(?:[,.]\\d+)?)/ig,/(?:en az|asgari|taban|minimum)\\s*[:：]?\\s*(\\d{2,3}(?:[,.]\\d+)?)\\s*(?:KPSS|puan)/ig,/(?:P\\s*[1-9]{1,2})[^.\\n;]{0,100}?(?:en az|asgari|taban|minimum)\\s*(\\d{2,3}(?:[,.]\\d+)?)/ig];
    for(const re of patterns){let m;while((m=re.exec(sourceText))!==null){const n=Number(m[1].replace(',','.'));if(n>=0&&n<=100&&!found.includes(n))found.push(n)}}
    found.push(...positionScores);const scores=[...new Set(found)].sort((a,b)=>a-b);
    minScore=scores.length>1?'Kadroya göre '+scores[0]+'–'+scores[scores.length-1]:scores.length?'En az '+scores[0]:(r.kpss_required===false?'Yok':'Belirtilmemiş');
