@@ -559,6 +559,11 @@ def _detail(url, card_label=""):
     text = " ".join(blocks)
     h1 = next((v for tag, v in p.blocks if tag == "h1"), None)
     title = (h1 or card_label or "Kamu personel alım ilanı").strip()
+    # The aggregator may append structured card metadata (department/KPSS) to its heading.
+    # Keep the actual role title separate from those fields.
+    title = re.split(r"\\s+(?=Bölüm\\s*[:：])", title, maxsplit=1, flags=re.I)[0].strip()
+    title = re.split(r"\\s+(?=KPSS\\s*(?:P\\s*\\d+)?(?:\\s|$))", title, maxsplit=1, flags=re.I)[0].strip()
+    title = re.sub(r"\\s+", " ", title).strip(" -–—:;,.")
     institution = "Kurum bilgisi ilan detayında doğrulanacak"
     for href, label in p.links:
         path = urlparse(urljoin(url, href or "")).path
