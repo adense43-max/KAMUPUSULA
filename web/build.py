@@ -367,41 +367,58 @@ def paragraphs(value):
     return "".join("<p>" + esc(x).replace("\n", "<br>") + "</p>" for x in chunks if x.strip())
 
 def ai_summary_html(value):
-    """Render the model's small Markdown subset without trusting generated HTML."""
-    lines = str(value or "").splitlines()
+    """Render imported notice text as readable facts and paragraphs, never raw field dumps."""
+    lines = [line.strip() for line in str(value or "").splitlines() if line.strip()]
+    hidden = {"ilan türü", "son başvuru", "son başvuru tarihi", "başvuru başlangıcı",
+              "başvuru başlangıç tarihi", "kontenjan", "ilan tarihi"}
+    paired = hidden | {"sınav türü", "sınav şekli", "öğrenim düzeyi", "öğrenim durumu",
+                       "bölüm", "başvuru yeri", "başvuru yöntemi", "başvuru şekli",
+                       "başvuru adresi", "çalışma şekli", "deneyim", "yabancı dil şartı",
+                       "gerekli belgeler", "başvuru belgeleri", "özel şartlar"}
+    facts, body = [], []
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        i += 1
+        if re.search(r"\\b\\d+\\s*gün\\s*kaldı\\b", line, re.I) and len(line) < 100:
+            continue
+        match = re.match(r"^([^:：]{2,55})\\s*[:：]\\s*(.+)$", line)
+        if match:
+            key = match.group(1).strip().casefold()
+            if key in hidden:
+                continue
+            if key in paired:
+                facts.append((match.group(1).strip(), match.group(2).strip()))
+                continue
+        key = line.rstrip(":：").strip().casefold()
+        if key in paired and i < len(lines):
+            next_value = lines[i]
+            i += 1
+            if key not in hidden:
+                facts.append((line.rstrip(":："), next_value))
+            continue
+        body.append(line)
     output = []
-    list_open = False
+    if facts:
+        output.append('<div class="notice-inline-facts">' + "".join(
+            '<div class="notice-inline-fact"><b>' + esc(label) + '</b><span>' + esc(value) + '</span></div>'
+            for label, value in facts) + '</div>')
     paragraph = []
-    def close_list():
-        nonlocal list_open
-        if list_open:
-            output.append("</ul>")
-            list_open = False
-    def flush_paragraph():
+    def flush():
         if paragraph:
             output.append("<p>" + esc(" ".join(paragraph)) + "</p>")
             paragraph.clear()
-    for raw in lines:
-        line = raw.strip()
-        if not line:
-            flush_paragraph()
-            close_list()
-        elif line.startswith("## "):
-            flush_paragraph()
-            close_list()
+    for line in body:
+        if line.startswith("## "):
+            flush()
             output.append("<h3>" + esc(line[3:]) + "</h3>")
-        elif line.startswith(("- ", "* ")):
-            flush_paragraph()
-            if not list_open:
-                output.append("<ul>")
-                list_open = True
-            output.append("<li>" + esc(line[2:]) + "</li>")
+        elif line.startswith(("- ", "* ", "• ")):
+            flush()
+            output.append("<ul><li>" + esc(line[2:]) + "</li></ul>")
         else:
-            close_list()
             paragraph.append(line)
-    flush_paragraph()
-    close_list()
-    return "".join(output) or "<p>Özet henüz oluşturulmadı.</p>"
+    flush()
+    return "".join(output) or "<p>İlanın açıklama metni kaynakta ayrı bir bölüm olarak bulunmuyor. Temel bilgiler yukarıdaki ilan kartlarında listelenmiştir. Ayrıntılı koşullar için kaynak duyuruyu inceleyin.</p>"
 
 def fetch_listings():
     last = None
@@ -728,6 +745,7 @@ main{padding:38px 0 75px}.section{margin-top:52px}.section:first-child{margin-to
 .ai-summary-panel h2{margin:4px 0 14px}
 .ai-summary-panel p{line-height:1.8}
 .ai-summary-note{padding:11px 13px;border-radius:9px;background:#edf3ff;color:#435875;font-size:12px}
+.notice-inline-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0 18px}.notice-inline-fact{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid #e2e9f4;border-radius:11px;background:#fff}.notice-inline-fact b{font-size:11px;color:#52647d}.notice-inline-fact span{font-size:13px;font-weight:750;color:#17243a}.ai-summary-body p{margin:10px 0;line-height:1.85}.ai-summary-body h3{margin:20px 0 8px;font-size:16px;color:#173e82}.ai-summary-body ul{padding-left:22px;line-height:1.8}@media(max-width:640px){.notice-inline-facts{grid-template-columns:1fr}}
 .original-notice{margin:20px 0;border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:#fbfcfe}
 .original-notice summary{cursor:pointer;font-weight:850;color:var(--blue)}
 .original-notice[open] summary{margin-bottom:15px}
