@@ -138,60 +138,52 @@
     const raw=String(item.ai_readable_content||item.description||item.requirements||'')
       .replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/\s+/g,' ').trim();
     if(!raw)return [];
-    const marker=/Kadro\s*(?:No|Numarası|Numara)\s*[:：#-]?\s*(\d{5,7})/gi;
-    const hits=[];let match;
-    while((match=marker.exec(raw))!==null)hits.push({id:match[1],start:match.index,end:marker.lastIndex});
+    const role='Destek\\s+Personeli(?:\\s*\\([^)]*\\))?|Büro\\s+Görevlisi|Koruma\\s+ve\\s+Güvenlik\\s+Görevlisi|Uzman\\s+Yardımcısı|Uzman|Mühendis|Mimar|Avukat|Tekniker|Teknisyen|Memur|Şoför|İşçi|Akademik\\s+Personel';
+    const headerRe=new RegExp('('+role+')\\s+KPSS\\s*(P\\d{1,3})(?:\\s*(\\d{2,3})\\s*puandan\\s*az\\s*olmamak|\\s*en\\s*az\\s*(\\d{2,3})\\s*puan)?','gi');
+    const header=value=>{
+      const found=[...String(value||'').matchAll(headerRe)];
+      if(!found.length)return null;
+      const m=found[found.length-1];
+      return {name:m[1].replace(/\s+/g,' ').trim(),scoreType:m[2].toUpperCase(),minimumScore:m[3]||m[4]||''};
+    };
+    const kadro=/Kadro\s*(?:No|Numarası|Numara)\s*[:：#-]?\s*(\d{5,7})/gi,hits=[];let km;
+    while((km=kadro.exec(raw))!==null)hits.push({id:km[1],end:kadro.lastIndex});
     if(hits.length){
-      return hits.map((hit,index)=>{
-        const next=hits[index+1];
-        const text=raw.slice(hit.end,next?next.start:raw.length).trim();
+      return hits.map((hit,i)=>{
+        const text=raw.slice(hit.end,hits[i+1]?.start||raw.length).trim();
         const education=(text.match(/Öğrenim\s*[:：]?\s*([^|]+)/i)||[])[1]||'';
-        const departments=(text.match(/Bölüm\s*[:：]?\s*([^|]+(?:\|[^|]+)*)/i)||[])[1]||'';
-        const score=(text.match(/KPSS\s*(P\d+)\s*(?:(\d{2,3})\s*puandan\s*az\s*olmamak|en\s*az\s*(\d{2,3})\s*puan)?/i)||[]);
-        return {id:hit.id,name:'Kadro No: '+hit.id,education:education.trim(),departments:departments.trim(),scoreType:score[1]||'',minimumScore:score[2]||score[3]||'',text};
+        const departments=(text.match(/Bölüm\s*[:：]?\s*([\s\S]*?)(?=\s+(?:Destek\s+Personeli|Büro\s+Görevlisi|Memur|Mühendis|Tekniker|Uzman)\b|$)/i)||[])[1]||'';
+        const h=header(text),score=text.match(/KPSS\s*(P\d{1,3})\s*(?:(\d{2,3})\s*puandan\s*az\s*olmamak|en\s*az\s*(\d{2,3})\s*puan)?/i);
+        return {id:hit.id,name:h?.name||'Kadro '+(i+1)+' · unvan kaynakta ayrı belirtilmemiş',
+          education:education.trim(),departments:departments.trim(),
+          scoreType:h?.scoreType||score?.[1]?.toUpperCase()||'',minimumScore:h?.minimumScore||score?.[2]||score?.[3]||'',text};
       }).filter(x=>x.text.length>15);
     }
-
-    // Kadro numarası bulunmayan ilanlarda her Öğrenim alanını ayrı kadro şartı olarak ele al.
-    const edu=/Öğrenim\s*[:：]/gi, marks=[];let em;
-    while((em=edu.exec(raw))!==null)marks.push({start:em.index,valueStart:edu.lastIndex});
+    const marker=/Öğrenim\s*[:：]/gi,marks=[];let m;
+    while((m=marker.exec(raw))!==null)marks.push({start:m.index,valueStart:marker.lastIndex});
     if(!marks.length)return [];
-    const titleAndScore=/(Destek\s+Personeli(?:\s*\([^)]*\))?|Büro\s+Görevlisi|Koruma\s+ve\s+Güvenlik\s+Görevlisi|Uzman\s+Yardımcısı|Uzman|Mühendis|Mimar|Avukat|Tekniker|Teknisyen|Memur|Şoför|İşçi)\s+KPSS\s*(P\d+)\s*(?:(\d{2,3})\s*puandan\s*az\s*olmamak|en\s*az\s*(\d{2,3})\s*puan)?/i;
-    const scoreOnly=/KPSS\s*(P\d+)\s*(?:(\d{2,3})\s*puandan\s*az\s*olmamak|en\s*az\s*(\d{2,3})\s*puan)?/i;
+    let pending=header(raw.slice(0,marks[0].start));
     const parsed=[];
-    let pending={name:'',scoreType:'',minimumScore:''};
-    const firstPrefix=raw.slice(0,marks[0].start);
-    const firstHeader=firstPrefix.match(titleAndScore);
-    if(firstHeader)pending={name:firstHeader[1].trim(),scoreType:firstHeader[2].toUpperCase(),minimumScore:firstHeader[3]||firstHeader[4]||''};
-    else {
-      const firstScore=firstPrefix.match(scoreOnly);
-      if(firstScore)pending={name:'',scoreType:firstScore[1].toUpperCase(),minimumScore:firstScore[2]||firstScore[3]||''};
-    }
-    marks.forEach((mark,index)=>{
-      const next=marks[index+1];
-      const block=raw.slice(mark.valueStart,next?next.start:raw.length).trim();
-      const depMatch=block.match(/\bBölüm\s*[:：]\s*/i);
-      let education=depMatch?block.slice(0,depMatch.index).replace(/[|]\s*$/,'').trim():block;
-      let departments=depMatch?block.slice(depMatch.index+depMatch[0].length).trim():'';
-      departments=departments.split(/[ ]+(?:""|—)[ ]*[:：]|[ ]+Başvuru şartları\b/i)[0].trim();
-      const nextHeader=(departments||block).match(titleAndScore);
-      if(nextHeader){
-        const tail=(departments||block);
-        departments=tail.slice(0,nextHeader.index).trim();
+    marks.forEach((mark,i)=>{
+      const block=raw.slice(mark.valueStart,marks[i+1]?.start||raw.length).trim();
+      const dep=/\bBölüm\s*[:：]\s*/i.exec(block);
+      const education=dep?block.slice(0,dep.index).replace(/[|]\s*$/,'').trim():block;
+      let departments=dep?block.slice(dep.index+dep[0].length).trim():'';
+      const next=header(departments);
+      if(next){
+        const idx=departments.toLocaleLowerCase('tr-TR').lastIndexOf(next.name.toLocaleLowerCase('tr-TR'));
+        if(idx>=0)departments=departments.slice(0,idx).trim();
       }
-      const ownScore=nextHeader?null:block.match(scoreOnly);
       parsed.push({
-        id:String(index+1),
-        name:pending.name||('Kadro '+(index+1)+' · unvan kaynak metinde ayrı belirtilmemiş'),
+        id:String(i+1),
+        name:pending?.name||'Kadro '+(i+1)+' · unvan kaynakta ayrı belirtilmemiş',
         education:education.replace(/^[:：]\s*/,'').trim(),
         departments:departments.replace(/[|]\s*$/,'').trim(),
-        scoreType:pending.scoreType||(ownScore?ownScore[1].toUpperCase():''),
-        minimumScore:pending.minimumScore||(ownScore?(ownScore[2]||ownScore[3]||''):''),
-        text:[education,departments].filter(Boolean).join(' | ')
+        scoreType:pending?.scoreType||'',minimumScore:pending?.minimumScore||'',text:block
       });
-      pending=nextHeader?{name:nextHeader[1].trim(),scoreType:nextHeader[2].toUpperCase(),minimumScore:nextHeader[3]||nextHeader[4]||''}:{name:'',scoreType:'',minimumScore:''};
+      pending=next;
     });
-    return parsed.filter(x=>x.education||x.departments);
+    return parsed.filter(x=>x.education||x.departments||x.text);
   }
   function updatePositions(item,rules){
     const target=$('#live-position-section');if(!target)return;
