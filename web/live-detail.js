@@ -67,7 +67,7 @@
     if(noticeText){body.innerHTML=summaryHtml(noticeText)}
     else{body.textContent='Kaynak sayfada okunabilir ilan metni henüz bulunamadı.'}
     const heading=panel.querySelector('h2');
-    if(heading&&!item.ai_readable_content)heading.textContent=noticeText?'İlan metni':'İlan metni henüz alınamadı';
+    if(heading&&!item.ai_readable_content)heading.textContent=noticeText?'İlanın ayrıntıları':'İlan metni henüz alınamadı';
     const kicker=panel.querySelector('.ai-summary-kicker');
     if(kicker&&!item.ai_readable_content)kicker.textContent='KAYNAK SAYFADAN ALINDI';
     const note=panel.querySelector('.ai-summary-note');
