@@ -834,7 +834,7 @@ _ACTIVE_DEADLINE_SQL = """(COALESCE(NULLIF(application_end_date,''),NULLIF(deadl
 
 def listing_dict(row):
     item = dict(row)
-    # Older MemuRobotu records included a source attribution sentence in the
+    # Older MemurAlım records included a source attribution sentence in the
     # description. Keep source metadata in its dedicated fields, not in prose.
     if isinstance(item.get("description"), str):
         item["description"] = clean_listing_text(item["description"])
@@ -844,7 +844,7 @@ def listing_dict(row):
         # Older AI summaries mixed aggregator badges and source attribution into the notice.
         polluted = (
             re.search(r"resm[iî]\s+ilan\s+sayfası\s*\(\s*pdf\s+kayd", summary, re.I)
-            or re.search(r"Kaynak\s*:\s*(?:Kariyer Kapısı|MemuRobotu|SBB Kamu İlan)", summary, re.I)
+            or re.search(r"Kaynak\s*:\s*(?:Kariyer Kapısı|MemurAlım|SBB Kamu İlan)", summary, re.I)
             or re.search(r"\b\d+\s+gün\s+kaldı\b", summary, re.I)
         )
         if polluted:
@@ -1011,7 +1011,7 @@ def list_listings(
             seen = {link["source_url"] for link in links}
             primary_host = (urlsplit(str(primary_url or "")).hostname or "").lower().rstrip(".")
             if primary_url and primary_url not in seen and not (
-                (primary_host == "memurobotu.com" or primary_host.endswith(".memurobotu.com")) and links
+                (primary_host == "memuralim.com.tr" or primary_host.endswith(".memuralim.com.tr")) and links
             ):
                 links.append({"source_url": primary_url, "source_name": item.get("source_name") or "Kaynak",
                               "last_checked_at": item.get("last_checked_at")})
@@ -1046,7 +1046,7 @@ def get_listing_detail(listing_id: int):
         primary=item.get("source_url")
         primary_host=(urlsplit(str(primary or "")).hostname or "").lower().rstrip(".")
         if primary and primary not in seen and not (
-            (primary_host=="memurobotu.com" or primary_host.endswith(".memurobotu.com")) and links
+            (primary_host=="memuralim.com.tr" or primary_host.endswith(".memuralim.com.tr")) and links
         ):
             links.append({"source_url":primary,"source_name":item.get("source_name") or "Kaynak",
                           "last_checked_at":item.get("last_checked_at")})
@@ -1164,7 +1164,7 @@ def _identity_text(value: str) -> str:
 
 def _find_duplicate(db, item):
     from difflib import SequenceMatcher
-    # Match both the stable MemuRobotu detail URL and the external application URL.
+    # Match both the stable MemurAlım detail URL and the external application URL.
     # Rejected records are included deliberately: rescanning must never recreate them as pending.
     candidate_urls = list(dict.fromkeys(
         value for value in (item.get("source_reference_url"), item.get("source_url")) if value
@@ -1180,7 +1180,7 @@ def _find_duplicate(db, item):
     institution = _identity_text(item["institution"])
     unknown_institution = " ".join(institution.split()) in {
         _identity_text("İlan sahibi kurum incelemede doğrulanacak"),
-        _identity_text("MemuRobotu – Tüm kamu personel ilanları"),
+        _identity_text("MemurAlım – Tüm kamu personel ilanları"),
     }
     if unknown_institution:
         return None
@@ -1270,7 +1270,7 @@ def _sanitize_candidate_facts(item):
         from urllib.parse import urlparse
         parsed = urlparse(method)
         host = (parsed.hostname or "").lower()
-        if (parsed.scheme not in ("http", "https") or not host or host.endswith("memurobotu.com") or host == "kamuilan.sbb.gov.tr"):
+        if (parsed.scheme not in ("http", "https") or not host or host.endswith("memuralim.com.tr") or host == "kamuilan.sbb.gov.tr"):
             item["application_method"] = None
 
 
@@ -1429,7 +1429,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None, force_s
                     cur_source = db.execute("""INSERT INTO listing_sources
                         (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
                         ON CONFLICT DO NOTHING""",
-                        (duplicate["id"],item.get("source_reference_url") or item["source_url"],"MemuRobotu (ikincil kaynak)" if item.get("source_reference_url") else (item.get("source_name") or source_label),item.get("last_checked_at") or checked))
+                        (duplicate["id"],item.get("source_reference_url") or item["source_url"],"MemurAlım (ikincil kaynak)" if item.get("source_reference_url") else (item.get("source_name") or source_label),item.get("last_checked_at") or checked))
                     if cur_source.rowcount:
                         linked += 1
                     else:
@@ -1468,7 +1468,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None, force_s
                     db.execute("""INSERT INTO listing_sources
                         (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
                         ON CONFLICT DO NOTHING""",
-                        (cur.lastrowid,item.get("source_reference_url") or item["source_url"],"MemuRobotu (ikincil kaynak)" if item.get("source_reference_url") else (item.get("source_name") or source_label),item.get("last_checked_at") or checked))
+                        (cur.lastrowid,item.get("source_reference_url") or item["source_url"],"MemurAlım (ikincil kaynak)" if item.get("source_reference_url") else (item.get("source_name") or source_label),item.get("last_checked_at") or checked))
                     official_url = item.get("official_url")
                     if official_url:
                         db.execute("""INSERT INTO listing_sources
@@ -1603,7 +1603,7 @@ def _run_memurobotu_scan(job_id: str, auto_publish: bool = False):
         source_check = source_rows[0] if source_rows else {}
         report_progress({"stage": "saving", "progress": 85,
                          "completed": 0, "total": len(candidates), "found": len(candidates)})
-        result = _ingest_candidates(candidates, "MemuRobotu", progress_callback=report_progress, auto_publish=auto_publish)
+        result = _ingest_candidates(candidates, "MemurAlım", progress_callback=report_progress, auto_publish=auto_publish)
         result["source_check"] = {
             "result": source_check.get("last_result"),
             "found": source_check.get("candidates_found"),
@@ -1650,7 +1650,7 @@ def ingest_memurobotu(background_tasks: BackgroundTasks, request: Request,
 _MEMUROBOTU_REFRESH_JOB = {"status":"idle","started_at":None,"finished_at":None,"result":None,"error":None}
 
 def _run_memurobotu_notice_repair_once():
-    """Re-import current MemuRobotu pages once after the notice parser correction."""
+    """Re-import current MemurAlım pages once after the notice parser correction."""
     with connect() as db:
         db.execute("""CREATE TABLE IF NOT EXISTS app_migrations (
             name TEXT PRIMARY KEY, applied_at TEXT NOT NULL
@@ -1660,7 +1660,7 @@ def _run_memurobotu_notice_repair_once():
     if applied:
         return {"status":"skipped","reason":"already_applied"}
     candidates = fetch_memurobotu_announcements()
-    result = _ingest_candidates(candidates, "MemuRobotu")
+    result = _ingest_candidates(candidates, "MemurAlım")
     with connect() as db:
         db.execute("INSERT INTO app_migrations(name,applied_at) VALUES(?,?)",
                    ("memurobotu_notice_parser_v2", source_checked_at()))
@@ -1685,14 +1685,14 @@ async def _startup_memurobotu_notice_repair():
 def _run_memurobotu_refresh(force_summary_refresh=False):
     try:
         candidates = fetch_memurobotu_announcements()
-        # Also revisit every archived MemuRobotu detail URL already linked to a record.
+        # Also revisit every archived MemurAlım detail URL already linked to a record.
         # This includes expired/older notices that are no longer on the live listing pages.
         with connect() as db:
             archived_urls = db.execute("""SELECT DISTINCT source_url FROM listing_sources
                 WHERE source_url LIKE ?
                 UNION SELECT source_url FROM listings
                 WHERE source_url LIKE ?""",
-                ("https://memurobotu.com/ilan/%", "https://memurobotu.com/ilan/%")).fetchall()
+                ("https://memuralim.com.tr/ilan/%", "https://memuralim.com.tr/ilan/%")).fetchall()
         known_urls = {str(item.get("source_reference_url") or "") for item in candidates}
         historical_urls = [str(row["source_url"]) for row in archived_urls
                            if row["source_url"] and str(row["source_url"]) not in known_urls]
@@ -1706,7 +1706,7 @@ def _run_memurobotu_refresh(force_summary_refresh=False):
                     except Exception:
                         continue
         candidates.extend(historical_rows)
-        result = _ingest_candidates(candidates, "MemuRobotu", force_summary_refresh=force_summary_refresh)
+        result = _ingest_candidates(candidates, "MemurAlım", force_summary_refresh=force_summary_refresh)
         result["historical_source_pages_checked"] = len(historical_rows)
         result["historical_source_pages_found"] = len(historical_urls)
         _MEMUROBOTU_REFRESH_JOB.update({"status":"completed","finished_at":source_checked_at(),"result":result,"error":None})
@@ -1720,7 +1720,7 @@ def refresh_memurobotu_listings(background_tasks: BackgroundTasks, request: Requ
     """Re-read source pages and fill missing fields on existing listings without changing review status."""
     require_admin(request, x_admin_token)
     if _MEMUROBOTU_JOB.get("status") == "running":
-        raise HTTPException(409, "MemuRobotu taraması devam ediyor; bitince tüm ilanları güncelleyebilirsiniz.")
+        raise HTTPException(409, "MemurAlım taraması devam ediyor; bitince tüm ilanları güncelleyebilirsiniz.")
     if _MEMUROBOTU_REFRESH_JOB.get("status") == "running":
         return {"status":"running"}
     _MEMUROBOTU_REFRESH_JOB.update({"status":"running","started_at":source_checked_at(),
@@ -1758,13 +1758,13 @@ def memurobotu_scan_status(request: Request, x_admin_token: str | None = Header(
 
 @app.post("/admin/ingest/all")
 def ingest_all(request: Request, x_admin_token: str | None = Header(default=None)):
-    """Backward-compatible route; it now scans only MemuRobotu Personel Alımı."""
+    """Backward-compatible route; it now scans only MemurAlım Personel Alımı."""
     require_admin(request, x_admin_token)
     try:
         candidates = fetch_memurobotu_announcements()
     except Exception as exc:
-        raise HTTPException(502, f"MemuRobotu şu anda okunamadı: {type(exc).__name__}") from exc
-    return {"source":"MemuRobotu – Tüm kamu personel ilanları",**_ingest_candidates(candidates,"MemuRobotu")}
+        raise HTTPException(502, f"MemurAlım şu anda okunamadı: {type(exc).__name__}") from exc
+    return {"source":"MemurAlım – Tüm kamu personel ilanları",**_ingest_candidates(candidates,"MemurAlım")}
 
 
 
@@ -1914,7 +1914,7 @@ def listing_source_links(listing_id: int):
         primary=dict(row)
         primary_host=(urlsplit(str(primary.get("source_url") or "")).hostname or "").lower().rstrip(".")
         if primary.get("source_url") and primary["source_url"] not in seen and not (
-            (primary_host=="memurobotu.com" or primary_host.endswith(".memurobotu.com")) and links
+            (primary_host=="memuralim.com.tr" or primary_host.endswith(".memuralim.com.tr")) and links
         ):
             links.append(primary)
         return links
