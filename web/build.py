@@ -380,9 +380,9 @@ def ai_summary_html(value):
     while i < len(lines):
         line = lines[i]
         i += 1
-        if re.search(r"\\b\\d+\\s*gün\\s*kaldı\\b", line, re.I) and len(line) < 100:
+        if re.search(r"\b\d+\s*gün\s*kaldı\b", line, re.I) and len(line) < 100:
             continue
-        match = re.match(r"^([^:：]{2,55})\\s*[:：]\\s*(.+)$", line)
+        match = re.match(r"^([^:：]{2,55})\s*[:：]\s*(.+)$", line)
         if match:
             key = match.group(1).strip().casefold()
             if key in hidden:
