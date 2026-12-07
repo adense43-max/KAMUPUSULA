@@ -24,6 +24,10 @@
     card.dataset.deadline=item.application_end_date||item.deadline||'';
     card.dataset.posted=item.announcement_start_date||'';card.dataset.vacancy=item.vacancy_count==null?'':String(item.vacancy_count);
     set(card,'h3 a',item.title||'Kamu personel alımı');
+    // Always route live cards through the API-backed detail page. Static SEO pages may not exist for listings added after the last site build.
+    const detailUrl='/ilan-detay/?id='+encodeURIComponent(item.id);
+    const titleLink=card.querySelector('h3 a');if(titleLink)titleLink.href=detailUrl;
+    card.querySelectorAll('a.text-link[href*="/ilan/"]').forEach(link=>{link.href=detailUrl;});
     set(card,'.institution',item.institution||'Kurum bilgisi');
     set(card,'.pill',item.recruitment_type||'Personel alımı');
     set(card,'.institution-type-label',item.institution_type||'Kamu kurumu');
