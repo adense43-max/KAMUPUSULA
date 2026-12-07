@@ -21,10 +21,21 @@ def clean_listing_text(value) -> str:
     value = re.sub(r"(?i)memurobotu\s+bir\s+kamu\s+kurumu\s+sitesi\s+değildir\s*\.?", "", value)
     removable_trailing_labels = {"kesfet", "yasal", "destek"}
     paragraphs = []
+    ignored_source_blocks = {
+        "puan şartı", "puan şartı yok", "ilan belgeleri", "resmî ilan sayfası",
+        "resmi ilan sayfasi", "pdf", "açık kadrolar", "acik kadrolar",
+        "ilan geneli", "kadro ayrıntıları", "kadro ayrintilari",
+    }
     for paragraph in re.split(r"\n\s*\n|\r\n|\r", value):
         clean = re.sub(r"\s+", " ", paragraph).strip(" \t|–—-")
-        if clean:
-            paragraphs.append(clean)
+        key = _normalized_label(clean)
+        if not clean or key in ignored_source_blocks:
+            continue
+        if re.match(r"^Kaynak\s*:", clean, re.I):
+            continue
+        if re.search(r"\b\d+\s*gün\s+kaldı\b", clean, re.I) and len(clean) < 120:
+            continue
+        paragraphs.append(clean)
 
     # Only strip source navigation/footer labels when they form the final
     # standalone paragraphs. Keep the same words everywhere in the actual
