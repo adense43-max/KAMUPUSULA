@@ -29,8 +29,8 @@ window.addEventListener('message',event=>{if(event.origin!==location.origin||!ev
 async function refreshWorkflowTable(){
  try{
   const [scan,refresh,queue,stats]=await Promise.all([
-   api('/admin/ingest/memurobotu/status'),
-   api('/admin/refresh/memurobotu/status'),
+   api('/admin/ingest/memuralim/status'),
+   api('/admin/refresh/memuralim/status'),
    api('/admin/summaries/queue/status'),
    api('/admin/dashboard/stats')
   ]);
@@ -56,7 +56,7 @@ const scanStages={queued:0,connecting:0,listing:1,details:2,saving:3,ready:3,par
 const scanLabels={queued:'Tarama kuyruğa alındı',connecting:'Kaynağa bağlanılıyor',listing:'İlan sayfaları listeleniyor',details:'İlan detayları çekiliyor',saving:'İlanlar veritabanına kaydediliyor',ready:'Kayıt işlemi tamamlandı',completed:'Tarama tamamlandı',failed:'Tarama başarısız'};
 function setScanStep(stage){const current=scanStages[stage]??-1;['connect','list','detail','save','done'].forEach((name,index)=>{const element=$('scan-step-'+name);element.className='step'+(current>index?' done':current===index?' now':'');element.querySelector('.stepmark').textContent=current>index?'✓':String(index+1)})}
 async function refreshScan(){try{
- const status=await api('/admin/ingest/memurobotu/status'),result=status.result||{},progress=Math.max(0,Math.min(100,Number(status.progress)||0));
+ const status=await api('/admin/ingest/memuralim/status'),result=status.result||{},progress=Math.max(0,Math.min(100,Number(status.progress)||0));
  const partial=status.status==='partial',finished=status.status==='completed'||partial;
  $('scan-title').textContent=status.status==='running'?'MemurAlım taraması sürüyor':partial?'MemurAlım taraması kısmi tamamlandı':status.status==='completed'?'MemurAlım taraması tamamlandı':status.status==='failed'?'Tarama tamamlanamadı':'Tarama bekleniyor';
  $('scan-stage').textContent=scanLabels[status.stage]||'Henüz başlatılmadı';$('scan-percent').textContent=progress+'%';$('scan-progress-fill').style.width=progress+'%';document.querySelector('[role="progressbar"]').setAttribute('aria-valuenow',String(progress));setScanStep(status.stage);
