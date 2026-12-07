@@ -77,56 +77,65 @@ class _HTML(HTMLParser):
 
 
 class _ArticleContent(HTMLParser):
-    """Read visible text only from the source page's .article-content container."""
-    BLOCK_TAGS = {"p", "br", "div", "section", "article", "h1", "h2", "h3", "h4", "h5", "h6", "li", "tr"}
-    SKIP_TAGS = {"script", "style", "noscript", "svg", "iframe"}
-
+    """Capture safe semantic HTML from the source page's .article-content container."""
+    ALLOWED = {"p", "br", "div", "section", "article", "h1", "h2", "h3", "h4", "h5", "h6",
+               "ul", "ol", "li", "strong", "b", "em", "i", "u", "blockquote", "table",
+               "thead", "tbody", "tfoot", "tr", "th", "td", "a", "hr", "sup", "sub"}
+    VOID = {"br", "hr"}
+    SKIP_TAGS = {"script", "style", "noscript", "svg", "iframe", "template", "form", "button"}
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.depth = 0
         self.skip_depth = 0
         self.parts = []
-
+        self.open_tags = []
     def handle_starttag(self, tag, attrs):
         tag = tag.lower()
         attrs = dict(attrs)
         if self.depth:
             if self.skip_depth:
-                if tag in self.SKIP_TAGS:
-                    self.skip_depth += 1
+                if tag in self.SKIP_TAGS: self.skip_depth += 1
                 return
             if tag in self.SKIP_TAGS:
                 self.skip_depth = 1
                 return
+            if tag not in self.ALLOWED: return
             if tag == "div":
                 self.depth += 1
-            if tag in self.BLOCK_TAGS:
-                self.parts.append("\\n")
+            if tag == "a":
+                href = (attrs.get("href") or "").strip()
+                if href.startswith("https://") or href.startswith("http://") or href.startswith("/") or href.startswith("#"):
+                    self.parts.append('<a href="' + html.escape(href, quote=True) + '" rel="nofollow noopener noreferrer">')
+                    self.open_tags.append("a")
+                    return
+            if tag in self.VOID:
+                self.parts.append("<" + tag + ">")
+            else:
+                self.parts.append("<" + tag + ">")
+                self.open_tags.append(tag)
             return
         if tag == "div" and "article-content" in (attrs.get("class") or "").split():
             self.depth = 1
-
     def handle_endtag(self, tag):
         tag = tag.lower()
-        if not self.depth:
-            return
+        if not self.depth: return
         if self.skip_depth:
-            if tag in self.SKIP_TAGS:
-                self.skip_depth = max(0, self.skip_depth - 1)
+            if tag in self.SKIP_TAGS: self.skip_depth = max(0, self.skip_depth - 1)
             return
-        if tag == "div":
-            self.depth -= 1
-        if tag in self.BLOCK_TAGS:
-            self.parts.append("\\n")
-
+        if tag == "div": self.depth -= 1
+        if tag in self.ALLOWED and tag not in self.VOID:
+            if tag in self.open_tags:
+                while self.open_tags:
+                    opened = self.open_tags.pop()
+                    self.parts.append("</" + opened + ">")
+                    if opened == tag: break
     def handle_data(self, data):
         if self.depth and not self.skip_depth:
-            self.parts.append(data)
-
-    def text(self):
-        value = "".join(self.parts)
-        lines = [re.sub(r"[ \\t]+", " ", line).strip() for line in value.splitlines()]
-        return clean_listing_text("\\n\\n".join(line for line in lines if line))
+            self.parts.append(html.escape(data, quote=False))
+    def html(self):
+        while self.open_tags:
+            self.parts.append("</" + self.open_tags.pop() + ">")
+        return "".join(self.parts).strip()[:40000]
 
 def checked_at():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -776,7 +785,7 @@ def _detail(url, card_label=""):
     article_content = _ArticleContent()
     article_content.feed(html)
     article_content.close()
-    description = article_content.text()[:40000]
+    description = article_content.html()
 
     city = None
     city_match = re.search(r"\b(Adana|Ankara|Antalya|Aydın|Bursa|Denizli|Diyarbakır|Erzurum|Eskişehir|Gaziantep|İstanbul|İzmir|Kayseri|Konya|Kütahya|Malatya|Manisa|Mersin|Muğla|Samsun|Trabzon|Van)\b", institution, re.I)
