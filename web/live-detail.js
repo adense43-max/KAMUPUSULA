@@ -173,12 +173,13 @@
       const depMatch=block.match(/\bBölüm\s*[:：]\s*/i);
       let education=depMatch?block.slice(0,depMatch.index).replace(/[|]\s*$/,'').trim():block;
       let departments=depMatch?block.slice(depMatch.index+depMatch[0].length).trim():'';
+      departments=departments.split(/\\s+(?:""|—)\\s*[:：]|\\s+Başvuru şartları\\b/i)[0].trim();
       const nextHeader=(departments||block).match(titleAndScore);
       if(nextHeader){
         const tail=(departments||block);
         departments=tail.slice(0,nextHeader.index).trim();
       }
-      const ownScore=block.match(scoreOnly);
+      const ownScore=nextHeader?null:block.match(scoreOnly);
       parsed.push({
         id:String(index+1),
         name:pending.name||('Kadro '+(index+1)+' · unvan kaynak metinde ayrı belirtilmemiş'),
