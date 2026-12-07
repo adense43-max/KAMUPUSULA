@@ -121,6 +121,138 @@ def admin_login(payload: dict, request: Request):
 def admin_session(request: Request):
     return {"authenticated": request.session.get("admin_authenticated") is True}
 
+
+def _news_slug(value: str) -> str:
+    import re
+    value = str(value or "").strip().lower()
+    for old, new in (("ı","i"),("ğ","g"),("ü","u"),("ş","s"),("ö","o"),("ç","c")):
+        value = value.replace(old, new)
+    value = re.sub(r"[^a-z0-9]+", "-", value).strip("-")
+    return value[:180] or uuid.uuid4().hex[:12]
+
+
+def _news_dict(row):
+    if not row:
+        return None
+    item = dict(row)
+    item["is_breaking"] = bool(item.get("is_breaking"))
+    return item
+
+
+def _news_payload(payload: dict, existing_id: int | None = None):
+    title = str(payload.get("title") or "").strip()
+    body = str(payload.get("body") or "").strip()
+    if len(title) < 5 or len(title) > 240:
+        raise HTTPException(422, "Haber başlığı 5-240 karakter olmalıdır.")
+    if not body or len(body) > 100000:
+        raise HTTPException(422, "Haber metni boş olamaz ve 100.000 karakteri aşamaz.")
+    slug = _news_slug(payload.get("slug") or title)
+    with connect() as db:
+        row = db.execute("SELECT id FROM news_articles WHERE slug=?", (slug,)).fetchone()
+    if row and (existing_id is None or int(row["id"]) != existing_id):
+        raise HTTPException(409, "Bu haber bağlantısı zaten kullanılıyor.")
+    status = str(payload.get("status") or "draft")
+    if status not in {"draft", "published"}:
+        raise HTTPException(422, "Haber durumu geçersiz.")
+    def safe_url(value, label):
+        value = str(value or "").strip()
+        if not value:
+            return None
+        if len(value) > 2000 or not value.startswith(("https://", "http://")):
+            raise HTTPException(422, label + " geçerli bir http(s) bağlantısı olmalıdır.")
+        return value
+    return {
+        "title": title, "slug": slug,
+        "summary": str(payload.get("summary") or "").strip()[:600],
+        "body": body, "category": str(payload.get("category") or "Genel").strip()[:60] or "Genel",
+        "image_url": safe_url(payload.get("image_url"), "Görsel adresi"),
+        "source_url": safe_url(payload.get("source_url"), "Kaynak adresi"),
+        "status": status, "is_breaking": bool(payload.get("is_breaking")),
+    }
+
+
+@app.get("/news")
+def public_news(limit: int = Query(default=20, ge=1, le=100), breaking_only: bool = False):
+    with connect() as db:
+        sql = "SELECT * FROM news_articles WHERE status='published'"
+        params = []
+        if breaking_only:
+            sql += " AND is_breaking=?"
+            params.append(True)
+        sql += " ORDER BY is_breaking DESC, published_at DESC, id DESC LIMIT ?"
+        params.append(limit)
+        rows = db.execute(sql, tuple(params)).fetchall()
+    return [_news_dict(row) for row in rows]
+
+
+@app.get("/news/{slug}")
+def public_news_detail(slug: str):
+    with connect() as db:
+        row = db.execute(
+            "SELECT * FROM news_articles WHERE slug=? AND status='published'", (slug,)
+        ).fetchone()
+    if not row:
+        raise HTTPException(404, "Haber bulunamadı")
+    return _news_dict(row)
+
+
+@app.get("/admin/news")
+def admin_news(request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    with connect() as db:
+        rows = db.execute("SELECT * FROM news_articles ORDER BY updated_at DESC, id DESC").fetchall()
+    return [_news_dict(row) for row in rows]
+
+
+@app.post("/admin/news")
+def create_news(payload: dict, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    item = _news_payload(payload)
+    now = datetime.now(timezone.utc).isoformat()
+    published_at = now if item["status"] == "published" else None
+    with connect() as db:
+        cur = db.execute("""INSERT INTO news_articles
+            (title,slug,summary,body,category,image_url,source_url,status,is_breaking,published_at,created_at,updated_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (item["title"],item["slug"],item["summary"],item["body"],item["category"],
+             item["image_url"],item["source_url"],item["status"],item["is_breaking"],
+             published_at,now,now))
+        row = db.execute("SELECT * FROM news_articles WHERE id=?", (cur.lastrowid,)).fetchone()
+    return _news_dict(row)
+
+
+@app.put("/admin/news/{news_id}")
+def update_news(news_id: int, payload: dict, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    item = _news_payload(payload, news_id)
+    now = datetime.now(timezone.utc).isoformat()
+    with connect() as db:
+        old = db.execute("SELECT * FROM news_articles WHERE id=?", (news_id,)).fetchone()
+        if not old:
+            raise HTTPException(404, "Haber bulunamadı")
+        published_at = old["published_at"]
+        if item["status"] == "published" and not published_at:
+            published_at = now
+        if item["status"] == "draft":
+            published_at = None
+        db.execute("""UPDATE news_articles SET title=?,slug=?,summary=?,body=?,category=?,
+            image_url=?,source_url=?,status=?,is_breaking=?,published_at=?,updated_at=? WHERE id=?""",
+            (item["title"],item["slug"],item["summary"],item["body"],item["category"],
+             item["image_url"],item["source_url"],item["status"],item["is_breaking"],
+             published_at,now,news_id))
+        row = db.execute("SELECT * FROM news_articles WHERE id=?", (news_id,)).fetchone()
+    return _news_dict(row)
+
+
+@app.delete("/admin/news/{news_id}")
+def delete_news(news_id: int, request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    with connect() as db:
+        cur = db.execute("DELETE FROM news_articles WHERE id=?", (news_id,))
+    if cur.rowcount == 0:
+        raise HTTPException(404, "Haber bulunamadı")
+    return {"deleted": True, "id": news_id}
+
 @app.get("/admin/settings/openai-key")
 def admin_openai_key_status(request: Request, x_admin_token: str | None = Header(default=None)):
     require_admin(request, x_admin_token)
