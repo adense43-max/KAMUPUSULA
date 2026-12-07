@@ -422,6 +422,18 @@ def fetch_listings():
                 time.sleep(min(12, 3 + attempt * 2))
     raise RuntimeError(f"Yayın güvenliği için derleme durduruldu; ilan API'sine erişilemiyor: {last}")
 
+def fetch_news():
+    """Read published administrator-managed news; site build stays safe if there are no articles."""
+    try:
+        req = Request(API + "/news?limit=100", headers={"Accept": "application/json", "User-Agent": "KamuPusulaSiteBuilder/1.0"})
+        with urlopen(req, timeout=20) as response:
+            data = json.loads(response.read().decode("utf-8"))
+        return data if isinstance(data, list) else []
+    except Exception as exc:
+        print(f"Haber API'si okunamadı; canlı haber akışı istemci tarafından yüklenecek: {exc}", flush=True)
+        return []
+
+
 def job_url(job):
     return "/ilan/" + slugify(job.get("title")) + "-" + str(job.get("id")) + "/"
 
@@ -648,6 +660,7 @@ def job_card(job):
 def nav(active=""):
     links = [
         ("İlanlar","/ilanlar/","ilanlar"),
+        ("Haberler","/haberler/","haberler"),
         ("Tercih Robotu","/tercih-robotu/","tercih"),
         ("Kurumlar","/kurumlar/","kurumlar"),
         ("KPSS Rehberi","/kpss-rehberi/","rehber"),
@@ -931,6 +944,7 @@ def application_checklist_markup():
 
 def main():
     fetched_jobs = fetch_listings()
+    news_items = fetch_news()
     fetched_jobs = [j for j in fetched_jobs if j.get("id") is not None]
     jobs = [j for j in fetched_jobs if job_is_live(j)]
     excluded_jobs = len(fetched_jobs) - len(jobs)
@@ -1211,6 +1225,19 @@ def main():
     (OUT/"assets/site.js").write_text(js, encoding="utf-8")
     # Use a rolling seven-day window, labelled accurately and rendered with a real SVG icon.
     deadline_ribbon = deadline_ribbon_markup(jobs)
+    def news_card_html(article):
+        slug = str(article.get("slug") or "")
+        title = str(article.get("title") or "KamuPusula haberi")
+        summary = str(article.get("summary") or str(article.get("body") or "")[:190])
+        image = str(article.get("image_url") or "").strip()
+        image_html = f'<img src="{esc(image)}" alt="" loading="lazy">' if image.startswith(("https://","http://")) else ""
+        breaking = '<span class="news-breaking-label">SON DAKİKA</span>' if article.get("is_breaking") else ""
+        return f'<article class="news-card">{image_html}<div class="news-card-body"><div class="news-meta">{breaking}<span>{esc(article.get("category") or "Haber")}</span></div><h3>{esc(title)}</h3><p>{esc(summary)}</p><a href="/haberler/?slug={esc(slug)}">Haberi oku →</a></div></article>'
+    news_cards = "".join(news_card_html(item) for item in news_items[:3])
+    news_cards_all = "".join(news_card_html(item) for item in news_items)
+    breaking_links = "".join(f'<a href="/haberler/?slug={esc(item.get("slug") or "")}">{esc(item.get("title") or "Son dakika")}</a>' for item in news_items if item.get("is_breaking"))
+    news_empty = '<div class="news-empty">Henüz haber yayımlanmadı. Yeni haberler burada görünecek.</div>'
+    news_home_section = f'<section class="section news-home-section"><div class="section-heading"><div><span class="section-kicker">KAMU GÜNDEMİ</span><h2>Son dakika ve güncel haberler</h2><p>Kamu, personel alımı ve sınav gündeminden gelişmeler.</p></div><a class="section-link" href="/haberler/">Tüm haberler →</a></div><div class="breaking-news-strip"><b>SON DAKİKA</b><div id="home-breaking-news">{breaking_links or "Güncel son dakika haberi bulunmuyor."}</div></div><div class="news-home-grid" id="home-news-grid">{news_cards or news_empty}</div></section>'
     province_options = "".join(f'<option value="{esc(c)}">{esc(c)}</option>' for c in all_provinces)
     home_map_compass = f'''<section class="section discovery-section"><div class="section-heading"><div><h2>Türkiye ilan haritası</h2><p>81 ilin gerçek sınırları ve şehir adlarıyla ilan yoğunluğunu incele. Bir ile dokunarak ilanlarını görüntüle.</p></div><span class="map-legend"><i></i> İlan yoğunluğu</span></div><div class="discovery-grid"><article class="map-panel"><div class="map-panel-top"><b>81 ilde kamu ilanları</b><span>{sum(city_metrics[x]["count"] for x in all_provinces)} şehir bazlı kayıt</span></div><div class="map-canvas-scroll"><svg id="kp-turkey-map" class="turkey-map" viewBox="0 0 980 500" role="img" aria-label="Türkiye’nin 81 il sınırını ve ilan yoğunluğunu gösteren harita"></svg></div><div class="map-footnote">İl renkleri ilan sayısını gösterir; her il adı seçilebilir. Sınır verisi OpenStreetMap katkıcılarından alınmıştır (ODbL 1.0).</div></article><article class="compass-panel"><div class="compass-kicker">KAMUPUSULA · ŞEHRİNİN PUSULASI</div><div class="compass-graphic" aria-hidden="true"><span class="compass-n">K</span><span class="compass-e">D</span><span class="compass-s">G</span><span class="compass-w">B</span><div class="compass-needle" id="kp-compass-needle"><i></i></div><div class="compass-hub"></div></div><label class="compass-select-label" for="kp-city-select">Şehrini seç</label><select id="kp-city-select"><option value="">Şehir seçin</option>{province_options}</select><button type="button" class="compass-location-button" id="kp-location-button">{icon_svg("map-pin")} Konumumu bul</button><p class="compass-summary" id="kp-city-summary" aria-live="polite">Şehrini seç veya konum izni ver; ilan pusulanı ayarlayalım.</p><a id="kp-city-link" class="compass-results-link" href="/ilanlar/">Şehir ilanlarını görüntüle →</a></article></div></section>'''
     home = f'''<section class="hero"><div class="container hero-grid"><div><span class="eyebrow"><i class="pulse"></i> KAMU PERSONEL ALIMLARI TEK PLATFORMDA</span><h1>Güncel {len(jobs):,} kamu ilanını tek yerde bul.</h1><p>Memur, sözleşmeli personel ve kamu işçisi alım ilanlarını tek yerde incele. Kurum, şehir ve alım türüne göre ara; başvuru öncesinde resmî kaynağı kontrol et.</p><form class="search-panel home-search" action="/ilanlar/" method="get" role="search" aria-label="Kamu personel ilanı ara"><input name="q" list="institution-options" aria-label="Kurum veya pozisyon" placeholder="Kurum veya pozisyon (örn. zabıt katibi)"><datalist id="institution-options">{institution_options}</datalist><div class="home-search-fields"><label><span>Şehir</span><input name="city" list="city-options" aria-label="Şehir" placeholder="Tüm şehirler"><datalist id="city-options">{city_options}</datalist></label><label><span>İlan türü</span><select name="kind" aria-label="İlan türü"><option value="">Tüm ilan türleri</option>{kind_select_options}</select></label></div><button type="submit">İlan ara&nbsp; →</button></form><div class="hero-note">Ücretsiz ilan keşfi · Resmî kaynak bağlantıları · Türkiye geneli</div></div><aside class="hero-visual"><div class="hero-visual-head"><span><i class="live-dot"></i> YAYINDAKİ DUYURULAR</span><span>GÜNCEL</span></div><div class="hero-count">{len(jobs):,}</div><div class="hero-count-label">güncel ilan yayında</div><div class="hero-mini-list"><div class="hero-mini-row"><span class="mini-icon">{icon_svg("search")}</span> Kurum ve pozisyona göre arama</div><div class="hero-mini-row"><span class="mini-icon">{icon_svg("map-pin")}</span> Şehir ve alım türüne göre filtre</div><div class="hero-mini-row"><span class="mini-icon">{icon_svg("check")}</span> Resmî duyuruya doğrudan bağlantı</div></div></aside></div></section>
@@ -1242,6 +1269,7 @@ def main():
       <div class="notice">KamuPusula bağımsız bir bilgilendirme platformudur; resmî kurum değildir. İlan koşulları ve başvuru süreçlerinde ilgili kurumun güncel duyurusu esastır.</div>
     </main>'''
     home = home.replace('      <div class="home-layout">', homepage_experience_panel(jobs) + '\n      <div class="home-layout">', 1)
+    home = home.replace('      <section class="cta-band">', news_home_section + '\\n      <section class="cta-band">', 1)
     home_page = shell("KamuPusula | Güncel Kamu Personel ve Memur İlanları","Türkiye'deki güncel kamu personel alımı, memur, sözleşmeli personel ve kamu iş ilanlarını kurum, şehir ve alım türüne göre keşfedin.","/",home)
     # Refresh the server-rendered homepage feed from the public approved-listings API.
     live_home_script = r"""
@@ -1300,7 +1328,19 @@ def main():
 })();
 </script>
 """;
-    home_page = home_page.replace("</body>", live_home_script + "</body>")
+    live_news_script = r"""
+<script>
+(function(){
+ const api="https://kamupusula-api.onrender.com/news?limit=100";
+ const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const date=v=>{if(!v)return "";const d=new Date(v);return isNaN(d)?"":d.toLocaleDateString("tr-TR")};
+ const card=n=>'<article class="news-card">'+(n.image_url?'<img src="'+esc(n.image_url)+'" alt="" loading="lazy">':"")+'<div class="news-card-body"><div class="news-meta">'+(n.is_breaking?'<b class="news-breaking-label">SON DAKİKA</b>':"")+'<span>'+esc(n.category||"Haber")+'</span><time>'+date(n.published_at)+'</time></div><h3>'+esc(n.title)+'</h3><p>'+esc(n.summary||String(n.body||"").slice(0,190))+'</p><a href="/haberler/?slug='+encodeURIComponent(n.slug)+'">Haberi oku →</a></div></article>';
+ async function refresh(){try{const r=await fetch(api,{cache:"no-store"});if(!r.ok)return;const items=await r.json();const grid=document.getElementById("home-news-grid"),ticker=document.getElementById("home-breaking-news");if(grid)grid.innerHTML=items.slice(0,3).map(card).join("")||'<div class="news-empty">Henüz haber yayımlanmadı.</div>';if(ticker)ticker.innerHTML=items.filter(x=>x.is_breaking).map(x=>'<a href="/haberler/?slug='+encodeURIComponent(x.slug)+'">'+esc(x.title)+'</a>').join("　 ·　 ")||"Güncel son dakika haberi bulunmuyor."}catch(e){}}
+ refresh();setInterval(refresh,60000);
+})();
+</script>
+""";
+    home_page = home_page.replace("</body>", live_home_script + live_news_script + "</body>")
     (OUT/"index.html").write_text(home_page,encoding="utf-8")
     # Main searchable directory: server-rendered cards, not JS-only content.
     cards = []
@@ -1318,6 +1358,28 @@ def main():
 
     # Detail pages: each URL has its own title, canonical, readable content and source.
     indexed_urls = ["/","/ilanlar/"]
+    news_path = "/haberler/"
+    news_inner = '<div class="news-listing-intro"><p>Kamu personel alımları, KPSS, eğitim ve kamu gündeminden haberler.</p></div><div class="breaking-news-strip"><b>SON DAKİKA</b><div id="news-breaking-live">' + (breaking_links or "Güncel son dakika haberi bulunmuyor.") + '</div></div><div class="news-home-grid" id="news-list-live">' + (news_cards_all or news_empty) + '</div><article id="news-detail-live" class="news-detail-live" hidden></article>'
+    make_content_page(news_path,"Son Dakika Haberleri ve Kamu Gündemi","Kamu personel alımı, KPSS, eğitim ve kamu gündeminden son dakika haberleri.","haberler",news_inner,crumb="Haberler",schema={"@context":"https://schema.org","@type":"CollectionPage","name":"KamuPusula Haberler","description":"Kamu personel alımı, KPSS ve kamu gündeminden son dakika haberleri.","url":BASE+news_path,"inLanguage":"tr-TR"})
+    news_file = OUT / "haberler" / "index.html"
+    news_live_script = r"""
+<script>
+(function(){
+ const API="https://kamupusula-api.onrender.com/news";
+ const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const date=v=>{if(!v)return "";const d=new Date(v);return isNaN(d)?"":d.toLocaleString("tr-TR",{dateStyle:"medium",timeStyle:"short"})};
+ const card=n=>'<article class="news-card">'+(n.image_url?'<img src="'+esc(n.image_url)+'" alt="" loading="lazy">':"")+'<div class="news-card-body"><div class="news-meta">'+(n.is_breaking?'<b class="news-breaking-label">SON DAKİKA</b>':"")+'<span>'+esc(n.category||"Haber")+'</span><time>'+date(n.published_at)+'</time></div><h2>'+esc(n.title)+'</h2><p>'+esc(n.summary||String(n.body||"").slice(0,220))+'</p><a href="/haberler/?slug='+encodeURIComponent(n.slug)+'">Haberi oku →</a></div></article>';
+ async function load(){const slug=new URLSearchParams(location.search).get("slug");try{if(slug){const r=await fetch(API+"/"+encodeURIComponent(slug));if(!r.ok)throw Error("Haber bulunamadı");const n=await r.json();const list=document.getElementById("news-list-live"),detail=document.getElementById("news-detail-live");if(list)list.hidden=true;if(detail){detail.hidden=false;detail.innerHTML='<a href="/haberler/">← Tüm haberlere dön</a><div class="news-meta">'+(n.is_breaking?'<b class="news-breaking-label">SON DAKİKA</b>':"")+'<span>'+esc(n.category||"Haber")+'</span> · '+date(n.published_at)+'</div><h1>'+esc(n.title)+'</h1>'+(n.summary?'<p class="news-detail-summary">'+esc(n.summary)+'</p>':"")+(n.image_url?'<img src="'+esc(n.image_url)+'" alt="">':"")+'<div class="news-detail-body">'+esc(n.body).replace(/\n/g,"<br>")+'</div>'+(n.source_url?'<p><a target="_blank" rel="noopener noreferrer" href="'+esc(n.source_url)+'">Haber kaynağını aç ↗</a></p>':"")};document.title=n.title+" | KamuPusula Haberler";return}
+ const r=await fetch(API+"?limit=100",{cache:"no-store"});if(!r.ok)throw Error("Haber servisi yanıt vermedi");const items=await r.json();const list=document.getElementById("news-list-live"),ticker=document.getElementById("news-breaking-live");if(list)list.innerHTML=items.map(card).join("")||'<div class="news-empty">Henüz haber yayımlanmadı.</div>';if(ticker)ticker.innerHTML=items.filter(x=>x.is_breaking).map(x=>'<a href="/haberler/?slug='+encodeURIComponent(x.slug)+'">'+esc(x.title)+'</a>').join("　 ·　 ")||"Güncel son dakika haberi bulunmuyor."
+ }catch(e){const list=document.getElementById("news-list-live");if(list)list.innerHTML='<div class="news-empty">'+esc(e.message)+'</div>'}}
+ load();
+})();
+</script>
+"""
+    news_file = OUT / "haberler" / "index.html"
+    news_html = news_file.read_text(encoding="utf-8")
+    news_file.write_text(news_html.replace("</body>",news_live_script+"</body>"),encoding="utf-8")
+    indexed_urls.append(news_path)
     url_lastmod = {}
     detail_count = 0
     live_detail_js = (ROOT/"live-detail.js").read_text(encoding="utf-8")
