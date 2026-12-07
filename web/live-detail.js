@@ -112,24 +112,46 @@
   }
   function sourceFacts(item){
     const raw=String(item.ai_readable_content||item.description||item.requirements||'')
-      .replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/\s+/g,' ').trim();
+      .replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/\\s+/g,' ').trim();
     const result={};
-    const range=raw.match(/Başvuru\s*Tarihleri\s*[:：]?\s*(\d{1,2})\s+([A-Za-zÇĞİÖŞÜçğıöşü]+)\s+(20\d{2})\s*[-–]\s*(\d{1,2})\s+([A-Za-zÇĞİÖŞÜçğıöşü]+)\s+(20\d{2})/i);
-    const months={ocak:'01','şubat':'02',mart:'03',nisan:'04','mayıs':'05',haziran:'06',temmuz:'07','ağustos':'08',eylül:'09',ekim:'10',kasım:'11',aralık:'12'};
-    const iso=(d,m,y)=>months[String(m).toLocaleLowerCase('tr-TR')]?y+'-'+months[String(m).toLocaleLowerCase('tr-TR')]+'-'+String(d).padStart(2,'0'):'';
-    if(range){result.application_start_date=iso(range[1],range[2],range[3]);result.application_end_date=iso(range[4],range[5],range[6]);}
-    const region=raw.match(/(?:Mardin\s*,?\s*Batman\s*,?\s*Siirt\s*(?:ve|,)\s*Şırnak|Şırnak\s*,?\s*Siirt\s*,?\s*Batman\s*(?:ve|,)\s*Mardin)\s+illerinde\s+çalıştırılmak\s+üzere/i);
-    if(region)result.city='Mardin, Batman, Siirt ve Şırnak';
-    const count=raw.match(/(\d{1,3})\s*\(\s*[a-zçğıöşü]+\s*\)\s*(?:adet\s+)?(?:uzman\s+personel|personel)\s+alımı/i);
-    if(count)result.vacancy_count=Number(count[1]);
-    result.has_position_table=/Bölüm\s+Başvuru\s+Puan Türü\s+Personel Sayısı\s+Sınava Çağrılacak Aday Sayısı/i.test(raw);
+    const months={ocak:1,'şubat':2,mart:3,nisan:4,'mayıs':5,haziran:6,temmuz:7,'ağustos':8,eylül:9,ekim:10,kasım:11,aralık:12};
+    const toIso=(day,month,year)=>{
+      const m=months[String(month||'').toLocaleLowerCase('tr-TR')];
+      if(!m)return '';
+      const d=new Date(Date.UTC(Number(year),m-1,Number(day)));
+      return d.getUTCFullYear()===Number(year)&&d.getUTCMonth()===m-1&&d.getUTCDate()===Number(day)
+        ?String(year)+'-'+String(m).padStart(2,'0')+'-'+String(day).padStart(2,'0'):'';
+    };
+    const dateToken='(\\d{1,2}\\s+[A-Za-zÇĞİÖŞÜçğıöşü]+\\s+20\\d{2}|\\d{1,2}[./-]\\d{1,2}[./-]20\\d{2})';
+    const parseDate=value=>{
+      const s=String(value||'').trim();
+      let m=s.match(/^(\\d{1,2})\\s+([A-Za-zÇĞİÖŞÜçğıöşü]+)\\s+(20\\d{2})$/);
+      if(m)return toIso(m[1],m[2],m[3]);
+      m=s.match(/^(\\d{1,2})[./-](\\d{1,2})[./-](20\\d{2})$/);
+      if(!m)return '';
+      const d=new Date(Date.UTC(Number(m[3]),Number(m[2])-1,Number(m[1])));
+      return d.getUTCFullYear()===Number(m[3])&&d.getUTCMonth()===Number(m[2])-1&&d.getUTCDate()===Number(m[1])
+        ?String(m[3])+'-'+String(m[2]).padStart(2,'0')+'-'+String(m[1]).padStart(2,'0'):'';
+    };
+    const range=new RegExp('(?:başvuru\\s+tarihleri|başvuru\\s+dönemi)\\s*[:：]?\\s*'+dateToken+'\\s*[-–—]\\s*'+dateToken,'i').exec(raw);
+    if(range){result.application_start_date=parseDate(range[1]);result.application_end_date=parseDate(range[2]);}
+    const labelled=[
+      ['application_start_date',new RegExp('(?:başvuru(?:ların)?\\s+başlangıç(?:\\s+tarihi)?|başvuruların\\s+başlayacağı\\s+tarih)\\s*[:：-]?\\s*'+dateToken,'i')],
+      ['application_end_date',new RegExp('(?:son\\s+başvuru(?:\\s+tarihi)?|başvuru\\s+bitiş(?:\\s+tarihi)?)\\s*[:：-]?\\s*'+dateToken,'i')],
+      ['announcement_start_date',new RegExp('(?:ilan|yayın|yayımlanma)\\s+tarihi\\s*[:：-]?\\s*'+dateToken,'i')]
+    ];
+    labelled.forEach(([key,re])=>{const m=re.exec(raw);if(m&&!result[key])result[key]=parseDate(m[1]);});
+    // Detect structured recruitment tables generically; do not assign table cells to global conditions.
+    result.has_position_table=/(?:bölüm|pozisyon|unvan|kadro)[\\s\\S]{0,180}(?:kpss|puan türü|personel sayısı|kontenjan)[\\s\\S]{0,180}(?:kontenjan|personel sayısı|sınava çağrılacak|puan türü)/i.test(raw);
     return result;
   }
   function updateFacts(item,rules){
     const target=$('#live-detail-facts');if(!target)return;
     const source=sourceFacts(item);
     const positionRows=extractNoticePositions(item);
-    const hasPositionTable=source.has_position_table||positionRows.length>1;
+    const hasPositionTable=source.has_position_table||positionRows.length>1||
+      (Array.isArray(rules.position_details)&&rules.position_details.length>0)||
+      (Array.isArray(item.positions)&&item.positions.length>1);
     const city=source.city||item.city;
     const vacancy=source.vacancy_count||item.vacancy_count;
     const start=item.application_start_date||source.application_start_date;
@@ -265,20 +287,8 @@
         content.append(cards);
       }
     }
-    // Ayrı kadro kartları oluşturulduysa tüm ilan bölümlerini ikinci kez genel şart gibi gösterme.
-    if(!extracted.length){
-      const departments=rules.departments||item.departments||[];
-      const conditions=rules.department_conditions||rules.department_requirements||rules.department_requirement||rules.department_condition||[];
-      const conditionList=Array.isArray(conditions)?conditions:(conditions?[conditions]:[]);
-      const departmentRows=(Array.isArray(departments)?departments:typeof departments==='string'?departments.split(/[,;/|]/).map(x=>x.trim()).filter(Boolean):[]).map((department,index)=>[department,conditionList[index]||list(rules.education_levels)||'İlanda ayrıca belirtilmemiş']);
-      if(!departmentRows.length)conditionList.forEach(value=>departmentRows.push(['Belirtilen bölüm şartı',value]));
-      if(departmentRows.length){
-        const h=document.createElement('h2');h.textContent='Bölüm şartları';content.append(h);
-        const grid=document.createElement('div');grid.className='position-detail-list';
-        departmentRows.forEach(([name,condition])=>{const card=document.createElement('article');card.className='position-detail-card';const title=document.createElement('h3');title.textContent=name;const p=document.createElement('p');p.textContent=condition;card.append(title,p);grid.append(card)});
-        content.append(grid);
-      }
-    }
+    // Bölüm listeleri pozisyon değildir; bunları ayrı kadro kartı gibi göstermeyiz.
+    // Kaynakta kadro eşleşmesi net değilse, tek bir genel şart üretmek yerine belirsizliği korur.
     if(content.childNodes.length)target.replaceChildren(...content.childNodes);
   }
   function updateRules(rules,item){
