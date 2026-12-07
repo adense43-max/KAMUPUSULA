@@ -1388,6 +1388,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None, force_s
                     else:
                         positions_value = json.dumps(positions_value, ensure_ascii=False)
                     db.execute("""UPDATE listings SET
+                        title=CASE WHEN ?<>'' THEN ? ELSE title END,
                         institution=CASE WHEN institution LIKE 'Kurum bilgisi%%' THEN ? ELSE institution END,
                         description=CASE WHEN ?<>'' THEN ? ELSE description END,
                         source_url=?,source_name=?,last_checked_at=?,
@@ -1403,7 +1404,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None, force_s
                         positions=?,
                         ai_readable_content=CASE WHEN ?<>'' THEN ? ELSE ai_readable_content END
                         WHERE id=?""",
-                        (item.get("institution"),item.get("description") or "",item.get("description") or "",item["source_url"],
+                        (item.get("title") or "",item.get("title") or "",item.get("institution"),item.get("description") or "",item.get("description") or "",item["source_url"],
                          item.get("source_name") or source_label,item.get("last_checked_at") or checked,
                          item.get("city"),item.get("recruitment_type"),
                          bool(item.get("_invalid_announcement_start_date")),item.get("announcement_start_date") or "",item.get("announcement_start_date") or "",
