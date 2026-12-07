@@ -1538,11 +1538,12 @@ def _save_automatic_scan_history():
         duration = None
     result = job.get("result") or {}
     with connect() as db:
+        scan_trigger = job.get("trigger") or "manual"
         db.execute("""INSERT INTO automatic_scan_runs
-            (job_id,run_type,status,started_at,finished_at,duration_seconds,found_count,added_count,
+            (job_id,"trigger",run_type,status,started_at,finished_at,duration_seconds,found_count,added_count,
              duplicate_count,titles_json,error)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(job_id) DO NOTHING""",
-            (job.get("job_id") or uuid.uuid4().hex, job.get("trigger") or "manual",
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(job_id) DO NOTHING""",
+            (job.get("job_id") or uuid.uuid4().hex, scan_trigger, scan_trigger,
              job.get("status") or "failed", str(started), str(finished), duration,
              int(result.get("found") or 0), int(result.get("inserted_pending") or 0),
              int(result.get("duplicates_skipped") or 0),
