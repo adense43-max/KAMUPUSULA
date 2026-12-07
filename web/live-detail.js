@@ -134,51 +134,84 @@
     facts.forEach(([label,value])=>fragment.append(fact(label,(value==null||value==='')?previous.get(label)||'Belirtilmemiş':value)));
     target.replaceChildren(fragment);
   }
+  function extractNoticePositions(item){
+    const raw=String(item.ai_readable_content||item.description||item.requirements||'')
+      .replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/\s+/g,' ').trim();
+    if(!raw)return [];
+    const marker=/Kadro\s*(?:No|Numarası|Numara)\s*[:：#-]?\s*(\d{5,7})/gi;
+    const hits=[];let match;
+    while((match=marker.exec(raw))!==null)hits.push({id:match[1],start:match.index,end:marker.lastIndex});
+    return hits.map((hit,index)=>{
+      const next=hits[index+1];
+      let text=raw.slice(hit.end,next?next.start:raw.length);
+      text=text.split(/(?:Başvuruda\s+istenen\s+belgeler|Başvuru\s+için\s+gerekli\s+belgeler|İlan\s+metni|Genel\s+ve\s+Özel\s+Şartlar)/i)[0].trim();
+      text=text.replace(/^(?:İlan\s+Açıklaması\s*[:：]?\s*)/i,'').trim();
+      const program=(text.match(/Anabilim\s+dalı\s*\/\s*Program\s*[:：]?\s*([^.;]{3,120})/i)||[])[1];
+      const department=(text.match(/Bölüm\s*[:：]?\s*([^.;]{3,120})/i)||[])[1];
+      const name=(program||department||'Kadro şartları').replace(/\s+/g,' ').trim();
+      return {id:hit.id,name,text};
+    }).filter(x=>x.text.length>15);
+  }
   function updatePositions(item,rules){
     const target=$('#live-position-section');if(!target)return;
     const content=document.createElement('div');
-    const table=(heading,headers,rows)=>{
-      if(!rows.length)return;
-      const h=document.createElement('h2');h.textContent=heading;content.append(h);
-      const wrap=document.createElement('div');wrap.className='position-table-wrap';
-      const table=document.createElement('table');table.className='position-data-table';
-      const thead=document.createElement('thead'),headRow=document.createElement('tr');
-      headers.forEach(label=>{const th=document.createElement('th');th.textContent=label;headRow.append(th)});
-      thead.append(headRow);table.append(thead);
-      const tbody=document.createElement('tbody');
-      rows.forEach(values=>{const tr=document.createElement('tr');values.forEach(value=>{const td=document.createElement('td');td.textContent=value==null||value===''?'—':String(value);tr.append(td)});tbody.append(tr)});
-      table.append(tbody);wrap.append(table);content.append(wrap);
-    };
+    const extracted=extractNoticePositions(item);
     const details=Array.isArray(rules.position_details)?rules.position_details:[];
     const raw=Array.isArray(item.positions)?item.positions:[];
-    const positions=details.length?details:raw;
-    const positionRows=positions.map(value=>{
-      const p=value&&typeof value==='object'?value:{};
-      const scoreType=list(p.kpss_score_types||p.score_types);
-      const minimum=p.kpss_min_score??p.minimum_kpss_score??p.minimum_score??'';
-      return [p.position||p.position_name||p.title||p.name||String(value||'Pozisyon'),
-        p.vacancy_count||p.vacancy||p.quota||p.count||'Belirtilmemiş',
-        list(p.education_levels||p.required_education||p.education)||'Belirtilmemiş',
-        p.exam_type||scoreType||'Belirtilmemiş',
-        minimum===''?'Belirtilmemiş':String(minimum),
-        p.duty||p.duties||p.description||'—'];
-    });
-    table('Pozisyon bilgileri',['Pozisyon / Unvan','Kontenjan','Öğrenim','Sınav / KPSS','Asgari KPSS puanı','Görev tanımı'],positionRows);
-    let departments=rules.departments||item.departments||[];
-    if(typeof departments==='string')departments=departments.split(/[,;/|]/).map(x=>x.trim()).filter(Boolean);
+    const positions=extracted.length?extracted:(details.length?details:raw);
+    if(extracted.length){
+      const heading=document.createElement('h2');heading.textContent='Kadro ve özel şartları';content.append(heading);
+      const intro=document.createElement('p');intro.className='position-section-intro';intro.textContent=extracted.length+' ayrı kadro tespit edildi. Her kadronun şartlarını ayrı ayrı açabilirsiniz.';content.append(intro);
+      const cards=document.createElement('div');cards.className='position-detail-list';
+      extracted.forEach((p,index)=>{
+        const card=document.createElement('details');card.className='position-detail-card position-accordion';
+        if(index===0)card.open=true;
+        const summary=document.createElement('summary');
+        const title=document.createElement('span');title.textContent=p.name;
+        const number=document.createElement('b');number.textContent='Kadro No: '+p.id;
+        summary.append(title,number);
+        const body=document.createElement('div');body.className='position-condition';
+        const paragraph=document.createElement('p');paragraph.textContent=p.text;body.append(paragraph);
+        card.append(summary,body);cards.append(card);
+      });
+      content.append(cards);
+    }else{
+      const rows=positions.map(value=>{
+        const p=value&&typeof value==='object'?value:{};
+        const scoreType=list(p.kpss_score_types||p.score_types);
+        const minimum=p.kpss_min_score??p.minimum_kpss_score??p.minimum_score??'';
+        return [p.position||p.position_name||p.title||p.name||String(value||'Pozisyon'),
+          p.vacancy_count||p.vacancy||p.quota||p.count||'Belirtilmemiş',
+          list(p.education_levels||p.required_education||p.education)||'Belirtilmemiş',
+          p.exam_type||scoreType||'Belirtilmemiş',
+          minimum===''?'Belirtilmemiş':String(minimum),
+          p.duty||p.duties||p.description||'—'];
+      });
+      if(rows.length){
+        const h=document.createElement('h2');h.textContent='Pozisyon bilgileri';content.append(h);
+        const cards=document.createElement('div');cards.className='position-detail-list';
+        rows.forEach(values=>{
+          const card=document.createElement('article');card.className='position-detail-card';
+          const title=document.createElement('h3');title.textContent=values[0];card.append(title);
+          [['Kontenjan',values[1]],['Öğrenim',values[2]],['Sınav / KPSS',values[3]],['Asgari KPSS',values[4]],['Görev',values[5]]].forEach(([label,value])=>{
+            const p=document.createElement('p');p.className='position-meta';const b=document.createElement('b');b.textContent=label+': ';p.append(b,document.createTextNode(String(value)));card.append(p);
+          });
+          cards.append(card);
+        });
+        content.append(cards);
+      }
+    }
+    const departments=rules.departments||item.departments||[];
     const conditions=rules.department_conditions||rules.department_requirements||rules.department_requirement||rules.department_condition||[];
     const conditionList=Array.isArray(conditions)?conditions:(conditions?[conditions]:[]);
-    const departmentRows=(Array.isArray(departments)?departments:[]).map((department,index)=>[
-      department,conditionList[index]||list(rules.education_levels)||'İlanda ayrıca belirtilmemiş'
-    ]);
+    const departmentRows=(Array.isArray(departments)?departments:typeof departments==='string'?departments.split(/[,;/|]/).map(x=>x.trim()).filter(Boolean):[]).map((department,index)=>[department,conditionList[index]||list(rules.education_levels)||'İlanda ayrıca belirtilmemiş']);
     if(!departmentRows.length)conditionList.forEach(value=>departmentRows.push(['Belirtilen bölüm şartı',value]));
-    details.forEach(value=>{
-      const p=value&&typeof value==='object'?value:{};
-      const condition=p.preferences||p.other_conditions;
-      if(condition)departmentRows.push([p.title||p.position||'Pozisyon için bölüm şartı',condition]);
-    });
-    table('Bölüm şartları',['Bölüm / Program','Aranan şart'],departmentRows);
-    // Keep the pre-rendered server-side cards if the API has no structured data.
+    if(departmentRows.length){
+      const h=document.createElement('h2');h.textContent='Bölüm şartları';content.append(h);
+      const grid=document.createElement('div');grid.className='position-detail-list';
+      departmentRows.forEach(([name,condition])=>{const card=document.createElement('article');card.className='position-detail-card';const title=document.createElement('h3');title.textContent=name;const p=document.createElement('p');p.textContent=condition;card.append(title,p);grid.append(card)});
+      content.append(grid);
+    }
     if(content.childNodes.length)target.replaceChildren(...content.childNodes);
   }
   function updateRules(rules){
