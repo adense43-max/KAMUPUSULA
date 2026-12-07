@@ -57,6 +57,12 @@
   }
   function updateFacts(item,rules){
     const target=$('#live-detail-facts');if(!target)return;
+    const previous=new Map();
+    target.querySelectorAll('.fact').forEach(node=>{
+      const label=node.querySelector('span')?.textContent?.trim();
+      const value=node.querySelector('strong')?.textContent?.trim();
+      if(label&&value&&value!=='Belirtilmemiş')previous.set(label,value);
+    });
     const facts=[
       ['Kurum',item.institution],['Şehir',item.city],['Alım türü',item.recruitment_type],
       ['Kontenjan',item.vacancy_count],['İlan tarihi',date(item.announcement_start_date)],
@@ -66,14 +72,16 @@
       ['Yaş',rules.age_min||rules.age_max?String(rules.age_min||'—')+' - '+String(rules.age_max||'—'):'' ],
       ['Cinsiyet',rules.gender],['Ehliyet',list(rules.driving_license)],['İkamet şartı',rules.residency_requirement]
     ];
-    target.replaceChildren();facts.forEach(([label,value])=>target.append(fact(label,value)));
+    const fragment=document.createDocumentFragment();
+    facts.forEach(([label,value])=>fragment.append(fact(label,(value==null||value==='')?previous.get(label)||'Belirtilmemiş':value)));
+    target.replaceChildren(fragment);
   }
   function updatePositions(item,rules){
     const target=$('#live-position-section');if(!target)return;
-    target.replaceChildren();
+    const content=document.createElement('div');
     const table=(heading,headers,rows)=>{
       if(!rows.length)return;
-      const h=document.createElement('h2');h.textContent=heading;target.append(h);
+      const h=document.createElement('h2');h.textContent=heading;content.append(h);
       const wrap=document.createElement('div');wrap.className='position-table-wrap';
       const table=document.createElement('table');table.className='position-data-table';
       const thead=document.createElement('thead'),headRow=document.createElement('tr');
@@ -81,7 +89,7 @@
       thead.append(headRow);table.append(thead);
       const tbody=document.createElement('tbody');
       rows.forEach(values=>{const tr=document.createElement('tr');values.forEach(value=>{const td=document.createElement('td');td.textContent=value==null||value===''?'—':String(value);tr.append(td)});tbody.append(tr)});
-      table.append(tbody);wrap.append(table);target.append(wrap);
+      table.append(tbody);wrap.append(table);content.append(wrap);
     };
     const details=Array.isArray(rules.position_details)?rules.position_details:[];
     const raw=Array.isArray(item.positions)?item.positions:[];
@@ -109,6 +117,28 @@
       if(condition)departmentRows.push([p.title||p.position||'Pozisyon için bölüm şartı',condition]);
     });
     table('Bölüm şartları',['Bölüm / Program','Aranan şart'],departmentRows);
+    // Keep the pre-rendered server-side cards if the API has no structured data.
+    if(content.childNodes.length)target.replaceChildren(...content.childNodes);
+  }
+  function updateRules(rules){
+    const target=$('#live-rules');if(!target)return;
+    const labels=[['kpss_year','KPSS yılı'],['age_as_of','Yaşın hesaplanacağı tarih'],['gender','Cinsiyet'],
+      ['residency_requirement','İkamet şartı'],['exam_type','Sınav türü'],['experience','Deneyim'],
+      ['military_status','Askerlik'],['application_place','Başvuru yeri'],['application_method_detail','Başvuru yöntemi'],
+      ['contact_info','İletişim']];
+    const rows=[];
+    labels.forEach(([key,label])=>{if(rules[key])rows.push([label,String(rules[key])])});
+    [['kpss_score_types','KPSS puan türü'],['education_levels','Öğrenim düzeyi'],['departments','Bölüm'],
+     ['driving_license','Ehliyet'],['special_conditions','Özel şartlar'],['required_documents','Gerekli belgeler'],
+     ['application_steps','Başvuru adımları'],['language_requirements','Yabancı dil şartı'],['other_conditions','Diğer koşullar']]
+     .forEach(([key,label])=>{const value=list(rules[key]);if(value)rows.push([label,value])});
+    // Do not erase server-rendered conditions when structured API fields are absent.
+    if(!rows.length)return;
+    const heading=document.createElement('h2');heading.textContent='Yapılandırılmış başvuru koşulları';
+    const ul=document.createElement('ul');
+    rows.forEach(([label,value])=>{const li=document.createElement('li'),b=document.createElement('b');b.textContent=label+': ';li.append(b,document.createTextNode(value));ul.append(li)});
+    const note=document.createElement('p');note.textContent='Bu alanlar resmî duyuru metninden yapılandırılmıştır. İlanın bütün özel şartları için resmî metni okuyun.';
+    target.replaceChildren(heading,ul,note);
   }
   function updateRules(rules){
     const target=$('#live-rules');if(!target)return;
@@ -175,7 +205,7 @@
     try{
       const response=await fetch(api+'/listings/'+listingId,{cache:'no-store'});if(!response.ok)return;
       const item=await response.json();if(!item||Number(item.id)!==listingId)return;
-      const next=JSON.stringify([item.ai_readable_content,item.ai_evidence,item.city,item.vacancy_count,item.eligibility_rules,item.source_links,item.application_method]);
+      const next=JSON.stringify([item.ai_readable_content,item.description,item.requirements,item.ai_evidence,item.city,item.vacancy_count,item.institution,item.institution_type,item.recruitment_type,item.announcement_start_date,item.application_start_date,item.application_end_date,item.deadline,item.positions,item.eligibility_rules,item.source_links,item.application_method]);
       if(next!==signature){signature=next;apply(item)}
     }catch(e){}
   }
