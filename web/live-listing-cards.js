@@ -14,18 +14,13 @@
   const set=(root,selector,value)=>{const node=root.querySelector(selector);if(node&&value!=null)node.textContent=String(value)};
   function update(card,item){
     const r=item.eligibility_rules&&typeof item.eligibility_rules==='object'?item.eligibility_rules:{};
-    const education=list(r.education_levels)||'Belirtilmemiş',departments=list(r.departments)||'Belirtilmemiş';
-    const kpss=list(r.kpss_score_types)||(r.kpss_required===false?'KPSS şartı yok':'Belirtilmemiş');
-    const min=r.kpss_min_score==null?'Belirtilmemiş':String(r.kpss_min_score);
-    const residency=r.residency_requirement||'Belirtilmemiş';
-    const age=r.age_min||r.age_max?String(r.age_min||'—')+' - '+String(r.age_max||'—'):'Belirtilmemiş';
-    const license=list(r.driving_license),gender=r.gender||'';
-    const period=item.application_start_date||item.application_end_date?date(item.application_start_date)+' - '+date(item.application_end_date):'Belirtilmemiş';
     const vacancy=item.vacancy_count==null?'Belirtilmemiş':String(item.vacancy_count);
+    // İlan düzeyindeki koşullar çok kadrolu ilanlarda yanlış pozisyona ait olabilir.
+    // Bu nedenle liste kartlarında genel uygunluk şartlarını göstermiyoruz.
     const search=[item.title,item.institution,item.description,item.ai_readable_content,item.city,item.recruitment_type,
-      ...(item.positions||[]),education,departments,kpss,residency,age,license,gender].join(' ');
+      ...(item.positions||[])].join(' ');
     card.dataset.search=norm(search);card.dataset.city=norm(item.city);card.dataset.kind=norm(item.recruitment_type);
-    card.dataset.education=norm(education);card.dataset.kpss=norm(kpss);card.dataset.residency=norm(residency);
+    card.dataset.education='';card.dataset.kpss='';card.dataset.residency='';
     card.dataset.deadline=item.application_end_date||item.deadline||'';
     card.dataset.posted=item.announcement_start_date||'';card.dataset.vacancy=item.vacancy_count==null?'':String(item.vacancy_count);
     set(card,'h3 a',item.title||'Kamu personel alımı');
@@ -37,15 +32,10 @@
     if(meta[0])meta[0].textContent=item.city||'Belirtilmemiş';
     if(meta[1])meta[1].textContent='Kontenjan: '+vacancy;
     const badges=card.querySelector('.decision-badges');
-    if(badges){
-      badges.replaceChildren();
-      const values=[['KPSS',kpss],['Asgari KPSS',min],['Eğitim',education],['Bölüm',departments],['Başvuru',period],['İkamet',residency],['Yaş',age]];
-      if(r.kpss_year)values.push(['KPSS yılı',r.kpss_year]);if(license)values.push(['Ehliyet',license]);if(gender)values.push(['Cinsiyet',gender]);
-      values.forEach(([label,value])=>{const span=document.createElement('span');span.className='decision-badge';const b=document.createElement('b');b.textContent=label;span.append(b,document.createTextNode(' '+value));badges.append(span)});
-    }
+    if(badges){badges.replaceChildren();badges.hidden=true;}
     set(card,'.deadline','Son başvuru: '+date(item.application_end_date||item.deadline));
     const official=(Array.isArray(item.source_links)?item.source_links:[]).map(x=>({url:officialUrl(x.source_url),name:x.source_name||'Resmî duyuru'})).find(x=>x.url);
-    const trust=card.querySelector('.source-trust');if(trust)trust.textContent=official?'Resmî kurum sayfası doğrulandı':'Kaynak kontrol ediliyor';
+    const trust=card.querySelector('.source-trust');if(trust)trust.textContent=official?'Resmî kurum bağlantısı mevcut':'Resmî kaynak bağlantısı bulunamadı';
     if(official){
       let link=card.querySelector('.job-actions .source-mini');
       if(!link){link=document.createElement('a');link.className='source-mini official-listing-link';link.target='_blank';link.rel='noopener noreferrer';card.querySelector('.job-actions')?.append(link)}
