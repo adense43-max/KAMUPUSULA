@@ -57,7 +57,7 @@
     const headings=/^(?:(?:[IVX]+|\d+)\.?\s*)?(?:GENEL ŞARTLAR|GENEL VE ÖZEL ŞARTLAR|ÖZEL ŞARTLAR|BAŞVURU ŞARTLARI|BAŞVURU TAKVİMİ|BAŞVURU ŞEKLİ|BAŞVURU ADRESİ VE İLETİŞİM BİLGİLERİ|BAŞVURUDA İSTENİLEN BELGELER|GEREKLİ BELGELER|SINAV VE SONUÇ TARİHLERİ|İLETİŞİM BİLGİLERİ|İLAN EDİLEN POZİSYONLAR|ARANAN ŞARTLAR)\s*[:：]?$/i;
     const facts=[],body=[];
     for(const original of lines){
-      let line=original.replace(/^[·•|—-]\s*/,'').trim();
+      let line=original.trim().replace(/^[|—]\s*/,'');
       if(!line||/\b\d+\s*gün\s+kaldı\b/i.test(line))continue;
       if(/^(?:Resm[iî] ilanı aç|Resm[iî] ilan metni|PDF|Kaynak\s*:)/i.test(line))continue;
       if(headings.test(line)){body.push('## '+line);continue;}
@@ -79,14 +79,15 @@
     }
     const out=[];
     if(facts.length)out.push('<div class="notice-inline-facts">'+facts.map(([k,v])=>'<div class="notice-inline-fact"><b>'+esc(k)+'</b><span>'+esc(v)+'</span></div>').join('')+'</div>');
-    let paragraph=[];
+    let paragraph=[],listItems=[];
     const flush=()=>{if(paragraph.length){out.push('<p>'+esc(paragraph.join(' '))+'</p>');paragraph=[];}};
+    const flushList=()=>{if(listItems.length){out.push('<ul>'+listItems.map(value=>'<li>'+esc(value)+'</li>').join('')+'</ul>');listItems=[];}};
     body.forEach(line=>{
-      if(/^##\s+/.test(line)){flush();out.push('<h3>'+esc(line.replace(/^##\s+/,''))+'</h3>');}
-      else if(/^[-•*]\s+/.test(line)){flush();out.push('<ul><li>'+esc(line.replace(/^[-•*]\s+/,''))+'</li></ul>');}
-      else paragraph.push(line);
+      if(/^##\s+/.test(line)){flush();flushList();out.push('<h3>'+esc(line.replace(/^##\s+/,''))+'</h3>');}
+      else if(/^[-•*]\s+/.test(line)){flush();listItems.push(line.replace(/^[-•*]\s+/,''));}
+      else{flushList();paragraph.push(line);}
     });
-    flush();
+    flush();flushList();
     return out.join('')||'<p>İlanın açıklama metni kaynakta ayrı bir bölüm olarak bulunmuyor. Temel bilgiler yukarıdaki ilan kartlarında listelenmiştir. Ayrıntılı koşullar için resmî duyuruyu inceleyin.</p>';
   }
   function fact(label,value){
@@ -289,7 +290,7 @@
     }
     // Bölüm listeleri pozisyon değildir; bunları ayrı kadro kartı gibi göstermeyiz.
     // Kaynakta kadro eşleşmesi net değilse, tek bir genel şart üretmek yerine belirsizliği korur.
-    if(content.childNodes.length)target.replaceChildren(...content.childNodes);
+    target.replaceChildren(...content.childNodes);
   }
   function updateRules(rules,item){
     const target=$('#live-rules');if(!target)return;
@@ -298,14 +299,16 @@
       ['military_status','Askerlik'],['application_place','Başvuru yeri'],['application_method_detail','Başvuru yöntemi'],
       ['contact_info','İletişim']];
     const rows=[];
-    const hasSeparatePositions=extractNoticePositions(item||{}).length>1||sourceFacts(item||{}).has_position_table;
+    const hasSeparatePositions=extractNoticePositions(item||{}).length>1||sourceFacts(item||{}).has_position_table||
+      (Array.isArray(rules.position_details)&&rules.position_details.length>0)||
+      (Array.isArray(item&&item.positions)&&item.positions.length>1);
     labels.forEach(([key,label])=>{if(rules[key]&&!(hasSeparatePositions&&['kpss_year'].includes(key)))rows.push([label,String(rules[key])])});
     [['kpss_score_types','KPSS puan türü'],['education_levels','Öğrenim düzeyi'],['departments','Bölüm'],
      ['driving_license','Ehliyet'],['special_conditions','Özel şartlar'],['required_documents','Gerekli belgeler'],
      ['application_steps','Başvuru adımları'],['language_requirements','Yabancı dil şartı'],['other_conditions','Diğer koşullar']]
      .forEach(([key,label])=>{const value=list(rules[key]);if(value&&!(hasSeparatePositions&&['kpss_score_types','education_levels','departments'].includes(key)))rows.push([label,value])});
     // Do not erase server-rendered conditions when structured API fields are absent.
-    if(!rows.length)return;
+    if(!rows.length){target.replaceChildren();return}
     const heading=document.createElement('h2');heading.textContent='Yapılandırılmış başvuru koşulları';
     const ul=document.createElement('ul');
     rows.forEach(([label,value])=>{const li=document.createElement('li'),b=document.createElement('b');b.textContent=label+': ';li.append(b,document.createTextNode(value));ul.append(li)});
@@ -328,7 +331,8 @@
     details.append(summary,ul);current.replaceWith(details);
   }
   function updateSources(item,links){
-    const box=$('#live-source-box');if(!box||!links.length)return;
+    const box=$('#live-source-box');if(!box)return;
+    if(!links.length){box.replaceChildren();return}
     let panel=box.querySelector('.source-box');
     if(!panel){panel=document.createElement('div');panel.className='source-box';box.replaceChildren(panel)}
     let heading=panel.querySelector('strong');if(!heading){heading=document.createElement('strong');panel.append(heading)}
@@ -342,8 +346,8 @@
   function updateApplication(item,rules){
     const target=$('#live-application-method');if(!target)return;
     const url=safeUrl(item.application_method);
-    if(!url&&!rules.application_method_detail)return;
     target.replaceChildren();
+    if(!url&&!rules.application_method_detail)return;
     if(url){const h=document.createElement('h2');h.textContent='Başvuru sistemi';const p=document.createElement('p'),a=document.createElement('a');a.className='button-primary';a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Doğrudan başvuru portalına git →';p.append(a);target.append(h,p)}
     else if(rules.application_method_detail){const h=document.createElement('h2');h.textContent='Başvuru yöntemi';const p=document.createElement('p');p.textContent=rules.application_method_detail;target.append(h,p)}
   }
