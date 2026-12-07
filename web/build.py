@@ -1236,7 +1236,7 @@ def main():
         title = str(article.get("title") or "Kamu gündeminden haber").strip()
         category = str(article.get("category") or "Haber").strip()
         slug = str(article.get("slug") or "").strip()
-        href = "/haberler/?slug=" + quote(slug, safe="") if slug else "/haberler/"
+        href = "/haberler/?slug=" + slug if slug else "/haberler/"
         news_ticker_items.append(f'<a class="news-ticker-item" href="{href}"><b>{esc(category)}</b><span>{esc(title)}</span></a>')
     if news_ticker_items:
         news_ticker_track = ' <span class="news-ticker-separator" aria-hidden="true">✦</span> '.join(news_ticker_items)
