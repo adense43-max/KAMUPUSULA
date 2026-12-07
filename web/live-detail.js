@@ -108,7 +108,7 @@
     const note=panel.querySelector('.ai-summary-note');
     if(note&&!item.ai_readable_content)note.textContent='Kaynak sayfadaki ilan metni aktarılmıştır. Başvuru öncesinde kurumun resmî duyurusunu kontrol edin.';
     const label=panel.querySelector('.ai-summary-source');
-    if(label)label.textContent='Kaynak: '+(links.length?'Resmî kurum sayfaları doğrulandı':'ilan metni');
+    if(label)label.textContent='Kaynak: '+(links.length?'Resmî kurum bağlantısı mevcut':'ilan metni');
   }
   function sourceFacts(item){
     const raw=String(item.ai_readable_content||item.description||item.requirements||'')
@@ -288,7 +288,7 @@
       ['military_status','Askerlik'],['application_place','Başvuru yeri'],['application_method_detail','Başvuru yöntemi'],
       ['contact_info','İletişim']];
     const rows=[];
-    const hasSeparatePositions=extractNoticePositions(item||{}).length>1;
+    const hasSeparatePositions=extractNoticePositions(item||{}).length>1||sourceFacts(item||{}).has_position_table;
     labels.forEach(([key,label])=>{if(rules[key]&&!(hasSeparatePositions&&['kpss_year'].includes(key)))rows.push([label,String(rules[key])])});
     [['kpss_score_types','KPSS puan türü'],['education_levels','Öğrenim düzeyi'],['departments','Bölüm'],
      ['driving_license','Ehliyet'],['special_conditions','Özel şartlar'],['required_documents','Gerekli belgeler'],
