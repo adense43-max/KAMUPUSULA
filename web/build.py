@@ -763,7 +763,7 @@ def shell(title, description, path, body, active="", robots="index,follow", sche
     canonical = BASE + path
     jsonld = ""
     if schema:
-        jsonld = '<script type="application/ld+json">' + json.dumps(schema, ensure_ascii=False).replace("</", "<\\/") + "</script>"
+        jsonld = '<script type="application/ld+json">' + json.dumps(schema, ensure_ascii=False).replace("</", "<\/") + "</script>"
     org = {"@context":"https://schema.org","@type":"Organization","name":"KamuPusula","url":BASE+"/","description":"Kamu personel alım ilanlarını keşfetmeye yardımcı olan bağımsız bilgilendirme platformu."}
     website = {"@context":"https://schema.org","@type":"WebSite","name":"KamuPusula","url":BASE+"/","inLanguage":"tr-TR","publisher":{"@type":"Organization","name":"KamuPusula"}}
     base_schema = '<script type="application/ld+json">'+json.dumps({"@context":"https://schema.org","@graph":[org,website]},ensure_ascii=False)+'</script>'
@@ -811,7 +811,7 @@ def publish_preference_robot(jobs):
             "url": job_url(job), "source": safe_http_url(job.get("source_url")),
             "rules": rules, "text": str(job_text(job) or "")[:5000]
         })
-    data = json.dumps(records, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    data = json.dumps(records, ensure_ascii=False, separators=(",", ":")).replace("</", "<\/")
     city_options = "".join(f'<option value="{esc(x)}">{esc(x)}</option>' for x in cities)
     kind_options = "".join(f'<option value="{esc(x)}">{esc(x)}</option>' for x in kinds)
     inner = f"""
@@ -856,7 +856,7 @@ def publish_preference_robot(jobs):
  const jobs=JSON.parse(document.getElementById('preference-job-data').textContent||'[]');
  const form=document.getElementById('preference-form'),out=document.getElementById('pr-list'),count=document.getElementById('pr-count');
  const key='kp_preference_profile_v1';
- const norm=v=>String(v||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim().replace(/^kpss\\s*/,'');
+ const norm=v=>String(v||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim().replace(/^kpss\s*/,'');
  const value=id=>document.getElementById(id).value.trim();
  const profile=()=>({{education:value('pr-education'),department:value('pr-department'),scoreType:value('pr-score-type'),score:value('pr-score')===''?null:Number(value('pr-score')),year:value('pr-year')===''?null:Number(value('pr-year')),city:value('pr-city'),kind:value('pr-kind')}});
  const save=()=>{{try{{localStorage.setItem(key,JSON.stringify(profile()))}}catch(e){{}}}};
@@ -877,8 +877,8 @@ def publish_preference_robot(jobs):
   criterion('Bölüm',30,p.department,r.departments);
   const kt=arr(r.kpss_score_types),min=r.kpss_min_score,years=arr(r.kpss_exam_years);
   const hasKpssRule=kt.length||min!==undefined&&min!==null||years.length;
-  const jobTextNorm=String(job.text||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/ı/g,'i');
-  const kpssNotRequired=r.kpss_required===false||/kpss\\s*(?:siz|puani\\s*(?:aranmaz|istenmez|aranmamaktadir)|sarti\\s*(?:aranmaz|aranmamaktadir|aranmaksizin|yoktur))/.test(jobTextNorm);
+  const jobTextNorm=String(job.text||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
+  const kpssNotRequired=r.kpss_required===false||/kpss\s*(?:siz|puani\s*(?:aranmaz|istenmez|aranmamaktadir)|sarti\s*(?:aranmaz|aranmamaktadir|aranmaksizin|yoktur))/.test(jobTextNorm);
   if(hasKpssRule){{
    if(!p.scoreType||p.score===null||years.length&&!p.year)unknown.push('KPSS puan türü, puanı ve gerekiyorsa sınav yılı gerekli');
    else{{total+=25;checked++;const typeOk=!kt.length||kt.some(x=>norm(x)===norm(p.scoreType));const scoreOk=min===undefined||min===null||p.score>=Number(min);const yearOk=!years.length||(p.year!==null&&years.some(x=>Number(x)===p.year));const ok=typeOk&&scoreOk&&yearOk;if(ok){{points+=25;reasons.push('KPSS bilgisi yapılandırılmış koşulla uyumlu')}}else{{reasons.push('KPSS puan türü, sınav yılı veya taban puan koşulu uyuşmuyor');hardFail=true}}}}
@@ -1353,7 +1353,7 @@ def main():
   const positionText=(Array.isArray(j.positions)?j.positions:[]).map(p=>typeof p==='string'?p:(p&&typeof p==='object'?Object.values(p).filter(v=>v!==null&&v!==undefined).join(' '):'')).join(' ');
   const ruleText=JSON.stringify(r);
   const sourceText=[j.description,j.ai_readable_content,j.requirements,j.application_method,positionText,ruleText].filter(Boolean).join(' ');
-  const fold=v=>String(v||'').normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').replace(/ı/g,'i').toLocaleLowerCase('tr-TR');
+  const fold=v=>String(v||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').toLocaleLowerCase('tr-TR');
   let edu=list(r.education_levels||j.education_levels);
   if(!edu){const t=fold(sourceText),levels=[];if(/lise mezunu|ortaogretim|orta ogretim/.test(t))levels.push('Lise');if(/onlisans|on lisans/.test(t))levels.push('Ön lisans');if(/lisans mezunu|lisans program/.test(t))levels.push('Lisans');edu=levels.join(', ')}
   edu=edu||'İlanda belirtilmemiş';
@@ -1376,7 +1376,7 @@ def main():
   const vacancy=j.vacancy_count==null?'Belirtilmemiş':String(j.vacancy_count);
   const institutionType=j.institution_type||'Kamu kurumu';
   let source='',official='';
-  (j.source_links||[]).some(x=>{try{const u=new URL(x.source_url),h=u.hostname.toLowerCase();if(/(^|\\.)(gov\\.tr|edu\\.tr|bel\\.tr|k12\\.tr)$/.test(h)){official=u.href;return true}}catch(e){}return false});
+  (j.source_links||[]).some(x=>{try{const u=new URL(x.source_url),h=u.hostname.toLowerCase();if(/(^|\.)(gov\.tr|edu\.tr|bel\.tr|k12\.tr)$/.test(h)){official=u.href;return true}}catch(e){}return false});
   const direct=j.source_url||'';
   if(official)source='<a class="source-mini" href="'+esc(official)+'" target="_blank" rel="noopener noreferrer">↗ Resmî ilanı aç</a>';
   else if(direct)source='<a class="source-mini" href="'+esc(direct)+'" target="_blank" rel="noopener noreferrer">↗ Kaynak sayfasını aç</a>';
@@ -1452,7 +1452,7 @@ def main():
         jid = int(j.get("id"))
         path = job_url(j)
         title = str(j.get("title") or "Kamu personel alımı")
-        title = re.split(r"\s+(?=Bölüm\\s*[:：])", title, maxsplit=1, flags=re.I)[0].strip()
+        title = re.split(r"\s+(?=Bölüm\s*[:：])", title, maxsplit=1, flags=re.I)[0].strip()
         title = re.sub(r"\s+", " ", title).strip(" -–—:;,.")
         seo_page_title = str(j.get("seo_title") or "").strip() or (title+" | "+str(j.get("institution") or "KamuPusula")+" | KamuPusula")
         seo_page_description = str(j.get("seo_description") or "").strip()
