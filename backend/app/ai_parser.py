@@ -176,7 +176,30 @@ def enrich_candidate_with_rules(candidate):
         r"(?:en az|asgari)\s*(\d{2,3})\s*puan",
     ], text)
     if minimum and not position_specific and 0 <= int(minimum.group(1)) <= 100:
-        fill_rule("minimum_kpss_score", int(minimum.group(1)))
+        score = int(minimum.group(1))
+        fill_rule("minimum_kpss_score", score)
+        # The public detail page reads kpss_min_score; keep the canonical
+        # display field in sync with the deterministic legacy field.
+        fill_rule("kpss_min_score", str(score))
+
+    # For multi-position notices, never assign one position's score to all
+    # positions. Instead, expose the distinct position-specific thresholds as
+    # an explicit alternative list (for example: "80 veya 70").
+    if position_specific:
+        position_scores = []
+        for position in rules.get("position_details") or []:
+            if not isinstance(position, dict):
+                continue
+            raw_score = position.get("kpss_min_score") or position.get("minimum_kpss_score")
+            if raw_score in (None, ""):
+                continue
+            match = re.search(r"(?<!\\d)(\\d{2,3})(?!\\d)", str(raw_score))
+            if match and 0 <= int(match.group(1)) <= 100:
+                score_text = str(int(match.group(1)))
+                if score_text not in position_scores:
+                    position_scores.append(score_text)
+        if position_scores:
+            fill_rule("kpss_min_score", " veya ".join(position_scores))
 
     education_terms = (
         ("Ortaöğretim", r"(?:ortaöğretim|lise) mezunu olmak"),
