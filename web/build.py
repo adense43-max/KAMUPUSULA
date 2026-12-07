@@ -461,7 +461,6 @@ def deadline_ribbon_markup(jobs, today=None):
     if not deadline_cards:
         return ""
     return (
-        ticker +
         f'<section class="deadline-ribbon" aria-label="Son 7 günde başvurusu bitecek ilanlar">'
         f'<div class="deadline-ribbon-head"><div><b>{icon_svg("clock")} Son 7 günde başvurusu bitiyor</b>'
         f'<small>Başvuru süresi önümüzdeki 7 gün içinde dolacak ilanlar</small></div>'
