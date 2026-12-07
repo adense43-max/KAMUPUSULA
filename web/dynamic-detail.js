@@ -74,31 +74,15 @@
       if (Array.isArray(rules.special_conditions) && rules.special_conditions.length) section('Özel şartlar', rules.special_conditions);
       if (Array.isArray(rules.required_documents) && rules.required_documents.length) section('Gerekli belgeler', rules.required_documents);
       if (Array.isArray(item.positions) && item.positions.length) section('Pozisyonlar', item.positions);
-      const sources = [];
-      (Array.isArray(item.source_links) ? item.source_links : []).forEach(entry => {
-        const href = safeHttps(entry && entry.source_url);
-        if (href && !sources.some(x => x.href === href)) sources.push({ href, name: entry.source_name || 'Resmî kurum duyurusu' });
-      });
-      const fallback = safeHttps(item.source_url);
-      if (fallback && !sources.some(x => x.href === fallback)) sources.push({ href: fallback, name: item.source_name || 'İlan kaynağı' });
-      const sourceSection = el('section', null, 'dynamic-detail-section source-box');
-      sourceSection.append(el('h2', 'Kaynak ve başvuru'));
-      if (sources.length) {
-        const ul = el('ul');
-        sources.forEach(source => {
-          const li = el('li'), a = el('a', source.name);
-          a.href = source.href; a.target = '_blank'; a.rel = 'noopener noreferrer';
-          li.append(a); ul.append(li);
-        });
-        sourceSection.append(ul);
-      } else sourceSection.append(el('p', 'Kaynak bağlantısı bulunamadı. Başvuru öncesinde kurumun resmî duyurusunu kontrol edin.'));
       const application = safeHttps(item.application_method);
       if (application) {
+        const applicationSection = el('section', null, 'dynamic-detail-section');
+        applicationSection.append(el('h2', 'Başvuru'));
         const a = el('a', 'Başvuru sistemine git →', 'button-primary');
         a.href = application; a.target = '_blank'; a.rel = 'noopener noreferrer';
-        sourceSection.append(a);
+        applicationSection.append(a);
+        root.append(applicationSection);
       }
-      root.append(sourceSection);
       const back = el('a', '← Güncel ilanlara dön', 'text-link');
       back.href = '/ilanlar/'; root.append(back);
     } catch (error) {
