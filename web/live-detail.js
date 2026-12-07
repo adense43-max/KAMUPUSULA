@@ -112,17 +112,17 @@
   }
   function sourceFacts(item){
     const raw=String(item.ai_readable_content||item.description||item.requirements||'')
-      .replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/\\s+/g,' ').trim();
+      .replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/\s+/g,' ').trim();
     const result={};
-    const range=raw.match(/Başvuru\\s*Tarihleri\\s*[:：]?\\s*(\\d{1,2})\\s+([A-Za-zÇĞİÖŞÜçğıöşü]+)\\s+(20\\d{2})\\s*[-–]\\s*(\\d{1,2})\\s+([A-Za-zÇĞİÖŞÜçğıöşü]+)\\s+(20\\d{2})/i);
+    const range=raw.match(/Başvuru\s*Tarihleri\s*[:：]?\s*(\d{1,2})\s+([A-Za-zÇĞİÖŞÜçğıöşü]+)\s+(20\d{2})\s*[-–]\s*(\d{1,2})\s+([A-Za-zÇĞİÖŞÜçğıöşü]+)\s+(20\d{2})/i);
     const months={ocak:'01','şubat':'02',mart:'03',nisan:'04','mayıs':'05',haziran:'06',temmuz:'07','ağustos':'08',eylül:'09',ekim:'10',kasım:'11',aralık:'12'};
     const iso=(d,m,y)=>months[String(m).toLocaleLowerCase('tr-TR')]?y+'-'+months[String(m).toLocaleLowerCase('tr-TR')]+'-'+String(d).padStart(2,'0'):'';
     if(range){result.application_start_date=iso(range[1],range[2],range[3]);result.application_end_date=iso(range[4],range[5],range[6]);}
-    const region=raw.match(/(?:Mardin\\s*,?\\s*Batman\\s*,?\\s*Siirt\\s*(?:ve|,)\\s*Şırnak|Şırnak\\s*,?\\s*Siirt\\s*,?\\s*Batman\\s*(?:ve|,)\\s*Mardin)\\s+illerinde\\s+çalıştırılmak\\s+üzere/i);
+    const region=raw.match(/(?:Mardin\s*,?\s*Batman\s*,?\s*Siirt\s*(?:ve|,)\s*Şırnak|Şırnak\s*,?\s*Siirt\s*,?\s*Batman\s*(?:ve|,)\s*Mardin)\s+illerinde\s+çalıştırılmak\s+üzere/i);
     if(region)result.city='Mardin, Batman, Siirt ve Şırnak';
-    const count=raw.match(/(\\d{1,3})\\s*\\(\\s*[a-zçğıöşü]+\\s*\\)\\s*(?:adet\\s+)?(?:uzman\\s+personel|personel)\\s+alımı/i);
+    const count=raw.match(/(\d{1,3})\s*\(\s*[a-zçğıöşü]+\s*\)\s*(?:adet\s+)?(?:uzman\s+personel|personel)\s+alımı/i);
     if(count)result.vacancy_count=Number(count[1]);
-    result.has_position_table=/Bölüm\\s+Başvuru\\s+Puan Türü\\s+Personel Sayısı\\s+Sınava Çağrılacak Aday Sayısı/i.test(raw);
+    result.has_position_table=/Bölüm\s+Başvuru\s+Puan Türü\s+Personel Sayısı\s+Sınava Çağrılacak Aday Sayısı/i.test(raw);
     return result;
   }
   function updateFacts(item,rules){
