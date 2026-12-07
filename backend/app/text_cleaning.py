@@ -19,6 +19,11 @@ def clean_listing_text(value) -> str:
     value = re.sub(r"(?is)\bDiğer\s+Duyurular\b.*$", "", value)
     value = re.sub(r"(?is)\b(?:Tweet|Whatsapp\s+ile\s+paylaş|WhatsApp\s+ile\s+paylaş)\b", "", value)
     value = re.sub(r"(?i)memurobotu\s+bir\s+kamu\s+kurumu\s+sitesi\s+değildir\s*\.?", "", value)
+    # Remove aggregator-only metadata that was copied into older notice summaries.
+    value = re.sub(r"(?is)\b(?:resmî|resmi)\s+ilan\s+sayfası\s*\(\s*pdf\s+kaydı\s*\)\s*pdf\s*[·•|—-]*\s*kaynak\s*:\s*[^\n.]{0,180}", "", value)
+    value = re.sub(r"(?is)\bkaynak\s*:\s*(?:kariyer\s+kapısı|memurobotu|sbb\s+kamu\s+ilan)[^\n]{0,240}", "", value)
+    value = re.sub(r"(?i)\b(?:açık\s+kadrolar|ilan\s+geneli|kadro\s+ayrıntıları|ilan\s+başlığı)\b\s*[:：-]?", "", value)
+    value = re.sub(r"(?i)\b(?:resmî|resmi)\s+ilan\s+metni\s+esastır\s*\.?\s*", "", value)
     removable_trailing_labels = {"kesfet", "yasal", "destek"}
     paragraphs = []
     ignored_source_blocks = {
@@ -32,6 +37,8 @@ def clean_listing_text(value) -> str:
         if not clean or key in ignored_source_blocks:
             continue
         if re.match(r"^Kaynak\s*:", clean, re.I):
+            continue
+        if _normalized_label(clean) in {"resmi ilan sayfasi pdf kaydi pdf", "ilan metninden alintidir"}:
             continue
         if re.search(r"\b\d+\s*gün\s+kaldı\b", clean, re.I) and len(clean) < 120:
             continue
