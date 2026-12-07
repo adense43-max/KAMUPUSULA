@@ -1692,7 +1692,7 @@ def _run_memurobotu_refresh(force_summary_refresh=False):
                 WHERE source_url LIKE ?
                 UNION SELECT source_url FROM listings
                 WHERE source_url LIKE ?""",
-                ("https://memuralim.com.tr/ilan/%", "https://memuralim.com.tr/ilan/%")).fetchall()
+                ("https://memuralim.com.tr/ilanlar/%", "https://memuralim.com.tr/ilanlar/%")).fetchall()
         known_urls = {str(item.get("source_reference_url") or "") for item in candidates}
         historical_urls = [str(row["source_url"]) for row in archived_urls
                            if row["source_url"] and str(row["source_url"]) not in known_urls]
