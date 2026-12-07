@@ -25,7 +25,7 @@
     source=source
       .replace(/(?:Resm[iî])\s+ilan\s+metni\s*\(?(?:PDF|pdf)\)?\s*(?:PDF)?\s*[·•|—-]?\s*Kaynak\s*:\s*[^.]{0,180}/gi,' ')
       .replace(/(?:Resm[iî])\s+ilan\s+sayfası\s*\(\s*PDF\s+kaydı\s*\)\s*PDF\s*[·•|—-]?\s*Kaynak\s*:\s*[^.]{0,180}/gi,' ')
-      .replace(/Kaynak\s*:\s*(?:Kariyer Kapısı|MemuRobotu|Strateji ve Bütçe Başkanlığı|SBB Kamu İlan)[^.]{0,220}/gi,' ')
+      .replace(/Kaynak\s*:\s*(?:Kariyer Kapısı|MemurAlım|Strateji ve Bütçe Başkanlığı|SBB Kamu İlan)[^.]{0,220}/gi,' ')
       .replace(/(?:Bu kadro için ilanda ayrıca okunmuş bir ayrıntı yok|Bu kadro için ayrıca okunmuş bir ayrıntı yok)\.?/gi,' ')
       .replace(/(?:Ayrıntılar için resm[iî] ilana bak|Başvuru şartları ve tarihler için resm[iî] ilan metni esastır)\.?/gi,' ')
       .replace(/(?:Bu kadro için ayrı yazılmamış[^.]*|İlanın tamamı için söylenen değer[^.]*|kaynakta bu kadro için yazılı değil[^.]*)/gi,' ')
@@ -271,7 +271,7 @@
           list(p.education_levels||p.required_education||p.education)||'Belirtilmemiş',
           p.exam_type||scoreType||'Belirtilmemiş',
           minimum===''?'Belirtilmemiş':String(minimum),
-          p.duty||p.duties||p.description||'—'];
+          p.duty||p.duties||p.description||'—',p.other_conditions||'',p.preferences||''];
       });
       if(rows.length){
         const h=document.createElement('h2');h.textContent='Pozisyon bilgileri';content.append(h);
@@ -279,7 +279,7 @@
         rows.forEach(values=>{
           const card=document.createElement('article');card.className='position-detail-card';
           const title=document.createElement('h3');title.textContent=values[0];card.append(title);
-          [['Kontenjan',values[1]],['Öğrenim',values[2]],['Sınav / KPSS',values[3]],['Asgari KPSS',values[4]],['Görev',values[5]]].forEach(([label,value])=>{
+          [['Kontenjan',values[1]],['Öğrenim',values[2]],['Sınav / KPSS',values[3]],['Asgari KPSS',values[4]],['Görev yeri',values[5]],['Özel şartlar',values[6]],['Tercih sebepleri',values[7]]].filter(([,value])=>value&&String(value).trim()).forEach(([label,value])=>{
             const p=document.createElement('p');p.className='position-meta';const b=document.createElement('b');b.textContent=label+': ';p.append(b,document.createTextNode(String(value)));card.append(p);
           });
           cards.append(card);
