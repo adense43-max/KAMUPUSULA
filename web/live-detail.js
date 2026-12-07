@@ -20,49 +20,68 @@
     return isNaN(d.getTime())?'Belirtilmemiş':d.toLocaleDateString('tr-TR');
   };
   function summaryHtml(value){
-    let source=String(value||'').replace(/\s+/g,' ').trim();
-    const formalStart=source.search(/\b(?:başvuru\s+şartları|genel\s+şartlar|özel\s+şartlar)\b/i);
-    if(formalStart>0&&formalStart<1800)source=source.slice(formalStart);
+    let source=String(value||'').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,' ');
+    source=source.replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ');
+    source=source.replace(/\s+/g,' ').trim();
     source=source
-      .replace(/\s+(?=(?:I\.?\s*)?GENEL\s+ŞARTLAR\s*[:：]?)/gi,'\n\n')
-      .replace(/\s+(?=(?:II\.?\s*)?ÖZEL\s+ŞARTLAR\s*[:：]?)/gi,'\n\n')
-      .replace(/\s+(?=(?:BAŞVURU\s+ŞARTLARI|BAŞVURU\s+ŞEKLİ|SINAV\s+VE\s+SONUÇ\s+TARİHLERİ|İLETİŞİM\s+BİLGİLERİ)\s*[:：]?)/gi,'\n\n')
-      .replace(/\s+(?=\d{1,2}\.\s+)/g,'\n');
-    const lines=source.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-    const hidden=new Set(['ilan türü','son başvuru','başvuru başlangıcı','başvuru başlangıç tarihi','kontenjan','ilan tarihi','sınav türü','başvuru yeri']);
-    const paired=new Set(['ilan türü','son başvuru','son başvuru tarihi','başvuru başlangıcı','başvuru başlangıç tarihi','kontenjan','sınav türü','sınav şekli','öğrenim düzeyi','öğrenim durumu','bölüm','başvuru yeri','başvuru yöntemi','başvuru şekli','başvuru adresi','çalışma şekli','deneyim','yabancı dil şartı','gerekli belgeler','başvuru belgeleri','özel şartlar']);
-    const facts=[],body=[];let i=0;
-    while(i<lines.length){
-      const line=lines[i++];
-      if(/\b\d+\s*gün\s+kaldı\b/i.test(line)&&line.length<100)continue;
-      const heading=/^(?:(?:I|II|III|IV|V)\.?\s*)?(?:GENEL ŞARTLAR|ÖZEL ŞARTLAR|BAŞVURU ŞARTLARI|BAŞVURU ŞEKLİ|SINAV VE SONUÇ TARİHLERİ|İLETİŞİM BİLGİLERİ)\s*[:：]?$/i;
-      if(heading.test(line)){body.push('## '+line);continue}
-      const m=line.match(/^([^:：]{2,55})\s*[:：]\s*(.+)$/);
-      if(m){
-        const key=m[1].trim().toLocaleLowerCase('tr-TR');
+      .replace(/(?:Resm[iî])\s+ilan\s+metni\s*\(?(?:PDF|pdf)\)?\s*(?:PDF)?\s*[·•|—-]?\s*Kaynak\s*:\s*[^.]{0,180}/gi,' ')
+      .replace(/(?:Resm[iî])\s+ilan\s+sayfası\s*\(\s*PDF\s+kaydı\s*\)\s*PDF\s*[·•|—-]?\s*Kaynak\s*:\s*[^.]{0,180}/gi,' ')
+      .replace(/Kaynak\s*:\s*(?:Kariyer Kapısı|MemuRobotu|Strateji ve Bütçe Başkanlığı|SBB Kamu İlan)[^.]{0,220}/gi,' ')
+      .replace(/(?:Bu kadro için ilanda ayrıca okunmuş bir ayrıntı yok|Bu kadro için ayrıca okunmuş bir ayrıntı yok)\.?/gi,' ')
+      .replace(/(?:Ayrıntılar için resm[iî] ilana bak|Başvuru şartları ve tarihler için resm[iî] ilan metni esastır)\.?/gi,' ')
+      .replace(/(?:Bu kadro için ayrı yazılmamış[^.]*|İlanın tamamı için söylenen değer[^.]*|kaynakta bu kadro için yazılı değil[^.]*)/gi,' ')
+      .replace(/(?:İlan metninden alıntıdır|İlan metni kaynakta ayrı bir bölüm olarak bulunmuyor)\.?/gi,' ')
+      .replace(/(?:Bu kadronun tahmini maaşı|Tahmini maaş)\s*:\s*[^.]+/gi,' ')
+      .replace(/\s+/g,' ').trim();
+    const formalStart=source.search(/\b(?:BARTIN ÜNİVERSİTESİ|REKTÖRLÜĞÜNDEN|GENEL VE ÖZEL ŞARTLAR|BAŞVURU ŞARTLARI|ÜNİVERSİTEMİZ|KURUMUMUZ)\b/i);
+    if(formalStart>0&&formalStart<2200)source=source.slice(formalStart);
+    const labels=[
+      'İlanın amacı','Genel şartlar','Genel ve özel şartlar','Özel şartlar','Başvuru şartları',
+      'Başvuru takvimi','Başvuru başlangıç tarihi','Başvuru başlangıcı','Son başvuru tarihi',
+      'Son başvuru','Başvuru adresi','Başvuru yeri','Başvuru şekli','Başvuru yöntemi',
+      'İstenen belgeler','Başvuruda istenilen belgeler','Gerekli belgeler','Sınav türü',
+      'Sınav şekli','Sınav ve değerlendirme','Sınav ve sonuç tarihleri','İletişim bilgileri',
+      'E-posta','Telefon','Kontenjan','Kadro yeri','Kadro derecesi','Öğrenim düzeyi',
+      'Bölüm','Fakülte / birim','Anabilim dalı / program','İlan edilen pozisyonlar',
+      'Aranan şartlar','Diğer şartlar','KPSS puan türü','KPSS taban puanı','ALES'
+    ];
+    const labelPattern=labels.sort((x,y)=>y.length-x.length).join('|');
+    source=source.replace(new RegExp('\\s+(?=('+labelPattern+')\\s*(?::|：)?\\s)','gi'),'\n');
+    source=source
+      .replace(/\s+(?=(?:\d{1,2}\.\s+(?:GENEL|ÖZEL|BAŞVURU|İLAN|SINAV)|[IVX]+\.\s+[A-ZÇĞİÖŞÜ]))/g,'\n\n')
+      .replace(/\s+(?=\b\d{1,2}\s*[).]\s+)/g,'\n')
+      .replace(/\s+(?=[A-ZÇĞİÖŞÜ][A-ZÇĞİÖŞÜ0-9 /(),.-]{8,}\b(?:REKTÖRLÜĞÜNDEN|BAŞKANLIĞINDAN|MÜDÜRLÜĞÜNDEN)\b)/g,'\n\n');
+    const lines=source.split(/\n+/).map(x=>x.trim()).filter(Boolean);
+    const hidden=new Set(['ilan türü','son başvuru','son başvuru tarihi','başvuru başlangıcı','başvuru başlangıç tarihi','kontenjan','ilan tarihi','sınav türü','başvuru yeri','kaynak','resmî ilan metni','resmi ilan metni']);
+    const factLabels=new Set(['başvuru başlangıcı','başvuru başlangıç tarihi','son başvuru','son başvuru tarihi','kontenjan','sınav türü','başvuru yeri','başvuru adresi','başvuru şekli','başvuru yöntemi','e-posta','telefon','kadro yeri','kadro derecesi','öğrenim düzeyi','bölüm','fakülte / birim','anabilim dalı / program','kpss puan türü','kpss taban puanı','ales']);
+    const headings=/^(?:(?:[IVX]+|\d+)\.?\s*)?(?:GENEL ŞARTLAR|GENEL VE ÖZEL ŞARTLAR|ÖZEL ŞARTLAR|BAŞVURU ŞARTLARI|BAŞVURU TAKVİMİ|BAŞVURU ŞEKLİ|BAŞVURU ADRESİ VE İLETİŞİM BİLGİLERİ|BAŞVURUDA İSTENİLEN BELGELER|GEREKLİ BELGELER|SINAV VE SONUÇ TARİHLERİ|İLETİŞİM BİLGİLERİ|İLAN EDİLEN POZİSYONLAR|ARANAN ŞARTLAR)\s*[:：]?$/i;
+    const facts=[],body=[];
+    for(const original of lines){
+      let line=original.replace(/^[·•|—-]\s*/,'').trim();
+      if(!line||/\b\d+\s*gün\s+kaldı\b/i.test(line))continue;
+      if(/^(?:Resm[iî] ilanı aç|Resm[iî] ilan metni|PDF|Kaynak\s*:)/i.test(line))continue;
+      if(headings.test(line)){body.push('## '+line);continue;}
+      const match=line.match(/^([^:：]{2,55})\s*[:：]\s*(.+)$/);
+      if(match){
+        const key=match[1].trim().toLocaleLowerCase('tr-TR');
         if(hidden.has(key))continue;
-        if(paired.has(key)){facts.push([m[1].trim(),m[2].trim()]);continue}
+        if(factLabels.has(key)){facts.push([match[1].trim(),match[2].trim()]);continue;}
       }
       const key=line.replace(/[:：]$/,'').trim().toLocaleLowerCase('tr-TR');
-      if(paired.has(key)&&i<lines.length){
-        const next=lines[i++];
-        if(hidden.has(key))continue;
-        facts.push([line.replace(/[:：]$/,''),next]);continue;
-      }
-      if(/^(?:son başvuru|başvuru başlangıcı|kontenjan|ilan türü)$/i.test(line))continue;
+      if(hidden.has(key))continue;
       body.push(line);
     }
     const out=[];
     if(facts.length)out.push('<div class="notice-inline-facts">'+facts.map(([k,v])=>'<div class="notice-inline-fact"><b>'+esc(k)+'</b><span>'+esc(v)+'</span></div>').join('')+'</div>');
     let paragraph=[];
-    const flush=()=>{if(paragraph.length){out.push('<p>'+esc(paragraph.join(' '))+'</p>');paragraph=[]}};
+    const flush=()=>{if(paragraph.length){out.push('<p>'+esc(paragraph.join(' '))+'</p>');paragraph=[];}};
     body.forEach(line=>{
-      if(/^##\s+/.test(line)){flush();out.push('<h3>'+esc(line.replace(/^##\s+/,''))+'</h3>')}
-      else if(/^[-•*]\s+/.test(line)){flush();out.push('<ul><li>'+esc(line.replace(/^[-•*]\s+/,''))+'</li></ul>')}
+      if(/^##\s+/.test(line)){flush();out.push('<h3>'+esc(line.replace(/^##\s+/,''))+'</h3>');}
+      else if(/^[-•*]\s+/.test(line)){flush();out.push('<ul><li>'+esc(line.replace(/^[-•*]\s+/,''))+'</li></ul>');}
       else paragraph.push(line);
     });
     flush();
-    return out.join('')||'<p>İlanın açıklama metni kaynakta ayrı bir bölüm olarak bulunmuyor. Temel bilgiler yukarıdaki ilan kartlarında listelenmiştir. Ayrıntılı koşullar için kaynak duyuruyu inceleyin.</p>';
+    return out.join('')||'<p>İlanın açıklama metni kaynakta ayrı bir bölüm olarak bulunmuyor. Temel bilgiler yukarıdaki ilan kartlarında listelenmiştir. Ayrıntılı koşullar için resmî duyuruyu inceleyin.</p>';
   }
   function fact(label,value){
     const wrap=document.createElement('div');wrap.className='fact';
