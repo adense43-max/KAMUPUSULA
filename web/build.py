@@ -1499,7 +1499,8 @@ def main():
                     duty = value.get("duty") or value.get("duties") or value.get("description") or "—"
                 else:
                     title, count, education, exam, duty = value, "Belirtilmemiş", "Belirtilmemiş", "Belirtilmemiş", "—"
-                position_rows.append("<tr><td>"+esc(title)+"</td><td>"+esc(count)+"</td><td>"+esc(position_value(education))+"</td><td>"+esc(position_value(exam))+"</td><td>"+esc(value.get("kpss_min_score") or value.get("minimum_kpss_score") or value.get("minimum_score") or "Belirtilmemiş")+"</td><td>"+esc(position_value(duty))+"</td></tr>")
+                position_score = (value.get("kpss_min_score") or value.get("minimum_kpss_score") or value.get("minimum_score") or "Belirtilmemiş") if isinstance(value, dict) else "Belirtilmemiş"
+                position_rows.append("<tr><td>"+esc(title)+"</td><td>"+esc(count)+"</td><td>"+esc(position_value(education))+"</td><td>"+esc(position_value(exam))+"</td><td>"+esc(position_score)+"</td><td>"+esc(position_value(duty))+"</td></tr>")
         if position_rows:
             positions_html += '<h2>Pozisyon bilgileri</h2><div class="position-table-wrap"><table class="position-data-table"><thead><tr><th>Pozisyon / Unvan</th><th>Kontenjan</th><th>Öğrenim</th><th>Sınav / KPSS</th><th>Asgari KPSS puanı</th><th>Görev tanımı</th></tr></thead><tbody>'+"".join(position_rows)+'</tbody></table></div>'
         departments = rules.get("departments") or j.get("departments") or []
