@@ -1479,8 +1479,8 @@ def main():
             source = safe_http_url(official_links[0].get("source_url")) or source
             source_name = str(official_links[0].get("source_name") or "Resmî kurum kaynağı")
         source_host = (urlparse(source).hostname or "").lower() if source else ""
-        # MemuRobotu is an aggregator, not the application/source destination.
-        if source_host == "memurobotu.com" or source_host.endswith(".memurobotu.com"):
+        # Aggregator/source-index pages are not shown as source links on details.
+        if source_host == "memurobotu.com" or source_host.endswith(".memurobotu.com") or source_host == "memuralim.com.tr" or source_host.endswith(".memuralim.com.tr"):
             source = ""
             source_name = ""
             source_host = ""
