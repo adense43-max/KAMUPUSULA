@@ -67,7 +67,10 @@
       ['Kurum',item.institution],['Şehir',item.city],['Alım türü',item.recruitment_type],
       ['Kontenjan',item.vacancy_count],['İlan tarihi',date(item.announcement_start_date)],
       ['Başvuru başlangıcı',date(item.application_start_date)],['Son başvuru',date(item.application_end_date||item.deadline)],
-      ['KPSS puan türü',list(rules.kpss_score_types)],['Asgari KPSS puanı',rules.kpss_min_score],
+      ['KPSS puan türü',list(rules.kpss_score_types)],[
+        Array.isArray(rules.position_details)&&rules.position_details.length?'Kadroya göre asgari KPSS':'Asgari KPSS puanı',
+        rules.kpss_min_score
+      ],
       ['KPSS yılı',rules.kpss_year],['Öğrenim',list(rules.education_levels)],['Bölüm',list(rules.departments)],
       ['Yaş',rules.age_min||rules.age_max?String(rules.age_min||'—')+' - '+String(rules.age_max||'—'):'' ],
       ['Cinsiyet',rules.gender],['Ehliyet',list(rules.driving_license)],['İkamet şartı',rules.residency_requirement]
@@ -96,13 +99,16 @@
     const positions=details.length?details:raw;
     const positionRows=positions.map(value=>{
       const p=value&&typeof value==='object'?value:{};
+      const scoreType=list(p.kpss_score_types||p.score_types);
+      const minimum=p.kpss_min_score??p.minimum_kpss_score??p.minimum_score??'';
       return [p.position||p.position_name||p.title||p.name||String(value||'Pozisyon'),
         p.vacancy_count||p.vacancy||p.quota||p.count||'Belirtilmemiş',
         list(p.education_levels||p.required_education||p.education)||'Belirtilmemiş',
-        p.exam_type||list(p.kpss_score_types||p.score_types)||'Belirtilmemiş',
+        p.exam_type||scoreType||'Belirtilmemiş',
+        minimum===''?'Belirtilmemiş':String(minimum),
         p.duty||p.duties||p.description||'—'];
     });
-    table('Pozisyon bilgileri',['Pozisyon / Unvan','Kontenjan','Öğrenim','Sınav / KPSS','Görev tanımı'],positionRows);
+    table('Pozisyon bilgileri',['Pozisyon / Unvan','Kontenjan','Öğrenim','Sınav / KPSS','Asgari KPSS puanı','Görev tanımı'],positionRows);
     let departments=rules.departments||item.departments||[];
     if(typeof departments==='string')departments=departments.split(/[,;/|]/).map(x=>x.trim()).filter(Boolean);
     const conditions=rules.department_conditions||rules.department_requirements||rules.department_requirement||rules.department_condition||[];
