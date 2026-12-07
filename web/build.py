@@ -1273,7 +1273,7 @@ def main():
       <div class="notice">KamuPusula bağımsız bir bilgilendirme platformudur; resmî kurum değildir. İlan koşulları ve başvuru süreçlerinde ilgili kurumun güncel duyurusu esastır.</div>
     </main>'''
     home = home.replace('      <div class="home-layout">', homepage_experience_panel(jobs) + '\n      <div class="home-layout">', 1)
-    home = home.replace('      <section class="cta-band">', news_home_section + '\\n      <section class="cta-band">', 1)
+    home = home.replace('      <section class="cta-band">', news_home_section + '\n      <section class="cta-band">', 1)
     home_page = shell("KamuPusula | Güncel Kamu Personel ve Memur İlanları","Türkiye'deki güncel kamu personel alımı, memur, sözleşmeli personel ve kamu iş ilanlarını kurum, şehir ve alım türüne göre keşfedin.","/",home)
     # Refresh the server-rendered homepage feed from the public approved-listings API.
     live_home_script = r"""
