@@ -843,9 +843,9 @@ def listing_dict(row):
         summary = clean_listing_text(item["ai_readable_content"].strip())
         # Older AI summaries mixed aggregator badges and source attribution into the notice.
         polluted = (
-            re.search(r"resm[iî]\\s+ilan\\s+sayfası\\s*\\(\\s*pdf\\s+kayd", summary, re.I)
-            or re.search(r"Kaynak\\s*:\\s*(?:Kariyer Kapısı|MemuRobotu|SBB Kamu İlan)", summary, re.I)
-            or re.search(r"\\b\\d+\\s+gün\\s+kaldı\\b", summary, re.I)
+            re.search(r"resm[iî]\s+ilan\s+sayfası\s*\(\s*pdf\s+kayd", summary, re.I)
+            or re.search(r"Kaynak\s*:\s*(?:Kariyer Kapısı|MemuRobotu|SBB Kamu İlan)", summary, re.I)
+            or re.search(r"\b\d+\s+gün\s+kaldı\b", summary, re.I)
         )
         if polluted:
             summary = ""
