@@ -146,26 +146,6 @@
     const note=document.createElement('p');note.textContent='Bu alanlar resmî duyuru metninden yapılandırılmıştır. İlanın bütün özel şartları için resmî metni okuyun.';
     target.replaceChildren(heading,ul,note);
   }
-  function updateRules(rules){
-    const target=$('#live-rules');if(!target)return;
-    target.replaceChildren();
-    const labels=[['kpss_year','KPSS yılı'],['age_as_of','Yaşın hesaplanacağı tarih'],['gender','Cinsiyet'],
-      ['residency_requirement','İkamet şartı'],['exam_type','Sınav türü'],['experience','Deneyim'],
-      ['military_status','Askerlik'],['application_place','Başvuru yeri'],['application_method_detail','Başvuru yöntemi'],
-      ['contact_info','İletişim']];
-    const rows=[];
-    labels.forEach(([key,label])=>{if(rules[key])rows.push([label,String(rules[key])])});
-    [['kpss_score_types','KPSS puan türü'],['education_levels','Öğrenim düzeyi'],['departments','Bölüm'],
-     ['driving_license','Ehliyet'],['special_conditions','Özel şartlar'],['required_documents','Gerekli belgeler'],
-     ['application_steps','Başvuru adımları'],['language_requirements','Yabancı dil şartı'],['other_conditions','Diğer koşullar']]
-     .forEach(([key,label])=>{const value=list(rules[key]);if(value)rows.push([label,value])});
-    if(!rows.length)return;
-    const heading=document.createElement('h2');heading.textContent='Yapılandırılmış başvuru koşulları';
-    const ul=document.createElement('ul');
-    rows.forEach(([label,value])=>{const li=document.createElement('li'),b=document.createElement('b');b.textContent=label+': ';li.append(b,document.createTextNode(value));ul.append(li)});
-    const note=document.createElement('p');note.textContent='Bu alanlar resmî duyuru metninden yapılandırılmıştır. İlanın bütün özel şartları için resmî metni okuyun.';
-    target.append(heading,ul,note);
-  }
   function updateEvidence(item){
     const current=$('#live-ai-evidence');if(!current)return;
     const entries=Array.isArray(item.ai_evidence)?item.ai_evidence:[];
@@ -195,8 +175,9 @@
   }
   function updateApplication(item,rules){
     const target=$('#live-application-method');if(!target)return;
-    target.replaceChildren();
     const url=safeUrl(item.application_method);
+    if(!url&&!rules.application_method_detail)return;
+    target.replaceChildren();
     if(url){const h=document.createElement('h2');h.textContent='Başvuru sistemi';const p=document.createElement('p'),a=document.createElement('a');a.className='button-primary';a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Doğrudan başvuru portalına git →';p.append(a);target.append(h,p)}
     else if(rules.application_method_detail){const h=document.createElement('h2');h.textContent='Başvuru yöntemi';const p=document.createElement('p');p.textContent=rules.application_method_detail;target.append(h,p)}
   }
