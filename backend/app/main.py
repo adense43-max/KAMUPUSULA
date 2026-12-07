@@ -56,7 +56,7 @@ async def _automatic_memurobotu_loop():
                     "stage": "scheduled", "completed": 0, "total": 0,
                     "trigger": "automatic", "inserted_titles": [],
                 })
-                await asyncio.to_thread(_run_memurobotu_scan, job_id, True)
+                await asyncio.to_thread(_run_memurobotu_scan, job_id, False)
         except Exception:
             # A failed scheduled run must not stop future hourly attempts.
             pass
