@@ -230,7 +230,7 @@ def _is_recruitment_listing(label):
     if re.search(r"sonuçları|sonuçları açıklandı|sınav takvimi|tercih kılavuzu|rehber|başvuru sonuçları|yerleştirme sonuçları", title, re.I):
         return False
     return bool(re.search(
-        r"alım|alımı|alacak|alınacak|personel|memur|işçi|istihdam|öğretmen|hemşire|mühendis|tekniker|teknisyen|şoför|zabıta|itfaiye|güvenlik görevlisi|uzman yardımcısı|sözleşmeli bilişim",
+        r"alım|alacak|alınacak|istihdam edilecek|istihdam etmek üzere",
         title, re.I,
     ))
 
