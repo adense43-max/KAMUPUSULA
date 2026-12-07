@@ -173,6 +173,44 @@ def test_rule_parser_accepts_explicitly_labelled_gender_condition():
     assert candidate["eligibility_rules"]["gender"] == "Kadın"
 
 
+def test_rule_parser_summarizes_position_specific_kpss_scores_as_alternatives():
+    from app.ai_parser import enrich_candidate_with_rules
+
+    candidate = {
+        "title": "Uzman ve Destek Personeli Alımı",
+        "description": "Birden fazla kadro için personel alımı yapılacaktır.",
+        "positions": ["Uzman", "Destek Personeli"],
+        "eligibility_rules": {
+            "position_details": [
+                {"position": "Uzman", "kpss_score_types": ["P3"], "kpss_min_score": "80"},
+                {"position": "Destek Personeli", "kpss_score_types": ["P3"], "kpss_min_score": "70"},
+            ]
+        },
+    }
+
+    assert enrich_candidate_with_rules(candidate) is True
+    assert candidate["eligibility_rules"]["kpss_min_score"] == "80 veya 70"
+
+
+def test_rule_parser_keeps_existing_general_kpss_score_unchanged():
+    from app.ai_parser import enrich_candidate_with_rules
+
+    candidate = {
+        "title": "Uzman ve Destek Personeli Alımı",
+        "description": "Birden fazla kadro için personel alımı yapılacaktır.",
+        "positions": ["Uzman", "Destek Personeli"],
+        "eligibility_rules": {
+            "kpss_min_score": "75",
+            "position_details": [
+                {"position": "Uzman", "kpss_min_score": "80"},
+                {"position": "Destek Personeli", "kpss_min_score": "70"},
+            ]
+        },
+    }
+
+    enrich_candidate_with_rules(candidate)
+    assert candidate["eligibility_rules"]["kpss_min_score"] == "75"
+
 
 def test_rule_parser_does_not_generalize_requirements_across_multiple_positions():
     from app.ai_parser import enrich_candidate_with_rules
