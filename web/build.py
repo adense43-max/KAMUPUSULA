@@ -1462,7 +1462,7 @@ def main():
         ai_summary = str(j.get("ai_readable_content") or "").strip()
         desc = original_desc.strip()
         summary = ai_summary or desc
-        summary_heading = "İlanın kısa özeti" if ai_summary else "İlan metni"
+        summary_heading = "İlanın kısa özeti" if ai_summary else "İlanın ayrıntıları"
         summary_kicker = "KAMUPUSULA AKILLI ÖZET" if ai_summary else "KAYNAK SAYFADAN ALINDI"
         summary_note = ("Bu bölüm otomatik hazırlanmış bilgilendirme özetidir. Kesin koşullar için orijinal ilan metnini ve kurum duyurusunu esas alın."
                         if ai_summary else "Kaynak sayfadaki ilan metni aktarılmıştır. Başvuru öncesinde kurumun resmî duyurusunu kontrol edin.")
