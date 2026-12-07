@@ -67,6 +67,12 @@
         if(hidden.has(key))continue;
         if(factLabels.has(key)){facts.push([match[1].trim(),match[2].trim()]);continue;}
       }
+      const inlineFact=line.match(/^(Son başvuru tarihi|Son başvuru|Başvuru başlangıç tarihi|Başvuru başlangıcı|Kontenjan|Sınav türü|Başvuru yeri|Başvuru adresi|Başvuru şekli|Başvuru yöntemi|Kadro yeri|Kadro derecesi|Öğrenim düzeyi|Fakülte \/ birim|Anabilim dalı \/ program|Bölüm|E-posta|Telefon|KPSS puan türü|KPSS taban puanı|ALES)\s+(.+)$/i);
+      if(inlineFact){
+        const key=inlineFact[1].trim().toLocaleLowerCase('tr-TR');
+        if(!hidden.has(key))facts.push([inlineFact[1].trim(),inlineFact[2].trim()]);
+        continue;
+      }
       const key=line.replace(/[:：]$/,'').trim().toLocaleLowerCase('tr-TR');
       if(hidden.has(key))continue;
       body.push(line);
