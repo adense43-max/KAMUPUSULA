@@ -359,34 +359,34 @@ def _card_metadata(card_label):
 
 def _extract_kpss_facts(text):
     """Extract every explicitly listed KPSS score type and any explicit minimum score."""
-    source = re.sub(r"\\s+,", ",", str(text or ""))
+    source = re.sub(r"\s+,", ",", str(text or ""))
     score_types = set()
 
     # A KPSS label often governs a comma-separated list, e.g.:
     # "KPSS P12, P14, P24, P29 ve P34". Capture the whole adjacent list.
     list_pattern = re.compile(
-        r"\\bKPSS\\b(?:\\s+puan\\s+tür(?:ü|leri))?\\s*[:：-]?\\s*"
+        r"\bKPSS\\b(?:\\s+puan\\s+tür(?:ü|leri))?\\s*[:：-]?\\s*"
         r"P\\s*\\d{1,3}(?:(?:\\s*[,;/&]\\s*|\\s+ve\\s+)(?:KPSS\\s*)?P\\s*\\d{1,3})*",
         re.I,
     )
     for match in list_pattern.finditer(source):
         score_types.update(
-            f"P{value}" for value in re.findall(r"\\bP\\s*(\\d{1,3})\\b", match.group(0), re.I)
+            f"P{value}" for value in re.findall(r"\bP\\s*(\\d{1,3})\\b", match.group(0), re.I)
         )
 
     # Also accept repeated explicit forms such as "KPSS P12 ... KPSS P14".
     score_types.update(
-        f"P{value}" for value in re.findall(r"\\bKPSS\\s*P\\s*(\\d{1,3})\\b", source, re.I)
+        f"P{value}" for value in re.findall(r"\bKPSS\\s*P\\s*(\\d{1,3})\\b", source, re.I)
     )
     score_order = {f"P{i}": i for i in range(1, 1000)}
     ordered_scores = sorted(score_types, key=lambda value: score_order.get(value, 1000))
 
     minimum = None
     minimum_patterns = (
-        r"\\bKPSS\\s*P\\s*\\d{1,3}\\s*(?:puan(?:ı|i|u|ü)?(?:\\s+türünden)?|puan\\s+türünden)?\\s*(?:en az|en düşük|minimum)\\s*[:：-]?\\s*(\\d{2,3})(?:[.,]\\d+)?\\s*(?:puan)?\\b",
-        r"\\bKPSS\\s*(?:puan(?:ı|i|u|ü)?|puan\\s+türü)\\s*(?:en az|en düşük|minimum)\\s*[:：-]?\\s*(\\d{2,3})(?:[.,]\\d+)?\\s*(?:puan)?\\b",
-        r"\\bKPSS(?:['’]den|den)?\\s*(?:en az|en düşük|minimum)\\s*[:：-]?\\s*(\\d{2,3})(?:[.,]\\d+)?\\s*puan\\b",
-        r"\\b(?:en az|en düşük|minimum)\\s*(\\d{2,3})(?:[.,]\\d+)?\\s*puan\\s+(?:almak|almış olmak|KPSS)",
+        r"\bKPSS\\s*P\\s*\\d{1,3}\\s*(?:puan(?:ı|i|u|ü)?(?:\\s+türünden)?|puan\\s+türünden)?\\s*(?:en az|en düşük|minimum)\\s*[:：-]?\\s*(\\d{2,3})(?:[.,]\\d+)?\\s*(?:puan)?\\b",
+        r"\bKPSS\\s*(?:puan(?:ı|i|u|ü)?|puan\\s+türü)\\s*(?:en az|en düşük|minimum)\\s*[:：-]?\\s*(\\d{2,3})(?:[.,]\\d+)?\\s*(?:puan)?\\b",
+        r"\bKPSS(?:['’]den|den)?\\s*(?:en az|en düşük|minimum)\\s*[:：-]?\\s*(\\d{2,3})(?:[.,]\\d+)?\\s*puan\\b",
+        r"\b(?:en az|en düşük|minimum)\\s*(\\d{2,3})(?:[.,]\\d+)?\\s*puan\\s+(?:almak|almış olmak|KPSS)",
     )
     for pattern in minimum_patterns:
         match = re.search(pattern, source, re.I)
@@ -402,9 +402,9 @@ def _extract_kpss_facts(text):
 
     facts = {"kpss_score_types": ordered_scores, "kpss_min_score": minimum}
     # Keep oral examination as a separate, explicit exam-type fact for the public card.
-    if re.search(r"\\bsözlü\\s+sınav(?:ı)?\\b", source, re.I):
+    if re.search(r"\bsözlü\\s+sınav(?:ı)?\\b", source, re.I):
         facts["exam_type"] = "Sözlü sınav"
-    elif re.search(r"\\byazılı\\s+ve\\s+sözlü\\s+sınav(?:ı)?\\b", source, re.I):
+    elif re.search(r"\byazılı\\s+ve\\s+sözlü\\s+sınav(?:ı)?\\b", source, re.I):
         facts["exam_type"] = "Yazılı ve sözlü sınav"
     return facts
 
@@ -561,9 +561,9 @@ def _detail(url, card_label=""):
     title = (h1 or card_label or "Kamu personel alım ilanı").strip()
     # The aggregator may append structured card metadata (department/KPSS) to its heading.
     # Keep the actual role title separate from those fields.
-    title = re.split(r"\\s+(?=Bölüm\\s*[:：])", title, maxsplit=1, flags=re.I)[0].strip()
-    title = re.split(r"\\s+(?=KPSS\\s*(?:P\\s*\\d+)?(?:\\s|$))", title, maxsplit=1, flags=re.I)[0].strip()
-    title = re.sub(r"\\s+", " ", title).strip(" -–—:;,.")
+    title = re.split(r"\s+(?=Bölüm\\s*[:：])", title, maxsplit=1, flags=re.I)[0].strip()
+    title = re.split(r"\s+(?=KPSS\\s*(?:P\\s*\\d+)?(?:\\s|$))", title, maxsplit=1, flags=re.I)[0].strip()
+    title = re.sub(r"\s+", " ", title).strip(" -–—:;,.")
     institution = "Kurum bilgisi ilan detayında doğrulanacak"
     for href, label in p.links:
         path = urlparse(urljoin(url, href or "")).path
@@ -718,16 +718,14 @@ def _detail(url, card_label=""):
         institution_match = re.search(r"([A-ZÇĞİÖŞÜ][^|.]{2,100}(?:Belediye Başkanlığı|Belediyesi|Üniversitesi|Genel Müdürlüğü|Bakanlığı))", text)
         if institution_match: institution = institution_match.group(1).strip()[:180]
     # Preserve the MemuRobotu detail-page content as the imported listing description.
+    # Structured facts belong in their API fields, not duplicated in the notice body.
     desc = []
-    if category: desc.append("İlan türü: "+category)
-    if deadline: desc.append("Son başvuru: "+deadline)
-    if count: desc.append("Kontenjan: "+str(count))
     # Prefer the source page's dedicated "İlan metni" section when present.
     # Keep the whole detail page as a compatibility fallback for older layouts.
     notice_text_blocks = []
     in_notice_text = False
     for tag, value in p.blocks:
-        heading = re.sub(r"\\s+", " ", value or "").strip().casefold()
+        heading = re.sub(r"\s+", " ", value or "").strip().casefold()
         if tag in ("h1", "h2", "h3", "h4") and heading == "ilan metni":
             in_notice_text = True
             continue
@@ -743,9 +741,17 @@ def _detail(url, card_label=""):
         "paylaş", "yazdır", "favorilere ekle", "karşılaştır", "ilanı paylaş",
         "başvur", "başvuru yap", "ilanı incele", "ilan detayları", "pdf indir",
         "önceki ilan", "sonraki ilan", "filtrele", "tüm ilanlar",
+        "puan şartı", "puan şartı yok", "ilan belgeleri",
+        "resmî ilan sayfası", "resmi ilan sayfasi", "pdf",
+        "açık kadrolar", "acik kadrolar", "ilan geneli",
+        "kadro ayrıntıları", "kadro ayrintilari", "ilan başlığı",
+        "pozisyon", "eğitim", "yer",
     }
     for value in source_notice_blocks:
         clean = re.sub(r"\s+", " ", value).strip()
+        clean = re.sub(r"^(?:Sözleşmeli personel|Memur|İşçi|Akademik personel)\s+\d+\s+gün\s+kaldı\s*", "", clean, flags=re.I)
+        if re.match(r"^Kaynak\s*:", clean, re.I):
+            continue
         key = clean.casefold()
         if len(clean) < 3 or key == title.casefold() or key in ignored or key in seen_blocks:
             continue
