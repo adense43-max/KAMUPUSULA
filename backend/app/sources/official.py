@@ -620,6 +620,10 @@ def _detail(url, card_label=""):
         institution = institution[:180].strip()
     deadline = _date(_field_value(text, ("Son Başvuru", "Son başvuru tarihi")) or "")
     announcement_start = _html_publication_date(html, blocks, text)
+    if not announcement_start:
+        published_match = re.search(r"Yayınlanma\s*[:：]\s*(\d{1,2}\s+[A-Za-zÇĞİÖŞÜçğıöşü]+\s+20\d{2}|\d{1,2}[./-]\d{1,2}[./-]20\d{2})", text, re.I)
+        if published_match:
+            announcement_start = _date(published_match.group(1))
     application_start = None
     start_match = re.search(r"Başvurular?\s+(\d{1,2}\s+[A-Za-zÇĞİÖŞÜçğıöşü]+\s+20\d{2}|\d{1,2}[./-]\d{1,2}[./-]20\d{2})\s+tarihinde\s+başlay", text, re.I)
     if start_match:
@@ -633,7 +637,7 @@ def _detail(url, card_label=""):
     minimum_score = int(minimum_match.group(1)) if minimum_match else None
     education_value = _field_value(text, ("Öğrenim",))
     employment_value = _field_value(text, ("İstihdam",))
-    category_text = (employment_value or text).casefold()
+    category_text = ((employment_value or "") + " " + text).casefold()
     if "sözleşmeli" in category_text or "4/b" in text.casefold():
         recruitment_type = "Sözleşmeli Personel"
     elif "sürekli işçi" in category_text or re.search(r"\bişçi\b", category_text):
@@ -649,6 +653,12 @@ def _detail(url, card_label=""):
     position_table = _extract_position_details(html)
     if position_table and not positions:
         positions = position_table
+    if positions:
+        position_scores = set()
+        for position in positions:
+            position_scores.update("P" + value for value in re.findall(r"\bP\s*(\d{1,3})\b", str(position.get("exam_type") or ""), re.I))
+        if position_scores:
+            score_types = sorted(position_scores)
     vacancy_count = None
     count_match = re.search(r"\b(\d{1,4})\s+(?:sözleşmeli\s+)?(?:personel|kişi|işçi|memur)\s+alımı\b", title, re.I)
     if not count_match:
