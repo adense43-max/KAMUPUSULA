@@ -224,7 +224,7 @@ def _date(text):
         return None
 
 def _is_recruitment_listing(label):
-    title = re.sub(r"\\s+", " ", str(label or "")).strip()
+    title = re.sub(r"\s+", " ", str(label or "")).strip()
     if len(title) < 12 or title.casefold() in {"ilan detayı", "ilan detay", "devamını oku"}:
         return False
     if re.search(r"sonuçları|sonuçları açıklandı|sınav takvimi|tercih kılavuzu|rehber|başvuru sonuçları|yerleştirme sonuçları", title, re.I):
