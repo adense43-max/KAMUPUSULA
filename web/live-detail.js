@@ -20,19 +20,39 @@
     return isNaN(d.getTime())?'Belirtilmemiş':d.toLocaleDateString('tr-TR');
   };
   function summaryHtml(value){
-    const lines=String(value||'').split(/\r?\n/),out=[];
-    let inList=false,paragraph=[];
+    const lines=String(value||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+    const hidden=new Set(['ilan türü','son başvuru','başvuru başlangıcı','başvuru başlangıç tarihi','kontenjan','ilan tarihi']);
+    const paired=new Set(['ilan türü','son başvuru','son başvuru tarihi','başvuru başlangıcı','başvuru başlangıç tarihi','kontenjan','sınav türü','sınav şekli','öğrenim düzeyi','öğrenim durumu','bölüm','başvuru yeri','başvuru yöntemi','başvuru şekli','başvuru adresi','çalışma şekli','deneyim','yabancı dil şartı','gerekli belgeler','başvuru belgeleri','özel şartlar']);
+    const facts=[],body=[];let i=0;
+    while(i<lines.length){
+      const line=lines[i++];
+      if(/\b\d+\s*gün\s*kaldı\b/i.test(line)&&line.length<100)continue;
+      let m=line.match(/^([^:：]{2,55})\s*[:：]\s*(.+)$/);
+      if(m){
+        const key=m[1].trim().toLocaleLowerCase('tr-TR');
+        if(hidden.has(key))continue;
+        if(paired.has(key)){facts.push([m[1].trim(),m[2].trim()]);continue}
+      }
+      const key=line.replace(/[:：]$/,'').trim().toLocaleLowerCase('tr-TR');
+      if(paired.has(key)&&i<lines.length){
+        const value=lines[i++];
+        if(hidden.has(key))continue;
+        facts.push([line.replace(/[:：]$/,''),value]);continue;
+      }
+      if(/^(?:son başvuru|başvuru başlangıcı|kontenjan|ilan türü)$/i.test(line))continue;
+      body.push(line);
+    }
+    const out=[];
+    if(facts.length)out.push('<div class="notice-inline-facts">'+facts.map(([k,v])=>'<div class="notice-inline-fact"><b>'+esc(k)+'</b><span>'+esc(v)+'</span></div>').join('')+'</div>');
+    let paragraph=[];
     const flush=()=>{if(paragraph.length){out.push('<p>'+esc(paragraph.join(' '))+'</p>');paragraph=[]}};
-    const close=()=>{if(inList){out.push('</ul>');inList=false}};
-    lines.forEach(raw=>{
-      const line=raw.trim();
-      if(!line){flush();close()}
-      else if(line.startsWith('## ')){flush();close();out.push('<h3>'+esc(line.slice(3))+'</h3>')}
-      else if(line.startsWith('- ')||line.startsWith('* ')){flush();if(!inList){out.push('<ul>');inList=true}out.push('<li>'+esc(line.slice(2))+'</li>')}
-      else{close();paragraph.push(line)}
+    body.forEach(line=>{
+      if(/^##\s+/.test(line)){flush();out.push('<h3>'+esc(line.replace(/^##\s+/,''))+'</h3>')}
+      else if(/^[-•*]\s+/.test(line)){flush();out.push('<ul><li>'+esc(line.replace(/^[-•*]\s+/,''))+'</li></ul>')}
+      else paragraph.push(line);
     });
-    flush();close();
-    return out.join('')||'<p>Özet henüz hazırlanmadı.</p>';
+    flush();
+    return out.join('')||'<p>İlanın açıklama metni kaynakta ayrı bir bölüm olarak bulunmuyor. Temel bilgiler yukarıdaki ilan kartlarında listelenmiştir. Ayrıntılı koşullar için kaynak duyuruyu inceleyin.</p>';
   }
   function fact(label,value){
     const wrap=document.createElement('div');wrap.className='fact';
