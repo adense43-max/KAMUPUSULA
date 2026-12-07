@@ -264,18 +264,19 @@
     }
     if(content.childNodes.length)target.replaceChildren(...content.childNodes);
   }
-  function updateRules(rules){
+  function updateRules(rules,item){
     const target=$('#live-rules');if(!target)return;
     const labels=[['kpss_year','KPSS yılı'],['age_as_of','Yaşın hesaplanacağı tarih'],['gender','Cinsiyet'],
       ['residency_requirement','İkamet şartı'],['exam_type','Sınav türü'],['experience','Deneyim'],
       ['military_status','Askerlik'],['application_place','Başvuru yeri'],['application_method_detail','Başvuru yöntemi'],
       ['contact_info','İletişim']];
     const rows=[];
-    labels.forEach(([key,label])=>{if(rules[key])rows.push([label,String(rules[key])])});
+    const hasSeparatePositions=extractNoticePositions(item||{}).length>1;
+    labels.forEach(([key,label])=>{if(rules[key]&&!(hasSeparatePositions&&['kpss_year'].includes(key)))rows.push([label,String(rules[key])])});
     [['kpss_score_types','KPSS puan türü'],['education_levels','Öğrenim düzeyi'],['departments','Bölüm'],
      ['driving_license','Ehliyet'],['special_conditions','Özel şartlar'],['required_documents','Gerekli belgeler'],
      ['application_steps','Başvuru adımları'],['language_requirements','Yabancı dil şartı'],['other_conditions','Diğer koşullar']]
-     .forEach(([key,label])=>{const value=list(rules[key]);if(value)rows.push([label,value])});
+     .forEach(([key,label])=>{const value=list(rules[key]);if(value&&!(hasSeparatePositions&&['kpss_score_types','education_levels','departments'].includes(key)))rows.push([label,value])});
     // Do not erase server-rendered conditions when structured API fields are absent.
     if(!rows.length)return;
     const heading=document.createElement('h2');heading.textContent='Yapılandırılmış başvuru koşulları';
@@ -323,7 +324,7 @@
     const rules=item.eligibility_rules&&typeof item.eligibility_rules==='object'?item.eligibility_rules:{};
     const links=officialSources(item);
     updateSummary(item,links);updateFacts(item,rules);updatePositions(item,rules);
-    updateRules(rules);updateEvidence(item);updateSources(item,links);updateApplication(item,rules);
+    updateRules(rules,item);updateEvidence(item);updateSources(item,links);updateApplication(item,rules);
   }
   let signature='';
   async function refresh(){
