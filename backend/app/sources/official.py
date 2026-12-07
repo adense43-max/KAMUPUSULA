@@ -759,9 +759,12 @@ def _detail(url, card_label=""):
             continue
         seen_blocks.add(key)
         desc.append(clean)
-        if len(desc) >= 100:
+        # A long official notice can contain hundreds of separate list items.
+        # Do not stop after the first 100 blocks: that silently truncates conditions.
+        if len(desc) >= 600:
             break
-    description = clean_listing_text("\n\n".join(desc)[:10000])
+    # Keep a generous bounded payload while preserving the end of the notice.
+    description = clean_listing_text("\n\n".join(desc)[:40000])
     # Contradictory chronology is not repaired by guessing a likely month.
     invalid_announcement_start = bool(announcement_start and application_end and announcement_start > application_end)
     if invalid_announcement_start:
