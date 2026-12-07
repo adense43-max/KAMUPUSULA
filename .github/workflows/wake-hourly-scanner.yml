@@ -1,0 +1,37 @@
+name: Wake KamuPusula hourly scanner
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wake-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Wake Render API and verify health
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5 6; do
+            code="$(curl -sS -o /tmp/health.json -w '%{http_code}' --max-time 40 https://kamupusula-api.onrender.com/health || true)"
+            if [ "$code" = "200" ]; then
+              cat /tmp/health.json
+              python - <<'PY'
+          import json
+          with open("/tmp/health.json") as f:
+              data = json.load(f)
+          if data.get("automatic_source_scan_enabled") is not True:
+              raise SystemExit("Hourly scanner is disabled in Render environment.")
+          print("API is healthy; automatic hourly scanner is enabled.")
+          PY
+              exit 0
+            fi
+            echo "API not ready (HTTP $code); retrying in 20 seconds..."
+            sleep 20
+          done
+          echo "API did not become healthy after retries."
+          exit 1
