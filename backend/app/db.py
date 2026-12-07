@@ -115,6 +115,10 @@ def init_db():
                 added_count INTEGER NOT NULL DEFAULT 0, duplicate_count INTEGER NOT NULL DEFAULT 0,
                 titles_json TEXT NOT NULL DEFAULT '[]', error TEXT
             )""")
+            # Existing Supabase databases may have this table from an older
+            # release without run_type. CREATE TABLE IF NOT EXISTS does not
+            # add columns, so migrate it explicitly before scan history writes.
+            db.execute("ALTER TABLE automatic_scan_runs ADD COLUMN IF NOT EXISTS run_type TEXT NOT NULL DEFAULT 'manual'")
             db.execute("CREATE INDEX IF NOT EXISTS idx_automatic_scan_runs_started ON automatic_scan_runs(started_at)")
             db.execute("""CREATE TABLE IF NOT EXISTS ai_summary_jobs (
                 id BIGSERIAL PRIMARY KEY, listing_id BIGINT NOT NULL UNIQUE REFERENCES listings(id) ON DELETE CASCADE,
