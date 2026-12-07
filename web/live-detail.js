@@ -169,6 +169,7 @@
       const dep=/\bBölüm\s*[:：]\s*/i.exec(block);
       const education=dep?block.slice(0,dep.index).replace(/[|]\s*$/,'').trim():block;
       let departments=dep?block.slice(dep.index+dep[0].length).trim():'';
+      departments=departments.split(/\s+(?:\"\"\s*[:：]|—\s*[:：]|Başvuru şartları\b)/i)[0].trim();
       const next=header(departments);
       if(next){
         const idx=departments.toLocaleLowerCase('tr-TR').lastIndexOf(next.name.toLocaleLowerCase('tr-TR'));
