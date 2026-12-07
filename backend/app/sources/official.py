@@ -1,4 +1,4 @@
-"""MemuRobotu collector. Listings are always queued as pending for admin review."""
+"""MemurAlım collector. Structured fields are read from listing cards and detail sections."""
 import io
 import re
 import time
@@ -10,14 +10,14 @@ from urllib.request import Request, build_opener
 from ..text_cleaning import clean_listing_text
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-BASE_URL = "https://memurobotu.com/ilanlar/tumu"
-HOSTS = {"memurobotu.com", "www.memurobotu.com"}
-SOURCE_NAME = "MemuRobotu – Tüm kamu personel ilanları"
+BASE_URL = "https://memuralim.com.tr/ilanlar/"
+HOSTS = {"memuralim.com.tr", "www.memuralim.com.tr"}
+SOURCE_NAME = "MemurAlım – Tüm kamu personel ilanları"
 MAX_PAGES = 100
 MAX_LISTINGS = 3000
 _LAST_STATUS = {}
-SOURCES = {"MEMUROBOTU": {"name": SOURCE_NAME, "url": BASE_URL,
-    "mode": "Tüm kamu personel ilanları; sayfalama tamamlanır"}}
+SOURCES = {"MEMURALIM": {"name": SOURCE_NAME, "url": BASE_URL,
+    "mode": "İlan listesi ve her ilanın detay sayfası; yapılandırılmış başlık, kart ve kadro bilgileri"}}
 _SESSION = build_opener()
 
 
@@ -80,19 +80,19 @@ def checked_at():
 
 
 def page_url(page=1):
-    return BASE_URL if page == 1 else BASE_URL + f"?sayfa={page}"
+    return BASE_URL if page == 1 else BASE_URL.rstrip("/") + f"/page/{page}/"
 
 
 def _get(url, timeout=18):
     p = urlparse(url)
     if p.scheme != "https" or p.hostname not in HOSTS:
-        raise ValueError("Yalnızca MemuRobotu HTTPS adresleri okunabilir")
+        raise ValueError("Yalnızca MemurAlım HTTPS adresleri okunabilir")
     req = Request(url, headers={"User-Agent": "KamuPusula/1.0 (+public listing integration)",
         "Accept": "text/html,application/xhtml+xml", "Accept-Language": "tr-TR,tr;q=0.9"})
     with _SESSION.open(req, timeout=timeout) as response:
         final = urlparse(response.geturl())
         if response.status != 200 or final.scheme != "https" or final.hostname not in HOSTS:
-            raise RuntimeError(f"MemuRobotu HTTP {response.status}")
+            raise RuntimeError(f"MemurAlım HTTP {response.status}")
         if "html" not in response.headers.get("Content-Type", "").lower():
             raise RuntimeError("Kaynak yanıtı HTML değil")
         return response.read(5_000_000).decode("utf-8", "replace")
@@ -193,7 +193,8 @@ def _html_publication_date(html, blocks, page_text):
 
 def _listing_url(url):
     p = urlparse(url)
-    return p.scheme == "https" and p.hostname in HOSTS and bool(re.match(r"^/ilan/[^/]+/?$", p.path))
+    return (p.scheme == "https" and p.hostname in HOSTS
+            and bool(re.match(r"^/ilanlar/(?!page/|category/|etiket/)[^/]+/?$", p.path, re.I)))
 
 
 def _date(text):
@@ -245,8 +246,10 @@ def _pages(parser):
         if not href: continue
         p = urlparse(urljoin(BASE_URL, href))
         if p.hostname not in HOSTS: continue
-        for k in ("sayfa", "page"):
-            nums += [int(x) for x in parse_qs(p.query).get(k, []) if x.isdigit()]
+        match = re.search(r"/page/(\d+)/?$", p.path, re.I)
+        if match: nums.append(int(match.group(1)))
+        for key in ("page", "paged", "sayfa"):
+            nums += [int(x) for x in parse_qs(p.query).get(key, []) if x.isdigit()]
     return min(max(nums), MAX_PAGES)
 
 
@@ -551,243 +554,192 @@ def _get_official_notice_text(official_url, timeout=12):
         return "", []
 
 
-def _detail(url, card_label=""):
-    html = _get(url)
-    p = _HTML(); p.feed(html); p.close()
-    card = _card_metadata(card_label)
-    blocks = [v for _, v in p.blocks]
-    text = " ".join(blocks)
-    h1 = next((v for tag, v in p.blocks if tag == "h1"), None)
-    title = (h1 or card_label or "Kamu personel alım ilanı").strip()
-    # The aggregator may append structured card metadata (department/KPSS) to its heading.
-    # Keep the actual role title separate from those fields.
-    title = re.split(r"\s+(?=Bölüm\s*[:：])", title, maxsplit=1, flags=re.I)[0].strip()
-    title = re.split(r"\s+(?=KPSS\s*(?:P\s*\d+)?(?:\s|$))", title, maxsplit=1, flags=re.I)[0].strip()
-    title = re.sub(r"\s+", " ", title).strip(" -–—:;,.")
-    institution = "Kurum bilgisi ilan detayında doğrulanacak"
-    for href, label in p.links:
-        path = urlparse(urljoin(url, href or "")).path
-        if ("/kurum/" in path or "/kurumlar/" in path) and label:
-            institution = label.strip(" ›»")[:180]; break
-    if institution.startswith("Kurum bilgisi"):
-        for value in blocks:
-            if re.search(r"(Üniversitesi|Belediye Başkanlığı|Genel Müdürlüğü|Bakanlığı|Ajansı)$", value, re.I) and len(value) < 180:
-                institution = value; break
+def _field_value(text, labels):
+    label = "|".join(re.escape(x) for x in labels)
+    match = re.search(rf"(?:{label})\s*[:：]\s*(.+?)(?=\s+(?:Kurum|KPSS|Min\.?\s*KPSS|Öğrenim|İstihdam|Son Başvuru|Başvuru)\s*[:：]|$)", text, re.I)
+    return match.group(1).strip(" |·") if match else None
 
-    # Capture the explicitly labelled official notice URL from the aggregator page.
-    # Only retain HTTPS links on recognized public-sector domains; do not follow arbitrary links.
-    official = None
-    for href, label in p.links:
-        if not href:
+
+def _position_sections(blocks):
+    """Read the source's explicitly numbered position headings and their own facts."""
+    result = []
+    for index, (tag, heading) in enumerate(blocks):
+        if tag not in ("h2", "h3", "h4"):
             continue
-        candidate = urlparse(urljoin(url, href))
-        label_text = " ".join((label or "").split()).casefold()
-        if (candidate.scheme == "https" and _is_official_host(candidate.hostname)
-                and ("resmî ilan" in label_text or "resmi ilan" in label_text
-                     or "resmî duyuru" in label_text or "resmi duyuru" in label_text)):
-            official = candidate.geturl()
-            break
-    application_portal = None
-    pdf_url = None
-    pdf_text = ""
-    official_text, official_blocks = ("", [])
-    html_text = text
-    html_blocks = p.blocks
-    notice_blocks = html_blocks
-    text = html_text
-    # Read publication date only from the MemuRobotu detail page.
-    announcement_start = _html_publication_date(html, html_blocks, html_text)
-    application_start = _labeled_date(notice_blocks, text, ("Başvuru başlangıç tarihi", "Başvuru başlangıcı", "Başvuruların başlangıç tarihi", "Başvuruların başlangıcı", "Başlangıç tarihi"))
-    application_end = _labeled_date(notice_blocks, text, ("Başvuru bitiş tarihi", "Başvuru bitiş", "İlan bitiş tarihi", "İlan bitiş", "Son başvuru tarihi", "Son başvuru"))
-    deadline = application_end or card.get("deadline")
-    if not deadline:
-        m = re.search(r"Son başvuru\s*(?:tarihi)?\s*(\d{1,2}\s+[A-Za-zÇĞİÖŞÜçğıöşü]+\s+20\d{2})", text, re.I)
-        if m: deadline = _date(m.group(1))
-    m = re.search(r"Kontenjan\s*[:：-]?\s*(\d[\d.]*)\s*(?:kişi|adet)?", text, re.I)
-    count = int(m.group(1).replace(".", "")) if m else card.get("vacancy_count")
-    positions = _extract_positions(notice_blocks)
+        match = re.match(r"^\s*(\d+)\s*[.)-]\s*(.+?)\s+alımı\s*[–—-]\s*(\d+)\s*(?:kişi|personel)?\s*$", heading, re.I)
+        if not match:
+            continue
+        stop = len(blocks)
+        for j in range(index + 1, len(blocks)):
+            next_tag, next_text = blocks[j]
+            if next_tag in ("h2", "h3", "h4") and (
+                re.match(r"^\s*\d+\s*[.)-]", next_text)
+                or re.search(r"genel başvuru şartları|başvurular ne zaman|kpss puan şartı|başvuruda istenen belgeler", next_text, re.I)
+            ):
+                stop = j
+                break
+        section = " ".join(value for _, value in blocks[index + 1:stop])
+        def pick(pattern):
+            found = re.search(pattern, section, re.I)
+            return re.sub(r"\s+", " ", found.group(1)).strip(" .;") if found else ""
+        education = pick(r"Öğrenim şartı\s*:\s*(.*?)(?=\s+(?:KPSS puan türü|En az KPSS|Görev yeri|Kontenjan|Başvuru şartları)\s*:|$)")
+        score_type = pick(r"KPSS puan türü\s*:\s*(.*?)(?=\s+(?:En az KPSS|Görev yeri|Kontenjan|Vardiyalı|Başvuru şartları)\s*:|$)")
+        minimum = pick(r"En az KPSS puanı\s*:\s*(\d{2,3})")
+        duty_place = pick(r"Görev yeri\s*:\s*(.*?)(?=\s+(?:Kontenjan|Başvuru şartları|Vardiyalı)\s*:|$)")
+        conditions = []
+        for pattern in (r"Vardiyalı çalışmaya engel durumu bulunmamak", r"[^.]{0,140}sertifika[^.]{0,140}", r"[^.]{0,140}mezunu olmak[^.]{0,140}"):
+            found = re.findall(pattern, section, re.I)
+            conditions.extend(re.sub(r"\s+", " ", x).strip() for x in found if x.strip())
+        result.append({
+            "title": re.sub(r"\s+", " ", match.group(2)).strip(),
+            "vacancy": match.group(3),
+            "education": education,
+            "exam_type": score_type,
+            "kpss_min_score": int(minimum) if minimum.isdigit() else None,
+            "duty": duty_place[:1000],
+            "other_conditions": "; ".join(dict.fromkeys(conditions))[:1200],
+            "preferences": "",
+        })
+    return result[:50]
 
-    category_text = text.casefold()
-    # Explicit contract status takes precedence over generic mentions of "memur".
-    if re.search(r"\b(sözleşmeli\s+personel|4\s*/\s*b|4-b)\b", category_text, re.I):
-        category = "Sözleşmeli personel"
+
+def _detail(url, card_label=""):
+    if not _listing_url(url):
+        raise ValueError("MemurAlım ilan detay adresi geçersiz")
+    html = _get(url)
+    parser = _HTML()
+    parser.feed(html)
+    parser.close()
+    blocks = parser.blocks
+    text = " ".join(value for _, value in blocks)
+    title = next((value for tag, value in blocks if tag == "h1"), None) or card_label or "Kamu personel alım ilanı"
+    title = re.sub(r"\s+", " ", title).strip()[:240]
+
+    institution = _field_value(text, ("Kurum",)) or "Kurum bilgisi kaynakta belirtilmemiş"
+    if institution and len(institution) > 180:
+        institution = institution[:180].strip()
+    deadline = _date(_field_value(text, ("Son Başvuru", "Son başvuru tarihi")) or "")
+    announcement_start = _html_publication_date(html, blocks, text)
+    application_start = None
+    start_match = re.search(r"Başvurular?\s+(\d{1,2}\s+[A-Za-zÇĞİÖŞÜçğıöşü]+\s+20\d{2}|\d{1,2}[./-]\d{1,2}[./-]20\d{2})\s+tarihinde\s+başlay", text, re.I)
+    if start_match:
+        application_start = _date(start_match.group(1))
+    if not application_start:
+        application_start = _labeled_date(blocks, text, ("Başvuru başlangıç tarihi", "Başvuruların başlangıç tarihi", "Başlangıç tarihi"))
+    application_end = deadline or _labeled_date(blocks, text, ("Son başvuru tarihi", "Son başvuru", "Başvuru bitiş tarihi"))
+
+    score_types = sorted(set("P" + value for value in re.findall(r"\bKPSS\s*P\s*(\d{1,3})\b", text, re.I)))
+    minimum_match = re.search(r"(?:Min\.?\s*KPSS|En az KPSS puanı|KPSS taban puanı)\s*[:：]?\s*(\d{2,3})", text, re.I)
+    minimum_score = int(minimum_match.group(1)) if minimum_match else None
+    education_value = _field_value(text, ("Öğrenim",))
+    employment_value = _field_value(text, ("İstihdam",))
+    category_text = (employment_value or text).casefold()
+    if "sözleşmeli" in category_text or "4/b" in text.casefold():
+        recruitment_type = "Sözleşmeli Personel"
+    elif "sürekli işçi" in category_text or re.search(r"\bişçi\b", category_text):
+        recruitment_type = "İşçi"
+    elif "akademik" in category_text:
+        recruitment_type = "Akademik Personel"
+    elif "memur" in category_text:
+        recruitment_type = "Memur"
     else:
-        category = next((x for x in ("Akademik personel","Askeri personel","İşçi","Memur")
-            if x.casefold() in category_text), None)
-    # Merge fields visible on the source listing card; detail-page values take priority.
-    category = category or card.get("recruitment_type")
-    rules = dict(card.get("eligibility_rules") or {})
-    position_details = _extract_position_details(html)
-    multi_position_notice = len(positions) > 1 or bool(position_details)
-    if multi_position_notice:
-        for key in ("education_levels", "gender", "minimum_age", "maximum_age",
-                    "age_limit", "age_requirement", "driving_license",
-                    "department_requirement", "position_grade", "kpss_score_types",
-                    "kpss_year", "minimum_kpss_score", "score_requirement"):
-            card_rules = dict(card.get("eligibility_rules") or {})
-            card_rules.pop(key, None)
-            rules = card_rules
-    # Do not infer a notice-wide education level from a title or arbitrary mention.
-    education = []
-    for label, pattern in (
-        ("Ortaöğretim", r"(?:ortaöğretim|lise) mezunu olmak"),
-        ("Ön lisans", r"ön\s*lisans mezunu olmak|önlisans mezunu olmak"),
-        ("Lisans", r"lisans mezunu olmak"),
-        ("Yüksek lisans", r"yüksek lisans mezunu olmak|yüksek lisans derecesine sahip olmak"),
-        ("Doktora", r"doktora mezunu olmak|doktora derecesine sahip olmak"),
-    ):
-        if not multi_position_notice and re.search(pattern, text, re.I):
-            education.append(label)
-    if education:
-        rules["education_levels"] = list(dict.fromkeys(education))
-    if position_details:
-        rules["position_details"] = position_details
+        recruitment_type = employment_value or "Personel Alımı"
+
+    positions = _position_sections(blocks)
+    position_table = _extract_position_details(html)
+    if position_table and not positions:
+        positions = position_table
+    vacancy_count = None
+    count_match = re.search(r"\b(\d{1,4})\s+(?:sözleşmeli\s+)?(?:personel|kişi|işçi|memur)\s+alımı\b", title, re.I)
+    if not count_match:
+        count_match = re.search(r"toplam\s+(\d{1,4})\s+(?:personel|kişi|işçi|memur)", text, re.I)
+    if count_match:
+        vacancy_count = int(count_match.group(1))
+    if positions:
+        totals = sum(int(re.search(r"\d+", str(item.get("vacancy") or "")).group()) for item in positions
+                     if re.search(r"\d+", str(item.get("vacancy") or "")))
+        if totals:
+            vacancy_count = totals
+
+    rules = {}
+    if score_types:
+        rules["kpss_score_types"] = score_types
+    if minimum_score is not None:
+        rules["kpss_min_score"] = minimum_score
+    if education_value and not positions:
+        rules["education_levels"] = [x.strip() for x in re.split(r"[,;/–-]", education_value) if x.strip()]
+    if positions:
+        rules["position_details"] = positions
         rules.pop("education_levels", None)
-        # Gender/age may belong to a single row; do not publish as a global rule.
-        rules.pop("gender", None)
-        rules.pop("minimum_age", None)
-        rules.pop("maximum_age", None)
-    # Copy the same summary-card values shown on the source listing page.
-    for key, labels in (
-        ("score_requirement", ("Puan şartı", "KPSS puan şartı")),
-        ("exam_type", ("Sınav türü", "Sınav şekli")),
-        ("application_place", ("Başvuru yeri", "Başvuru adresi")),
-    ):
-        value = _labeled_value(notice_blocks, text, labels)
-        if value: rules[key] = value[:500]
-    # Common KPSS facts are retained for multi-position notices when the notice
-    # states them globally. A weighted percentage is not an eligibility threshold.
-    kpss_facts = _extract_kpss_facts(text)
-    if kpss_facts["kpss_score_types"]:
-        rules["kpss_score_types"] = kpss_facts["kpss_score_types"]
-    if kpss_facts["kpss_min_score"] is not None:
-        rules["kpss_min_score"] = kpss_facts["kpss_min_score"]
-    if kpss_facts.get("exam_type"):
-        rules["exam_type"] = kpss_facts["exam_type"]
-    language_facts = _extract_language_facts(text)
-    rules.update(language_facts)
-    departments = _extract_departments(text)
-    if departments:
-        rules["departments"] = departments
-    year_match = re.search(r"KPSS.{0,100}?(20\d{2})\s*yılı", text, re.I)
+    year_match = re.search(r"(\d{4})\s+KPSS", text, re.I)
     if year_match:
         rules["kpss_year"] = int(year_match.group(1))
-    # Province comes from explicit location syntax, not every city name mentioned in the notice.
-    city_match = re.search(r"\b([A-ZÇĞİÖŞÜ][a-zçğıöşü]+)\s+ili\s+[A-ZÇĞİÖŞÜ]", text)
-    if not city_match:
-        city_match = re.search(r"\b(Samsun|Ankara|İstanbul|İzmir|Bursa|Antalya|Konya|Kayseri|Trabzon|Adana|Eskişehir|Gaziantep|Mersin|Ordu|Tokat|Yozgat|Sivas|Van|Rize|Muğla|Manisa|Denizli|Erzurum|Malatya|Mardin|Tekirdağ|Yalova|Zonguldak|Çanakkale|Bilecik|Ardahan|Şanlıurfa|Diyarbakır)\s*(?:—|/|-)", text, re.I)
-    city = city_match.group(1) if city_match else card.get("city")
-    # Some source versions flatten the position table into one text row.
-    if not position_details:
-        row_match = re.search(r"\b(Mimar|Mühendis|Avukat|Memur|Tekniker|Teknisyen|Şoför|Zabıta|İtfaiye eri)\b.{0,240}?(\d+)\s*(?:kişi)?\s*.{0,120}?(Lisans|Ön lisans|Önlisans|Lise|Ortaöğretim)", text, re.I)
-        if row_match:
-            position_details = [{"title":row_match.group(1),"vacancy":row_match.group(2),
-                "education":row_match.group(3),"exam_type":None,"duty":"","preferences":"","other_conditions":""}]
-    if position_details:
-        rules["position_details"] = position_details
-        rules.pop("education_levels", None)
-        rules.pop("gender", None)
-        rules.pop("minimum_age", None)
-        rules.pop("maximum_age", None)
-        # Store concise position names separately; keep full requirements in eligibility_rules.
-        positions = list(dict.fromkeys(x["title"] for x in position_details if x.get("title")))
-        first_position = position_details[0]
-        if first_position.get("vacancy") and not count:
-            count_match = re.search(r"\d+", first_position["vacancy"])
-            if count_match: count = int(count_match.group())
-        # Keep each position's education requirement inside position_details.
-        # Do not promote the first row's requirement to every position in the notice.
-    department = re.search(r"((?:mimarlık|mühendislik|hukuk|iktisat|işletme|bilgisayar|elektrik|makine|inşaat|hemşirelik|öğretmenlik)[^.]{0,140}?(?:programından|bölümünden|alanından)[^.]{0,40}?mezun olmak)", text, re.I) if not multi_position_notice and not position_details else None
-    if department:
-        rules["department_requirement"] = department.group(0).strip()[:300]
-    grade = re.search(r"\b(?:kadro\s+derecesi|derecesi)\s*[:：-]?\s*(\d{1,2})\b", text, re.I) if not multi_position_notice and not position_details else None
-    if not grade and not multi_position_notice and not position_details:
-        grade = re.search(r"\b(?:TH|GİH|GİH|SH|AH)\s+(\d{1,2})\s+\d+\s+P\d", text, re.I)
-    if grade: rules["position_grade"] = int(grade.group(1))
-    license_match = re.search(r"\b([A-Z])\s*sınıfı\s+sürücü\s+belges", text, re.I) if not multi_position_notice and not position_details else None
-    if license_match: rules["driving_license"] = license_match.group(1).upper()
-    gender_match = re.search(r"(?:cinsiyet|cinsiyet şartı)\s*[:：-]?\s*(Kadın\s*/\s*Erkek|Kadın|Erkek)", text, re.I) if not multi_position_notice and not position_details else None
-    if gender_match: rules["gender"] = re.sub(r"\s+", " ", gender_match.group(1))
-    district_match = re.search(r"\b(?:ili|ilçesi)\s+([A-ZÇĞİÖŞÜ][a-zçğıöşü]+)\s+(?:Belediye|Kaymakamlık)", text)
-    if district_match: rules["district"] = district_match.group(1)
-    age_range = re.search(r"(?:yaş şartı|yaş koşulu)\s*[:：-]?\s*(\d{1,2})\s*[-–]\s*(\d{1,2})\s*yaş", text, re.I) if not multi_position_notice and not position_details else None
-    if age_range:
-        rules["minimum_age"] = int(age_range.group(1))
-        rules["maximum_age"] = int(age_range.group(2))
-    if institution.startswith("Kurum bilgisi"):
-        institution_match = re.search(r"([A-ZÇĞİÖŞÜ][^|.]{2,100}(?:Belediye Başkanlığı|Belediyesi|Üniversitesi|Genel Müdürlüğü|Bakanlığı))", text)
-        if institution_match: institution = institution_match.group(1).strip()[:180]
-    # Preserve the MemuRobotu detail-page content as the imported listing description.
-    # Structured facts belong in their API fields, not duplicated in the notice body.
-    desc = []
-    # Prefer the source page's dedicated "İlan metni" section when present.
-    # Keep the whole detail page as a compatibility fallback for older layouts.
-    notice_text_blocks = []
-    in_notice_text = False
-    for tag, value in p.blocks:
-        heading = re.sub(r"\s+", " ", value or "").strip().casefold()
-        if tag in ("h1", "h2", "h3", "h4") and heading == "ilan metni":
-            in_notice_text = True
-            continue
-        if in_notice_text and tag in ("h1", "h2", "h3", "h4"):
-            break
-        if in_notice_text and value.strip():
-            notice_text_blocks.append(value.strip())
-    source_notice_blocks = notice_text_blocks or blocks
 
-    seen_blocks = set()
-    ignored = {
-        "ana sayfa", "ilanlar", "ilan ara", "giriş yap", "üye ol", "devamını oku",
-        "paylaş", "yazdır", "favorilere ekle", "karşılaştır", "ilanı paylaş",
-        "başvur", "başvuru yap", "ilanı incele", "ilan detayları", "pdf indir",
-        "önceki ilan", "sonraki ilan", "filtrele", "tüm ilanlar",
-        "puan şartı", "puan şartı yok", "ilan belgeleri",
-        "resmî ilan sayfası", "resmi ilan sayfasi", "pdf",
-        "açık kadrolar", "acik kadrolar", "ilan geneli",
-        "kadro ayrıntıları", "kadro ayrintilari", "ilan başlığı",
-        "pozisyon", "eğitim", "yer",
+    official_url = None
+    application_url = None
+    pdf_url = None
+    for href, label in parser.links:
+        if not href:
+            continue
+        target = urljoin(url, href)
+        parsed = urlparse(target)
+        if parsed.scheme != "https":
+            continue
+        label_fold = (label or "").casefold()
+        if any(host in (parsed.hostname or "") for host in ("kariyerkapisi.gov.tr", "isealimkariyerkapisi.cbiko.gov.tr", "iskur.gov.tr", "turkiye.gov.tr")):
+            application_url = target
+        if _is_official_host(parsed.hostname) and parsed.hostname not in HOSTS:
+            if parsed.path.casefold().endswith(".pdf"):
+                pdf_url = target
+            if not official_url and (("resm" in label_fold and ("ilan" in label_fold or "duyuru" in label_fold))
+                                     or parsed.path.casefold().endswith(".pdf")):
+                official_url = target
+            elif not official_url and not any(host in (parsed.hostname or "") for host in ("kariyerkapisi.gov.tr", "turkiye.gov.tr")):
+                official_url = target
+
+    # Keep the actual article copy, excluding navigation, comments and footer boilerplate.
+    article = []
+    started = False
+    for tag, value in blocks:
+        folded = value.casefold().strip()
+        if tag == "h1":
+            started = True
+            continue
+        if not started:
+            continue
+        if folded in {"yorumunuz", "yorum yaz", "paylaş", "bu ilanı arkadaşlarınla paylaş"}:
+            break
+        if folded in {"memuralım", "ana sayfa", "ilanlar", "giriş yap", "üye ol"}:
+            continue
+        if len(value.strip()) >= 3:
+            article.append(value.strip())
+    description = clean_listing_text("\n\n".join(article)[:40000])
+    if not description:
+        description = clean_listing_text(text[:12000])
+
+    city = None
+    city_match = re.search(r"\b(Adana|Ankara|Antalya|Aydın|Bursa|Denizli|Diyarbakır|Erzurum|Eskişehir|Gaziantep|İstanbul|İzmir|Kayseri|Konya|Kütahya|Malatya|Manisa|Mersin|Muğla|Samsun|Trabzon|Van)\b", institution, re.I)
+    if city_match:
+        city = city_match.group(1)
+
+    return {
+        "title": title, "institution": institution, "description": description,
+        "source_url": url, "source_reference_url": url, "source_name": "MemurAlım",
+        "official_url": official_url, "pdf_url": pdf_url,
+        "summary_source": None, "eligibility_rules": rules,
+        "city": city, "deadline": application_end or deadline,
+        "announcement_start_date": announcement_start,
+        "application_start_date": application_start,
+        "application_end_date": application_end,
+        "positions": [x.get("title") for x in positions if x.get("title")],
+        "recruitment_type": recruitment_type, "vacancy_count": vacancy_count,
+        "application_method": application_url,
+        "last_checked_at": checked_at(),
+        "_invalid_announcement_start_date": bool(announcement_start and application_end and announcement_start > application_end),
     }
-    for value in source_notice_blocks:
-        clean = re.sub(r"\s+", " ", value).strip()
-        clean = re.sub(r"^(?:Sözleşmeli personel|Memur|İşçi|Akademik personel)\s+\d+\s+gün\s+kaldı\s*", "", clean, flags=re.I)
-        if re.match(r"^Kaynak\s*:", clean, re.I):
-            continue
-        key = clean.casefold()
-        if len(clean) < 3 or key == title.casefold() or key in ignored or key in seen_blocks:
-            continue
-        if re.search(r"^(?:paylaş|yazdır|favori|karşılaştır|başvur|filtrele|giriş yap|üye ol)\b", clean, re.I):
-            continue
-        seen_blocks.add(key)
-        desc.append(clean)
-        # A long official notice can contain hundreds of separate list items.
-        # Do not stop after the first 100 blocks: that silently truncates conditions.
-        if len(desc) >= 600:
-            break
-    # Keep a generous bounded payload while preserving the end of the notice.
-    description = clean_listing_text("\n\n".join(desc)[:40000])
-    # Contradictory chronology is not repaired by guessing a likely month.
-    invalid_announcement_start = bool(announcement_start and application_end and announcement_start > application_end)
-    if invalid_announcement_start:
-        announcement_start = None
-    if application_start and application_end and application_start > application_end:
-        application_start = None
-    # Keep provenance explicit: a PDF mirrored by the aggregator is not itself an official-hosted document.
-    checked = checked_at()
-    source_url = url
-    source_name = "MemuRobotu"
-    return {"title":title[:240], "institution":institution, "description":description,
-      "source_url":source_url, "source_reference_url":url, "source_name":source_name, "official_url":official, "pdf_url":pdf_url,
-      "summary_source": None, "eligibility_rules":rules,
-      "city":city, "deadline":deadline,
-      "announcement_start_date":announcement_start, "application_start_date":application_start,
-      "application_end_date":application_end, "positions":positions,
-      "recruitment_type":category, "vacancy_count":count, "application_method":application_portal,
-      "last_checked_at":checked, "_invalid_announcement_start_date":invalid_announcement_start}
 
-
-def fetch_memurobotu_announcements(progress_callback=None):
+def fetch_memuralim_announcements(progress_callback=None):
     found, seen, errors = [], set(), []
-
     def report(stage, percent, completed=0, total=0, found_count=None):
         if progress_callback is None:
             return
@@ -798,70 +750,115 @@ def fetch_memurobotu_announcements(progress_callback=None):
         try:
             progress_callback(payload)
         except Exception:
-            # Progress reporting must never interrupt collection.
             pass
-    expected, max_page, pages_checked = None, 1, 0
-    for page in range(1, MAX_PAGES + 1):
-        if page > max_page or len(found) >= MAX_LISTINGS: break
+
+    max_page = 1
+    # The index page exposes pagination links such as /page/14/. Use that bound;
+    # if absent, stop on the first genuinely empty page.
+    try:
+        first_html = _get(page_url(1))
+        first_links, first_parser = _listing_links(first_html)
+        max_page = max(1, _pages(first_parser))
+        for url, label in first_links:
+            if url not in seen:
+                seen.add(url)
+                found.append((url, label))
+        report("listing", 5, 1, max_page, len(found))
+    except Exception as exc:
+        _LAST_STATUS["MEMURALIM"] = {"last_checked_at": checked_at(), "last_result": "error",
+            "candidates_found": 0, "error": f"{type(exc).__name__}: {str(exc)[:300]}"}
+        raise
+
+    pages_checked = 1
+    for page in range(2, min(max_page, MAX_PAGES) + 1):
         try:
             html = _get(page_url(page))
-            links, parser = _listing_links(html)
+            links, _ = _listing_links(html)
             pages_checked += 1
-            if expected is None:
-                expected, max_page = _count(html), _pages(parser)
-            report("listing", 5 + 15 * page / max_page, page, max_page, len(found))
             for url, label in links:
                 if url not in seen:
-                    seen.add(url); found.append((url, label))
+                    seen.add(url)
+                    found.append((url, label))
             report("listing", 5 + 15 * page / max_page, page, max_page, len(found))
-            if not links: break
-            time.sleep(0.12)
+            if not links:
+                break
+            time.sleep(0.08)
         except Exception as exc:
-            errors.append(f"Sayfa {page}: {type(exc).__name__}: {exc}")
+            errors.append(f"Sayfa {page}: {type(exc).__name__}: {str(exc)[:180]}")
             break
+
+    if not found:
+        raise RuntimeError("MemurAlım ilan listesinde detay bağlantısı bulunamadı")
 
     rows = [None] * len(found)
     report("details", 20, 0, len(found), len(found))
     with ThreadPoolExecutor(max_workers=6) as pool:
-        tasks = {pool.submit(_detail, url, label): i for i,(url,label) in enumerate(found)}
-        completed_details = 0
+        tasks = {pool.submit(_detail, url, label): i for i, (url, label) in enumerate(found)}
+        completed = 0
         for task in as_completed(tasks):
-            i = tasks[task]; url, label = found[i]
-            try: rows[i] = task.result()
+            index = tasks[task]
+            url, label = found[index]
+            try:
+                rows[index] = task.result()
             except Exception as exc:
-                errors.append(f"Detay {url}: {type(exc).__name__}: {str(exc)[:220]}")
-                rows[i] = {"title":(label or "Kamu personel alım ilanı")[:240],
-                  "institution":"Kurum bilgisi ilan detayında doğrulanacak",
-                  "description":"MemuRobotu listesinde bulundu; ilan detay sayfası geçici olarak okunamadı.",
-                   "source_url":url,"source_reference_url":url,"source_name":"MemuRobotu","pdf_url":None,"eligibility_rules":{},
-                  "city":None,"deadline":None,"recruitment_type":None,"vacancy_count":None,"application_method":None,
-                  "announcement_start_date":None,"application_start_date":None,"application_end_date":None,"positions":[],
-                  "last_checked_at":checked_at()}
-            completed_details += 1
-            report("details", 20 + 60 * completed_details / max(1, len(found)),
-                   completed_details, len(found), len(found))
+                errors.append(f"Detay {url}: {type(exc).__name__}: {str(exc)[:180]}")
+                rows[index] = {
+                    "title": (label or "Kamu personel alım ilanı")[:240],
+                    "institution": "Kurum bilgisi kaynakta doğrulanamadı",
+                    "description": "İlan listesinde bulundu; detay sayfası bu taramada okunamadı.",
+                    "source_url": url, "source_reference_url": url, "source_name": "MemurAlım",
+                    "official_url": None, "pdf_url": None, "eligibility_rules": {},
+                    "city": None, "deadline": None, "announcement_start_date": None,
+                    "application_start_date": None, "application_end_date": None,
+                    "positions": [], "recruitment_type": None, "vacancy_count": None,
+                    "application_method": None, "last_checked_at": checked_at(),
+                }
+            completed += 1
+            report("details", 20 + 60 * completed / max(1, len(found)), completed, len(found), len(found))
 
-    candidates = [x for x in rows if x]
-    complete = bool(candidates) and expected is not None and expected <= MAX_LISTINGS and len(candidates) >= expected and pages_checked == max_page and not errors
-    _LAST_STATUS["MEMUROBOTU"] = {"last_checked_at":checked_at(),
-      "last_result":"success" if complete else ("partial" if candidates else "error"),
-      "progress":85,"stage":"ready",
-      "candidates_found":len(candidates),"total_count":expected,"pages_checked":pages_checked,
-      "pages_expected":max_page,"error":None if complete else (
-        " | ".join(errors) if errors else f"Kaynak toplamı {expected}; alınan {len(candidates)}; sayfa {pages_checked}/{max_page}."),
-      "sort":"source_default"}
+    candidates = [item for item in rows if item]
+    complete = bool(candidates) and pages_checked == max_page and not errors
+    _LAST_STATUS["MEMURALIM"] = {
+        "last_checked_at": checked_at(),
+        "last_result": "success" if complete else "partial",
+        "progress": 85, "stage": "ready",
+        "candidates_found": len(candidates),
+        "total_count": len(candidates),
+        "pages_checked": pages_checked, "pages_expected": max_page,
+        "error": None if complete else (" | ".join(errors) if errors else
+            f"Sayfa kontrolü {pages_checked}/{max_page}; bulunan ilan {len(candidates)}."),
+        "sort": "source_default",
+    }
     report("ready", 85, len(candidates), len(candidates), len(candidates))
-    if not candidates: raise RuntimeError(_LAST_STATUS["MEMUROBOTU"]["error"] or "MemuRobotu ilan döndürmedi")
     return candidates
 
 
+def fetch_memurobotu_announcements(progress_callback=None):
+    """Backward-compatible name; the active collector is MemurAlım."""
+    return fetch_memuralim_announcements(progress_callback)
+
+
 def source_status():
-    item = SOURCES["MEMUROBOTU"]; last = _LAST_STATUS.get("MEMUROBOTU", {})
-    return [{"key":"MEMUROBOTU","name":item["name"],"url":item["url"],"mode":item["mode"],
-      "last_checked_at":last.get("last_checked_at"),"last_result":last.get("last_result","not_checked"),
-      "candidates_found":last.get("candidates_found",0),"total_count":last.get("total_count"),
-      "pages_checked":last.get("pages_checked",0),"pages_expected":last.get("pages_expected"),
-      "error":last.get("error"),"sort":last.get("sort","source_default")}]
+    item = SOURCES["MEMURALIM"]
+    last = _LAST_STATUS.get("MEMURALIM", {})
+    return [{
+        "key": "MEMURALIM", "name": item["name"], "url": item["url"], "mode": item["mode"],
+        "last_checked_at": last.get("last_checked_at"),
+        "last_result": last.get("last_result", "not_checked"),
+        "candidates_found": last.get("candidates_found", 0),
+        "total_count": last.get("total_count"),
+        "pages_checked": last.get("pages_checked", 0),
+        "pages_expected": last.get("pages_expected"),
+        "error": last.get("error"), "sort": last.get("sort", "source_default"),
+    }]
+
+
+def fetch_ilan_gov_announcements():
+    return fetch_memuralim_announcements()
+
+
+def fetch_all_announcements():
+    return fetch_memuralim_announcements()
 
 
 # Keep legacy imports working while all routes now use MemuRobotu.
