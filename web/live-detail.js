@@ -147,7 +147,7 @@
       return {name:m[1].replace(/\s+/g,' ').trim(),scoreType:m[2].toUpperCase(),minimumScore:m[3]||m[4]||''};
     };
     const kadro=/Kadro\s*(?:No|Numarası|Numara)\s*[:：#-]?\s*(\d{5,7})/gi,hits=[];let km;
-    while((km=kadro.exec(raw))!==null)hits.push({id:km[1],end:kadro.lastIndex});
+    while((km=kadro.exec(raw))!==null)hits.push({id:km[1],start:km.index,end:kadro.lastIndex});
     if(hits.length){
       return hits.map((hit,i)=>{
         const text=raw.slice(hit.end,hits[i+1]?.start||raw.length).trim();
