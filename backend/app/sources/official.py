@@ -1,5 +1,6 @@
 """MemurAlım collector. Structured fields are read from listing cards and detail sections."""
 import io
+import html
 import re
 import time
 from datetime import datetime, timezone
@@ -10,9 +11,9 @@ from urllib.request import Request, build_opener
 from ..text_cleaning import clean_listing_text
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-BASE_URL = "https://memuralim.com.tr/ilanlar/"
-HOSTS = {"memuralim.com.tr", "www.memuralim.com.tr"}
-SOURCE_NAME = "MemurAlım – Tüm kamu personel ilanları"
+BASE_URL = "https://memurobotu.com/ilanlar/tumu"
+HOSTS = {"memurobotu.com", "www.memurobotu.com"}
+SOURCE_NAME = "MemuRobotu – Tüm kamu personel ilanları"
 MAX_PAGES = 100
 MAX_LISTINGS = 3000
 _LAST_STATUS = {}
@@ -142,19 +143,19 @@ def checked_at():
 
 
 def page_url(page=1):
-    return BASE_URL if page == 1 else BASE_URL.rstrip("/") + f"/page/{page}/"
+    return BASE_URL if page == 1 else BASE_URL + f"?page={page}"
 
 
 def _get(url, timeout=18):
     p = urlparse(url)
     if p.scheme != "https" or p.hostname not in HOSTS:
-        raise ValueError("Yalnızca MemurAlım HTTPS adresleri okunabilir")
+        raise ValueError("Yalnızca MemuRobotu HTTPS adresleri okunabilir")
     req = Request(url, headers={"User-Agent": "KamuPusula/1.0 (+public listing integration)",
         "Accept": "text/html,application/xhtml+xml", "Accept-Language": "tr-TR,tr;q=0.9"})
     with _SESSION.open(req, timeout=timeout) as response:
         final = urlparse(response.geturl())
         if response.status != 200 or final.scheme != "https" or final.hostname not in HOSTS:
-            raise RuntimeError(f"MemurAlım HTTP {response.status}")
+            raise RuntimeError(f"MemuRobotu HTTP {response.status}")
         if "html" not in response.headers.get("Content-Type", "").lower():
             raise RuntimeError("Kaynak yanıtı HTML değil")
         return response.read(5_000_000).decode("utf-8", "replace")
@@ -256,7 +257,7 @@ def _html_publication_date(html, blocks, page_text):
 def _listing_url(url):
     p = urlparse(url)
     return (p.scheme == "https" and p.hostname in HOSTS
-            and bool(re.match(r"^/ilanlar/(?!page/|category/|etiket/)[^/]+/?$", p.path, re.I)))
+            and bool(re.match(r"^/ilan/[^/]+/?$", p.path, re.I)))
 
 
 def _date(text):
@@ -679,7 +680,7 @@ def _position_sections(blocks):
 
 def _detail(url, card_label=""):
     if not _listing_url(url):
-        raise ValueError("MemurAlım ilan detay adresi geçersiz")
+        raise ValueError("MemuRobotu ilan detay adresi geçersiz")
     html = _get(url)
     parser = _HTML()
     parser.feed(html)
@@ -689,7 +690,12 @@ def _detail(url, card_label=""):
     title = next((value for tag, value in blocks if tag == "h1"), None) or card_label or "Kamu personel alım ilanı"
     title = re.sub(r"\s+", " ", title).strip()[:240]
 
-    institution = _field_value(text, ("Kurum",)) or "Kurum bilgisi kaynakta belirtilmemiş"
+    institution = _field_value(text, ("Kurum",))
+    if not institution:
+        institution = next((label for _, label in parser.links
+            if label and re.search(r"(?:ajans|üniversite|bakanlık|belediye|kurumu|müdürlüğü|başkanlığı|fakülte|genel müdürlük)", label, re.I)
+            and len(label) > 5), None)
+    institution = institution or "Kurum bilgisi kaynakta belirtilmemiş"
     if institution and len(institution) > 180:
         institution = institution[:180].strip()
     deadline = _date(_field_value(text, ("Son Başvuru", "Son başvuru tarihi")) or "")
@@ -707,7 +713,7 @@ def _detail(url, card_label=""):
     application_end = deadline or _labeled_date(blocks, text, ("Son başvuru tarihi", "Son başvuru", "Başvuru bitiş tarihi"))
 
     score_types = sorted(set("P" + value for value in re.findall(r"\bKPSS\s*P\s*(\d{1,3})\b", text, re.I)))
-    minimum_match = re.search(r"(?:Min\.?\s*KPSS|En az KPSS puanı|KPSS taban puanı)\s*[:：]?\s*(\d{2,3})", text, re.I)
+    minimum_match = re.search(r"(?:Min\.?\s*KPSS|En az KPSS puanı|KPSS\s+taban\s+puanı|KPSS\s+puan\s+şartı)\s*[:：]?\s*(\d{2,3})", text, re.I)
     minimum_score = int(minimum_match.group(1)) if minimum_match else None
     education_value = _field_value(text, ("Öğrenim",))
     employment_value = _field_value(text, ("İstihdam",))
@@ -770,6 +776,9 @@ def _detail(url, card_label=""):
         if parsed.scheme != "https":
             continue
         label_fold = (label or "").casefold()
+        if parsed.hostname in {"api.memurobotu.com", "www.memurobotu.com"} and (
+                parsed.path.casefold().endswith(".pdf") or "pdf" in label_fold):
+            pdf_url = target
         if any(host in (parsed.hostname or "") for host in ("kariyerkapisi.gov.tr", "isealimkariyerkapisi.cbiko.gov.tr", "iskur.gov.tr", "turkiye.gov.tr")):
             application_url = target
         if _is_official_host(parsed.hostname) and parsed.hostname not in HOSTS:
@@ -781,11 +790,18 @@ def _detail(url, card_label=""):
             elif not official_url and not any(host in (parsed.hostname or "") for host in ("kariyerkapisi.gov.tr", "turkiye.gov.tr")):
                 official_url = target
 
-    # Original notice text is read exclusively from the source's .article-content.
+    # Prefer the source's semantic notice container; fall back to structured page blocks.
     article_content = _ArticleContent()
     article_content.feed(html)
     article_content.close()
     description = article_content.html()
+    if not description:
+        safe_blocks = []
+        for tag, value in blocks:
+            if tag in {"h1", "h2", "h3", "h4", "h5", "h6", "p", "li", "dt", "dd", "th", "td"}:
+                safe_tag = "li" if tag == "li" else ("p" if tag in {"dt", "dd", "th", "td"} else tag)
+                safe_blocks.append(f"<{safe_tag}>{html.escape(value)}</{safe_tag}>")
+        description = "".join(safe_blocks)[:40000]
 
     city = None
     city_match = re.search(r"\b(Adana|Ankara|Antalya|Aydın|Bursa|Denizli|Diyarbakır|Erzurum|Eskişehir|Gaziantep|İstanbul|İzmir|Kayseri|Konya|Kütahya|Malatya|Manisa|Mersin|Muğla|Samsun|Trabzon|Van)\b", institution, re.I)
@@ -794,7 +810,7 @@ def _detail(url, card_label=""):
 
     return {
         "title": title, "institution": institution, "description": description,
-        "source_url": url, "source_reference_url": url, "source_name": "MemurAlım",
+        "source_url": url, "source_reference_url": url, "source_name": "MemuRobotu",
         "official_url": official_url, "pdf_url": pdf_url,
         "summary_source": None, "eligibility_rules": rules,
         "city": city, "deadline": application_end or deadline,
@@ -858,7 +874,7 @@ def fetch_memuralim_announcements(progress_callback=None):
             break
 
     if not found:
-        raise RuntimeError("MemurAlım ilan listesinde detay bağlantısı bulunamadı")
+        raise RuntimeError("MemuRobotu ilan listesinde detay bağlantısı bulunamadı")
 
     rows = [None] * len(found)
     report("details", 20, 0, len(found), len(found))
