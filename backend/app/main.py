@@ -125,6 +125,30 @@ def admin_login(payload: dict, request: Request):
 def admin_session(request: Request):
     return {"authenticated": request.session.get("admin_authenticated") is True}
 
+@app.get("/admin/ingest/sbb/userscript")
+def sbb_userscript(request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    token = os.getenv("SBB_INGEST_TOKEN") or ADMIN_TOKEN
+    if not token:
+        raise HTTPException(503, "SBB aktarım anahtarı yapılandırılmamış; KAMUPUSULA_ADMIN_TOKEN gerekli")
+    script_path = Path(__file__).resolve().parents[2] / "tools" / "sbb-kamu-ilan-kamupusula.user.js"
+    try:
+        script = script_path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise HTTPException(500, "SBB tarayıcı aktarım betiği sunucuda bulunamadı") from exc
+    if "PASTE_TOKEN_HERE" not in script:
+        raise HTTPException(500, "SBB aktarım betiği şablonu beklenen biçimde değil")
+    return {"source": SBB_SOURCE_NAME, "script": script.replace("PASTE_TOKEN_HERE", token),
+            "install_url": "https://www.tampermonkey.net/",
+            "source_url": "https://kamuilan.sbb.gov.tr"}
+
+
+@app.get("/admin/ingest/sbb/status")
+def sbb_ingest_status(request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    return dict(_SBB_JOB)
+
+
 @app.get("/admin/ingest/kariyer-kapisi/userscript")
 def kariyer_kapisi_userscript(request: Request, x_admin_token: str | None = Header(default=None)):
     require_admin(request, x_admin_token)
@@ -1753,6 +1777,46 @@ def _run_memurobotu_scan(job_id: str, auto_publish: bool = False):
             _save_automatic_scan_history()
         except Exception:
             pass
+
+
+@app.post("/ingest/sbb/browser")
+async def ingest_sbb_from_browser(payload: dict, request: Request):
+    """Accept SBB notice pages and PDF text captured by the user's own browser."""
+    expected = os.getenv("SBB_INGEST_TOKEN") or ADMIN_TOKEN or ""
+    provided = request.headers.get("authorization", "")
+    if not expected:
+        raise HTTPException(503, "SBB aktarım anahtarı yapılandırılmamış")
+    if not provided.startswith("Bearer ") or not hmac.compare_digest(provided[7:], expected):
+        raise HTTPException(401, "Geçersiz SBB aktarım anahtarı")
+    try:
+        content_length = int(request.headers.get("content-length", "0") or 0)
+    except ValueError:
+        content_length = 0
+    if content_length > 25 * 1024 * 1024:
+        raise HTTPException(413, "Aktarım boyutu 25 MB sınırını aşıyor")
+    records = payload.get("records")
+    if not isinstance(records, list) or not records or len(records) > 1200:
+        raise HTTPException(422, "1-1200 arası SBB ilan kaydı gönderilmelidir")
+    candidates, errors = [], []
+    for index, record in enumerate(records):
+        try:
+            candidates.append(normalize_sbb_record(record))
+        except Exception as exc:
+            errors.append(f"{index + 1}. kayıt: {type(exc).__name__}: {str(exc)[:160]}")
+    if not candidates:
+        raise HTTPException(422, "Gönderilen kayıtlardan kullanılabilir SBB ilanı üretilemedi: " + " | ".join(errors[:5]))
+    result = await asyncio.to_thread(_ingest_candidates, candidates, SBB_SOURCE_NAME)
+    job_id = uuid.uuid4().hex
+    error_summary = " | ".join(errors[:15]) if errors else None
+    _SBB_JOB.update({
+        "status": "partial" if errors else "completed", "job_id": job_id,
+        "started_at": source_checked_at(), "finished_at": source_checked_at(),
+        "result": result, "error": error_summary, "progress": 100,
+        "stage": "completed", "completed": len(candidates), "total": len(records),
+        "trigger": "browser", "inserted_titles": (result.get("inserted_titles") or [])[:200],
+    })
+    return {"source": SBB_SOURCE_NAME, "received": len(records),
+            "normalized": len(candidates), "errors": errors[:20], **result}
 
 
 @app.post("/ingest/kariyer-kapisi/browser")
