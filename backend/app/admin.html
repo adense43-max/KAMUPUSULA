@@ -20,6 +20,29 @@ main{flex:1;min-width:0;padding:24px;max-width:1480px;margin:0 auto;width:100%}.
 <section class="page" data-view="dashboard"><div class="pagehead"><div><h1>Genel Bakış</h1><div class="muted">KamuPusula operasyon özeti · canlı API verileri</div></div><div class="row"><button id="reload-dashboard">Yenile</button></div></div><div class="grid g5" id="dashboard-stats"><div class="card stat">Yükleniyor…</div></div><div class="split" style="margin-top:14px"><div class="card"><h3>Son 14 günde eklenen ilan</h3><div class="module-warning">Veritabanında günlük işlem geçmişi tutulmadığı için geçmişe dönük çizgi grafik henüz üretilemiyor. İlan toplamları yukarıda canlı gösterilir.</div></div><div class="card"><h3>Dikkat gerektirenler</h3><div id="attention"></div></div></div><div class="card" style="margin-top:14px"><h3>Son işlemler</h3><div class="module-warning">Denetim günlüğü altyapısı etkinleştirildiğinde son yönetici işlemleri burada listelenecek.</div></div></section>
 <section class="page hidden" data-view="listings"><div class="pagehead"><div><h1>İlanlar</h1><div class="muted">Tüm ilanları ara, düzenle ve durumunu yönet.</div></div><div class="row"><button class="primary" data-goto="new">＋ Yeni ilan ekle</button></div></div><div class="tabs" id="listing-tabs"><button type="button" class="active" data-listing-view="all">Tüm ilanlar <span id="all-listing-count"></span></button><button type="button" data-listing-view="no-deadline">Bitiş tarihi olmayanlar <span id="no-deadline-count"></span></button></div><div class="toolbar"><input id="listing-search" class="grow" placeholder="Pozisyon, kurum veya ilan ara"><select id="listing-status"><option value="">Durum: Tümü</option><option value="approved">Yayında</option><option value="pending">Onay bekliyor</option><option value="rejected">Reddedildi</option></select><button id="listing-refresh">Yenile</button></div><div class="row hidden" id="bulkbar"><b id="selected-count">0 ilan seçildi</b><button id="bulk-publish" class="primary">Yayımla</button><button id="bulk-remove">Yayından kaldır</button><button id="bulk-delete" class="danger">Sil</button></div><div class="tablewrap"><table><thead><tr><th><input id="select-all" type="checkbox" aria-label="Tümünü seç"></th><th>Pozisyon</th><th>Kurum</th><th>İl</th><th>Kadro</th><th>Son başvuru</th><th>Kaynak</th><th>Durum</th><th>Güncelleme</th><th>İşlem</th></tr></thead><tbody id="listing-rows"><tr><td colspan="10">Yükleniyor…</td></tr></tbody></table></div><div class="between small muted" style="margin-top:10px"><span id="listing-total">—</span><span>Sayfa başına 25 kayıt gösterilir</span></div></section>
 <section class="page hidden" data-view="memurobotu">
+ <div class="card" style="border:1px solid var(--primary);margin-bottom:16px">
+  <div class="between" style="gap:16px;flex-wrap:wrap;align-items:center">
+   <div style="min-width:240px;flex:1">
+    <div class="small muted">İkincil keşif kaynağı · yönetici onaylı aktarım</div>
+    <h2 style="margin:5px 0">Kamu1 ilanlarını tara</h2>
+    <p class="small muted">Kamu1 kamu alımları kategorisindeki ilan haberleri ve detayları okunur. İlanlar özgün, doğrulanabilir kısa özetlerle inceleme kuyruğuna eklenir; otomatik yayımlanmaz. Resmî bağlantı ve PDF varsa ayrıca kaydedilir.</p>
+    <a href="https://www.kamu1.net/kategori/kamu-alimlari" target="_blank" rel="noopener noreferrer">Kamu1 kaynak sayfasını aç ↗</a>
+   </div>
+   <div class="row" style="flex-wrap:wrap">
+    <button id="kamu1-run" class="primary">▶ Kamu1 ilanlarını tara</button>
+    <button id="kamu1-refresh">Durumu yenile</button>
+   </div>
+  </div>
+  <div class="grid g4" style="margin-top:14px">
+   <div class="card stat"><small>Durum</small><strong id="kamu1-state" style="font-size:18px">Kontrol ediliyor</strong><em id="kamu1-updated">Henüz tarama yok</em></div>
+   <div class="card stat"><small>Bulunan</small><strong id="kamu1-found">—</strong><em>Detayı okunan ilan</em></div>
+   <div class="card stat"><small>Yeni kayıt</small><strong id="kamu1-new">—</strong><em>Onay kuyruğuna eklenen</em></div>
+   <div class="card stat"><small>Yinelenen</small><strong id="kamu1-duplicates">—</strong><em>Tekrar eklenmeyen</em></div>
+  </div>
+  <div id="kamu1-summary" class="small muted" style="margin-top:12px">Tarama henüz başlatılmadı.</div>
+  <div id="kamu1-error" class="hidden" style="margin-top:10px;padding:12px;border-radius:9px;background:color-mix(in srgb,var(--danger) 10%,var(--surface));border:1px solid var(--danger);color:var(--danger);white-space:pre-wrap;overflow-wrap:anywhere"></div>
+  <div id="kamu1-titles" class="small" style="margin-top:10px"></div>
+ </div>
  <div class="pagehead"><div><h1>Veri Çekme Merkezi</h1><div class="muted">Kariyer Kapısı ilanlarını KamuPusula'ya aktarın ve tarama hatalarını anlık izleyin.</div></div><button id="scraper-refresh">Durumu yenile</button></div>
  <div class="card" style="background:linear-gradient(120deg,#173b60,#0e7c74);color:#fff;border:0;padding:22px 24px;margin-bottom:16px">
   <div class="between" style="align-items:center;gap:18px;flex-wrap:wrap"><div><div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.8;font-weight:700">KamuPusula · Veri robotu</div><h2 style="font-size:22px;line-height:1.3;color:#fff;margin:8px 0">Kariyer Kapısı ilanlarını içeri aktar</h2><div style="font-size:13px;opacity:.85;max-width:620px">Robot yalnızca Kariyer Kapısı ilan liste ve detay sayfalarını okur. PDF incelemesi, başka sitelerde tarama veya yapay zekâ işlemi yapmaz.</div></div><button id="scraper-run" class="primary" style="background:#fff;color:#145b58;border-color:#fff;padding:12px 20px;font-size:14px">▶ Taramayı başlat</button></div>
@@ -111,7 +134,7 @@ main{flex:1;min-width:0;padding:24px;max-width:1480px;margin:0 auto;width:100%}.
 <script>
 (()=>{const $=id=>document.getElementById(id),api=async(path,opt={})=>{const r=await fetch(path,{...opt,credentials:'same-origin',headers:{'Content-Type':'application/json',...(opt.headers||{})}});const t=await r.text();let b={};try{b=t?JSON.parse(t):{}}catch{b={detail:t}}if(!r.ok)throw Error(b.detail||'İstek başarısız');return b};let listings=[],pending=[],selected=null,analyticsTimer=null,automaticScansTimer=null;
 const say=(m,err=false)=>{const e=$('toast');e.textContent=m;e.className='statusline'+(err?' error':'')};const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function go(page){document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('hidden',x.dataset.view!==page));document.querySelectorAll('.navitem').forEach(x=>{x.classList.toggle('active',x.dataset.page===page);if(x.dataset.page===page)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});if(page==='memurobotu')loadScraperStatus();if(page==='automatic-scans'){loadAutomaticScans();if(!automaticScansTimer)automaticScansTimer=setInterval(loadAutomaticScans,10000)}else if(automaticScansTimer){clearInterval(automaticScansTimer);automaticScansTimer=null}if(page==='listings')loadListings();if(page==='queue')loadQueue();if(page==='sources')loadSources();if(page==='users')loadUsers();if(page==='taxonomy')loadCatalog();if(page==='content')loadContent();if(page==='news')loadNews();if(page==='notifications')loadNotifications();if(page==='contact-messages')loadContactMessages();if(page==='dashboard')loadDashboard();if(page==='reports')loadReports();if(page==='settings'){loadOpenAIKeyStatus();loadProviderKeyStatuses();loadCloudflareUsage();}if(page==='analytics'){loadAnalytics();if(!analyticsTimer)analyticsTimer=setInterval(loadAnalytics,5000)}else if(analyticsTimer){clearInterval(analyticsTimer);analyticsTimer=null}}
+function go(page){document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('hidden',x.dataset.view!==page));document.querySelectorAll('.navitem').forEach(x=>{x.classList.toggle('active',x.dataset.page===page);if(x.dataset.page===page)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});if(page==='memurobotu'){loadScraperStatus();loadKamu1Status();}if(page==='automatic-scans'){loadAutomaticScans();if(!automaticScansTimer)automaticScansTimer=setInterval(loadAutomaticScans,10000)}else if(automaticScansTimer){clearInterval(automaticScansTimer);automaticScansTimer=null}if(page==='listings')loadListings();if(page==='queue')loadQueue();if(page==='sources')loadSources();if(page==='users')loadUsers();if(page==='taxonomy')loadCatalog();if(page==='content')loadContent();if(page==='news')loadNews();if(page==='notifications')loadNotifications();if(page==='contact-messages')loadContactMessages();if(page==='dashboard')loadDashboard();if(page==='reports')loadReports();if(page==='settings'){loadOpenAIKeyStatus();loadProviderKeyStatuses();loadCloudflareUsage();}if(page==='analytics'){loadAnalytics();if(!analyticsTimer)analyticsTimer=setInterval(loadAnalytics,5000)}else if(analyticsTimer){clearInterval(analyticsTimer);analyticsTimer=null}}
 document.querySelectorAll('.navitem').forEach(x=>{x.setAttribute('role','button');x.tabIndex=0;x.addEventListener('click',()=>go(x.dataset.page));x.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go(x.dataset.page)}})});document.querySelectorAll('[data-goto]').forEach(x=>x.addEventListener('click',()=>go(x.dataset.goto)));
 async function show(){ $('login').classList.add('hidden');$('app').classList.remove('hidden');await loadDashboard();await loadListings();await loadQueue();await loadSources();await loadUsers();if(document.querySelector('[data-view="memurobotu"]:not(.hidden)'))loadScraperStatus()}
 $('login-form').addEventListener('submit',async e=>{e.preventDefault();try{await api('/admin/login',{method:'POST',body:JSON.stringify({email:$('email').value,password:$('password').value})});$('password').value='';$('login-status').textContent='';show()}catch(x){$('login-status').textContent=x.message;$('login-status').classList.add('error')}});
@@ -169,6 +192,40 @@ function renderScraperState(s){
 async function loadScraperStatus(){try{const s=await api('/admin/ingest/kariyer-kapisi/status');renderScraperState(s);if(s.status==='running'&&!scraperTimer){addScraperEvent('Çalışan tarama bulundu; durum izlemeye devam ediliyor.');watchScan()}}catch(e){$('scraper-state').textContent='Durum alınamadı';$('scraper-error').textContent=e.message;$('scraper-error').classList.remove('hidden')}}
 async function watchScan(){try{const s=await api('/admin/ingest/kariyer-kapisi/status');renderScraperState(s);if(s.status==='running'){const label={queued:'Tarama kuyruğa alındı',connecting:'Kariyer Kapısı sitesine bağlanılıyor',listing:'İlan liste sayfaları taranıyor',details:'İlan kartlarının detayları alınıyor',saving:'İlanlar veritabanına kaydediliyor'}[s.stage]||'Tarama devam ediyor';if(lastScraperStage!==s.stage){addScraperEvent(label);lastScraperStage=s.stage}scraperTimer=setTimeout(watchScan,1800);return}scraperTimer=null;if(s.status==='completed'){addScraperEvent('Tarama tamamlandı. Yeni: '+((s.result||{}).inserted_pending||0)+' · yinelenen: '+((s.result||{}).duplicates_skipped||0),'success');await Promise.all([loadSources(),loadQueue(),loadListings(),loadDashboard()])}else if(s.status==='partial'){addScraperEvent('Tarama kısmi tamamlandı: '+(s.error||'Bazı sayfalar doğrulanamadı'),'error');await Promise.all([loadSources(),loadQueue(),loadListings(),loadDashboard()])}else if(s.status==='failed'){addScraperEvent('Tarama başarısız: '+(s.error||'Bilinmeyen hata'),'error')} }catch(e){scraperTimer=setTimeout(watchScan,5000);addScraperEvent(e.message,'error')}}
 async function runScan(){if($('scraper-run').disabled)return;if(!confirm('Kariyer Kapısı ilan listesi ve detay sayfaları taranarak KamuPusula’ya aktarılsın mı? Yalnızca bu siteden veri alınır; PDF ve diğer siteler taranmaz.'))return;$('scraper-run').disabled=true;addScraperEvent('Tarama başlatma isteği gönderildi.');try{const started=await api('/admin/ingest/kariyer-kapisi',{method:'POST'});addScraperEvent(started.status==='running'?'Devam eden tarama izleniyor.':'Tarama başlatıldı.');if(!scraperTimer)watchScan()}catch(e){$('scraper-run').disabled=false;addScraperEvent(e.message,'error');$('scraper-error').textContent=e.message;$('scraper-error').classList.remove('hidden')}}
+let kamu1Timer=null;
+function renderKamu1Status(s){
+ const running=s.status==='running';
+ $('kamu1-state').textContent=({idle:'Hazır',queued:'Kuyrukta',running:'Çalışıyor',completed:'Tamamlandı',partial:'Kısmi sonuç',failed:'Hata'}[s.status]||s.status||'Henüz taranmadı');
+ $('kamu1-run').disabled=running;
+ $('kamu1-run').textContent=running?'Tarama sürüyor…':'▶ Kamu1 ilanlarını tara';
+ const result=s.result||{};
+ $('kamu1-found').textContent=result.found??s.source?.candidates_found??'—';
+ $('kamu1-new').textContent=result.inserted_pending??'—';
+ $('kamu1-duplicates').textContent=result.duplicates_skipped??'—';
+ $('kamu1-updated').textContent=s.finished_at?'Son çalışma: '+new Date(s.finished_at).toLocaleString('tr-TR'):s.started_at?'Başladı: '+new Date(s.started_at).toLocaleString('tr-TR'):'Henüz tarama yok';
+ $('kamu1-summary').textContent=s.status==='completed'?'Tarama tamamlandı. Bulunan: '+(result.found||0)+' · Yeni inceleme adayı: '+(result.inserted_pending||0)+' · Yinelenen: '+(result.duplicates_skipped||0):s.status==='partial'?'Tarama kısmen tamamlandı; bazı ilan detayları okunamadı.':s.status==='failed'?'Tarama başarısız oldu.':running?'Kamu1 ilan listesi ve haber detayları okunuyor.':'Kamu1 kaynağı taramaya hazır.';
+ const error=s.error||s.source?.error||'';$('kamu1-error').textContent=error;$('kamu1-error').classList.toggle('hidden',!error);
+ const titles=result.inserted_titles||[];$('kamu1-titles').innerHTML=titles.length?'<b>Yeni inceleme adayları</b><ul>'+titles.slice(0,20).map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>':'';
+}
+async function loadKamu1Status(){
+ try{const s=await api('/admin/ingest/kamu1/status');renderKamu1Status(s);if(s.status==='running'&&!kamu1Timer)watchKamu1Scan()}
+ catch(e){$('kamu1-state').textContent='Durum alınamadı';$('kamu1-error').textContent=e.message;$('kamu1-error').classList.remove('hidden')}
+}
+async function watchKamu1Scan(){
+ try{const s=await api('/admin/ingest/kamu1/status');renderKamu1Status(s);
+  if(s.status==='running'){kamu1Timer=setTimeout(watchKamu1Scan,1800);return}
+  kamu1Timer=null;
+  if(['completed','partial'].includes(s.status)){say('Kamu1 taraması bitti. Yeni: '+((s.result||{}).inserted_pending||0)+' · yinelenen: '+((s.result||{}).duplicates_skipped||0));await Promise.all([loadQueue(),loadListings(),loadDashboard(),loadSources()])}
+ }catch(e){kamu1Timer=setTimeout(watchKamu1Scan,5000);$('kamu1-error').textContent=e.message;$('kamu1-error').classList.remove('hidden')}
+}
+async function runKamu1Scan(){
+ const button=$('kamu1-run');if(button.disabled)return;
+ if(!confirm('Kamu1 kamu alımları kategorisi ve haber detayları taransın mı? Bulunan ilanlar otomatik yayımlanmayacak, yönetici onay kuyruğuna eklenecek.'))return;
+ button.disabled=true;
+ try{const started=await api('/admin/ingest/kamu1?max_articles=120',{method:'POST'});renderKamu1Status({status:started.status||'running'});say('Kamu1 taraması başlatıldı.');if(!kamu1Timer)watchKamu1Scan()}
+ catch(e){button.disabled=false;$('kamu1-error').textContent=e.message;$('kamu1-error').classList.remove('hidden');say(e.message,true)}
+}
+$('kamu1-run').onclick=runKamu1Scan;$('kamu1-refresh').onclick=loadKamu1Status;
 $('scraper-run').onclick=runScan;$('scraper-refresh').onclick=loadScraperStatus;$('scraper-clear-log').onclick=()=>{scraperEvents=[];renderScraperEvents()};
 $('bridge-script-download').onclick=async()=>{
  const button=$('bridge-script-download');button.disabled=true;button.textContent='Betiğin hazırlanması bekleniyor…';
