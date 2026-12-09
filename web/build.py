@@ -1960,10 +1960,9 @@ def main():
     urls=[]
     for path in indexed_urls:
         urls.append(path)
-    for path in ["/","/ilanlar/","/hakkimizda/","/ilan-dogrulama/","/kullanim-kosullari/","/sss/","/kpss-rehberi/","/kpss-tercih-rehberi/","/kamu-personel-alimi-basvuru-rehberi/","/rehber-merkezi/","/iletisim/","/gizlilik/","/kurumlar/",preference_robot_path]:
+    for path in ["/","/hakkimizda/","/ilan-dogrulama/","/kullanim-kosullari/","/sss/","/kpss-rehberi/","/kpss-tercih-rehberi/","/kamu-personel-alimi-basvuru-rehberi/","/rehber-merkezi/","/iletisim/","/gizlilik/",preference_robot_path]:
         urls.append(path)
-    urls.extend(city_pages)
-    urls.extend(institution_pages)
+    # Programmatic city/institution/search pages are intentionally not in the sitemap.
     urls.extend(guide_paths)
     # Add a crawlable HTML directory so search engines can discover every canonical page
     # through ordinary links as well as the XML sitemap.
@@ -1982,7 +1981,7 @@ def main():
         sitemap_items.append(f'<li><a href="{esc(route)}">{esc(label)}</a></li>')
     sitemap_inner = (
         '<h2>KamuPusula sayfaları</h2>'
-        '<p>Güncel ilanlara, kurum sayfalarına, şehir listelerine ve KPSS rehberlerine buradan ulaşabilirsiniz.</p>'
+        '<p>Yayın ilkeleri, başvuru rehberleri, KPSS açıklamaları ve kullanıcı yardımcılarına buradan ulaşabilirsiniz.</p>'
         '<ul class="html-sitemap-list">' + "".join(sitemap_items) + '</ul>'
     )
     make_content_page(
