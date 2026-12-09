@@ -124,11 +124,45 @@ def _pick(text, patterns, cast=None):
     return None
 
 
+def _read_pdf_text(url):
+    """Extract selectable text from a bounded HTTPS PDF; OCR is explicitly reported as unavailable."""
+    from io import BytesIO
+    from pypdf import PdfReader
+    parsed = urlparse(str(url or ""))
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+        raise ValueError("PDF adresi güvenli HTTPS olmalı")
+    if parsed.hostname not in HOSTS and not (parsed.hostname.endswith(".gov.tr") or parsed.hostname.endswith(".edu.tr")):
+        raise ValueError("PDF alan adı izin verilen resmî kaynaklarla sınırlı")
+    request = Request(url, headers={"User-Agent":"KamuPusula/1.0 (+public recruitment listing index)", "Accept":"application/pdf,*/*;q=0.5"})
+    with build_opener().open(request, timeout=20) as response:
+        final = urlparse(response.geturl())
+        if response.status != 200 or final.scheme != "https" or not final.hostname:
+            raise RuntimeError("PDF indirilemedi")
+        raw = response.read(8_000_001)
+    if len(raw) > 8_000_000 or not raw.startswith(b"%PDF-"):
+        raise ValueError("PDF geçersiz veya 8 MB sınırını aşıyor")
+    reader = PdfReader(BytesIO(raw), strict=False)
+    extracted = "\n".join((page.extract_text() or "") for page in reader.pages[:25])
+    return extracted[:60000].strip()
+
+
 def _extract_article(url, label=""):
     raw = _get(url)
     parser = _Page(); parser.feed(raw); parser.close()
     blocks = parser.blocks
     text = "\n".join(value for _, value in blocks)
+    pdf_url = next((urljoin(url, href) for href, label_text in parser.links
+                    if href and urlparse(urljoin(url, href)).scheme == "https"
+                    and urlparse(urljoin(url, href)).path.casefold().endswith(".pdf")), None)
+    pdf_text = ""
+    pdf_error = None
+    if pdf_url:
+        try:
+            pdf_text = _read_pdf_text(pdf_url)
+            if pdf_text:
+                text += "\n" + pdf_text
+        except Exception as exc:
+            pdf_error = f"{type(exc).__name__}: {str(exc)[:180]}"
     title = next((v for tag, v in blocks if tag == "h1"), None) or label or "Kamu personel alım ilanı"
     title = title[:240]
     institution = _pick(text, [
@@ -160,7 +194,6 @@ def _extract_article(url, label=""):
                           if href and urlparse(urljoin(url, href)).scheme == "https"
                           and any(x in urlparse(urljoin(url, href)).hostname.lower() for x in ("gov.tr","edu.tr"))
                           and ("resm" in label_text.casefold() or "kurum" in label_text.casefold() or "ilan" in label_text.casefold())), None)
-    pdf_url = next((urljoin(url, href) for href, label_text in parser.links if href and urlparse(urljoin(url, href)).path.casefold().endswith(".pdf")), None)
     rules = {}
     if score_types: rules["kpss_score_types"] = score_types
     if minimum is not None: rules["kpss_min_score"] = minimum
@@ -189,6 +222,8 @@ def _extract_article(url, label=""):
         "positions": [], "recruitment_type": recruitment_type, "vacancy_count": vacancy,
         "application_method": official_url, "last_checked_at": datetime.now(timezone.utc).isoformat(),
         "content_origin": "original_factual_summary", "source_article_title": title,
+        "pdf_text_extracted": bool(pdf_text), "pdf_extraction_error": pdf_error,
+        "ocr_required": bool(pdf_url and not pdf_text),
     }
 
 
