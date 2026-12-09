@@ -71,7 +71,8 @@
     try {
       positions = await postJson(API + "/altilan/GetAltIlanInfoByIlanIdPublic", { ilanGuid: guid }) || [];
       if (!Array.isArray(positions)) positions = [];
-    } catch {
+    } catch (error) {
+      detail._positionsReadError = String(error).slice(0, 160);
       positions = [];
     }
     return { listing, detail, positions };
@@ -99,17 +100,12 @@
   }
 
   async function upload(records, onProgress) {
-    const batches = [];
-    for (let i = 0; i < records.length; i += 40) batches.push(records.slice(i, i + 40));
-    const results = [];
-    for (let i = 0; i < batches.length; i++) {
-      const response = await postJson(INGEST_URL, { records: batches[i] }, {
-        "Authorization": "Bearer " + INGEST_TOKEN
-      });
-      results.push(response || {});
-      onProgress(i + 1, batches.length);
-    }
-    return results;
+    onProgress(0, 1);
+    const response = await postJson(INGEST_URL, { records }, {
+      "Authorization": "Bearer " + INGEST_TOKEN
+    });
+    onProgress(1, 1);
+    return [response || {}];
   }
 
   GM_addStyle("#kp-kamupusula-bridge{position:fixed;right:18px;bottom:18px;z-index:2147483647;border:0;border-radius:14px;padding:14px 18px;background:#102b46;color:#fff;font:700 14px/1.3 system-ui,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.25);cursor:pointer;max-width:310px;text-align:left}#kp-kamupusula-bridge:disabled{opacity:.75;cursor:wait}");
@@ -145,8 +141,8 @@
           button.textContent = "Aktarım: " + done + "/" + total + " paket";
         });
         const normalized = uploaded.reduce((n, x) => n + Number(x.normalized || 0), 0);
-        const inserted = uploaded.reduce((n, x) => n + Number(x.inserted || x.created || 0), 0);
-        const duplicates = uploaded.reduce((n, x) => n + Number(x.duplicates || x.duplicate || 0), 0);
+        const inserted = uploaded.reduce((n, x) => n + Number(x.inserted_pending || 0), 0);
+        const duplicates = uploaded.reduce((n, x) => n + Number(x.duplicates_skipped || 0), 0);
         alert(
           "KamuPusula aktarımı tamamlandı.\n" +
           "Aktif ilan: " + active.length + "\n" +
