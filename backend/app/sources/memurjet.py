@@ -331,6 +331,19 @@ def _detail(url, listing_title):
     if positions: summary_parts.append("İlan sayfasında listelenen pozisyonlar: " + ", ".join(positions[:8]) + ".")
     summary_parts.append("Başvuru yapmadan önce pozisyonunuza ait eğitim, bölüm, puan ve özel şartları aşağıdaki kartlardan kontrol edin; son ve bağlayıcı bilgi kurumun resmî duyurusudur.")
     editorial_summary = " ".join(summary_parts)
+    candidate_checklist = []
+    if positions:
+        candidate_checklist.append("Başvuracağınız pozisyonun unvanını, kontenjanını ve o pozisyona özel şartları ayrı ayrı kontrol edin.")
+    if facts.get("kpss"):
+        candidate_checklist.append("KPSS puan türü, puan yılı ve varsa taban puan şartının başvuracağınız kadroyla eşleştiğini doğrulayın.")
+    if application_start or application_end:
+        candidate_checklist.append("Başvuru takvimini kontrol edin; sistemde başvuruyu son gün ve saatten önce tamamlayın.")
+    if application_links:
+        candidate_checklist.append("Başvuru portalındaki form ve belge yükleme adımlarını son onaydan önce gözden geçirin.")
+    if not vacancy_count:
+        candidate_checklist.append("Toplam kontenjan bilgisi bu sayfada net ayrıştırılamadı; kurum duyurusundan teyit edin.")
+    if not application_end:
+        candidate_checklist.append("Son başvuru tarihi otomatik olarak doğrulanamadı; başvuru yapmadan önce kurum duyurusunu kontrol edin.")
     details = {
         "schema_version": 1,
         "source": SOURCE_NAME,
@@ -340,6 +353,7 @@ def _detail(url, listing_title):
         "facts": {key: value for key, value in facts.items() if value not in (None, "", [], {})},
         "positions": positions,
         "sections": sections,
+        "candidate_checklist": candidate_checklist,
         "application_links": application_links,
         "pdf_cards_excluded": True,
         "editorial_summary": editorial_summary,
