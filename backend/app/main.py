@@ -80,7 +80,9 @@ async def lifespan(app: FastAPI):
     seed_default_guide_content()
     # Legacy MemuRobotu repair is intentionally disabled: Kariyer Kapısı is the sole source.
     scanner_task = None
-    if os.getenv("KAMUPUSULA_AUTO_SCAN_ENABLED", "false").lower() == "true":
+    auto_scan_enabled = os.getenv("KAMUPUSULA_AUTO_SCAN_ENABLED", "false").lower() == "true"
+    print("[Kariyer Kapısı] otomatik tarama yapılandırması:", "açık" if auto_scan_enabled else "kapalı")
+    if auto_scan_enabled:
         scanner_task = asyncio.create_task(_automatic_memurobotu_loop())
     try:
         yield
@@ -1657,8 +1659,10 @@ def _run_memurobotu_scan(job_id: str, auto_publish: bool = False):
             _MEMUROBOTU_JOB.update(values)
 
     try:
+        print("[Kariyer Kapısı] tarama başladı:", job_id)
         report_progress({"stage": "connecting", "progress": 1, "completed": 0, "total": 0})
         candidates = fetch_memurobotu_announcements(progress_callback=report_progress)
+        print("[Kariyer Kapısı] aktif listeden kayıt alındı:", len(candidates))
         source_rows = source_status()
         source_check = source_rows[0] if source_rows else {}
         report_progress({"stage": "saving", "progress": 85,
@@ -1680,7 +1684,9 @@ def _run_memurobotu_scan(job_id: str, auto_publish: bool = False):
                                 "progress": 100, "stage": "partial" if partial else "completed",
                                 "completed": len(candidates), "total": len(candidates)})
         _save_automatic_scan_history()
+        print("[Kariyer Kapısı] tarama sonucu:", result)
     except Exception as exc:
+        print("[Kariyer Kapısı] tarama hatası:", type(exc).__name__, str(exc)[:500])
         _MEMUROBOTU_JOB.update({"status": "failed", "finished_at": source_checked_at(),
                                 "result": None, "error": f"{type(exc).__name__}: {str(exc)[:1200]}",
                                 "stage": "failed"})
