@@ -158,7 +158,7 @@ def _listing_url(value):
 
 def _is_pdf_card(label, href):
     text = (str(label or "") + " " + str(href or "")).casefold()
-    return bool(re.search(r"pdf|resm[iî]\s+belge|belgeyi\s+gör", text))
+    return bool(re.search(r"resm[iî]\\s+belge|belgeyi\\s+gör|kurumun\\s+as[ıi]l\\s+ilan\\s+metni|\\.pdf(?:$|[?#])", text))
 
 
 def _list_page(url):
