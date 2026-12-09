@@ -33,6 +33,7 @@ from .sources.official import _get_pdf
 from .sources.memurjet import SOURCE_NAME as MEMURJET_SOURCE_NAME, fetch_memurjet_announcements, source_status as memurjet_source_status
 from .ai_parser import ai_enabled, enrich_candidate, enrich_candidate_with_rules, max_ai_candidates, summarize_notice_detailed
 from .summary_queue import summary_queue_stats
+from .editorial_articles import assign_editorial_pool_slots, editorial_article_worker
 
 ADMIN_TOKEN = os.getenv("KAMUPUSULA_ADMIN_TOKEN")
 ADMIN_PASSWORD = os.getenv("KAMUPUSULA_ADMIN_PASSWORD")
@@ -55,8 +56,26 @@ def require_dev_user_routes():
 async def lifespan(app: FastAPI):
     init_db()
     seed_default_guide_content()
+    try:
+        assign_editorial_pool_slots()
+    except Exception as exc:
+        print(f"[KamuPusula] makale havuzu atanamadı: {str(exc)[:180]}")
+    article_task = None
+    if ai_enabled():
+        article_task = asyncio.create_task(editorial_article_worker())
+        print("[KamuPusula] özgün ilan makalesi üretim kuyruğu etkin.")
+    else:
+        print("[KamuPusula] özgün makale kuyruğu hazır; KAMUPUSULA_AI_ENABLED kapalı.")
     print("[KamuPusula] otomatik ilan tarama botları devre dışı.")
-    yield
+    try:
+        yield
+    finally:
+        if article_task:
+            article_task.cancel()
+            try:
+                await article_task
+            except asyncio.CancelledError:
+                pass
 
 
 app = FastAPI(title="KamuPusula API", version="0.2.0", lifespan=lifespan)
@@ -2055,10 +2074,23 @@ def refresh_memurobotu_listings(background_tasks: BackgroundTasks, request: Requ
 @app.post("/admin/summaries/backfill")
 def backfill_all_notice_summaries(request: Request,
                                   x_admin_token: str | None = Header(default=None)):
-    """AI enrichment is disabled; editors provide listing details manually."""
+    """Queue original 400-word articles for approved listings using saved card data."""
     require_admin(request, x_admin_token)
-    return {"status":"disabled","added":0,
-            "message":"Yapay zekâ analizi devre dışı. İlan bilgileri manuel olarak girilmelidir."}
+    assigned = assign_editorial_pool_slots()
+    enabled = ai_enabled()
+    status = "queued" if enabled else "awaiting_ai"
+    with connect() as db:
+        cur = db.execute("""UPDATE listings SET editorial_article_status=?,editorial_article_error=NULL
+            WHERE status='approved' AND editorial_article IS NULL
+            AND editorial_article_status IN ('unassigned','queued','awaiting_ai')""", (status,))
+    return {
+        "status": status,
+        "assigned_pool_slots": assigned,
+        "queued": max(0, cur.rowcount or 0) if enabled else 0,
+        "ai_enabled": enabled,
+        "message": ("Özgün makaleler üretim kuyruğuna alındı." if enabled else
+                    "Makale havuzu hazır. Üretimi başlatmak için sunucuda yapay zekâ özelliği etkinleştirilmelidir."),
+    }
 
 
 @app.get("/admin/summaries/queue/status")
