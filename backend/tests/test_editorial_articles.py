@@ -96,3 +96,25 @@ def test_article_generator_holds_when_ai_is_disabled(monkeypatch):
     result, error = editorial.generate_editorial_article({}, "", 1)
     assert result is None
     assert "kapalı" in error
+
+
+
+def test_pdf_cards_are_excluded_from_article_source_bundle():
+    listing = {
+        "title": "Örnek alım",
+        "institution": "Örnek kurum",
+        "source_details": json.dumps({
+            "facts": {"vacancy_count": 4, "pdf_url": "https://example.gov.tr/ilan.pdf"},
+            "sections": [
+                {"title": "Başvuru şartları", "content": ["Lisans mezunu olmak"]},
+                {"title": "PDF · 6 sayfa", "content": ["PDF kartı içeriği"]},
+            ],
+        }, ensure_ascii=False),
+    }
+    bundle = editorial._source_bundle(listing, "İlan açıklaması")
+    serialized = json.dumps(bundle, ensure_ascii=False)
+    assert "vacancy_count" in serialized
+    assert "Lisans mezunu olmak" in serialized
+    assert "pdf_url" not in serialized
+    assert "ilan.pdf" not in serialized
+    assert "PDF kartı içeriği" not in serialized
