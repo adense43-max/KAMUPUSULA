@@ -710,3 +710,49 @@ button,.job-actions a,.job-actions button,.filter-extra button,.nav-link,.mobile
   #dynamic-detail .source-detail-card{padding:14px}
   #dynamic-detail .detail-facts{grid-template-columns:minmax(0,1fr)}
 }
+
+
+/* Detail page refresh: clear hierarchy, calmer cards, readable mobile layout */
+.dynamic-detail-content{display:grid;gap:18px;max-width:980px;margin:0 auto;padding:4px 0 34px}
+.detail-overview,.detail-content-card{min-width:0;background:#fff;border:1px solid #e3eaf4;border-radius:18px;padding:clamp(17px,3vw,25px);box-shadow:0 7px 24px rgba(24,48,86,.045)}
+.detail-overview h2,.detail-content-card h2,.detail-content-card h3{margin:3px 0 15px;color:#172f56;font-weight:850;letter-spacing:-.35px}
+.detail-overview h2{font-size:21px}
+.detail-section-kicker{font-size:10px;line-height:1.4;font-weight:900;letter-spacing:1.15px;color:#5274a5}
+.detail-facts-modern{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0}
+.detail-facts-modern .fact{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:7px;min-width:0;min-height:83px;padding:13px 14px;background:#f7f9fd;border:1px solid #e7edf6;border-radius:13px}
+.detail-facts-modern .fact span{font-size:10px;font-weight:800;letter-spacing:.25px;color:#71819a}
+.detail-facts-modern .fact strong{font-size:14px;line-height:1.45;overflow-wrap:anywhere;color:#1b355d}
+.detail-editorial-card{position:relative;overflow:hidden;background:linear-gradient(145deg,#f1f6ff 0%,#fff 76%);border-color:#dce7f7}
+.detail-editorial-card:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:#2861b9}
+.detail-editorial-card h2{font-size:21px;margin:5px 0 12px}
+.listing-description-html{font-size:14px;line-height:1.85;color:#43536c;overflow-wrap:anywhere}
+.listing-description-html p{margin:0 0 12px}
+.listing-description-html p:last-child{margin-bottom:0}
+.listing-description-html h3,.listing-description-html h4{margin:20px 0 8px;color:#19375f;font-size:16px}
+.listing-description-html ul,.listing-description-html ol{padding-left:22px;margin:10px 0}
+.listing-description-html li{margin:5px 0}
+.listing-description-html table{display:block;width:100%;max-width:100%;overflow-x:auto;border-collapse:collapse;font-size:12px}
+.listing-description-html th,.listing-description-html td{padding:9px 11px;border:1px solid #dfe7f2;text-align:left;vertical-align:top}
+.listing-description-html th{background:#edf3fc;color:#203e6b}
+.detail-content-card h3{font-size:17px}
+.detail-content-card ul{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.detail-content-card li{position:relative;padding:10px 12px 10px 34px;background:#f8fafd;border:1px solid #e9eef5;border-radius:11px;color:#43536c;font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.detail-content-card li:before{content:"✓";position:absolute;left:12px;top:10px;color:#1d8a65;font-weight:900}
+.detail-content-card a{font-weight:800;text-decoration:none}
+.detail-content-card a:hover{text-decoration:underline}
+.detail-content-card p{color:#52627a;line-height:1.75;overflow-wrap:anywhere}
+.detail-content-card .button-primary{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 20px}
+.detail-back-link{justify-self:start;margin:3px 0 0;padding:11px 15px;border:1px solid #dce5f1;border-radius:11px;background:#fff;font-weight:800}
+.detail-overview .fact:first-child{background:#edf4ff;border-color:#d7e5fa}
+.source-detail-card{border-color:#e2eaf4}
+@media(max-width:760px){
+ .dynamic-detail-content{gap:13px;padding:0 0 26px}
+ .detail-overview,.detail-content-card{border-radius:15px;padding:16px}
+ .detail-facts-modern{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .detail-facts-modern .fact{min-height:76px;padding:11px}
+ .detail-facts-modern .fact strong{font-size:13px}
+ .detail-content-card li{font-size:12px;padding:9px 10px 9px 31px}
+ .detail-content-card li:before{left:10px;top:9px}
+ .detail-editorial-card h2{font-size:19px}
+}
+@media(max-width:380px){.detail-facts-modern{grid-template-columns:1fr}}
