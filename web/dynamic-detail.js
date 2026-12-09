@@ -31,10 +31,36 @@
       const ul = el('ul');
       content.forEach(value => { if (value) ul.append(el('li', value)); });
       wrap.append(ul);
-    } else {
-      wrap.append(el('p', content || 'İlanda belirtilmemiş.'));
+    } else if (content) {
+      wrap.append(el('p', content));
     }
     root.append(wrap);
+  }
+  function sourceCard(heading, content, links) {
+    const values = Array.isArray(content) ? content.map(x => String(x || '').trim()).filter(Boolean) : [];
+    const validLinks = Array.isArray(links) ? links.map(link => ({
+      label: String(link && link.label || heading),
+      url: safeHttps(link && link.url)
+    })).filter(link => link.url) : [];
+    if (!String(heading || '').trim() || (!values.length && !validLinks.length)) return;
+    const card = el('article', null, 'source-detail-card');
+    card.append(el('h3', heading));
+    if (values.length) {
+      const ul = el('ul');
+      values.forEach(value => ul.append(el('li', value)));
+      card.append(ul);
+    }
+    if (validLinks.length) {
+      const ul = el('ul');
+      validLinks.forEach(link => {
+        const li = el('li');
+        const a = el('a', link.label || 'Bağlantıyı aç');
+        a.href = link.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        li.append(a); ul.append(li);
+      });
+      card.append(ul);
+    }
+    root.append(card);
   }
   async function load() {
     if (!id || !/^\d+$/.test(id)) {
@@ -46,6 +72,7 @@
       if (!response.ok) throw new Error(response.status === 404 ? 'Bu ilan artık yayında değil veya bulunamadı.' : 'İlan bilgileri şu anda alınamıyor.');
       const item = await response.json();
       const rules = item.eligibility_rules && typeof item.eligibility_rules === 'object' ? item.eligibility_rules : {};
+      const sourceDetails = item.source_details && typeof item.source_details === 'object' ? item.source_details : {};
       const name = item.title || 'Kamu personel alımı';
       if (title) title.textContent = name;
       document.title = name + ' | KamuPusula';
@@ -53,9 +80,9 @@
       root.replaceChildren();
       const facts = [
         ['Kurum', item.institution], ['Şehir', item.city], ['Alım türü', item.recruitment_type],
-        ['Kontenjan', item.vacancy_count], ['Duyuru tarihi', date(item.announcement_start_date)],
-        ['Başvuru başlangıcı', date(item.application_start_date)],
-        ['Son başvuru', date(item.application_end_date || item.deadline)],
+        ['Kontenjan', item.vacancy_count], ['Duyuru tarihi', item.announcement_start_date ? date(item.announcement_start_date) : ''],
+        ['Başvuru başlangıcı', item.application_start_date ? date(item.application_start_date) : ''],
+        ['Son başvuru', (item.application_end_date || item.deadline) ? date(item.application_end_date || item.deadline) : ''],
         ['Öğrenim düzeyi', list(rules.education_levels)],
         ['Bölüm', list(rules.departments)], ['KPSS puan türü', list(rules.kpss_score_types)],
         ['Asgari KPSS puanı', rules.kpss_min_score], ['KPSS yılı', rules.kpss_year],
@@ -65,11 +92,12 @@
       ];
       const grid = el('div', null, 'detail-facts');
       facts.forEach(([label, value]) => {
+        if (value == null || value === '') return;
         const fact = el('div', null, 'fact');
         fact.append(el('span', label), el('strong', value == null || value === '' ? 'Belirtilmemiş' : value));
         grid.append(fact);
       });
-      root.append(grid);
+      if (grid.childElementCount) root.append(grid);
       const descriptionSection = el('section', null, 'dynamic-detail-section');
       descriptionSection.append(el('h2', 'İlanın ayrıntıları'));
       const descriptionBody = el('div', null, 'listing-description-html');
@@ -102,9 +130,34 @@
       root.append(descriptionSection);
       if (Array.isArray(rules.special_conditions) && rules.special_conditions.length) section('Özel şartlar', rules.special_conditions);
       if (Array.isArray(rules.required_documents) && rules.required_documents.length) section('Gerekli belgeler', rules.required_documents);
-      if (Array.isArray(item.positions) && item.positions.length) section('Pozisyonlar', item.positions);
+      const sourceSections = Array.isArray(sourceDetails.sections) ? sourceDetails.sections : [];
+      const hasPositionCard = sourceSections.some(s => /pozisyon|kadro/i.test(String(s && s.title || '')));
+      if (Array.isArray(item.positions) && item.positions.length && !hasPositionCard) section('Pozisyonlar', item.positions);
+
+      const editorialChecklist = Array.isArray(sourceDetails.candidate_checklist) ? sourceDetails.candidate_checklist : [];
+      sourceCard('Başvuru öncesi aday kontrol listesi', editorialChecklist);
+      const extraFacts = sourceDetails.facts && typeof sourceDetails.facts === 'object' ? sourceDetails.facts : {};
+      const factLabels = {kpss:'KPSS bilgileri',work_type:'Çalışma şekli',vacancy_count:'Kontenjan',city:'Çalışma yeri',recruitment_type:'İstihdam türü'};
+      const extraFactRows = Object.entries(extraFacts)
+        .filter(([key,value]) => value != null && value !== '' && !['vacancy_count','city','recruitment_type','application_start_date','application_end_date'].includes(key))
+        .map(([key,value]) => (factLabels[key] || key.replace(/_/g,' ')) + ': ' + (Array.isArray(value) ? value.join(', ') : String(value)));
+      sourceCard('Ek ilan bilgileri', extraFactRows);
+      sourceSections.forEach(s => {
+        const title = String(s && s.title || '').trim();
+        if (!title || /pdf|resm[iî] belge/i.test(title)) return;
+        sourceCard(title, Array.isArray(s.content) ? s.content : []);
+      });
+      sourceCard('Başvuru bağlantıları', [], sourceDetails.application_links);
+      sourceCard('Resmî kurum kaynakları', [], sourceDetails.official_links);
+      if (sourceDetails.content_note) {
+        const note = el('section', null, 'source-detail-card');
+        note.append(el('h3', 'Kaynak ve güncellik'));
+        note.append(el('p', sourceDetails.content_note));
+        if (sourceDetails.fetched_at) note.append(el('p', 'KamuPusula son kontrol: ' + date(sourceDetails.fetched_at)));
+        root.append(note);
+      }
       const application = safeHttps(item.application_method);
-      if (application) {
+      if (application && !(Array.isArray(sourceDetails.application_links) && sourceDetails.application_links.length)) {
         const applicationSection = el('section', null, 'dynamic-detail-section');
         applicationSection.append(el('h2', 'Başvuru'));
         const a = el('a', 'Başvuru sistemine git →', 'button-primary');
