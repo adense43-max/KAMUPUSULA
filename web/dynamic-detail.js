@@ -235,6 +235,17 @@
         factsWrap.append(el('div', 'İLANIN ÖNE ÇIKAN BİLGİLERİ', 'detail-section-kicker'));
         factsWrap.append(el('h2', 'İlan özeti'));
         factsWrap.append(grid);
+        const applicationLinks = Array.isArray(sourceDetails.application_links) ? sourceDetails.application_links : [];
+        const primaryApplicationUrl = applicationLinks.map(link => safeHttps(link && link.url)).find(Boolean) || safeHttps(item.application_method);
+        if (primaryApplicationUrl) {
+          const action = el('div', null, 'detail-overview-application');
+          const link = el('a', 'Başvuru yap →', 'button-primary');
+          link.href = primaryApplicationUrl;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          action.append(link);
+          factsWrap.append(action);
+        }
         root.append(factsWrap);
       }
       const editorialArticle = item.editorial_article_status === 'ready'
@@ -263,7 +274,6 @@
         if (!title || /pdf|resm[iî] belge/i.test(title)) return;
         sourceCard(title, Array.isArray(s.content) ? s.content : []);
       });
-      sourceCard('Başvuru bağlantısı', [], (Array.isArray(sourceDetails.application_links) ? sourceDetails.application_links : []).slice(0, 1));
       const applicationUrls = new Set((Array.isArray(sourceDetails.application_links) ? sourceDetails.application_links : []).map(link => safeHttps(link && link.url)).filter(Boolean));
       const otherOfficialLinks = (Array.isArray(sourceDetails.official_links) ? sourceDetails.official_links : []).filter(link => !applicationUrls.has(safeHttps(link && link.url)));
       sourceCard('Kurum ve duyuru bağlantıları', [], otherOfficialLinks);
