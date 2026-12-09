@@ -100,7 +100,7 @@
       });
       if (grid.childElementCount) root.append(grid);
       const descriptionSection = el('section', null, 'dynamic-detail-section');
-      descriptionSection.append(el('h2', 'İlanın ayrıntıları'));
+      descriptionSection.append(el('h2', 'KamuPusula’nın özgün ilan özeti'));
       const descriptionBody = el('div', null, 'listing-description-html');
       const rawDescription = String(item.description || '');
       const parsedDescription = new DOMParser().parseFromString(rawDescription, 'text/html');
@@ -126,7 +126,7 @@
         return clean;
       };
       Array.from(parsedDescription.body.childNodes).forEach(node => descriptionBody.append(cleanNode(node)));
-      if (!descriptionBody.childNodes.length) descriptionBody.textContent = 'Orijinal ilan açıklaması kaynak sayfadan alınamadı.';
+      if (!descriptionBody.childNodes.length) descriptionBody.textContent = 'İlanın doğrulanabilen temel bilgileri aşağıdaki bilgi kartlarında sunulmuştur. Başvuru şartları için kurumun resmî duyurusunu kontrol edin.';
       descriptionSection.append(descriptionBody);
       root.append(descriptionSection);
       if (Array.isArray(rules.special_conditions) && rules.special_conditions.length) section('Özel şartlar', rules.special_conditions);
