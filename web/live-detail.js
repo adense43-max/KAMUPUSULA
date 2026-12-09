@@ -355,7 +355,21 @@
       if(typeof value==='object')return Object.entries(value).filter(([,v])=>v!=null&&v!=='').map(([k,v])=>k.replace(/_/g,' ')+': '+display(v)).join(' · ');
       return String(value).trim();
     };
+    const cleanCardValues=values=>{
+      const source=(Array.isArray(values)?values:[values]).map(display).filter(Boolean);
+      const joined=source.join(' ').toLocaleLowerCase('tr-TR');
+      const hasFilterChips=/\\btümü\\b/.test(joined)&&/\\d+\\s+pozisyon\\b/.test(joined);
+      const filtered=source.filter(value=>{
+        const key=value.trim().toLocaleLowerCase('tr-TR');
+        if(hasFilterChips&&['tümü','lisans','ortaöğretim','ön lisans'].includes(key))return false;
+        if(/^\\d+\\s+pozisyon(?:\\s*[·•|/]\\s*\\d+)?$/i.test(key))return false;
+        return true;
+      });
+      const seen=new Set();
+      return filtered.filter(value=>{const key=value.trim().replace(/\\s+/g,' ').toLocaleLowerCase('tr-TR');if(seen.has(key))return false;seen.add(key);return true});
+    };
     const appendValues=(body,values)=>{
+      values=cleanCardValues(values);
       const ul=document.createElement('ul');
       for(let i=0;i<values.length;i++){
         const raw=display(values[i]);if(!raw)continue;
@@ -393,7 +407,7 @@
     }
     sections.forEach(section=>{
       if(!section||!String(section.title||'').trim()||!Array.isArray(section.content))return;
-      const values=section.content.filter(value=>value!=null&&value!=='');
+      const values=cleanCardValues(section.content.filter(value=>value!=null&&value!==''));
       if(!values.length)return;
       const panel=makeDisclosure(String(section.title),values.length+' bilgi');
       const listLike=/pozisyon|kadro|şart|belge|dikkat|sık sorulan|diğer açıklama/i.test(section.title);
