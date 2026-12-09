@@ -188,7 +188,7 @@ def _is_ui_noise(value):
     """Reject promotional widgets and page controls, never recruitment conditions."""
     text = _clean(value).casefold()
     patterns = (
-        r"^tüm pozisyonları göster(?:\\s*\\(\\d+\\))?$",
+        r"^tüm pozisyonları göster(?:\s*\(\d+\))?$",
         r"^yeni ilanları ilk sen gör[.!]?$",
         r"^ilgilendiğin kadrolar için anlık bildirim al[.!]?$",
         r"^uygulamayı indir[.!]?$",
