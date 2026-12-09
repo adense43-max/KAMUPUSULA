@@ -1674,6 +1674,36 @@ def _run_memurjet_scan(job_id):
             "result":None,"error":f"{type(exc).__name__}: {str(exc)[:1200]}",
             "progress":100,"stage":"failed"})
 
+@app.post("/admin/ingest/memurjet/replace", status_code=202)
+def replace_memurjet_listings(background_tasks: BackgroundTasks, request: Request,
+                              x_admin_token: str | None = Header(default=None)):
+    """Delete only previously imported MemurJet listings, then start a fresh source scan."""
+    require_admin(request, x_admin_token)
+    if _MEMURJET_JOB.get("status") == "running":
+        raise HTTPException(status_code=409, detail="MemurJet taraması zaten çalışıyor.")
+    with connect() as db:
+        old_rows = db.execute("""SELECT id FROM listings
+            WHERE LOWER(COALESCE(source_name,'')) LIKE '%memurjet%'
+               OR LOWER(COALESCE(source_url,'')) LIKE '%memurjet.com%'""").fetchall()
+        old_ids = [int(row["id"]) for row in old_rows]
+        if old_ids:
+            marks = ",".join("?" for _ in old_ids)
+            # Clear only records attached to the old MemurJet listings.
+            db.execute(f"DELETE FROM favorites WHERE listing_id IN ({marks})", tuple(old_ids))
+            db.execute(f"DELETE FROM applications WHERE listing_id IN ({marks})", tuple(old_ids))
+            db.execute(f"DELETE FROM reminders WHERE listing_id IN ({marks})", tuple(old_ids))
+            db.execute(f"DELETE FROM listing_sources WHERE listing_id IN ({marks})", tuple(old_ids))
+            db.execute(f"DELETE FROM listings WHERE id IN ({marks})", tuple(old_ids))
+    job_id = uuid.uuid4().hex
+    _MEMURJET_JOB.update({"status":"running","job_id":job_id,
+        "started_at":source_checked_at(),"finished_at":None,"result":None,"error":None,
+        "progress":0,"stage":"queued","completed":0,"total":0,"trigger":"replace",
+        "inserted_titles":[],"deleted_old_listings":len(old_ids)})
+    background_tasks.add_task(_run_memurjet_scan, job_id)
+    return {"status":"started","job_id":job_id,"deleted_old_listings":len(old_ids),
+            "message":"Eski MemurJet ilanları silindi; yeni tarama başlatıldı."}
+
+
 @app.get("/admin/ingest/memurjet/status")
 def memurjet_ingest_status(request: Request, x_admin_token: str | None = Header(default=None)):
     require_admin(request, x_admin_token)
