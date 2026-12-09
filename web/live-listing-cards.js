@@ -61,7 +61,7 @@
     }
     set(card,'.deadline','Son başvuru: '+date(item.application_end_date||item.deadline));
     const official=(Array.isArray(item.source_links)?item.source_links:[]).map(x=>({url:officialUrl(x.source_url),name:x.source_name||'Resmî duyuru'})).find(x=>x.url);
-    const sourceUrl=official?.url||safeUrl(item.source_url);
+    const sourceUrl=official?.url||(Array.isArray(item.source_links)?item.source_links.map(x=>safeUrl(x&&x.source_url)).find(Boolean):'')||safeUrl(item.source_url);
     const trust=card.querySelector('.source-trust');if(trust)trust.textContent=official?'Resmî kurum bağlantısı mevcut':sourceUrl?'Kaynak bağlantısı mevcut (resmîliği doğrulanmadı)':'Kaynak bağlantısı eksik';
     if(sourceUrl){
       let link=card.querySelector('.job-actions .source-mini');
@@ -77,7 +77,7 @@
     try{
       const response=await fetch(api+'/listings',{cache:'no-store'});if(!response.ok)return;
       const rows=await response.json();if(!Array.isArray(rows))return;
-      const sig=JSON.stringify(rows.map(x=>[x.id,x.title,x.institution,x.recruitment_type,x.application_end_date,x.deadline,x.announcement_start_date,x.ai_readable_content,x.vacancy_count,x.city,x.source_links]));
+      const sig=JSON.stringify(rows.map(x=>[x.id,x.title,x.institution,x.recruitment_type,x.application_end_date,x.deadline,x.announcement_start_date,x.ai_readable_content,x.vacancy_count,x.city,x.source_url,x.source_links,x.eligibility_rules]));
       if(sig===signature)return;signature=sig;
       const validRows=rows.filter(item=>safeUrl(item.source_url)||(Array.isArray(item.source_links)&&item.source_links.some(x=>safeUrl(x&&x.source_url))));
       const liveIds=new Set(validRows.map(item=>String(item.id)));
