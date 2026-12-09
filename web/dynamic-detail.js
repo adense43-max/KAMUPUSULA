@@ -218,7 +218,7 @@
       'İlan kartlarında eğitim, bölüm veya sınav koşullarına ilişkin ayrıntı bulunmayan alanlar için varsayım yapılmamıştır. Adayların kendi mezuniyet ve niteliklerinin duyuruda belirtilen koşullarla örtüşüp örtüşmediğini kurum açıklamasından kontrol etmesi gerekir.';
     addSection('Başvuru şartları ve adaylarda aranan nitelikler', requirementText);
     const dateText = start || end ? (start ? 'Başvuruların başlangıç tarihi ' + start + ' olarak belirtilmiştir. ' : '') +
-      (end ? 'Son başvuru tarihi ' + end + ' şeklindedir. Adayların işlemlerini bu takvime göre tamamlaması gerekir.' : 'Başvuru bitiş tarihi ayrıca doğrulanmalıdır.') :
+      (end ? 'Son başvuru tarihi ' + end + ' şeklindedir. Adayların işlemlerini bu takvime göre tamamlaması gerekir.' : 'Başvuru bitiş tarihi kaynak ilan kartlarında belirtilmemiştir.') :
       'Başvuru başlangıç ve bitiş tarihleri ilan kartlarında doğrulanabilir biçimde bulunmuyorsa adaylar tarih bilgisi için kurumun duyurusunu kontrol etmelidir.';
     addSection('Başvuru tarihleri ve başvuru yöntemi', dateText + (method ? ' Başvuru yöntemi veya adresi: ' + method + '.' : ' Başvurunun hangi kanal üzerinden alınacağı kaynakta açıkça belirtilmemişse ilgili kurum duyurusu esas alınmalıdır.'));
     addSection('Adaylar için değerlendirme notu', 'Birden fazla kadronun bulunduğu alımlarda genel başlık tek başına başvuru uygunluğunu göstermez. Adayların başvuracakları pozisyona ait öğrenim düzeyini, bölüm koşulunu, varsa KPSS puan türünü ve özel şartları ayrı ayrı karşılaştırması önemlidir. Başvuru öncesinde kişisel bilgiler ile beyan edilen belgelerin doğru ve güncel olması, başvurunun eksiksiz tamamlanmasına yardımcı olur.');
