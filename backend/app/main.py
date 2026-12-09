@@ -1023,7 +1023,7 @@ def memurobotu_components():
 
 @app.get("/sources")
 def public_sources():
-    return []
+    return [{"name":"Kamu İlan Takip","url":"https://kamuilantakip.com/ilanlar","mode":"Yetkili, yönetici tarafından başlatılan tüm sayfalı tarama","last_result":_KAMUILANTAKIP_JOB.get("status"),"candidates_found":((_KAMUILANTAKIP_JOB.get("result") or {}).get("found",0)),"last_checked_at":_KAMUILANTAKIP_JOB.get("finished_at")}]
 
 
 @app.get("/health")
