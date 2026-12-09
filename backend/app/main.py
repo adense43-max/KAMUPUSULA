@@ -155,6 +155,26 @@ def kariyer_kapisi_userscript(request: Request, x_admin_token: str | None = Head
     return {"script": script.replace("PASTE_TOKEN_HERE", token)}
 
 
+@app.get("/admin/ingest/kariyer-kapisi/apps-script-setup")
+def kariyer_kapisi_apps_script_setup(request: Request):
+    """Return the Apps Script source and existing ingest secret to an authenticated admin only."""
+    require_admin(request, None)
+    token = os.getenv("KARIYER_INGEST_TOKEN", "")
+    if not token:
+        raise HTTPException(503, "KARIYER_INGEST_TOKEN sunucuda yapılandırılmamış")
+    script_path = Path(__file__).resolve().parents[2] / "tools" / "google-apps-script-kariyer-kapisi.gs"
+    try:
+        script = script_path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise HTTPException(500, "Google Apps Script dosyası sunucuda bulunamadı") from exc
+    return {
+        "script": script,
+        "token": token,
+        "property_name": "KAMUPUSULA_INGEST_TOKEN",
+        "trigger": "6 saatte bir",
+    }
+
+
 @app.post("/contact-messages", status_code=201)
 def create_contact_message(payload: dict):
     name = str(payload.get("name") or "").strip()[:120]
