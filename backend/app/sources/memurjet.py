@@ -58,9 +58,16 @@ class _Page(HTMLParser):
             if metadata:
                 self.controls.append({"tag":tag, **metadata})
         if self.skip_depth:
-            if tag in self.SKIP: self.skip_depth += 1
+            if tag not in {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}:
+                self.skip_depth += 1
             return
-        if tag in self.SKIP:
+        classes = (attrs.get("class") or "").casefold()
+        element_id = (attrs.get("id") or "").casefold()
+        ui_container = re.search(
+            r"(?:^|[\\s_-])(?:filters?|filter-bar|filter-tabs|tabs|tab-list|pagination|pager|toolbar|search-tools|position-filters|education-filters|category-filters|listing-count|result-count)(?:$|[\\s_-])",
+            classes + " " + element_id
+        )
+        if tag in self.SKIP or ui_container:
             self._flush_block()
             self.skip_depth = 1
             return
@@ -80,7 +87,7 @@ class _Page(HTMLParser):
     def handle_endtag(self, tag):
         tag = tag.lower()
         if self.skip_depth:
-            if tag in self.SKIP: self.skip_depth = max(0, self.skip_depth - 1)
+            self.skip_depth = max(0, self.skip_depth - 1)
             return
         if tag == "a": self._flush_link()
         if tag in self.BLOCK: self._flush_block()
@@ -130,9 +137,23 @@ class _Page(HTMLParser):
         if self._section:
             values = []
             for part in self._section_parts:
-                part = re.sub(r"\s+", " ", part).strip()
-                if part and (not values or values[-1] != part): values.append(part)
-            self.sections.append({"title": self._section, "content": values[:300]})
+                part = re.sub(r"\\s+", " ", part).strip()
+                if part and (not values or values[-1].casefold() != part.casefold()):
+                    values.append(part)
+            joined = " ".join(values).casefold()
+            # Education chips and result counters belong to the source site's
+            # filter toolbar, not to the actual recruitment requirements.
+            if re.search(r"\\btümü\\b", joined) and re.search(r"\\d+\\s+pozisyon\\b", joined):
+                ui_labels = {"tümü", "lisans", "ortaöğretim", "ön lisans"}
+                values = [v for v in values if v.casefold() not in ui_labels
+                          and not re.search(r"^\\d+\\s+pozisyon(?:\\s*[·•|/]\\s*\\d+)?$", v, re.I)]
+            unique, seen = [], set()
+            for value in values:
+                key = value.casefold()
+                if key not in seen:
+                    seen.add(key)
+                    unique.append(value)
+            self.sections.append({"title": self._section, "content": unique[:300]})
         self._section, self._section_parts = None, []
 
 
@@ -461,9 +482,18 @@ def _detail(url, listing_title):
     position_section = _find_section(sections, "pozisyon", "kadro")
     positions = []
     if position_section:
-        for value in position_section["content"]:
-            if len(value) <= 120 and not re.search(r"\b(kadro|pozisyon|toplam|aranan bölüm|tümü|ortaöğretim|lisans)\b", value, re.I):
+        position_values = position_section["content"]
+        joined_positions = " ".join(position_values).casefold()
+        has_filter_chips = "tümü" in joined_positions and re.search(r"\d+\s+pozisyon\b", joined_positions)
+        for value in position_values:
+            if has_filter_chips and (
+                value.casefold() in {"tümü", "lisans", "ortaöğretim", "ön lisans"}
+                or re.search(r"^\d+\s+pozisyon(?:\s*[·•|/]\s*\d+)?$", value, re.I)
+            ):
+                continue
+            if len(value) <= 120 and not re.search(r"\b(kadro|pozisyon|toplam)\b", value, re.I):
                 positions.append(value)
+        positions = list(dict.fromkeys(positions))
     official_links = []
     application_links = []
     for link in links:
