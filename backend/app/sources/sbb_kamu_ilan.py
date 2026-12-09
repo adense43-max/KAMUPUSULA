@@ -141,6 +141,14 @@ def normalize_sbb_record(record: dict) -> dict:
         else:
             pdf_url = str(pdf_url)[:2000]
 
+    vacancy_count = None
+    count_match = re.search(
+        r"(?:toplam\\s+kontenjan|kontenjan|alınacak\\s+personel\\s+sayısı|toplam\\s+personel\\s+sayısı)\\s*[:：-]?\\s*(\\d{1,5})",
+        combined, re.I,
+    )
+    if count_match and 1 <= int(count_match.group(1)) <= 100000:
+        vacancy_count = int(count_match.group(1))
+
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     rules = {
         "kpss_required": "Evet" if re.search(r"KPSS", combined, re.I) else "Belirtilmemiş",
@@ -182,7 +190,7 @@ def normalize_sbb_record(record: dict) -> dict:
             else "İşçi" if re.search(r"\bişçi\b", combined, re.I)
             else "Memur" if re.search(r"\bmemur\b", combined, re.I) else None
         ),
-        "vacancy_count": None,
+        "vacancy_count": vacancy_count,
         "application_method": None,
         "pdf_url": pdf_url,
     }
