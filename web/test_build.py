@@ -333,5 +333,27 @@ class WebBuildTests(unittest.TestCase):
         self.assertIn("Cinsiyet", card)
         self.assertIn("Resmî kurum sayfası doğrulandı", card)
 
+    def test_career_distributions_show_actual_percentages_and_checklist_meter(self):
+        markup = build.homepage_experience_panel([
+            {"title": "Lisans ilanı", "institution": "Kurum A", "city": "Ankara",
+             "recruitment_type": "Sözleşmeli Personel", "eligibility_rules": {"education_levels": ["Lisans"]}},
+            {"title": "Lise ilanı", "institution": "Kurum B", "city": "İzmir",
+             "recruitment_type": "İşçi", "eligibility_rules": {"education_levels": ["Lise"]}},
+        ])
+        self.assertIn('class="career-bar-percent">50%</small>', markup)
+        self.assertIn('class="candidate-progress-meter"', markup)
+        self.assertIn('data-check-percent>0%</strong>', markup)
+        checklist = build.application_checklist_markup()
+        self.assertIn('role="progressbar"', checklist)
+        self.assertIn('data-check-progress-bar', checklist)
+
+    def test_dynamic_listing_detail_uses_accessible_accordions_and_deadline_pairs(self):
+        source = (Path(__file__).resolve().parent / "dynamic-detail.js").read_text(encoding="utf-8")
+        self.assertIn("detail-accordion-summary", source)
+        self.assertIn("inlineDeadline", source)
+        self.assertIn("source-detail-pair", source)
+        self.assertIn("displayValue", source)
+
+
 if __name__ == "__main__":
     unittest.main()
