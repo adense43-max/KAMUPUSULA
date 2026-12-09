@@ -50,6 +50,7 @@
     wrap.append(body);
     root.append(wrap);
   }
+  const isRoleTitle = value => /^(?:destek\s+personel(?:i|leri)|büro\s+personel(?:i|leri)|büro\s+görevlisi|koruma\s+ve\s+güvenlik\s+görevlisi|güvenlik\s+görevlisi|şoför|mühendis|mimar|tekniker|teknisyen|memur|uzman(?:\s+yardımcısı)?|öğretmen|hemşire|ebe|sağlık\s+personeli|işçi|hizmetli|aşçı|avukat|operatör|zabıta|itfaiye|akademik\s+personel)\b/i.test(String(value || '').trim()) || /\((?:şoför|sürücü|güvenlik|tekniker|teknisyen)[^)]*\)/i.test(String(value || ''));
   function sourceCard(heading, content, links) {
     const values = Array.isArray(content) ? content.map(displayValue).filter(Boolean) : [];
     const validLinks = Array.isArray(links) ? links.map(link => ({
@@ -65,6 +66,7 @@
     const body = el('div', null, 'detail-accordion-body');
     if (values.length) {
       const ul = el('ul');
+      const positionConditions = /pozisyon.{0,35}(?:özel|şart)|(?:özel|şart).{0,35}pozisyon/i.test(String(heading || ''));
       for (let i = 0; i < values.length; i++) {
         const value = values[i];
         const cleaned = value.replace(/^[\\s–—-]+/, '').trim();
@@ -77,6 +79,14 @@
           pair.append(el('strong', label), el('span', deadlineValue));
           ul.append(pair);
           if (!inlineDeadline) i++;
+        } else if (positionConditions && (i === 0 || isRoleTitle(cleaned))) {
+          const group = el('li', null, 'source-role-group');
+          group.append(el('strong', cleaned, 'source-role-title'));
+          while (i + 1 < values.length && !isRoleTitle(values[i + 1].replace(/^[\\s–—-]+/, '').trim())) {
+            const condition = values[++i].replace(/^[\\s–—-]+/, '').trim();
+            if (condition) group.append(el('p', condition, 'source-role-condition'));
+          }
+          ul.append(group);
         } else {
           ul.append(el('li', value));
         }
