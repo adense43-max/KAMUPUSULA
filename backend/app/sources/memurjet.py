@@ -181,7 +181,13 @@ def _list_page(url):
     page.feed(_get(url))
     page.close()
     links, seen, next_pages = [], set(), []
-    current = int(parse_qs(urlparse(url).query).get("sayfa", ["1"])[0] or 1)
+    query = parse_qs(urlparse(url).query)
+    current = 1
+    for key in ("sayfa", "page", "paged"):
+        values = query.get(key) or []
+        if values and str(values[0]).isdigit():
+            current = int(values[0])
+            break
     indexed = []
     pagination_indexes = []
     for index, (href, label) in enumerate(page.links):
@@ -190,11 +196,9 @@ def _list_page(url):
         if parsed.hostname in HOSTS:
             for key in ("sayfa", "page", "paged"):
                 for number in parse_qs(parsed.query).get(key, []):
-                    if number.isdigit():
-                        page_number = int(number)
-                        next_pages.append(page_number)
-                        if page_number > current:
-                            pagination_indexes.append(index)
+                    if number.isdigit() and int(number) > current:
+                        next_pages.append((int(number), absolute))
+                        pagination_indexes.append(index)
         if re.search(r"sonraki\s+\d+\s+ilan", str(label or ""), re.I):
             pagination_indexes.append(index)
         indexed.append((absolute, label))
@@ -225,9 +229,9 @@ def _list_page(url):
     if not count_match:
         count_match = re.search(r"(\d[\d.,]*)\s+başvurusu\s+açık\s+ilan", page_text, re.I)
     total = int(re.sub(r"\D", "", count_match.group(1))) if count_match else None
-    next_page = min((number for number in next_pages if number > current), default=current)
+    next_page_url = min(next_pages, key=lambda item:item[0])[1] if next_pages else None
     has_more = "daha fazla ilan göster" in page_text.casefold()
-    return links, next_page, total, has_more, page.controls[:12]
+    return links, next_page_url, total, has_more, page.controls[:12]
 
 def _date(value):
     value = str(value or "")
@@ -447,20 +451,28 @@ def fetch_memurjet_announcements(progress_callback=None):
     global _LAST_STATUS
     checked = checked_at()
     errors, candidates, seen_urls = [], [], set()
+    page_url = BASE_URL
     page_number = 1
     pages_checked = 0
     expected_total = None
+    visited_pages = set()
     while page_number <= MAX_PAGES and len(candidates) < MAX_LISTINGS:
-        page_url = BASE_URL if page_number == 1 else f"{BASE_URL}?sayfa={page_number}"
+        if page_url in visited_pages:
+            errors.append(f"Liste sayfası döngüsü algılandı: {page_url}")
+            break
+        visited_pages.add(page_url)
         try:
-            links, discovered_page, total, has_more, controls = _list_page(page_url)
+            links, next_page_url, total, has_more, controls = _list_page(page_url)
         except Exception as exc:
             errors.append(f"Liste sayfası {page_number}: {type(exc).__name__}: {str(exc)[:240]}")
             break
         pages_checked += 1
-        if total is not None: expected_total = total
+        if total is not None:
+            expected_total = total
         fresh = [(url, title) for url, title in links if url not in seen_urls]
         if not fresh:
+            if has_more and (expected_total is None or len(seen_urls) < expected_total):
+                errors.append(f"Liste sayfası {page_number}: 'Daha fazla ilan göster' kontrolü bulundu ancak herkese açık sonraki sayfa bağlantısı bulunamadı. Kontrol ayrıntıları: {controls[:5]}")
             break
         for url, title in fresh:
             seen_urls.add(url)
@@ -472,14 +484,15 @@ def fetch_memurjet_announcements(progress_callback=None):
                 try:
                     progress_callback({"stage":"details","progress":min(90, int(10 + 80 * len(seen_urls) / max(1, expected_total or len(seen_urls) + 10))),
                                        "completed":len(seen_urls),"total":expected_total or 0,"found":len(candidates)})
-                except Exception: pass
+                except Exception:
+                    pass
             time.sleep(0.5)
-        if discovered_page <= page_number:
+        if not next_page_url:
             if has_more and (expected_total is None or len(seen_urls) < expected_total):
                 errors.append(f"Liste sayfası {page_number}: 'Daha fazla ilan göster' kontrolü bulundu ancak herkese açık sonraki sayfa bağlantısı bulunamadı. Kontrol ayrıntıları: {controls[:5]}")
             break
-        else:
-            page_number = discovered_page
+        page_url = next_page_url
+        page_number += 1
         time.sleep(0.4)
     if expected_total is not None and len(seen_urls) < expected_total and not any("daha fazla ilan" in error for error in errors):
         errors.append(f"Kaynak {expected_total} açık ilan bildiriyor; yalnızca {len(seen_urls)} ilan bağlantısı bulundu. Tarama eksik olabilir.")
@@ -490,10 +503,11 @@ def fetch_memurjet_announcements(progress_callback=None):
                     "found":len(candidates),"pages_checked":pages_checked,
                     "expected_total":expected_total,"errors":errors[:30]}
     if progress_callback:
-        try: progress_callback({"stage":"details","progress":90,"completed":len(seen_urls),"total":expected_total or len(seen_urls),"found":len(candidates)})
-        except Exception: pass
+        try:
+            progress_callback({"stage":"details","progress":90,"completed":len(seen_urls),"total":expected_total or len(seen_urls),"found":len(candidates)})
+        except Exception:
+            pass
     return candidates
-
 
 def source_status():
     return dict(_LAST_STATUS)
