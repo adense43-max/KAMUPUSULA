@@ -463,6 +463,18 @@ def _extract_kpss_facts(page, text_all):
                     break
             except ValueError:
                 pass
+    if "kpss_min_score" not in result:
+        for index, block in enumerate(blocks[:-2]):
+            if re.fullmatch(r"KPSS(?:\\s+puanı|\\s+puan türü|\\s+puan şartı)?\\s*[:：-]?", block, re.I):
+                score_block = blocks[index + 2]
+                if re.fullmatch(r"\\d{2}(?:[.,]\\d+)?", score_block):
+                    try:
+                        score = float(score_block.replace(",", "."))
+                        if 50 <= score <= 100:
+                            result["kpss_min_score"] = str(int(score) if score.is_integer() else score)
+                            break
+                    except ValueError:
+                        pass
 
     year_match = re.search(r"\bKPSS\b[^.!?]{0,100}?\b(20\d{2})\b", text, re.I)
     if year_match:
