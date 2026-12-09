@@ -70,13 +70,18 @@ def relative_date_label(value):
     return date_label(value) if parsed_date(value) else "Yayın tarihi belirtilmemiş"
 
 def job_education(job):
-    rules = job.get("eligibility_rules") or {}
-    if isinstance(rules, str):
-        try: rules = json.loads(rules)
-        except Exception: rules = {}
+    rules = job_rule_data(job)
     vals = rules.get("education_levels") or job.get("education_levels") or []
     if isinstance(vals, str): vals = [x.strip() for x in re.split(r"[,;/|]", vals) if x.strip()]
-    return ", ".join(str(x) for x in vals if x) or "İlanda belirtilmemiş"
+    raw_values = ", ".join(str(x) for x in vals if x)
+    score_values = rules.get("kpss_score_types") or job.get("kpss_score_types") or []
+    if isinstance(score_values, str): score_values = re.split(r"[,;/|]", score_values)
+    score_codes = {str(x).upper().strip() for x in score_values}
+    mapped = {"P3": "Lisans", "P93": "Ön lisans", "P94": "Lise"}
+    mapped_levels = list(dict.fromkeys(mapped[x] for x in ("P3", "P93", "P94") if x in score_codes))
+    if len(mapped_levels) == 1:
+        return mapped_levels[0]
+    return raw_values or "Belirtilmemiş"
 
 def job_education_filter(job):
     raw = fold(job_education(job))
@@ -85,7 +90,7 @@ def job_education_filter(job):
     if "onlisans" in raw or "on lisans" in raw or "on egitim" in raw: levels.append("on lisans")
     remaining = raw.replace("on lisans", "").replace("onlisans", "")
     if "lisans" in remaining.split(): levels.append("lisans")
-    return " ".join(levels) or raw
+    return " ".join(levels) or "belirtilmemis"
 
 def timestamp_label(value):
     if not value: return "Kontrol zamanı yok"
@@ -153,6 +158,9 @@ def job_age_limit(job):
 
 def job_kpss_label(job):
     rules = job_rule_data(job)
+    title = fold(job.get("title") or "")
+    if any(term in title for term in ("ogretim uyesi", "profesor", "docent", "doktor ogretim uyesi")):
+        return "KPSS'siz"
     if rules.get("kpss_required") is False or job.get("kpss_required") is False:
         return "KPSS'siz"
     values = job_kpss(job)
@@ -165,6 +173,9 @@ def job_kpss_label(job):
 
 def job_kpss_min_score(job):
     rules = job_rule_data(job)
+    title = fold(job.get("title") or "")
+    if any(term in title for term in ("ogretim uyesi", "profesor", "docent", "doktor ogretim uyesi")):
+        return "Yok"
     if rules.get("kpss_required") is False or job.get("kpss_required") is False:
         return "Yok"
     value = rules.get("kpss_min_score")
@@ -231,7 +242,15 @@ def job_source_label(job):
         return "Resmî kurum sayfası doğrulandı"
     if safe_http_url(job.get("source_url")):
         return "Kaynak bağlantısı (resmîliği doğrulanmadı)"
+    if any(isinstance(x, dict) and safe_http_url(x.get("source_url")) for x in links):
+        return "Kaynak bağlantısı mevcut (resmîliği doğrulanmadı)"
     return "Kaynak bağlantısı eksik"
+
+def job_has_source(job):
+    links = job.get("source_links") if isinstance(job.get("source_links"), list) else []
+    return bool(safe_http_url(job.get("source_url")) or any(
+        isinstance(x, dict) and safe_http_url(x.get("source_url")) for x in links
+    ))
 
 def job_vacancy_label(job):
     value = job.get("vacancy_count")
@@ -665,8 +684,7 @@ def job_card(job):
         secondary_source = source_host.endswith("memurobotu.com") or "ikincil" in fold(source_label)
         source_action = "Kaynak sayfasını aç" if secondary_source else ("Resmî ilanı aç" if job_source_is_official(unique_sources[0][0]) else ("İlan PDF'ini aç" if "pdf" in fold(source_label) else "İlana git"))
         source_html = f'<a class="source-mini" href="{esc(unique_sources[0][0])}" target="_blank" rel="noopener noreferrer">{source_icon} {esc(source_action)}</a>'
-        if pdf and pdf != unique_sources[0][0]:
-            source_html += f'<a class="source-mini source-pdf" href="{esc(pdf)}" target="_blank" rel="noopener noreferrer">{icon_svg("file-text")} PDF ilanı aç</a>'
+
     else:
         source_html = '<span class="source-mini muted">Kaynak bağlantısı bulunamadı</span>'
     company_note = '<p class="company-note">Şirket tüzel kişiliği: kamu kurumu kadrosu ve işveren statüsünü resmî ilandan doğrulayın.</p>' if institution_type_raw == "Şirket tüzel kişiliği" else ""
@@ -1013,7 +1031,7 @@ def main():
     fetched_jobs = fetch_listings()
     news_items = fetch_news()
     fetched_jobs = [j for j in fetched_jobs if j.get("id") is not None]
-    jobs = [j for j in fetched_jobs if job_is_live(j)]
+    jobs = [j for j in fetched_jobs if job_is_live(j) and job_has_source(j)]
     excluded_jobs = len(fetched_jobs) - len(jobs)
     jobs.sort(key=job_publication_sort_key)
     OUT.mkdir(parents=True, exist_ok=True)
@@ -1485,7 +1503,7 @@ def main():
         search = " ".join(str(j.get(k) or "") for k in ("title","institution","description","city","recruitment_type","institution_type","positions")).casefold()
         cards.append(job_card(j))
     listing_body = page_hero("Güncel kamu personel ilanları","Memur, sözleşmeli personel, işçi ve diğer kamu personel alımlarını arayın. İlan ayrıntılarını ve resmî başvuru kaynağını kontrol edin.","/ilanlar/","İlanlar")
-    listing_body += f'''<main class="container"><div class="listing-page-grid"><div><form class="listing-filters filter-sheet" id="listing-search"><button type="button" class="filter-sheet-toggle" data-filter-toggle aria-expanded="false" aria-controls="listing-filter-fields">Filtreleri aç <span aria-hidden="true">⌃</span></button><div id="listing-filter-fields"><div class="filter-row"><input name="q" list="institution-options" placeholder="Kurum veya pozisyon ara..." aria-label="Kurum veya pozisyon ara"><datalist id="institution-options">{institution_options}</datalist><input name="city" list="city-options" placeholder="Tüm şehirler" aria-label="Şehir"><datalist id="city-options">{city_options}</datalist><select name="kind" aria-label="Alım türü"><option value="">Tüm alım türleri</option>{''.join(f'<option value="{esc(slugify(k))}">{esc(k)}</option>' for k,n in kinds.most_common())}</select><select name="education" aria-label="Öğrenim düzeyi"><option value="">Tüm öğrenim düzeyleri</option><option value="lise">Lise / Ortaöğretim</option><option value="on lisans">Ön lisans</option><option value="lisans">Lisans</option></select><select name="kpss" aria-label="KPSS puan türü"><option value="">Tüm KPSS türleri</option><option value="p94">P94</option><option value="p93">P93</option><option value="p3">P3</option></select><button type="submit">Filtrele</button></div><div class="filter-extra"><label>Sırala <select name="sort"><option value="newest">En yeni</option><option value="deadline">Son tarihi yaklaşan</option><option value="vacancy">En çok kontenjan</option></select></label><button type="button" id="nearby-button">{icon_svg("map-pin")} Bana yakın</button><button type="button" id="save-alert" class="alert-button">{icon_svg("bookmark")} Bu filtre için ilan alarmı kur</button><a class="text-link" href="/ilanlar/?favorites=1">{icon_svg("bookmark")} Kaydedilen ilanlarım</a><span class="muted small">Alarm, bu tarayıcıda bildirim izniyle ve siteyi ziyaret ettiğinizde çalışır.</span></div></div></form><section class="fit-mode-panel" id="fit-mode-panel"><div class="fit-mode-heading"><div><span class="widget-kicker">KİŞİSEL İLAN EŞLEŞTİRME</span><h2>Sana uygun ilanları bul</h2><p>Eğitimini, KPSS puan türünü ve şehrini seç. Eksik bilgi içeren ilanları ayrıca gösterelim.</p></div><button type="button" class="fit-mode-toggle" data-fit-toggle aria-pressed="false">Sana uygun modunu aç</button></div><div class="fit-profile-fields"><label>Öğrenim düzeyin<select id="fit-education"><option value="">Seçiniz</option><option value="lise">Lise / Ortaöğretim</option><option value="on lisans">Ön lisans</option><option value="lisans">Lisans</option></select></label><label>KPSS puan türün<select id="fit-kpss"><option value="">Seçiniz</option><option value="p94">KPSS P94</option><option value="p93">KPSS P93</option><option value="p3">KPSS P3</option><option value="kpsssiz">KPSS'siz ilanları da göster</option></select></label><label>Şehrin<select id="fit-city"><option value="">Tüm şehirler</option>{province_options}</select></label></div><div class="fit-groups" hidden><section class="fit-group fit-good"><h3>Uygun</h3><div data-fit-results="good"></div></section><section class="fit-group fit-unknown"><h3>Şartı belirsiz</h3><div data-fit-results="unknown"></div></section><section class="fit-group fit-bad"><h3>Uygun değil</h3><div data-fit-results="bad"></div></section></div></section><p class="results-label" id="result-count">{len(jobs)} ilan listeleniyor</p><div class="job-grid" style="grid-template-columns:1fr">{''.join(cards) or '<div class="empty"><strong>Henüz yayındaki ilan bulunmuyor.</strong>Yeni duyurular eklendiğinde burada gösterilecektir.</div>'}</div></div><aside class="side-stack"><div class="side-card"><h3>İlanı nasıl değerlendirmelisin?</h3><p>Öğrenim düzeyi, bölüm, KPSS puan türü, özel şartlar, başvuru belgeleri ve son tarihi birlikte kontrol edin.</p><a class="text-link" href="/kpss-rehberi/">KPSS rehberini oku →</a></div><div class="side-card"><h3>Başvuru güvenliği</h3><p>Başvurularınızı yalnızca resmî kurum sistemlerinde tamamlayın. KamuPusula sizden ödeme almaz.</p><a class="text-link" href="/ilan-dogrulama/">İlan doğrulama ilkeleri →</a></div></aside></div></main>'''
+    listing_body += f'''<main class="container"><div class="listing-page-grid"><div><form class="listing-filters filter-sheet" id="listing-search"><button type="button" class="filter-sheet-toggle" data-filter-toggle aria-expanded="false" aria-controls="listing-filter-fields">Filtreleri aç <span aria-hidden="true">⌃</span></button><div id="listing-filter-fields"><div class="filter-row"><input name="q" list="institution-options" placeholder="Kurum veya pozisyon ara..." aria-label="Kurum veya pozisyon ara"><datalist id="institution-options">{institution_options}</datalist><input name="city" list="city-options" placeholder="Tüm şehirler veya Belirtilmemiş" aria-label="Şehir"><datalist id="city-options">{city_options}</datalist><select name="kind" aria-label="Alım türü"><option value="">Tüm alım türleri</option>{''.join(f'<option value="{esc(slugify(k))}">{esc(k)}</option>' for k,n in kinds.most_common())}</select><select name="education" aria-label="Öğrenim düzeyi"><option value="">Tüm öğrenim düzeyleri</option><option value="lise">Lise / Ortaöğretim</option><option value="on lisans">Ön lisans</option><option value="lisans">Lisans</option><option value="belirtilmemis">Öğrenim belirtilmemiş</option></select><select name="kpss" aria-label="KPSS puan türü"><option value="">Tüm KPSS türleri</option><option value="p94">P94</option><option value="p93">P93</option><option value="p3">P3</option><option value="belirtilmemis">KPSS bilgisi belirtilmemiş</option><option value="kpsssiz">KPSS'siz</option></select><button type="submit">Filtrele</button></div><div class="filter-extra"><label>Sırala <select name="sort"><option value="newest">En yeni</option><option value="deadline">Son tarihi yaklaşan</option><option value="vacancy">En çok kontenjan</option></select></label><button type="button" id="nearby-button">{icon_svg("map-pin")} Bana yakın</button><button type="button" id="save-alert" class="alert-button">{icon_svg("bookmark")} Bu filtre için ilan alarmı kur</button><a class="text-link" href="/ilanlar/?favorites=1">{icon_svg("bookmark")} Kaydedilen ilanlarım</a><span class="muted small">Alarm, bu tarayıcıda bildirim izniyle ve siteyi ziyaret ettiğinizde çalışır.</span></div></div></form><section class="fit-mode-panel" id="fit-mode-panel"><div class="fit-mode-heading"><div><span class="widget-kicker">KİŞİSEL İLAN EŞLEŞTİRME</span><h2>Sana uygun ilanları bul</h2><p>Eğitimini, KPSS puan türünü ve şehrini seç. Eksik bilgi içeren ilanları ayrıca gösterelim.</p></div><button type="button" class="fit-mode-toggle" data-fit-toggle aria-pressed="false">Sana uygun modunu aç</button></div><div class="fit-profile-fields"><label>Öğrenim düzeyin<select id="fit-education"><option value="">Seçiniz</option><option value="lise">Lise / Ortaöğretim</option><option value="on lisans">Ön lisans</option><option value="lisans">Lisans</option></select></label><label>KPSS puan türün<select id="fit-kpss"><option value="">Seçiniz</option><option value="p94">KPSS P94</option><option value="p93">KPSS P93</option><option value="p3">KPSS P3</option><option value="kpsssiz">KPSS'siz ilanları da göster</option></select></label><label>Şehrin<select id="fit-city"><option value="">Tüm şehirler</option>{province_options}</select></label></div><div class="fit-groups" hidden><section class="fit-group fit-good"><h3>Uygun</h3><div data-fit-results="good"></div></section><section class="fit-group fit-unknown"><h3>Şartı belirsiz</h3><div data-fit-results="unknown"></div></section><section class="fit-group fit-bad"><h3>Uygun değil</h3><div data-fit-results="bad"></div></section></div></section><p class="results-label" id="result-count">{len(jobs)} ilan listeleniyor</p><div class="job-grid" style="grid-template-columns:1fr">{''.join(cards) or '<div class="empty"><strong>Henüz yayındaki ilan bulunmuyor.</strong>Yeni duyurular eklendiğinde burada gösterilecektir.</div>'}</div></div><aside class="side-stack"><div class="side-card"><h3>İlanı nasıl değerlendirmelisin?</h3><p>Öğrenim düzeyi, bölüm, KPSS puan türü, özel şartlar, başvuru belgeleri ve son tarihi birlikte kontrol edin.</p><a class="text-link" href="/kpss-rehberi/">KPSS rehberini oku →</a></div><div class="side-card"><h3>Başvuru güvenliği</h3><p>Başvurularınızı yalnızca resmî kurum sistemlerinde tamamlayın. KamuPusula sizden ödeme almaz.</p><a class="text-link" href="/ilan-dogrulama/">İlan doğrulama ilkeleri →</a></div></aside></div></main>'''
     listing_page = shell(f"Güncel Kamu Personel İlanları ({len(jobs)}) | KamuPusula","Güncel memur, kamu işçisi ve sözleşmeli personel alımlarını şehir, kurum ve alım türüne göre arayın.","/ilanlar/",listing_body,"ilanlar","noindex,follow",ads_enabled=False)
     live_listing_js = (ROOT/"live-listing-cards.js").read_text(encoding="utf-8")
     live_listing_script = f'<script data-api="{esc(API)}">{live_listing_js}</script>'
