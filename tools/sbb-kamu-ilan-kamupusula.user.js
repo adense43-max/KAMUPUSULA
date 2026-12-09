@@ -77,6 +77,18 @@
       }
       for (const item of detailLinks(doc)) if (!links.has(item.url)) links.set(item.url, item);
 
+      const allPostbackAnchors = [...doc.querySelectorAll("a[href],a[onclick]")]
+        .map(el => ({el, handler:(el.getAttribute("href") || "") + " " + (el.getAttribute("onclick") || "")}))
+        .map(x => ({el:x.el, match:x.handler.match(/__doPostBack\\(['"]([^'"]+)['"]\\s*,\\s*['"]([^'"]*)['"]\\)/i)}))
+        .filter(x => x.match && /^Page\\$\\d+$/i.test(x.match[2]));
+      const form = doc.querySelector("form");
+      const fields = form ? [...new FormData(form).entries()] : [];
+      for (const item of allPostbackAnchors) {
+        const nextPage = {url:page.url,target:item.match[1],argument:item.match[2],fields};
+        const nextKey = nextPage.url + "|" + nextPage.target + "|" + nextPage.argument;
+        if (!seenPages.has(nextKey) && !queue.some(x=>x.url===nextPage.url && x.target===nextPage.target && x.argument===nextPage.argument)) queue.push(nextPage);
+      }
+
       const nextAnchors = [...doc.querySelectorAll("a[href],a[onclick],button[onclick],input[onclick]")]
         .filter(el => /sonraki|ileri|next|›|»/i.test(clean(el.innerText || el.textContent) + " " + (el.title || "") + " " + (el.getAttribute("aria-label") || "")));
       for (const el of nextAnchors) {
