@@ -511,8 +511,18 @@ def _detail(url, listing_title):
         try: vacancy_count = int(re.sub(r"\D", "", vacancy))
         except ValueError: pass
     date_labels = ("Başlangıç", "Son başvuru", "Kadro", "Kontenjan", "İstihdam", "Çalışma şekli", "KPSS")
-    application_start = _date_after_label(text_all, "Başlangıç", date_labels[1:])
-    application_end = _date_after_label(text_all, "Son başvuru", date_labels[:1] + date_labels[2:])
+    application_start = (
+        _date_after_label(text_all, "Başlangıç")
+        or _date_after_label(text_all, "Başvuru başlangıcı")
+        or _date_after_label(text_all, "Başvuru başlangıç")
+    )
+    application_end = (
+        _date_after_label(text_all, "Son başvuru")
+        or _date_after_label(text_all, "Başvuru bitiş")
+        or _date_after_label(text_all, "Başvuruların son günü")
+        or _date_after_label(text_all, "Son gün")
+        or _date_after_label(text_all, "Başvuru için son tarih")
+    )
     position_section = _find_section(sections, "pozisyon", "kadro")
     positions = []
     if position_section:
