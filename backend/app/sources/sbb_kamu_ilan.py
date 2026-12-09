@@ -143,7 +143,7 @@ def normalize_sbb_record(record: dict) -> dict:
 
     vacancy_count = None
     count_match = re.search(
-        r"(?:toplam\\s+kontenjan|kontenjan|alınacak\\s+personel\\s+sayısı|toplam\\s+personel\\s+sayısı)\\s*[:：-]?\\s*(\\d{1,5})",
+        r"(?:toplam\s+kontenjan|kontenjan|alınacak\s+personel\s+sayısı|toplam\s+personel\s+sayısı)\s*[:：-]?\s*(\d{1,5})",
         combined, re.I,
     )
     if count_match and 1 <= int(count_match.group(1)) <= 100000:
