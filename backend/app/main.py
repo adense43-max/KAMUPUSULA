@@ -1796,7 +1796,7 @@ async def ingest_sbb_from_browser(payload: dict, request: Request):
     if content_length > 25 * 1024 * 1024:
         raise HTTPException(413, "Aktarım boyutu 25 MB sınırını aşıyor")
     records = payload.get("records")
-    if not isinstance(records, list) or not records or len(records) > 1200:
+    if not isinstance(records, list) or len(records) > 1200 or (not records and not payload.get("finalize")):
         raise HTTPException(422, "1-1200 arası SBB ilan kaydı gönderilmelidir")
     candidates, errors = [], []
     for index, record in enumerate(records):
@@ -1804,7 +1804,7 @@ async def ingest_sbb_from_browser(payload: dict, request: Request):
             candidates.append(normalize_sbb_record(record))
         except Exception as exc:
             errors.append(f"{index + 1}. kayıt: {type(exc).__name__}: {str(exc)[:160]}")
-    if not candidates:
+    if not candidates and not payload.get("finalize"):
         raise HTTPException(422, "Gönderilen kayıtlardan kullanılabilir SBB ilanı üretilemedi: " + " | ".join(errors[:5]))
     scan_id = str(payload.get("scan_id") or uuid.uuid4().hex)[:80]
     try:
