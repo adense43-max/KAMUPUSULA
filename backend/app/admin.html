@@ -79,6 +79,16 @@ main{flex:1;min-width:0;padding:24px;max-width:1480px;margin:0 auto;width:100%}.
   <div class="card stat"><small>Yinelenen</small><strong id="scraper-duplicates">—</strong><em>Tekrar eklenmeyen</em></div>
   <div class="card stat"><small>Kontrol edilen sayfa</small><strong id="scraper-pages">—</strong><em id="scraper-page-total">Liste sayfaları</em></div>
  </div>
+ <div class="card" style="margin-top:16px;border:1px solid var(--primary)">
+  <div class="between" style="flex-wrap:wrap"><div><h3>İlan–makale eşleştirmesi</h3><div class="small muted">Yalnızca yayındaki ilanlar sayılır. Bekleyen ilanlara da onay öncesinde makale hazırlanır.</div></div><span class="tag success">Sabit 100 makale · AI üretimi kapalı</span></div>
+  <div class="grid g5" style="margin-top:12px">
+   <div class="card stat"><small>Yayındaki ilan</small><strong id="article-live-total">—</strong></div>
+   <div class="card stat"><small>Makale eşleşen</small><strong id="article-live-matched">—</strong></div>
+   <div class="card stat"><small>Farklı makale</small><strong id="article-distinct">—</strong></div>
+   <div class="card stat"><small>Tekrar kullanım</small><strong id="article-reuse">—</strong></div>
+   <div class="card stat"><small>Makalesiz ilan</small><strong id="article-live-missing">—</strong></div>
+  </div>
+ </div>
  <div class="grid g2">
   <div class="card">
    <div class="between"><h3>Tarama ilerlemesi</h3><span class="small muted" id="scraper-percent">0%</span></div>
@@ -187,6 +197,12 @@ function renderScraperState(s){
  const labels={queued:'İş kuyruğa alındı',connecting:'MemurJet sayfası bağlantısı bekleniyor',listing:'İlan liste sayfaları okunuyor',details:'MemurJet ilan ayrıntıları alınıyor',saving:'KamuPusula veritabanına kaydediliyor',completed:'Tarama tamamlandı',partial:'Tarama kısmi tamamlandı',failed:'Tarama başarısız',idle:'Henüz başlatılmadı'};
  $('scraper-stage').textContent=labels[s.stage]||labels[s.status]||s.stage||'Beklemede';$('scraper-count').textContent=(s.completed||0)+' / '+(s.total||0);
  const result=s.result||{};$('scraper-found').textContent=result.found??s.found??'—';$('scraper-new').textContent=result.inserted_pending??'—';$('scraper-duplicates').textContent=result.duplicates_skipped??'—';
+ const article=s.article_matching||result.article_matching||{};
+ $('article-live-total').textContent=Number(article.live_listings_total||0).toLocaleString('tr-TR');
+ $('article-live-matched').textContent=Number(article.live_listings_with_article||0).toLocaleString('tr-TR');
+ $('article-distinct').textContent=Number(article.distinct_articles_used||0).toLocaleString('tr-TR');
+ $('article-reuse').textContent=Number(article.article_reuse_assignments||0).toLocaleString('tr-TR');
+ $('article-live-missing').textContent=Number(article.live_listings_without_article||0).toLocaleString('tr-TR');
  const source=result.source_check||{};$('scraper-pages').textContent=source.pages_checked??'—';$('scraper-page-total').textContent=source.expected_total?'Kaynakta '+source.expected_total+' açık ilan':'Liste sayfaları';
  $('scraper-updated').textContent=s.finished_at?'Son çalışma: '+new Date(s.finished_at).toLocaleString('tr-TR'):s.started_at?'Başladı: '+new Date(s.started_at).toLocaleString('tr-TR'):'Henüz tarama yok';
  $('scraper-summary').textContent=s.status==='completed'?'Bulunan '+(result.found||0)+' ilan · '+(result.inserted_pending||0)+' yeni kayıt · '+(result.duplicates_skipped||0)+' yinelenen ilan atlandı.':s.status==='partial'?'Bazı sayfalar okunamadı. Alınan ilanlar kaydedildi; hata ayrıntısını aşağıda görebilirsiniz.':s.status==='failed'?'Tarama tamamlanamadı. Hata ayrıntısı aşağıda gösteriliyor.':running?'Robot kaynak sayfalarını okuyup kayıtları hazırlıyor.':'MemurJet kaynağı hazır. Taramayı başlattığınızda açık ilanlar ve PDF dışındaki detay kartları sunucuda okunur; yeni kayıtlar onay kuyruğuna eklenir.';
