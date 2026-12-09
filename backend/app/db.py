@@ -174,6 +174,13 @@ def init_db():
                 "seo_description": "TEXT",
                 "seo_keywords": "TEXT",
                 "source_details": "JSONB NOT NULL DEFAULT '{}'::jsonb",
+                "editorial_article": "TEXT",
+                "editorial_article_status": "TEXT NOT NULL DEFAULT 'unassigned'",
+                "editorial_pool_slot": "INTEGER",
+                "editorial_article_word_count": "INTEGER",
+                "editorial_article_hash": "TEXT",
+                "editorial_article_error": "TEXT",
+                "editorial_article_generated_at": "TEXT",
             }.items():
                 db.execute(f"ALTER TABLE listings ADD COLUMN IF NOT EXISTS {column} {declaration}")
         return
@@ -336,6 +343,13 @@ def init_db():
             "seo_description": "TEXT",
             "seo_keywords": "TEXT",
             "source_details": "TEXT NOT NULL DEFAULT '{}'",
+            "editorial_article": "TEXT",
+            "editorial_article_status": "TEXT NOT NULL DEFAULT 'unassigned'",
+            "editorial_pool_slot": "INTEGER",
+            "editorial_article_word_count": "INTEGER",
+            "editorial_article_hash": "TEXT",
+            "editorial_article_error": "TEXT",
+            "editorial_article_generated_at": "TEXT",
         }.items():
             if column not in columns:
                 db.execute(f"ALTER TABLE listings ADD COLUMN {column} {declaration}")
@@ -344,5 +358,6 @@ def init_db():
             db.execute("ALTER TABLE admin_content ADD COLUMN seed_key TEXT")
         db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_admin_content_seed_key ON admin_content(seed_key) WHERE seed_key IS NOT NULL")
         db.execute("CREATE INDEX IF NOT EXISTS idx_listings_source_url ON listings(source_url)")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_listings_editorial_pool_slot ON listings(editorial_pool_slot)")
         db.execute("""INSERT OR IGNORE INTO listing_sources(listing_id,source_url,source_name,last_checked_at)
             SELECT id,source_url,COALESCE(source_name,'Manuel'),last_checked_at FROM listings""")
