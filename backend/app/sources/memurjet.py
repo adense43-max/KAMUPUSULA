@@ -447,7 +447,7 @@ def _detail(url, listing_title):
     links = []
     for href, label in page.links:
         absolute = urljoin(url, href or "")
-        if _is_pdf_card(label, absolute): continue
+        if _is_pdf_card(label, absolute) or _is_ui_noise(label): continue
         if absolute.startswith("https://") and urlparse(absolute).hostname:
             links.append({"label": _clean(label), "url": absolute})
     sections = []
@@ -455,7 +455,8 @@ def _detail(url, listing_title):
         heading = _clean(section["title"])
         if _is_pdf_card(heading, ""): continue
         if re.search(r"benzer ilan|ilgili ilan|il il kamu|son dakika|haberler|kategoriler|şehirler|hakkımızda|iletişim|gizlilik|kullanım şart", heading, re.I): continue
-        content = [_clean(x) for x in section["content"] if _clean(x)]
+        if _is_ui_noise(heading): continue
+        content = [_clean(x) for x in section["content"] if _clean(x) and not _is_ui_noise(x)]
         content = [x for x in content if not _is_pdf_card(x, "")]
         if content:
             sections.append({"title": heading, "content": content})
