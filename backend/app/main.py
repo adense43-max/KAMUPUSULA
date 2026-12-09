@@ -29,6 +29,7 @@ from .sources.kariyer_kapisi import (
     fetch_kariyer_kapisi_announcements as fetch_memurobotu_announcements,
 )
 from .sources.sbb_kamu_ilan import SOURCE_NAME as SBB_SOURCE_NAME, normalize_sbb_record
+from .sources.kamuilantakip import scan as scan_kamuilantakip
 from .sources.official import _get_pdf
 from .ai_parser import ai_enabled, enrich_candidate, enrich_candidate_with_rules, max_ai_candidates, summarize_notice_detailed
 from .summary_queue import summary_queue_stats
@@ -1622,6 +1623,47 @@ _MEMUROBOTU_JOB = {"status": "idle", "job_id": None, "started_at": None,
 _KAMU1_JOB = {"status":"idle","job_id":None,"started_at":None,"finished_at":None,
               "result":None,"error":None,"progress":0,"stage":"idle",
               "completed":0,"total":0,"inserted_titles":[]}
+
+_KAMUILANTAKIP_JOB = {"status":"idle","job_id":None,"started_at":None,"finished_at":None,
+                     "result":None,"error":None,"progress":0,"stage":"idle",
+                     "completed":0,"total":0,"inserted_titles":[],"trigger":"manual"}
+
+def _run_kamuilantakip_scan(job_id: str):
+    if _KAMUILANTAKIP_JOB.get("job_id") != job_id: return
+    def report(values):
+        if _KAMUILANTAKIP_JOB.get("job_id") == job_id: _KAMUILANTAKIP_JOB.update(values)
+    try:
+        report({"stage":"listing","progress":1,"completed":0,"total":0})
+        candidates, source_check = scan_kamuilantakip(progress=report)
+        report({"stage":"saving","progress":85,"completed":0,"total":len(candidates),"found":len(candidates)})
+        result = _ingest_candidates(candidates, "Kamu İlan Takip", progress_callback=report, auto_publish=False)
+        result["source_check"] = source_check
+        partial = bool(source_check.get("errors"))
+        _KAMUILANTAKIP_JOB.update({"status":"partial" if partial else "completed",
+            "finished_at":source_checked_at(),"result":result,
+            "error":(f'{source_check.get("errors")} sayfa/detay hatası var.' if partial else None),
+            "inserted_titles":result.get("inserted_titles") or [],"progress":100,
+            "stage":"partial" if partial else "completed","completed":len(candidates),"total":len(candidates)})
+    except Exception as exc:
+        _KAMUILANTAKIP_JOB.update({"status":"failed","finished_at":source_checked_at(),
+            "error":f"{type(exc).__name__}: {str(exc)[:1200]}","stage":"failed"})
+
+@app.post("/admin/ingest/kamuilantakip")
+def start_kamuilantakip_scan(background_tasks: BackgroundTasks, request: Request,
+                            x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    if _KAMUILANTAKIP_JOB.get("status") == "running": return dict(_KAMUILANTAKIP_JOB)
+    job_id = uuid.uuid4().hex
+    _KAMUILANTAKIP_JOB.update({"status":"running","job_id":job_id,"started_at":source_checked_at(),
+        "finished_at":None,"result":None,"error":None,"progress":0,"stage":"queued",
+        "completed":0,"total":0,"inserted_titles":[],"trigger":"manual"})
+    background_tasks.add_task(_run_kamuilantakip_scan, job_id)
+    return {"status":"running","job_id":job_id}
+
+@app.get("/admin/ingest/kamuilantakip/status")
+def kamuilantakip_scan_status(request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    return dict(_KAMUILANTAKIP_JOB)
 
 
 async def _startup_kamu1_scan_once():
