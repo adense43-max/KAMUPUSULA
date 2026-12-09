@@ -1633,6 +1633,10 @@ _MEMUROBOTU_JOB = {"status": "idle", "job_id": None, "started_at": None,
                      "progress": 0, "stage": "idle", "completed": 0, "total": 0,
                      "trigger": "manual", "inserted_titles": []}
 
+_KAMU1_JOB = {"status":"idle","job_id":None,"started_at":None,"finished_at":None,
+              "result":None,"error":None,"progress":0,"stage":"idle",
+              "completed":0,"total":0,"inserted_titles":[]}
+
 
 def _save_automatic_scan_history():
     job = _MEMUROBOTU_JOB
@@ -2021,33 +2025,60 @@ def ingest_all(request: Request, x_admin_token: str | None = Header(default=None
 
 
 
+def _run_kamu1_scan(job_id: str, max_articles: int):
+    if _KAMU1_JOB.get("job_id") != job_id:
+        return
+    def report_progress(values):
+        if _KAMU1_JOB.get("job_id") == job_id:
+            _KAMU1_JOB.update(values)
+    try:
+        print("[Kamu1] tarama başladı:", job_id)
+        report_progress({"stage":"connecting","progress":1,"completed":0,"total":0})
+        candidates = fetch_kamu1_announcements(progress_callback=report_progress, max_articles=max_articles)
+        report_progress({"stage":"saving","progress":92,"completed":0,"total":len(candidates)})
+        result = _ingest_candidates(candidates, "Kamu1", progress_callback=report_progress)
+        status = kamu1_source_status()
+        result["source_check"] = {
+            "result":status.get("last_result"), "found":status.get("candidates_found"),
+            "expected":status.get("total_count"), "error":status.get("error")
+        }
+        partial = status.get("last_result") != "success"
+        _KAMU1_JOB.update({
+            "status":"partial" if partial else "completed", "finished_at":source_checked_at(),
+            "result":result, "error":status.get("error") if partial else None,
+            "progress":100, "stage":"partial" if partial else "completed",
+            "completed":len(candidates), "total":len(candidates),
+            "inserted_titles":(result.get("inserted_titles") or [])[:200]
+        })
+        print("[Kamu1] tarama sonucu:", result)
+    except Exception as exc:
+        print("[Kamu1] tarama hatası:", type(exc).__name__, str(exc)[:500])
+        _KAMU1_JOB.update({"status":"failed","finished_at":source_checked_at(),
+                           "result":None,"error":f"{type(exc).__name__}: {str(exc)[:1200]}",
+                           "stage":"failed","progress":100})
+
+
 @app.get("/admin/ingest/kamu1/status")
 def kamu1_ingest_status(request: Request, x_admin_token: str | None = Header(default=None)):
     require_admin(request, x_admin_token)
-    return kamu1_source_status()
+    return {**dict(_KAMU1_JOB), "source":kamu1_source_status()}
 
 
-@app.post("/admin/ingest/kamu1")
-def ingest_kamu1(request: Request, x_admin_token: str | None = Header(default=None),
+@app.post("/admin/ingest/kamu1", status_code=202)
+def ingest_kamu1(background_tasks: BackgroundTasks, request: Request,
+                 x_admin_token: str | None = Header(default=None),
                  max_articles: int = Query(default=120, ge=1, le=500)):
-    """Fetch Kamu1 article details and place factual, original summaries in admin review."""
+    """Start a background Kamu1 scan; results always enter the admin review queue."""
     require_admin(request, x_admin_token)
-    try:
-        candidates = fetch_kamu1_announcements(max_articles=max_articles)
-    except Exception as exc:
-        raise HTTPException(502, f"Kamu1 şu anda okunamadı: {type(exc).__name__}: {str(exc)[:300]}") from exc
-    result = _ingest_candidates(candidates, "Kamu1")
-    status = kamu1_source_status()
-    return {
-        "source": "Kamu1",
-        "source_check": {
-            "result": status.get("last_result"),
-            "found": status.get("candidates_found"),
-            "expected": status.get("total_count"),
-            "error": status.get("error"),
-        },
-        **result,
-    }
+    if _KAMU1_JOB.get("status") == "running":
+        return {"status":"running","job_id":_KAMU1_JOB.get("job_id")}
+    job_id = uuid.uuid4().hex
+    _KAMU1_JOB.update({"status":"running","job_id":job_id,
+                       "started_at":source_checked_at(),"finished_at":None,
+                       "result":None,"error":None,"progress":0,"stage":"queued",
+                       "completed":0,"total":0,"trigger":"manual","inserted_titles":[]})
+    background_tasks.add_task(_run_kamu1_scan, job_id, max_articles)
+    return {"status":"started","job_id":job_id}
 
 
 # Personalization, saved searches, application tracking and reminders.
