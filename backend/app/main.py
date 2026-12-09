@@ -1375,6 +1375,27 @@ def _sanitize_candidate_facts(item):
             item["application_method"] = None
 
 
+def _add_official_source_links(db, listing_id, item, checked):
+    details = item.get("source_details") or {}
+    links = list(details.get("official_links") or []) if isinstance(details, dict) else []
+    if item.get("official_url"):
+        links.insert(0, {"url":item.get("official_url"),
+                         "label":item.get("official_source_name") or "Resmî kurum kaynağı"})
+    seen = set()
+    for link in links:
+        if not isinstance(link, dict):
+            continue
+        url = str(link.get("url") or "").strip()
+        if not url.startswith("https://") or url == item.get("source_url") or url in seen:
+            continue
+        seen.add(url)
+        name = str(link.get("label") or "Resmî kurum kaynağı").strip()[:180]
+        db.execute("""INSERT INTO listing_sources
+            (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
+            ON CONFLICT DO NOTHING""",
+            (listing_id,url,name or "Resmî kurum kaynağı",item.get("last_checked_at") or checked))
+
+
 def _ingest_candidates(candidates, source_label, progress_callback=None, force_summary_refresh=False, auto_publish=False):
     # Apply idempotent schema upgrades before any candidate is written.
     init_db()
@@ -1539,16 +1560,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None, force_s
                         linked += 1
                     else:
                         skipped += 1
-                    official_url = item.get("official_url")
-                    if official_url:
-                        official_source = db.execute("""INSERT INTO listing_sources
-                            (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
-                            ON CONFLICT DO NOTHING""",
-                            (duplicate["id"],official_url,"Resmî ilan (ilan.gov.tr)",item.get("last_checked_at") or checked))
-                        if official_source.rowcount:
-                            linked += 1
-                        else:
-                            skipped += 1
+                    _add_official_source_links(db, duplicate["id"], item, checked)
                     duplicates += 1
                     refreshed_existing += 1
                 else:
@@ -1577,12 +1589,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None, force_s
                         (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
                         ON CONFLICT DO NOTHING""",
                         (cur.lastrowid,item.get("source_reference_url") or item["source_url"],"MemurAlım (ikincil kaynak)" if item.get("source_reference_url") else (item.get("source_name") or source_label),item.get("last_checked_at") or checked))
-                    official_url = item.get("official_url")
-                    if official_url:
-                        db.execute("""INSERT INTO listing_sources
-                            (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
-                            ON CONFLICT DO NOTHING""",
-                            (cur.lastrowid,official_url,"Resmî ilan (ilan.gov.tr)",item.get("last_checked_at") or checked))
+                    _add_official_source_links(db, cur.lastrowid, item, checked)
                     inserted += 1
                     inserted_titles.append(str(item.get("title") or "")[:240])
                 db.execute(f"RELEASE SAVEPOINT {savepoint}")
