@@ -33,7 +33,7 @@ from .sources.official import _get_pdf
 from .sources.memurjet import SOURCE_NAME as MEMURJET_SOURCE_NAME, fetch_memurjet_announcements, source_status as memurjet_source_status
 from .ai_parser import ai_enabled, enrich_candidate, enrich_candidate_with_rules, max_ai_candidates, summarize_notice_detailed
 from .summary_queue import summary_queue_stats
-from .editorial_articles import assign_editorial_pool_slots, editorial_article_worker
+from .editorial_articles import assign_editorial_pool_slots, editorial_article_metrics
 
 ADMIN_TOKEN = os.getenv("KAMUPUSULA_ADMIN_TOKEN")
 ADMIN_PASSWORD = os.getenv("KAMUPUSULA_ADMIN_PASSWORD")
@@ -60,22 +60,9 @@ async def lifespan(app: FastAPI):
         assign_editorial_pool_slots()
     except Exception as exc:
         print(f"[KamuPusula] makale havuzu atanamadı: {str(exc)[:180]}")
-    article_task = None
-    if ai_enabled():
-        article_task = asyncio.create_task(editorial_article_worker())
-        print("[KamuPusula] özgün ilan makalesi üretim kuyruğu etkin.")
-    else:
-        print("[KamuPusula] özgün makale kuyruğu hazır; KAMUPUSULA_AI_ENABLED kapalı.")
+    print("[KamuPusula] 100 makalelik sabit havuz etkin; çalışma anında AI içerik üretimi kapalı.")
     print("[KamuPusula] otomatik ilan tarama botları devre dışı.")
-    try:
-        yield
-    finally:
-        if article_task:
-            article_task.cancel()
-            try:
-                await article_task
-            except asyncio.CancelledError:
-                pass
+    yield
 
 
 app = FastAPI(title="KamuPusula API", version="0.2.0", lifespan=lifespan)
@@ -1675,6 +1662,9 @@ def _run_memurjet_scan(job_id):
         candidates = fetch_memurjet_announcements(progress_callback=report_progress)
         report_progress({"stage":"saving","progress":92,"completed":0,"total":len(candidates)})
         result = _ingest_candidates(candidates, MEMURJET_SOURCE_NAME, progress_callback=report_progress)
+        # Hazır makaleler kaynak taramasından sonra hem onaylı hem bekleyen ilanlara atanır.
+        assign_editorial_pool_slots()
+        result["article_matching"] = editorial_article_metrics()
         source = memurjet_source_status()
         errors = source.get("errors") or []
         result["source_check"] = {"pages_checked":source.get("pages_checked"),
@@ -1727,7 +1717,12 @@ def replace_memurjet_listings(background_tasks: BackgroundTasks, request: Reques
 @app.get("/admin/ingest/memurjet/status")
 def memurjet_ingest_status(request: Request, x_admin_token: str | None = Header(default=None)):
     require_admin(request, x_admin_token)
-    return {**_MEMURJET_JOB, "source":memurjet_source_status()}
+    try:
+        assign_editorial_pool_slots()
+        matching = editorial_article_metrics()
+    except Exception as exc:
+        matching = {"error": str(exc)[:300]}
+    return {**_MEMURJET_JOB, "article_matching":matching, "source":memurjet_source_status()}
 
 
 @app.post("/admin/ingest/memurjet", status_code=202)
