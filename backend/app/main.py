@@ -100,6 +100,7 @@ def admin_session(request: Request):
 @app.get("/admin/ingest/sbb/userscript")
 def sbb_userscript(request: Request, x_admin_token: str | None = Header(default=None)):
     require_admin(request, x_admin_token)
+    raise HTTPException(410, "SBB ilan aktarım botu kaldırıldı.")
     token = os.getenv("SBB_INGEST_TOKEN") or os.getenv("KARIYER_INGEST_TOKEN")
     if not token:
         raise HTTPException(503, "SBB aktarım anahtarı yapılandırılmamış; SBB_INGEST_TOKEN veya KARIYER_INGEST_TOKEN gerekli")
@@ -1021,9 +1022,7 @@ def memurobotu_components():
 
 @app.get("/sources")
 def public_sources():
-    return [{"name": SBB_SOURCE_NAME, "url": "https://kamuilan.sbb.gov.tr",
-             "status": "browser_capture_required",
-             "description": "İlan listesi, ayrıntı ve erişilebilen PDF metinleri tarayıcı aktarımıyla alınır."}]
+    return []
 
 
 @app.get("/health")
