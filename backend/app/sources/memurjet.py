@@ -33,6 +33,7 @@ class _Page(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.links = []
+        self.controls = []
         self.events = []
         self.blocks = []
         self.headings = []
@@ -50,6 +51,12 @@ class _Page(HTMLParser):
     def handle_starttag(self, tag, attrs):
         tag = tag.lower()
         attrs = dict(attrs)
+        if tag in {"button", "form"}:
+            metadata = {key:value for key,value in attrs.items()
+                        if key in {"id","class","onclick","action","method","formaction"}
+                        or key.startswith("data-") or key.startswith("hx-")}
+            if metadata:
+                self.controls.append({"tag":tag, **metadata})
         if self.skip_depth:
             if tag in self.SKIP: self.skip_depth += 1
             return
@@ -220,7 +227,7 @@ def _list_page(url):
     total = int(re.sub(r"\D", "", count_match.group(1))) if count_match else None
     next_page = min((number for number in next_pages if number > current), default=current)
     has_more = "daha fazla ilan göster" in page_text.casefold()
-    return links, next_page, total, has_more
+    return links, next_page, total, has_more, page.controls[:12]
 
 def _date(value):
     value = str(value or "")
@@ -445,7 +452,7 @@ def fetch_memurjet_announcements(progress_callback=None):
     while page_number <= MAX_PAGES and len(candidates) < MAX_LISTINGS:
         page_url = BASE_URL if page_number == 1 else f"{BASE_URL}?sayfa={page_number}"
         try:
-            links, discovered_page, total, has_more = _list_page(page_url)
+            links, discovered_page, total, has_more, controls = _list_page(page_url)
         except Exception as exc:
             errors.append(f"Liste sayfası {page_number}: {type(exc).__name__}: {str(exc)[:240]}")
             break
@@ -468,7 +475,7 @@ def fetch_memurjet_announcements(progress_callback=None):
             time.sleep(0.5)
         if discovered_page <= page_number:
             if has_more and (expected_total is None or len(seen_urls) < expected_total):
-                errors.append(f"Liste sayfası {page_number}: kaynak daha fazla ilan olduğunu bildiriyor ancak herkese açık bir sonraki sayfa bağlantısı bulunamadı.")
+                errors.append(f"Liste sayfası {page_number}: 'Daha fazla ilan göster' kontrolü bulundu ancak herkese açık sonraki sayfa bağlantısı bulunamadı. Kontrol ayrıntıları: {controls[:5]}")
             break
         else:
             page_number = discovered_page
