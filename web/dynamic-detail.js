@@ -45,11 +45,21 @@
       url: safeHttps(link && link.url)
     })).filter(link => link.url) : [];
     if (!String(heading || '').trim() || (!values.length && !validLinks.length)) return;
-    const card = el('article', null, 'source-detail-card detail-content-card');
+    const card = el('article', null, 'source-detail-card detail-content-card' + (heading === 'Başvuru öncesi aday kontrol listesi' ? ' candidate-checklist-card' : ''));
     card.append(el('h3', heading));
     if (values.length) {
       const ul = el('ul');
-      values.forEach(value => ul.append(el('li', value)));
+      for (let i = 0; i < values.length; i++) {
+        const value = values[i];
+        if (/^son başvuru$/i.test(value) && values[i + 1] && /(?:\\d{1,2}\\s+(?:ocak|şubat|subat|mart|nisan|mayıs|mayis|haziran|temmuz|ağustos|agustos|eylül|eylul|ekim|kasım|kasim|aralık|aralik)\\b|\\d{1,2}[./-]\\d{1,2}[./-]\\d{2,4})/i.test(values[i + 1])) {
+          const pair = el('li', null, 'source-detail-pair');
+          pair.append(el('strong', value), el('span', values[i + 1]));
+          ul.append(pair);
+          i++;
+        } else {
+          ul.append(el('li', value));
+        }
+      }
       card.append(ul);
     }
     if (validLinks.length) {
