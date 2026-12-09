@@ -2066,7 +2066,7 @@ def _run_kamu1_scan(job_id: str, max_articles: int):
         status = kamu1_source_status()
         result["source_check"] = {
             "result":status.get("last_result"), "found":status.get("candidates_found"),
-            "expected":status.get("total_count"), "error":status.get("error")
+            "expected":status.get("total_count"), "filtered_non_recruitment":status.get("filtered_non_recruitment", 0), "error":status.get("error")
         }
         partial = status.get("last_result") != "success"
         _KAMU1_JOB.update({
