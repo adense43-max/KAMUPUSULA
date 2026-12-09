@@ -29,7 +29,7 @@ class _PostgresConnection:
     def execute(self, sql, params=()):
         # Keep the API's existing qmark SQL portable across SQLite and PostgreSQL.
         statement = sql.replace("?", "%s")
-        insert_table = re.match(r"\s*INSERT\s+INTO\s+(listings|saved_searches|reminders|admin_catalog|admin_content|admin_notifications|ai_dev_tasks|ai_dev_reports|admin_secrets|contact_messages)\b", statement, re.I)
+        insert_table = re.match(r"\s*INSERT\s+INTO\s+(listings|saved_searches|reminders|admin_catalog|admin_content|admin_notifications|ai_dev_tasks|ai_dev_reports|admin_secrets|contact_messages|listing_comments)\b", statement, re.I)
         if insert_table and "RETURNING" not in statement.upper():
             statement = statement.rstrip().rstrip(";") + " RETURNING id"
         cursor = self._connection.execute(statement, params)
@@ -105,6 +105,14 @@ def init_db():
             db.execute("CREATE INDEX IF NOT EXISTS idx_news_articles_public ON news_articles(status,is_breaking,published_at DESC)")
             db.execute("""CREATE TABLE IF NOT EXISTS contact_messages (id BIGSERIAL PRIMARY KEY, name TEXT NOT NULL DEFAULT '', email TEXT NOT NULL, subject TEXT NOT NULL DEFAULT '', message TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new', created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, read_at TIMESTAMPTZ)""")
             db.execute("CREATE INDEX IF NOT EXISTS idx_contact_messages_status_created ON contact_messages(status,created_at DESC)")
+            db.execute("""CREATE TABLE IF NOT EXISTS listing_comments (
+                id BIGSERIAL PRIMARY KEY, listing_id BIGINT NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
+                author_name TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'published',
+                moderation_reason TEXT, ip_hash TEXT NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, published_at TIMESTAMPTZ
+            )""")
+            db.execute("CREATE INDEX IF NOT EXISTS idx_listing_comments_public ON listing_comments(listing_id,status,created_at DESC)")
+            db.execute("CREATE INDEX IF NOT EXISTS idx_listing_comments_ip_created ON listing_comments(ip_hash,created_at DESC)")
             db.execute("""CREATE TABLE IF NOT EXISTS ai_dev_tasks (id BIGSERIAL PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL, priority TEXT NOT NULL DEFAULT 'normal', status TEXT NOT NULL DEFAULT 'new', created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
             db.execute("""CREATE TABLE IF NOT EXISTS ai_dev_reports (id BIGSERIAL PRIMARY KEY, title TEXT NOT NULL, status TEXT NOT NULL, summary TEXT NOT NULL, details TEXT NOT NULL DEFAULT '{}', created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
             db.execute("""CREATE TABLE IF NOT EXISTS analytics_events (id BIGSERIAL PRIMARY KEY, visitor_id TEXT NOT NULL, path TEXT NOT NULL, referrer TEXT NOT NULL DEFAULT '', device TEXT NOT NULL DEFAULT 'unknown', created_at TIMESTAMPTZ NOT NULL)""")
@@ -232,6 +240,17 @@ def init_db():
         CREATE INDEX IF NOT EXISTS idx_news_articles_public ON news_articles(status,is_breaking,published_at);
         CREATE TABLE IF NOT EXISTS contact_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL DEFAULT '', email TEXT NOT NULL, subject TEXT NOT NULL DEFAULT '', message TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new' CHECK(status IN ('new','read')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, read_at TEXT);
         CREATE INDEX IF NOT EXISTS idx_contact_messages_status_created ON contact_messages(status,created_at);
+        CREATE TABLE IF NOT EXISTS listing_comments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            listing_id INTEGER NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
+            author_name TEXT NOT NULL,
+            body TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'published' CHECK(status IN ('pending','published','rejected')),
+            moderation_reason TEXT, ip_hash TEXT NOT NULL,
+            created_at TEXT NOT NULL, published_at TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_listing_comments_public ON listing_comments(listing_id,status,created_at);
+        CREATE INDEX IF NOT EXISTS idx_listing_comments_ip_created ON listing_comments(ip_hash,created_at);
         CREATE TABLE IF NOT EXISTS ai_dev_tasks (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, description TEXT NOT NULL, priority TEXT NOT NULL DEFAULT 'normal', status TEXT NOT NULL DEFAULT 'new', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
         CREATE TABLE IF NOT EXISTS ai_dev_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, status TEXT NOT NULL, summary TEXT NOT NULL, details TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
         CREATE TABLE IF NOT EXISTS analytics_events (id INTEGER PRIMARY KEY AUTOINCREMENT, visitor_id TEXT NOT NULL, path TEXT NOT NULL, referrer TEXT NOT NULL DEFAULT '', device TEXT NOT NULL DEFAULT 'unknown', created_at TEXT NOT NULL);
