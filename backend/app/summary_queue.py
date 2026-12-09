@@ -15,10 +15,13 @@ from .ai_parser import ai_enabled
 from .ai_providers import configured_providers, generate_json
 from .listing_ai_schema import LISTING_EXTRACTION_SCHEMA
 from .official_web_search import discover_official_urls, discover_official_sources
+from .editorial_articles import (
+    ARTICLE_POOL_SIZE, assign_editorial_pool_slots, generate_editorial_article,
+)
 
 logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 4
-ANALYSIS_VERSION = 11
+ANALYSIS_VERSION = 12
 MAX_PAGES = 12
 MAX_SOURCE_CHARS = 80000
 OFFICIAL_SUFFIXES = ("gov.tr", "edu.tr", "bel.tr", "k12.tr")
@@ -154,7 +157,23 @@ def seed_missing_summary_jobs():
             SELECT l.id,'queued',0,0 FROM listings l
             WHERE NOT EXISTS (SELECT 1 FROM ai_summary_jobs j WHERE j.listing_id=l.id)
             ON CONFLICT(listing_id) DO NOTHING""")
-        return max(0,cur.rowcount or 0)
+        added=max(0,cur.rowcount or 0)
+    try:
+        assign_editorial_pool_slots()
+        # Once the administrator enables an AI provider, resume approved listings
+        # whose original article was held safely instead of publishing generic text.
+        if ai_enabled():
+            with connect() as db:
+                db.execute("""UPDATE ai_summary_jobs SET status='queued',attempts=0,next_attempt_at=0,
+                    locked_at=NULL,last_error=NULL,updated_at=CURRENT_TIMESTAMP
+                    WHERE status='completed' AND listing_id IN (
+                        SELECT id FROM listings WHERE status='approved'
+                        AND editorial_article IS NULL
+                        AND editorial_article_status IN ('queued','awaiting_ai')
+                    )""")
+    except Exception as exc:
+        logger.warning("Editorial article pool assignment/requeue skipped: %s", str(exc)[:180])
+    return added
 
 def summary_queue_stats():
     with connect() as db:
@@ -166,6 +185,17 @@ def summary_queue_stats():
             j.last_error,j.attempts,j.updated_at
             FROM ai_summary_jobs j LEFT JOIN listings l ON l.id=j.listing_id
             WHERE COALESCE(j.last_error,'')<>'' ORDER BY j.updated_at DESC LIMIT 5""").fetchall()
+        article_counts=db.execute("""SELECT editorial_article_status,COUNT(*) AS n FROM listings
+            WHERE status='approved' GROUP BY editorial_article_status""").fetchall()
+        article_unassigned=db.execute("""SELECT COUNT(*) AS n FROM listings
+            WHERE status='approved' AND editorial_pool_slot IS NULL""").fetchone()["n"]
+        article_reused=db.execute("""SELECT COUNT(*) AS n FROM listings
+            WHERE status='approved' AND editorial_pool_slot IN (
+                SELECT editorial_pool_slot FROM listings WHERE status='approved'
+                AND editorial_pool_slot IS NOT NULL GROUP BY editorial_pool_slot HAVING COUNT(*)>1
+            )""").fetchone()["n"]
+        approved_articles=db.execute("SELECT COUNT(*) AS n FROM listings WHERE status='approved'").fetchone()["n"]
+    article_statuses={row["editorial_article_status"]:int(row["n"]) for row in article_counts}
     counts={row["status"]:int(row["n"]) for row in rows}
     provider_keys,_provider_order=configured_providers()
     return {"missing_summaries":int(missing),"seo_missing":int(seo_missing),"seo_ready":int(seo_ready),
@@ -173,6 +203,13 @@ def summary_queue_stats():
             "queued":counts.get("queued",0),"processing":counts.get("processing",0),
             "completed":counts.get("completed",0),"failed":counts.get("failed",0),
             "retrying":sum(int(row["retried"] or 0) for row in rows),
+            "article_pool_size":ARTICLE_POOL_SIZE,"approved_listings":int(approved_articles),
+            "articles_ready":article_statuses.get("ready",0),
+            "articles_queued":article_statuses.get("queued",0),
+            "articles_awaiting_ai":article_statuses.get("awaiting_ai",0),
+            "articles_review_required":article_statuses.get("review_required",0),
+            "articles_unassigned":int(article_unassigned),
+            "articles_reusing_pool_slots":int(article_reused),
             "recent_errors":[{"listing_id":r["listing_id"],"title":r["title"],
                 "error":str(r["last_error"] or "")[:240],"attempts":int(r["attempts"] or 0),
                 "updated_at":r["updated_at"]} for r in recent_errors],
@@ -805,6 +842,66 @@ def _local_fallback_facts(listing, source_text, source_urls):
     return structured
 
 
+def _save_editorial_article(listing_id, listing, source_text):
+    """Generate one article from the refreshed, approved listing card facts."""
+    if str(listing.get("status") or "") != "approved":
+        return
+    slot = listing.get("editorial_pool_slot")
+    if not slot:
+        assign_editorial_pool_slots()
+        with connect() as db:
+            row=db.execute("SELECT * FROM listings WHERE id=?",(listing_id,)).fetchone()
+            listing=dict(row) if row else listing
+        slot=listing.get("editorial_pool_slot")
+    if not slot:
+        with connect() as db:
+            db.execute("UPDATE listings SET editorial_article_status='review_required',"
+                       "editorial_article_error=? WHERE id=?",
+                       ("Makale havuz sırası atanamadı",listing_id))
+        return
+    if listing.get("editorial_article") and listing.get("editorial_article_status") == "ready":
+        return
+    if not ai_enabled():
+        with connect() as db:
+            db.execute("UPDATE listings SET editorial_article_status='awaiting_ai',"
+                       "editorial_article_error=? WHERE id=?",
+                       ("Özgün makale üretimi için yönetici tarafından yapay zekâ etkinleştirilmelidir.",listing_id))
+        return
+    previous=[]
+    with connect() as db:
+        rows=db.execute("""SELECT editorial_article FROM listings
+            WHERE status='approved' AND editorial_pool_slot=? AND id<>?
+            AND editorial_article IS NOT NULL ORDER BY editorial_article_generated_at DESC LIMIT 3""",
+            (slot,listing_id)).fetchall()
+        for row in rows:
+            try:
+                article=json.loads(row["editorial_article"]) if isinstance(row["editorial_article"],str) else row["editorial_article"]
+                if isinstance(article,dict):
+                    previous.append(" ".join([str(article.get("intro") or "")]+[
+                        str(p) for section in article.get("sections",[]) if isinstance(section,dict)
+                        for p in section.get("paragraphs",[])
+                    ]))
+            except (TypeError,ValueError):
+                continue
+    result,error=generate_editorial_article(listing,source_text,slot,previous)
+    if not result:
+        with connect() as db:
+            db.execute("UPDATE listings SET editorial_article_status='review_required',"
+                       "editorial_article_error=? WHERE id=?",
+                       (str(error or "Makale kalite kontrolünden geçemedi")[:500],listing_id))
+        logger.warning("Editorial article held for review listing_id=%s reason=%s",listing_id,str(error or "")[:180])
+        return
+    article_json=json.dumps(result["article"],ensure_ascii=False)
+    generated=datetime.now(timezone.utc).isoformat(timespec="seconds")
+    with connect() as db:
+        db.execute("""UPDATE listings SET editorial_article=?,editorial_article_status='ready',
+            editorial_article_word_count=?,editorial_article_hash=?,editorial_article_error=NULL,
+            editorial_article_generated_at=? WHERE id=?""",
+            (article_json,result["word_count"],result["content_hash"],generated,listing_id))
+    logger.info("Original editorial article ready listing_id=%s words=%s pool_slot=%s provider=%s",
+                listing_id,result["word_count"],slot,result.get("provider"))
+
+
 def _process_one_job():
     job=_claim_job()
     if not job:return False
@@ -874,6 +971,10 @@ def _process_one_job():
             logger.warning("Hosted AI unavailable; completed with local source-backed field extraction listing_id=%s reason=%s",
                            listing_id,(error or "provider unavailable")[:180])
         _merge_and_save(listing_id,listing,facts,source_urls)
+        with connect() as db:
+            refreshed=db.execute("SELECT * FROM listings WHERE id=?",(listing_id,)).fetchone()
+            refreshed_listing=dict(refreshed) if refreshed else listing
+        _save_editorial_article(listing_id,refreshed_listing,source_text)
         with connect() as db:
             db.execute("UPDATE ai_summary_jobs SET status='completed',analysis_version=?,locked_at=NULL,last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=?",(ANALYSIS_VERSION,job_id))
     except Exception as exc:
