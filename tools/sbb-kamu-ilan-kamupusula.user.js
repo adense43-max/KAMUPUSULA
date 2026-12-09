@@ -44,24 +44,55 @@
       });
   }
 
+  async function requestPostback(page) {
+    const body = new URLSearchParams(page.fields || []);
+    body.set("__EVENTTARGET", page.target);
+    body.set("__EVENTARGUMENT", page.argument || "");
+    const response = await fetch(page.url, {
+      method:"POST", credentials:"include", redirect:"follow", cache:"no-store",
+      headers:{"Content-Type":"application/x-www-form-urlencoded"},
+      body:body.toString()
+    });
+    if (!response.ok) throw new Error("ASP.NET sayfalama HTTP " + response.status);
+    if (new URL(response.url).hostname !== "kamuilan.sbb.gov.tr") throw new Error("SBB dışı yönlendirme engellendi");
+    return response.text();
+  }
+
   async function collectPages() {
-    const queue = [location.href];
+    const queue = [{url:location.href}];
     const seenPages = new Set();
     const links = new Map();
     while (queue.length && seenPages.size < MAX_PAGES && links.size < MAX_RECORDS) {
-      const url = queue.shift();
-      if (!url || seenPages.has(url)) continue;
-      seenPages.add(url);
+      const page = queue.shift();
+      const key = page.url + "|" + (page.target || "");
+      if (!page.url || seenPages.has(key)) continue;
+      seenPages.add(key);
       let doc = document;
-      if (url !== location.href) {
-        try { doc = new DOMParser().parseFromString(await requestText(url), "text/html"); }
+      if (page.target) {
+        try { doc = new DOMParser().parseFromString(await requestPostback(page), "text/html"); }
+        catch { continue; }
+      } else if (page.url !== location.href) {
+        try { doc = new DOMParser().parseFromString(await requestText(page.url), "text/html"); }
         catch { continue; }
       }
       for (const item of detailLinks(doc)) if (!links.has(item.url)) links.set(item.url, item);
-      const next = [...doc.querySelectorAll("a[href]")]
-        .filter(a => /sonraki|ileri|next|›|»/i.test(clean(a.innerText || a.textContent) + " " + a.title + " " + a.rel))
-        .map(a => absolute(a.getAttribute("href"))).filter(Boolean);
-      for (const href of next) if (!seenPages.has(href) && !queue.includes(href)) queue.push(href);
+
+      const nextAnchors = [...doc.querySelectorAll("a[href],a[onclick],button[onclick],input[onclick]")]
+        .filter(el => /sonraki|ileri|next|›|»/i.test(clean(el.innerText || el.textContent) + " " + (el.title || "") + " " + (el.getAttribute("aria-label") || "")));
+      for (const el of nextAnchors) {
+        const handler = (el.getAttribute("href") || "") + " " + (el.getAttribute("onclick") || "");
+        const postback = handler.match(/__doPostBack\(['"]([^'"]+)['"]\s*,\s*['"]([^'"]*)['"]\)/i);
+        if (postback) {
+          const form = doc.querySelector("form");
+          const fields = form ? [...new FormData(form).entries()] : [];
+          const nextPage = {url:page.url,target:postback[1],argument:postback[2],fields};
+          const nextKey = nextPage.url + "|" + nextPage.target;
+          if (!seenPages.has(nextKey) && !queue.some(x => x.url===nextPage.url && x.target===nextPage.target)) queue.push(nextPage);
+        } else {
+          const href = absolute(el.getAttribute("href"));
+          if (href && !seenPages.has(href+"|") && !queue.some(x=>x.url===href)) queue.push({url:href});
+        }
+      }
     }
     return {items:[...links.values()].slice(0,MAX_RECORDS), pages:seenPages.size};
   }
