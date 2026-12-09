@@ -912,3 +912,60 @@ button,.job-actions a,.job-actions button,.filter-extra button,.nav-link,.mobile
   .candidate-progress>[data-check-percent]{grid-column:2;grid-row:2}
   .candidate-progress button{grid-column:1/-1;justify-self:end}
 }
+
+
+/* Keep the legacy SEO detail route visually aligned with the universal detail page. */
+#live-source-cards details.source-detail-card,
+#live-rules details.source-detail-card{
+  padding:0!important;
+  overflow:hidden;
+}
+#live-source-cards .detail-accordion-summary,
+#live-rules .detail-accordion-summary{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  min-height:56px;padding:13px 16px;cursor:pointer;list-style:none;
+  color:var(--text,#17243b);font-size:14px;font-weight:850;line-height:1.45;
+}
+#live-source-cards .detail-accordion-summary::-webkit-details-marker,
+#live-rules .detail-accordion-summary::-webkit-details-marker{display:none}
+#live-source-cards .detail-accordion-summary:after,
+#live-rules .detail-accordion-summary:after{
+  content:"+";flex:0 0 28px;width:28px;height:28px;display:grid;place-items:center;
+  border-radius:50%;background:#edf3fc;color:#1746a2;font-size:19px;font-weight:700;
+}
+#live-source-cards details[open]>.detail-accordion-summary:after,
+#live-rules details[open]>.detail-accordion-summary:after{content:"−"}
+#live-source-cards .detail-accordion-count,
+#live-rules .detail-accordion-count{
+  margin-left:auto;padding:4px 8px;border-radius:999px;background:#f1f5fb;
+  color:#60728e;font-size:10px;font-weight:800;white-space:nowrap;
+}
+#live-source-cards .detail-accordion-body,
+#live-rules .detail-accordion-body{
+  min-width:0;padding:0 16px 16px;border-top:1px solid #edf1f6;
+}
+#live-source-cards .detail-accordion-body>p,
+#live-rules .detail-accordion-body>p{margin:12px 0 0;line-height:1.75}
+#live-source-cards .detail-accordion-body .source-detail-pair{
+  display:grid;grid-template-columns:minmax(110px,.38fr) minmax(0,1fr);
+  gap:6px 14px;list-style:none;
+}
+#live-source-cards .detail-accordion-body .source-detail-pair:before{content:none}
+#live-source-cards .detail-accordion-body .source-detail-pair b{color:var(--text)}
+#live-source-cards .detail-accordion-body .source-detail-pair span{min-width:0;overflow-wrap:anywhere}
+.kp-dark #live-source-cards details.source-detail-card,
+.kp-dark #live-rules details.source-detail-card{background:#19283d;border-color:#34465f}
+.kp-dark #live-source-cards .detail-accordion-summary,
+.kp-dark #live-rules .detail-accordion-summary{color:#f0f5fc}
+.kp-dark #live-source-cards .detail-accordion-summary:after,
+.kp-dark #live-rules .detail-accordion-summary:after{background:#263c5c;color:#dce9ff}
+.kp-dark #live-source-cards .detail-accordion-body,
+.kp-dark #live-rules .detail-accordion-body{border-color:#34465f}
+.kp-dark #live-source-cards .detail-accordion-body .source-detail-pair b{color:#f0f5fc}
+@media(max-width:640px){
+  #live-source-cards .detail-accordion-summary,
+  #live-rules .detail-accordion-summary{min-height:52px;padding:12px 13px;font-size:13px}
+  #live-source-cards .detail-accordion-body,
+  #live-rules .detail-accordion-body{padding:0 13px 13px}
+  #live-source-cards .detail-accordion-body .source-detail-pair{grid-template-columns:1fr;gap:2px}
+}
