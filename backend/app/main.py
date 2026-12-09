@@ -1524,7 +1524,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None, force_s
                          bool(item.get("_invalid_application_start_date")),item.get("application_start_date") or "",item.get("application_start_date") or "",
                          bool(item.get("_invalid_application_end_date")),item.get("application_end_date") or "",item.get("application_end_date") or "",
                          bool(item.get("_invalid_deadline")),item.get("deadline") or "",item.get("deadline") or "",item.get("pdf_url"),item.get("application_method"),
-                         item.get("vacancy_count"),positions_value,
+                         item.get("vacancy_count"),positions_value,source_details_value,
                          item.get("ai_readable_content") or "",item.get("ai_readable_content") or "",
                          duplicate["id"]))
                     db.execute("DELETE FROM listing_sources WHERE listing_id=?", (duplicate["id"],))
