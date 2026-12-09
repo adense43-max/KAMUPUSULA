@@ -53,16 +53,16 @@
   function cleanCardValues(content) {
     const values = (Array.isArray(content) ? content : [content]).map(displayValue).filter(Boolean);
     const joined = values.join(' ').toLocaleLowerCase('tr-TR');
-    const hasFilterChips = /\\btümü\\b/.test(joined) && /\\d+\\s+pozisyon\\b/.test(joined);
+    const hasFilterChips = /\btümü\b/.test(joined) && /\d+\s+pozisyon\b/.test(joined);
     const filtered = values.filter(value => {
       const key = value.trim().toLocaleLowerCase('tr-TR');
       if (hasFilterChips && ['tümü','lisans','ortaöğretim','ön lisans'].includes(key)) return false;
-      if (/^\\d+\\s+pozisyon(?:\\s*[·•|/]\\s*\\d+)?$/i.test(key)) return false;
+      if (/^\d+\s+pozisyon(?:\s*[·•|/]\s*\d+)?$/i.test(key)) return false;
       return true;
     });
     const seen = new Set();
     return filtered.filter(value => {
-      const key = value.trim().replace(/\\s+/g,' ').toLocaleLowerCase('tr-TR');
+      const key = value.trim().replace(/\s+/g,' ').toLocaleLowerCase('tr-TR');
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
