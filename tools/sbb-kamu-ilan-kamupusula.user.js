@@ -158,11 +158,11 @@
     };
   }
 
-  function postRecords(records, scanId, batchIndex, batchCount, totalRecords, finalize=false) {
+  function postRecords(records, scanId, batchIndex, batchCount, totalRecords, finalize=false, failedDetails=0) {
     return new Promise((resolve,reject) => GM_xmlhttpRequest({
       method:"POST", url:INGEST_URL,
       headers:{"Content-Type":"application/json","Authorization":"Bearer "+INGEST_TOKEN},
-      data:JSON.stringify({records, scan_id:scanId, batch_index:batchIndex, batch_count:batchCount, total_records:totalRecords, finalize}),
+      data:JSON.stringify({records, scan_id:scanId, batch_index:batchIndex, batch_count:batchCount, total_records:totalRecords, finalize, browser_failed:failedDetails}),
       timeout:300000,
       onload:r => {
         if (r.status < 200 || r.status >= 300) return reject(new Error("Aktarım HTTP "+r.status+": "+(r.responseText||"").slice(0,240)));
@@ -202,10 +202,10 @@
           }
           if (batch.length) {
             button.textContent="KamuPusula'ya aktarılıyor: "+Math.min(end,items.length)+"/"+items.length;
-            result=await postRecords(batch,scanId,Math.floor(start/batchSize),batchCount,items.length,end===items.length);
+            result=await postRecords(batch,scanId,Math.floor(start/batchSize),batchCount,items.length,end===items.length,failed);
             collected+=batch.length;
           } else if (end===items.length && result) {
-            result=await postRecords([],scanId,Math.floor(start/batchSize),batchCount,items.length,true);
+            result=await postRecords([],scanId,Math.floor(start/batchSize),batchCount,items.length,true,failed);
           }
         }
         if (!collected || !result) throw new Error("Hiçbir ilan ayrıntısı okunamadı.");
