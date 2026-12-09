@@ -935,8 +935,8 @@ def listing_dict(row, include_source_details=True):
         if polluted:
             summary = ""
         item["ai_readable_content"] = summary
-    for json_field, fallback in (("eligibility_rules", {}), ("positions", []), ("ai_evidence", []), ("source_details", {})):
-        if json_field == "source_details" and not include_source_details:
+    for json_field, fallback in (("eligibility_rules", {}), ("positions", []), ("ai_evidence", []), ("source_details", {}), ("editorial_article", {})):
+        if json_field in {"source_details", "editorial_article"} and not include_source_details:
             item[json_field] = {}
             continue
         raw_value = item.get(json_field) or fallback
