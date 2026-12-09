@@ -311,14 +311,25 @@ def _detail(url, listing_title):
         for value in position_section["content"]:
             if len(value) <= 120 and not re.search(r"\b(kadro|pozisyon|toplam|aranan bölüm|tümü|ortaöğretim|lisans)\b", value, re.I):
                 positions.append(value)
+    official_links = []
     application_links = []
     for link in links:
         host = (urlparse(link["url"]).hostname or "").lower()
         label = link.get("label") or ""
-        if host and host not in HOSTS and (
+        external = bool(host and host not in HOSTS)
+        official = external and (
             host.endswith((".gov.tr", ".bel.tr", ".edu.tr", ".k12.tr"))
-            or re.search(r"başvur|basvur|kariyer|apply", label, re.I)
-        ):
+            or re.search(r"resm[iî]|duyuru|kurum ilanı", label, re.I)
+        )
+        if official:
+            official_links.append(link)
+        application = external and (
+            host in {"kariyerkapisi.gov.tr", "www.kariyerkapisi.gov.tr",
+                     "turkiye.gov.tr", "www.turkiye.gov.tr",
+                     "iskur.gov.tr", "esube.iskur.gov.tr"}
+            or re.search(r"başvur|basvur|kariyer|apply|e-devlet|işkur", label, re.I)
+        )
+        if application:
             application_links.append(link)
     facts["application_start_date"] = application_start
     facts["application_end_date"] = application_end
@@ -363,6 +374,7 @@ def _detail(url, listing_title):
         "sections": sections,
         "candidate_checklist": candidate_checklist,
         "application_links": application_links,
+        "official_links": official_links,
         "pdf_cards_excluded": True,
         "editorial_summary": editorial_summary,
         "content_note": "Bilgiler herkese açık ilan sayfasından derlenmiş, KamuPusula tarafından yapılandırılmıştır. Resmî duyuru esas alınmalıdır.",
