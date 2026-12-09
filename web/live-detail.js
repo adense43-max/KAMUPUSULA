@@ -158,8 +158,8 @@
     const end=item.application_end_date||source.application_end_date||item.deadline;
     const facts=[
       ['Kurum',item.institution],['Şehir / çalışma bölgesi',city],['Alım türü',item.recruitment_type],
-      ['Kontenjan',vacancy],['İlan tarihi',date(item.announcement_start_date)],
-      ['Başvuru başlangıcı',date(start)],['Son başvuru',date(end)],
+      ['Kontenjan',vacancy],['İlan tarihi',item.announcement_start_date?date(item.announcement_start_date):''],
+      ['Başvuru başlangıcı',start?date(start):''],['Son başvuru',end?date(end):''],
       ...(!hasPositionTable?[['KPSS puan türü',list(rules.kpss_score_types)],
         ['Asgari KPSS puanı',rules.kpss_min_score],['KPSS yılı',rules.kpss_year],
         ['Öğrenim',list(rules.education_levels)],['Bölüm',list(rules.departments)]]:[]),
@@ -169,7 +169,7 @@
       ]:[])
     ];
     const fragment=document.createDocumentFragment();
-    facts.forEach(([label,value])=>fragment.append(fact(label,value==null||value===''?'Belirtilmemiş':value)));
+    facts.forEach(([label,value])=>{if(value==null||value==='')return;fragment.append(fact(label,value));});
     target.replaceChildren(fragment);
   }
   function extractNoticePositions(item){
