@@ -190,8 +190,23 @@ def _too_similar(candidate_text, previous_texts):
     return False
 
 
+def _strip_pdf_data(value):
+    if isinstance(value, dict):
+        return {
+            key: _strip_pdf_data(item) for key, item in value.items()
+            if "pdf" not in str(key).casefold()
+        }
+    if isinstance(value, list):
+        return [_strip_pdf_data(item) for item in value if not re.search(r"\bPDF\b", str(item), re.I)]
+    if isinstance(value, str):
+        lines = [line for line in value.splitlines()
+                 if not re.search(r"\bPDF\b|\.pdf(?:[?#\s]|$)", line, re.I)]
+        return "\n".join(lines).strip()
+    return value
+
+
 def _source_bundle(listing, source_text):
-    details = _json_value(listing.get("source_details"), {})
+    details = _strip_pdf_data(_json_value(listing.get("source_details"), {}))
     facts = details.get("facts", {}) if isinstance(details, dict) else {}
     if isinstance(facts, dict):
         facts = {key: value for key, value in facts.items()
@@ -226,7 +241,7 @@ def _source_bundle(listing, source_text):
         known["source_card_sections"] = safe_sections
     return {
         "listing_facts": known,
-        "additional_source_card_text": str(source_text or "")[:18000],
+        "additional_source_card_text": _strip_pdf_data(str(source_text or ""))[:18000],
     }
 
 
@@ -350,8 +365,8 @@ def _process_next_editorial_article():
         # Structured card facts and non-PDF sections are added by _source_bundle;
         # do not pass raw source_details, which may contain a PRO/PDF card reference.
         card_text = "\n".join([
-            str(listing.get("description") or ""),
-            str(listing.get("ai_readable_content") or ""),
+            _strip_pdf_data(str(listing.get("description") or "")),
+            _strip_pdf_data(str(listing.get("ai_readable_content") or "")),
         ])
         previous = _previous_articles_for_slot(slot, int(listing["id"]))
         result, error = generate_editorial_article(listing, card_text, slot, previous)
