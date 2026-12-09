@@ -452,7 +452,15 @@ def fetch_news():
 
 
 def job_url(job):
+    # Canonical, pre-rendered SEO URL. Keep this for generated detail pages and sitemap.
     return "/ilan/" + slugify(job.get("title")) + "-" + str(job.get("id")) + "/"
+
+
+def detail_url(job):
+    # Stable runtime route: works for new bot-imported listings without rebuilding
+    # an individual slug page, and remains valid when a title/slug changes.
+    listing_id = str(job.get("id") or "").strip()
+    return "/ilan-detay/?id=" + esc(listing_id) if listing_id.isdigit() else "/ilanlar/"
 
 
 def deadline_ribbon_markup(jobs, today=None):
@@ -623,7 +631,7 @@ def job_card(job):
     vacancy_value = job.get("vacancy_count")
     vacancy = esc(job_vacancy_label(job))
     checked = timestamp_label(job.get("last_checked_at"))
-    url = job_url(job)
+    url = detail_url(job)
     source = safe_http_url(job.get("source_url"))
     pdf = safe_http_url(job.get("pdf_url"))
     source_icon = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
@@ -984,6 +992,14 @@ def main():
     excluded_jobs = len(fetched_jobs) - len(jobs)
     jobs.sort(key=job_publication_sort_key)
     OUT.mkdir(parents=True, exist_ok=True)
+    # Keep the universal detail route available on every static-site deploy.
+    # Explicit rewrites protect it from path/extension fallback differences.
+    (OUT/"_redirects").write_text(
+        "/ilan-detay /ilan-detay/index.html 200\\n"
+        "/ilan-detay/ /ilan-detay/index.html 200\\n"
+        "/ilan-detay/* /ilan-detay/index.html 200\\n",
+        encoding="utf-8",
+    )
     (OUT/"assets").mkdir(exist_ok=True)
     (OUT/"assets/turkiye_iller.geojson").write_text((ROOT/"turkiye_iller.geojson").read_text(encoding="utf-8"), encoding="utf-8")
     (OUT/"assets/og-kamupusula.svg").write_text((ROOT/"og-kamupusula.svg").read_text(encoding="utf-8"), encoding="utf-8")
@@ -1202,7 +1218,7 @@ def main():
     all_cards = "".join(job_card(j) for j in jobs[:8]) or '<div class="empty"><strong>Şu anda yayındaki ilan bulunmuyor.</strong>Yeni duyurular eklendikçe burada listelenecektir.</div>'
     home_ids = {str(j.get("id")) for j in jobs[:8]}
     upcoming = sorted([j for j in jobs if str(j.get("id")) not in home_ids and (j.get("application_end_date") or j.get("deadline")) and parsed_date(j.get("application_end_date") or j.get("deadline")) and parsed_date(j.get("application_end_date") or j.get("deadline")) >= today_local()], key=lambda j: parsed_date(j.get("application_end_date") or j.get("deadline")))[:8]
-    upcoming_cards = "".join(f'<a class="deadline-timeline-item" href="{job_url(j)}"><span class="timeline-date">{date_label(j.get("application_end_date") or j.get("deadline"))}</span><span class="timeline-content"><b>{esc(j.get("title") or "Personel alımı")}</b><small>{esc(j.get("institution") or "Kurum bilgisi")} · {esc(j.get("city") or "Şehir belirtilmemiş")}</small></span><span class="timeline-arrow" aria-hidden="true">→</span></a>' for j in upcoming) or '<div class="empty"><strong>Yaklaşan son başvuru tarihi bulunamadı.</strong></div>'
+    upcoming_cards = "".join(f'<a class="deadline-timeline-item" href="{detail_url(j)}"><span class="timeline-date">{date_label(j.get("application_end_date") or j.get("deadline"))}</span><span class="timeline-content"><b>{esc(j.get("title") or "Personel alımı")}</b><small>{esc(j.get("institution") or "Kurum bilgisi")} · {esc(j.get("city") or "Şehir belirtilmemiş")}</small></span><span class="timeline-arrow" aria-hidden="true">→</span></a>' for j in upcoming) or '<div class="empty"><strong>Yaklaşan son başvuru tarihi bulunamadı.</strong></div>'
     cities = Counter((j.get("city") or "").strip() for j in jobs if (j.get("city") or "").strip())
     kinds = Counter((j.get("recruitment_type") or j.get("institution_type") or "").strip() for j in jobs if (j.get("recruitment_type") or j.get("institution_type") or "").strip())
     city_chips = "".join(f'<a class="chip" href="/ilanlar/?city={slugify(c)}">{esc(c)} <b>{n}</b></a>' for c,n in cities.most_common(8))
