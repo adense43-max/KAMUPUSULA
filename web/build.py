@@ -1311,7 +1311,7 @@ def main():
     city_province_count = sum(1 for value in city_metrics.values() if value["count"] > 0)
     city_mapped_records = sum(value["count"] for value in city_metrics.values())
     city_unmapped_records = max(0, len(jobs) - city_mapped_records)
-    city_chips = "".join(f'<a class="chip" href="/ilanlar/?city={slugify(province)}">{esc(province)} <b>{city_metrics[province]["count"]}</b></a>' for province in sorted(all_provinces, key=lambda name: city_metrics[name]["count"], reverse=True) if city_metrics[province]["count"] > 0)[:8]
+    city_chips = "".join(f'<a class="chip" href="/ilanlar/?city={slugify(province)}">{esc(province)} <b>{city_metrics[province]["count"]}</b></a>' for province in [name for name in sorted(all_provinces, key=lambda name: city_metrics[name]["count"], reverse=True) if city_metrics[name]["count"] > 0][:8])
     city_metrics_json = json.dumps(city_metrics, ensure_ascii=False, separators=(",", ":"))
     js = js.replace("__CITY_COUNTS_JSON__", city_metrics_json)
     (OUT/"assets/site.js").write_text(js, encoding="utf-8")
