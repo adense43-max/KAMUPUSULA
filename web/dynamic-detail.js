@@ -29,7 +29,7 @@
     }
     return String(value).trim();
   };
-  const list = value => Array.isArray(value) ? value.map(displayValue).filter(Boolean).join(', ') : displayValue(value);
+  const list = value => Array.isArray(value) ? [...new Set(value.map(displayValue).filter(Boolean))].join(', ') : displayValue(value);
   const safeHttps = value => {
     try { const u = new URL(String(value || '')); return u.protocol === 'https:' ? u.href : ''; }
     catch (_) { return ''; }
@@ -42,7 +42,7 @@
     const body = el('div', null, 'detail-accordion-body');
     if (Array.isArray(content)) {
       const ul = el('ul');
-      content.forEach(value => { const text = displayValue(value); if (text) ul.append(el('li', text)); });
+      cleanCardValues(content).forEach(value => { const text = displayValue(value); if (text) ul.append(el('li', text)); });
       body.append(ul);
     } else if (content) {
       body.append(el('p', content));
