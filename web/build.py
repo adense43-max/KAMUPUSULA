@@ -995,9 +995,9 @@ def main():
     # Keep the universal detail route available on every static-site deploy.
     # Explicit rewrites protect it from path/extension fallback differences.
     (OUT/"_redirects").write_text(
-        "/ilan-detay /ilan-detay/index.html 200\\n"
-        "/ilan-detay/ /ilan-detay/index.html 200\\n"
-        "/ilan-detay/* /ilan-detay/index.html 200\\n",
+        "/ilan-detay /ilan-detay/index.html 200\n"
+        "/ilan-detay/ /ilan-detay/index.html 200\n"
+        "/ilan-detay/* /ilan-detay/index.html 200\n",
         encoding="utf-8",
     )
     (OUT/"assets").mkdir(exist_ok=True)
