@@ -517,7 +517,7 @@ def source_status():
         "key": "KARIYER_KAPISI",
         "name": SOURCE_NAME,
         "url": LIST_URL,
-        "mode": "Kamuya açık ilan ve detay HTML sayfaları; doğrudan JSON API çağrısı yapılmaz",
+        "mode": "Kariyer Kapısı'nın herkese açık ilan listesi ve ilan/pozisyon detay servisleri; e-Devlet girişi gerektirmez",
         "last_checked_at": last.get("last_checked_at"),
         "last_result": last.get("last_result", "not_checked"),
         "candidates_found": last.get("candidates_found", 0),
