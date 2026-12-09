@@ -1820,11 +1820,11 @@ async def ingest_sbb_from_browser(payload: dict, request: Request):
     new_scan = _SBB_JOB.get("scan_id") != scan_id
     previous = {} if new_scan else (_SBB_JOB.get("result") or {})
     totals = {}
-    for key in ("found", "inserted_pending", "ai_queue_added", "additional_sources_linked",
+    for key in ("found", "normalized", "inserted_pending", "ai_queue_added", "additional_sources_linked",
                 "duplicates_skipped", "refreshed_existing", "failed_candidates",
                 "summary_candidates_attempted", "summary_candidates_created",
                 "summary_candidates_failed", "summary_candidates_skipped_no_pdf"):
-        totals[key] = int(previous.get(key) or 0) + int(result.get(key) or 0)
+        totals[key] = int(previous.get(key) or 0) + (len(candidates) if key == "normalized" else int(result.get(key) or 0))
     inserted_titles = (list(previous.get("inserted_titles") or []) +
                        list(result.get("inserted_titles") or []))[:200]
     failure_samples = (list(previous.get("failure_samples") or []) +
@@ -1847,7 +1847,7 @@ async def ingest_sbb_from_browser(payload: dict, request: Request):
         "trigger": "browser", "inserted_titles": inserted_titles,
     })
     return {"source": SBB_SOURCE_NAME, "received": len(records),
-            "normalized": len(candidates), "batch_index": batch_index,
+            "normalized": totals["normalized"], "batch_index": batch_index,
             "batch_count": batch_count, "status": status, "progress": progress,
             "errors": errors[:20], **aggregate}
 
