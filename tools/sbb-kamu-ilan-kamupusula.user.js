@@ -99,7 +99,7 @@
           const fields = form ? [...new FormData(form).entries()] : [];
           const nextPage = {url:page.url,target:postback[1],argument:postback[2],fields};
           const nextKey = nextPage.url + "|" + nextPage.target + "|" + (nextPage.argument || "");
-          if (!seenPages.has(nextKey) && !queue.some(x => x.url===nextPage.url && x.target===nextPage.target)) queue.push(nextPage);
+          if (!seenPages.has(nextKey) && !queue.some(x => x.url===nextPage.url && x.target===nextPage.target && x.argument===nextPage.argument)) queue.push(nextPage);
         } else {
           const href = absolute(el.getAttribute("href"));
           if (href && !seenPages.has(href+"|") && !queue.some(x=>x.url===href)) queue.push({url:href});
