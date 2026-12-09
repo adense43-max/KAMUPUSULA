@@ -132,7 +132,12 @@ def assign_editorial_pool_slots():
             slot = int(slot)
             digest = _source_hash(item)
             old_digest = item.get("editorial_source_hash") or ""
-            if item.get("editorial_article") and old_digest == digest and item.get("editorial_article_status") == "ready":
+            saved_article = item.get("editorial_article")
+            if isinstance(saved_article, str):
+                try: saved_article = json.loads(saved_article)
+                except Exception: saved_article = None
+            is_static_pool_article = isinstance(saved_article, dict) and int(saved_article.get("editorial_pool_slot") or 0) == slot
+            if is_static_pool_article and old_digest == digest and item.get("editorial_article_status") == "ready":
                 previous = slot
                 continue
             article = _build_article(item, slot)
