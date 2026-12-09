@@ -1102,7 +1102,7 @@ def main():
    const pathFor=ring=>ring.map((p,i)=>{const q=project(p[0],p[1]);return (i?'L':'M')+q[0].toFixed(1)+','+q[1].toFixed(1)}).join(' ')+' Z';
    geo.features.forEach(feature=>{
     const name=feature.properties.il_adi,metric=cityMetric(name),ratio=metric.count/max;
-    const fill=metric.count===0?'#edf2f8':ratio>.65?'#f3a29c':ratio>.3?'#f7c58b':ratio>0?'#f5dfa0':'#edf2f8';
+    const fill=metric.count===0?'#dce8f5':ratio>.65?'#f28b82':ratio>.3?'#fbbc04':ratio>0?'#81c995':'#dce8f5';
     const paths=feature.geometry.type==='Polygon'?[feature.geometry.coordinates]:feature.geometry.coordinates;
     const d=paths.map(poly=>poly.map(pathFor).join(' ')).join(' ');
     const link=document.createElementNS(NS,'a');link.setAttribute('href','/ilanlar/?city='+encodeURIComponent(name));link.setAttribute('aria-label',name+' ilinde '+metric.count+' ilan');
