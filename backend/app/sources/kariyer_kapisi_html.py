@@ -70,11 +70,28 @@ def _launch_chromium(playwright):
             raise RuntimeError(
                 "Chromium kurulamadı: " + (install.stderr or install.stdout)[-900:]
             ) from first_error
-        return playwright.chromium.launch(
-            headless=True,
-            args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu",
-                  "--disable-extensions", "--disable-background-networking"],
-        )
+        try:
+            return playwright.chromium.launch(
+                headless=True,
+                args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu",
+                      "--disable-extensions", "--disable-background-networking"],
+            )
+        except Exception as browser_error:
+            # Some base images need the shared OS libraries Playwright normally provisions.
+            deps = subprocess.run(
+                [sys.executable, "-m", "playwright", "install", "--with-deps", "chromium"],
+                capture_output=True, text=True, timeout=240,
+            )
+            if deps.returncode != 0:
+                raise RuntimeError(
+                    "Chromium sistem bağımlılıkları kurulamadı: " +
+                    (deps.stderr or deps.stdout)[-900:]
+                ) from browser_error
+            return playwright.chromium.launch(
+                headless=True,
+                args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu",
+                      "--disable-extensions", "--disable-background-networking"],
+            )
 
 
 def _read_list_rows(page):
