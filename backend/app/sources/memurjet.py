@@ -316,7 +316,7 @@ def _first_value(text, pattern):
 def _date_after_label(text, label, following_labels):
     """Read a date only from the segment belonging to its own card label."""
     stop = "|".join(re.escape(value) for value in following_labels)
-    pattern = rf"{re.escape(label)}\\s*[:：]?\\s*(.{{0,160}}?)(?=\\s+(?:{stop})\\b|$)"
+    pattern = rf"{re.escape(label)}\s*[:：]?\s*(.{{0,160}}?)(?=\s+(?:{stop})\b|$)"
     match = re.search(pattern, text or "", re.I)
     return _date(match.group(1)) if match else None
 
@@ -324,11 +324,11 @@ def _date_after_label(text, label, following_labels):
 def _is_position_title(value):
     value = _clean(value)
     return bool(re.match(
-        r"^(?:destek\\s+personel(?:i|leri)|bilgisayar\\s+mühendisi|"
-        r"mühendis|mimar|tekniker|teknisyen|memur|uzman(?:\\s+yardımcısı)?|"
+        r"^(?:destek\s+personel(?:i|leri)|bilgisayar\s+mühendisi|"
+        r"mühendis|mimar|tekniker|teknisyen|memur|uzman(?:\s+yardımcısı)?|"
         r"şoför|aşçı|hemşire|ebe|öğretmen|avukat|operatör|zabıta|itfaiye|"
-        r"koruma\\s+ve\\s+güvenlik\\s+görevlisi|büro\\s+personel(?:i|leri)|"
-        r"işçi|hizmetli)\\b",
+        r"koruma\s+ve\s+güvenlik\s+görevlisi|büro\s+personel(?:i|leri)|"
+        r"işçi|hizmetli)\b",
         value, re.I
     ))
 
