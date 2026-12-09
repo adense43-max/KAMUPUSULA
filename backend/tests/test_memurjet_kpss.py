@@ -63,3 +63,50 @@ def test_ignores_global_kpss_filter_chips_when_they_are_not_a_requirement():
     )
     facts = memurjet._extract_kpss_facts(page, "KPSS Puan Türü P3 P93 P94")
     assert facts["kpss_score_types"] == ["P3"]
+
+
+def test_position_requirements_remain_attached_to_their_own_position():
+    section = {
+        "title": "Pozisyonlar",
+        "content": [
+            "Destek Personeli (Temizlik)",
+            "Herhangi bir ortaöğretim programı",
+            "P94 ≥ 50",
+            "Mühendis (Gıda)",
+            "Gıda Mühendisliği, Gıda İşleme Mühendisliği",
+            "P3 ≥ 70",
+        ],
+    }
+    details = memurjet._extract_position_details(section)
+    assert details == [
+        {
+            "position": "Destek Personeli (Temizlik)",
+            "education_levels": ["Herhangi bir ortaöğretim programı"],
+            "kpss_score_types": ["P94"],
+            "kpss_min_score": "50",
+        },
+        {
+            "position": "Mühendis (Gıda)",
+            "departments": ["Gıda Mühendisliği, Gıda İşleme Mühendisliği"],
+            "kpss_score_types": ["P3"],
+            "kpss_min_score": "70",
+        },
+    ]
+
+
+def test_position_parser_does_not_assign_next_position_conditions_backwards():
+    section = {
+        "title": "Pozisyonlar",
+        "content": [
+            "Destek Personeli (Temizlik)",
+            "Herhangi bir ortaöğretim programı",
+            "Mühendis (Gıda)",
+            "Gıda Mühendisliği",
+            "P3 ≥ 70",
+        ],
+    }
+    details = memurjet._extract_position_details(section)
+    assert details[0]["education_levels"] == ["Herhangi bir ortaöğretim programı"]
+    assert "kpss_score_types" not in details[0]
+    assert details[1]["kpss_score_types"] == ["P3"]
+    assert details[1]["kpss_min_score"] == "70"
