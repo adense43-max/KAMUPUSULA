@@ -505,7 +505,6 @@ def _detail(url, listing_title):
         "vacancy_count": r"(?:Kadro|Kontenjan)\s*[:：]?\s*(\d[\d.]*)\s*(?:kişi|kadro)?",
         "recruitment_type": r"(?:İstihdam|İstihdam türü)\s*[:：]?\s*([^|]{2,80}?)(?=\s+(?:Çalışma şekli|KPSS|Başlangıç|Son başvuru)|$)",
         "work_type": r"(?:Çalışma şekli|Çalışma düzeni)\s*[:：]?\s*([^|]{2,80}?)(?=\s+(?:KPSS|İstihdam|Başlangıç|Son başvuru)|$)",
-        "kpss": r"KPSS\s*[:：]?\s*([^|]{2,100}?)(?=\s+(?:İstihdam|Çalışma şekli|Başlangıç|Son başvuru)|$)",
     }
     for key, pattern in patterns.items():
         value = _first_value(text_all, pattern)
