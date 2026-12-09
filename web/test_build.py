@@ -353,6 +353,12 @@ class WebBuildTests(unittest.TestCase):
         self.assertIn("inlineDeadline", source)
         self.assertIn("source-detail-pair", source)
         self.assertIn("displayValue", source)
+        legacy = (Path(__file__).resolve().parent / "live-detail.js").read_text(encoding="utf-8")
+        self.assertIn("function makeDisclosure", legacy)
+        self.assertIn("detail-accordion-body", legacy)
+        css = (Path(__file__).resolve().parent / "design.css").read_text(encoding="utf-8")
+        self.assertIn("#live-source-cards details.source-detail-card", css)
+        self.assertIn(".career-bar-percent", css)
 
 
 if __name__ == "__main__":
