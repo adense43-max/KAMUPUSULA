@@ -456,7 +456,7 @@ def fetch_memurjet_announcements(progress_callback=None):
                     progress_callback({"stage":"details","progress":min(90, int(10 + 80 * len(seen_urls) / max(1, expected_total or len(seen_urls) + 10))),
                                        "completed":len(seen_urls),"total":expected_total or 0,"found":len(candidates)})
                 except Exception: pass
-            time.sleep(0.25)
+            time.sleep(0.5)
         if discovered_page <= page_number:
             if has_more:
                 errors.append(f"Liste sayfası {page_number}: kaynak daha fazla ilan olduğunu bildiriyor ancak herkese açık bir sonraki sayfa bağlantısı bulunamadı.")
@@ -464,7 +464,7 @@ def fetch_memurjet_announcements(progress_callback=None):
             page_number += 1
         else:
             page_number = discovered_page
-        time.sleep(0.2)
+        time.sleep(0.4)
     if expected_total is not None and len(seen_urls) < expected_total and not any("daha fazla ilan" in error for error in errors):
         errors.append(f"Kaynak {expected_total} açık ilan bildiriyor; yalnızca {len(seen_urls)} ilan bağlantısı bulundu. Tarama eksik olabilir.")
     if not candidates and errors:
