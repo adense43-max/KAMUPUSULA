@@ -64,7 +64,7 @@
     const links = new Map();
     while (queue.length && seenPages.size < MAX_PAGES && links.size < MAX_RECORDS) {
       const page = queue.shift();
-      const key = page.url + "|" + (page.target || "");
+      const key = page.url + "|" + (page.target || "") + "|" + (page.argument || "");
       if (!page.url || seenPages.has(key)) continue;
       seenPages.add(key);
       let doc = document;
@@ -98,7 +98,7 @@
           const form = doc.querySelector("form");
           const fields = form ? [...new FormData(form).entries()] : [];
           const nextPage = {url:page.url,target:postback[1],argument:postback[2],fields};
-          const nextKey = nextPage.url + "|" + nextPage.target;
+          const nextKey = nextPage.url + "|" + nextPage.target + "|" + (nextPage.argument || "");
           if (!seenPages.has(nextKey) && !queue.some(x => x.url===nextPage.url && x.target===nextPage.target)) queue.push(nextPage);
         } else {
           const href = absolute(el.getAttribute("href"));
