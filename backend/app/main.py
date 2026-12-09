@@ -1806,18 +1806,49 @@ async def ingest_sbb_from_browser(payload: dict, request: Request):
             errors.append(f"{index + 1}. kayıt: {type(exc).__name__}: {str(exc)[:160]}")
     if not candidates:
         raise HTTPException(422, "Gönderilen kayıtlardan kullanılabilir SBB ilanı üretilemedi: " + " | ".join(errors[:5]))
+    scan_id = str(payload.get("scan_id") or uuid.uuid4().hex)[:80]
+    try:
+        batch_index = int(payload.get("batch_index", 0))
+        batch_count = int(payload.get("batch_count", 1))
+    except (TypeError, ValueError):
+        raise HTTPException(422, "Geçersiz aktarım parçası bilgisi")
+    if batch_count < 1 or batch_count > 100 or batch_index < 0 or batch_index >= batch_count:
+        raise HTTPException(422, "Aktarım parçası sınırları geçersiz")
+
     result = await asyncio.to_thread(_ingest_candidates, candidates, SBB_SOURCE_NAME)
-    job_id = uuid.uuid4().hex
-    error_summary = " | ".join(errors[:15]) if errors else None
+    now = source_checked_at()
+    new_scan = _SBB_JOB.get("scan_id") != scan_id
+    previous = {} if new_scan else (_SBB_JOB.get("result") or {})
+    totals = {}
+    for key in ("found", "inserted_pending", "ai_queue_added", "additional_sources_linked",
+                "duplicates_skipped", "refreshed_existing", "failed_candidates",
+                "summary_candidates_attempted", "summary_candidates_created",
+                "summary_candidates_failed", "summary_candidates_skipped_no_pdf"):
+        totals[key] = int(previous.get(key) or 0) + int(result.get(key) or 0)
+    inserted_titles = (list(previous.get("inserted_titles") or []) +
+                       list(result.get("inserted_titles") or []))[:200]
+    failure_samples = (list(previous.get("failure_samples") or []) +
+                       list(result.get("failure_samples") or []))[:30]
+    all_errors = (list(previous.get("errors") or []) + errors)[:100]
+    finished = batch_index + 1 >= batch_count
+    status = ("partial" if all_errors or totals.get("failed_candidates") else "completed") if finished else "running"
+    progress = int((batch_index + 1) * 100 / batch_count)
+    aggregate = {**totals, "inserted_titles": inserted_titles,
+                 "failure_samples": failure_samples, "errors": all_errors}
     _SBB_JOB.update({
-        "status": "partial" if errors else "completed", "job_id": job_id,
-        "started_at": source_checked_at(), "finished_at": source_checked_at(),
-        "result": result, "error": error_summary, "progress": 100,
-        "stage": "completed", "completed": len(candidates), "total": len(records),
-        "trigger": "browser", "inserted_titles": (result.get("inserted_titles") or [])[:200],
+        "status": status, "job_id": scan_id, "scan_id": scan_id,
+        "started_at": _SBB_JOB.get("started_at") if not new_scan else now,
+        "finished_at": now if finished else None,
+        "result": aggregate, "error": " | ".join(all_errors[:15]) or None,
+        "progress": progress, "stage": "completed" if finished else "details",
+        "completed": int(_SBB_JOB.get("completed") or 0) + len(records) if not new_scan else len(records),
+        "total": int(payload.get("total_records") or (batch_count * 12)),
+        "trigger": "browser", "inserted_titles": inserted_titles,
     })
     return {"source": SBB_SOURCE_NAME, "received": len(records),
-            "normalized": len(candidates), "errors": errors[:20], **result}
+            "normalized": len(candidates), "batch_index": batch_index,
+            "batch_count": batch_count, "status": status, "progress": progress,
+            "errors": errors[:20], **aggregate}
 
 
 @app.post("/ingest/kariyer-kapisi/browser")
