@@ -1311,7 +1311,7 @@ def main():
         for idx, term in enumerate(popular_searches)
     )
     all_provinces = ["Adana","Adıyaman","Afyonkarahisar","Ağrı","Amasya","Ankara","Antalya","Artvin","Aydın","Balıkesir","Bilecik","Bingöl","Bitlis","Bolu","Burdur","Bursa","Çanakkale","Çankırı","Çorum","Denizli","Diyarbakır","Edirne","Elazığ","Erzincan","Erzurum","Eskişehir","Gaziantep","Giresun","Gümüşhane","Hakkâri","Hatay","Isparta","Mersin","İstanbul","İzmir","Kars","Kastamonu","Kayseri","Kırklareli","Kırşehir","Kocaeli","Konya","Kütahya","Malatya","Manisa","Kahramanmaraş","Mardin","Muğla","Muş","Nevşehir","Niğde","Ordu","Rize","Sakarya","Samsun","Siirt","Sinop","Sivas","Tekirdağ","Tokat","Trabzon","Tunceli","Şanlıurfa","Uşak","Van","Yozgat","Zonguldak","Aksaray","Bayburt","Karaman","Kırıkkale","Batman","Şırnak","Bartın","Ardahan","Iğdır","Yalova","Karabük","Kilis","Osmaniye","Düzce"]
-    city_options = "".join(f'<option value="{esc(c)}"></option>' for c in all_provinces)
+    city_options = "".join(f'<option value="{esc(c)}"></option>' for c in all_provinces) + '<option value="Belirtilmemiş"></option>'
     institution_options = "".join(f'<option value="{esc(name)}"></option>' for name,n in institutions.most_common())
     app_store_url = "https://play.google.com/store/search?q=KamuPusula&c=apps"
     kind_select_options = ''.join(f'<option value="{esc(slugify(k))}">{esc(k)}</option>' for k,n in kinds.most_common())
