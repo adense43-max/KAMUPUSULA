@@ -52,6 +52,9 @@ class ListingOut(BaseModel):
     seo_title: str | None = None
     seo_description: str | None = None
     seo_keywords: str | None = None
+    editorial_article: dict[str, Any] | None = None
+    editorial_article_status: str | None = None
+    editorial_article_word_count: int | None = None
 
 
 class EligibilityProfile(BaseModel):
