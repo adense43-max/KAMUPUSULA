@@ -29,6 +29,7 @@ from .sources.kariyer_kapisi import (
     fetch_kariyer_kapisi_announcements as fetch_memurobotu_announcements,
 )
 from .sources.sbb_kamu_ilan import SOURCE_NAME as SBB_SOURCE_NAME, normalize_sbb_record
+from .sources.sbb_server import scan_sbb_public
 from .sources.official import _get_pdf
 from .ai_parser import ai_enabled, enrich_candidate, enrich_candidate_with_rules, max_ai_candidates, summarize_notice_detailed
 from .summary_queue import summary_queue_stats
@@ -72,18 +73,59 @@ async def _automatic_memurobotu_loop():
         await asyncio.sleep(interval)
 
 
+async def _automatic_sbb_loop():
+    """Fetch public SBB notices from the API server every six hours."""
+    interval = max(3600, int(os.getenv("KAMUPUSULA_SBB_SCAN_INTERVAL_SECONDS", "21600")))
+    while True:
+        try:
+            if _SBB_JOB.get("status") != "running":
+                job_id = uuid.uuid4().hex
+                started = source_checked_at()
+                _SBB_JOB.update({"status":"running","job_id":job_id,"started_at":started,
+                    "finished_at":None,"result":None,"error":None,"progress":5,
+                    "stage":"SBB ilan listesi sunucudan okunuyor","completed":0,"total":0,
+                    "trigger":"automatic_server","inserted_titles":[]})
+                scan = await asyncio.to_thread(scan_sbb_public)
+                _SBB_JOB.update({"progress":55,"stage":"İlan ayrıntıları işlendi",
+                    "completed":len(scan["records"]),"total":scan["found"]})
+                candidates, errors = [], list(scan.get("errors") or [])
+                for record in scan["records"]:
+                    try:
+                        candidates.append(normalize_sbb_record(record))
+                    except Exception as exc:
+                        errors.append(f"{type(exc).__name__}: {str(exc)[:160]}")
+                result = await asyncio.to_thread(_ingest_candidates, candidates, SBB_SOURCE_NAME)
+                result.update({"found":scan["found"],"pages":scan["pages"],
+                    "normalized":len(candidates),"server_failed":scan["failed"],
+                    "errors":errors[:30]})
+                _SBB_JOB.update({"status":"completed" if not errors else "partial",
+                    "finished_at":source_checked_at(),"result":result,"error":None,
+                    "progress":100,"stage":"Tarama tamamlandı",
+                    "completed":len(scan["records"]),"total":scan["found"],
+                    "inserted_titles":result.get("inserted_titles",[])})
+                print(f"[SBB Kamu İlan] sunucu taraması tamamlandı: bulunan={scan['found']} yeni={result.get('inserted_pending',0)}")
+        except Exception as exc:
+            _SBB_JOB.update({"status":"error","finished_at":source_checked_at(),
+                "error":f"{type(exc).__name__}: {str(exc)[:500]}",
+                "progress":100,"stage":"Sunucu taraması başarısız"})
+            print(f"[SBB Kamu İlan] sunucu taraması başarısız: {type(exc).__name__}: {exc}")
+        await asyncio.sleep(interval)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # AI enrichment remains disabled; scheduled source scanning is independently configurable.
     init_db()
-    # SBB Kamu İlan is the only active source. Capture occurs in the user's browser
-    # so session-bound detail pages and PDF files can be read without server-side bypasses.
     seed_default_guide_content()
-    print("[SBB Kamu İlan] otomatik sunucu taraması kapalı; tarayıcı aktarımı hazır.")
+    task = asyncio.create_task(_automatic_sbb_loop())
+    print("[SBB Kamu İlan] sunucu taraflı otomatik tarama etkin; 6 saatte bir çalışacak.")
     try:
         yield
     finally:
-        pass
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
 
 
 app = FastAPI(title="KamuPusula API", version="0.2.0", lifespan=lifespan)
