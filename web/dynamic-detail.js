@@ -164,67 +164,34 @@
     card.append(body);
     root.append(card);
   }
-  function buildEditorialArticle(item, rules, sourceFacts, sourceSections) {
-    const clean = value => list(value).replace(/\s+/g, ' ').trim();
-    const institution = clean(item.institution) || 'İlanı yayımlayan kurum';
-    const titleText = clean(item.title) || 'Kamu personel alımı';
-    const city = clean(item.city);
-    const quota = item.vacancy_count ? Number(item.vacancy_count).toLocaleString('tr-TR') + ' kişilik' : '';
-    const rolePattern = /^(?:destek\s+personel(?:i|leri)|mühendis|mimar|tekniker|teknisyen|memur|uzman(?:\s+yardımcısı)?|şoför|aşçı|hemşire|ebe|öğretmen|avukat|operatör|zabıta|itfaiye|koruma\s+ve\s+güvenlik\s+görevlisi|büro\s+personel(?:i|leri)|işçi|hizmetli)(?:\b|\s*\()/i;
-    const positions = Array.isArray(item.positions) ? [...new Set(item.positions
-      .map(p => typeof p === 'string' ? clean(p) : clean(p.position || p.title || p.name))
-      .filter(value => value && rolePattern.test(value) && !/tüm pozisyonları göster|aranan bölüm|ünvan|kpss|öğrenim|cinsiyet|kontenjan/i.test(value)))] : [];
-    const education = clean(rules.education_levels || sourceFacts.education_levels || sourceFacts.education);
-    const departments = clean(rules.departments || rules.department_requirement || sourceFacts.departments || sourceFacts.department);
-    const scoreTypes = clean(rules.kpss_score_types || rules.kpss_score_type || sourceFacts.kpss_score_types || sourceFacts.kpss_score_type);
-    const minScore = clean(rules.kpss_min_score || sourceFacts.kpss_min_score);
-    const scoreYear = clean(rules.kpss_year || sourceFacts.kpss_year);
-    const startValue = sourceFacts.application_start_date || item.application_start_date;
-    const endValue = sourceFacts.application_end_date || item.application_end_date || item.deadline;
-    const start = startValue ? date(startValue) : '';
-    const end = endValue ? date(endValue) : '';
-    const method = clean(item.application_method || sourceFacts.application_method);
-    const age = rules.age_min || rules.age_max ? (rules.age_min || '—') + ' - ' + (rules.age_max || '—') : '';
-    const special = clean(rules.special_conditions || sourceFacts.special_conditions);
-    const documents = clean(rules.required_documents || sourceFacts.required_documents);
-    // Raw source-section text is intentionally not used in editorial prose:
-    // those cards may contain mixed labels, counters, chips and adjacent values.
-    // They remain visible below as attributed, expandable source details.
-    const facts = [];
-    if (education) facts.push('Öğrenim düzeyi: ' + education + '.');
-    if (departments) facts.push('Aranan bölüm veya mezuniyet alanları: ' + departments + '.');
-    if (scoreTypes) facts.push('KPSS puan türü: ' + scoreTypes + '.');
-    if (minScore) facts.push('Asgari KPSS puanı: ' + minScore + (scoreYear ? ' (' + scoreYear + ' yılı)' : '') + '.');
-    if (age) facts.push('Yaş koşulu: ' + age + '.');
-    if (special) facts.push('Pozisyona özel koşullar: ' + special + '.');
-    if (documents) facts.push('İstenen belgeler: ' + documents + '.');
+  function renderEditorialArticle(rawArticle) {
+    let data = rawArticle;
+    if (typeof data === 'string') {
+      try { data = JSON.parse(data); } catch (_) { return null; }
+    }
+    if (!data || typeof data !== 'object' || !Array.isArray(data.sections) || !data.intro) return null;
+    const expected = [
+      'Alım yapılacak kadro ve görev yeri',
+      'Başvuru şartları ve adaylarda aranan nitelikler',
+      'Başvuru tarihleri ve başvuru yöntemi',
+      'Adaylar için değerlendirme notu'
+    ];
+    if (data.sections.length !== expected.length ||
+        data.sections.some((section, index) => !section || section.heading !== expected[index] ||
+          !Array.isArray(section.paragraphs) || section.paragraphs.length < 2)) return null;
     const article = document.createElement('article');
     article.className = 'listing-seo-article';
-    const intro = document.createElement('p');
-    intro.textContent = institution + ' tarafından yayımlanan ' + titleText + ' duyurusu, kamu personel alımlarını takip eden adayların inceleyebileceği güncel ilanlardan biridir. ' +
-      (city ? 'Alımın görev yeri ' + city + ' olarak belirtilmiştir. ' : '') +
-      (quota ? 'Duyuruda toplam ' + quota + ' alım bilgisi bulunmaktadır. ' : '') +
-      'Başvuru yapmayı düşünen adayların, ilan başlığının yanı sıra kadro dağılımını, öğrenim koşullarını ve başvuru takvimini birlikte değerlendirmesi gerekir.';
-    article.append(intro);
-    const addSection = (heading, text) => {
-      if (!text) return;
-      const h = document.createElement('h3'); h.textContent = heading; article.append(h);
-      const p = document.createElement('p'); p.textContent = text; article.append(p);
-    };
-    const roleText = positions.length ? 'Kaynak kartlarında pozisyon unvanı olarak ayrıştırılabilen kadrolar: ' + positions.join('; ') + '. Bu liste yalnızca unvanları gösterir; kontenjan, öğrenim ve özel şartlar her kadro için ayrı kaynak bilgilerinden kontrol edilmelidir.' :
-      'Pozisyon unvanları kaynak kartlarından güvenilir biçimde ayrıştırılamadığı için bu bölümde unvan tahmini yapılmamıştır. Kadro dağılımını aşağıdaki kaynak ilan kartlarından inceleyin.';
-    addSection('Alım yapılacak kadro ve görev yeri', roleText);
-    const requirementText = facts.length ? facts.join(' ') :
-      'İlan kartlarında eğitim, bölüm veya sınav koşullarına ilişkin ayrıntı bulunmayan alanlar için varsayım yapılmamıştır. Adayların kendi mezuniyet ve niteliklerinin duyuruda belirtilen koşullarla örtüşüp örtüşmediğini kurum açıklamasından kontrol etmesi gerekir.';
-    addSection('Başvuru şartları ve adaylarda aranan nitelikler', requirementText);
-    const dateText = start || end ? (start ? 'Başvuruların başlangıç tarihi ' + start + ' olarak belirtilmiştir. ' : '') +
-      (end ? 'Son başvuru tarihi ' + end + ' şeklindedir. Adayların işlemlerini bu takvime göre tamamlaması gerekir.' : 'Başvuru bitiş tarihi kaynak ilan kartlarında belirtilmemiştir.') :
-      'Başvuru başlangıç ve bitiş tarihleri ilan kartlarında doğrulanabilir biçimde bulunmuyorsa adaylar tarih bilgisi için kurumun duyurusunu kontrol etmelidir.';
-    addSection('Başvuru tarihleri ve başvuru yöntemi', dateText + (method ? ' Başvuru yöntemi veya adresi: ' + method + '.' : ' Başvurunun hangi kanal üzerinden alınacağı kaynakta açıkça belirtilmemişse ilgili kurum duyurusu esas alınmalıdır.'));
-    addSection('Adaylar için değerlendirme notu', 'Birden fazla kadronun bulunduğu alımlarda genel başlık tek başına başvuru uygunluğunu göstermez. Adayların başvuracakları pozisyona ait öğrenim düzeyini, bölüm koşulunu, varsa KPSS puan türünü ve özel şartları ayrı ayrı karşılaştırması önemlidir. Başvuru öncesinde kişisel bilgiler ile beyan edilen belgelerin doğru ve güncel olması, başvurunun eksiksiz tamamlanmasına yardımcı olur.');
-    const note = document.createElement('p'); note.className = 'listing-seo-disclaimer';
-    note.textContent = 'Bu içerik KamuPusula tarafından ilan kartlarında yer alan bilgiler esas alınarak özgün biçimde oluşturulmuştur. Resmî duyuru ve kurum açıklamaları başvuru sürecinde önceliklidir.';
-    article.append(note);
+    article.append(el('p', String(data.intro)));
+    data.sections.forEach(section => {
+      const heading = el('h3', section.heading);
+      article.append(heading);
+      section.paragraphs.forEach(paragraph => article.append(el('p', String(paragraph))));
+    });
+    const disclaimer = String(data.disclaimer || '');
+    if (disclaimer) {
+      const note = el('p', disclaimer, 'listing-seo-disclaimer');
+      article.append(note);
+    }
     return article;
   }
   async function load() {
@@ -270,12 +237,16 @@
         factsWrap.append(grid);
         root.append(factsWrap);
       }
-      const descriptionSection = el('section', null, 'dynamic-detail-section');
-      descriptionSection.classList.add('detail-editorial-card');
-      descriptionSection.append(el('div', 'KAMUPUSULA ÖZGÜN İLAN ANALİZİ', 'detail-section-kicker'));
-      descriptionSection.append(el('h2', 'İlan özeti ve başvuru rehberi'));
-      descriptionSection.append(buildEditorialArticle(item, rules, sourceFacts, Array.isArray(sourceDetails.sections) ? sourceDetails.sections : []));
-      root.append(descriptionSection);
+      const editorialArticle = item.editorial_article_status === 'ready'
+        ? renderEditorialArticle(item.editorial_article) : null;
+      if (editorialArticle) {
+        const descriptionSection = el('section', null, 'dynamic-detail-section');
+        descriptionSection.classList.add('detail-editorial-card');
+        descriptionSection.append(el('div', 'KAMUPUSULA ÖZGÜN İLAN ANALİZİ', 'detail-section-kicker'));
+        descriptionSection.append(el('h2', 'İlan özeti ve başvuru rehberi'));
+        descriptionSection.append(editorialArticle);
+        root.append(descriptionSection);
+      }
       if (Array.isArray(rules.special_conditions) && rules.special_conditions.length) section('Özel şartlar', rules.special_conditions);
       if (Array.isArray(rules.required_documents) && rules.required_documents.length) section('Gerekli belgeler', rules.required_documents);
       const sourceSections = Array.isArray(sourceDetails.sections) ? sourceDetails.sections : [];
