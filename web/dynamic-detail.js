@@ -247,8 +247,8 @@
       const facts = [
         ['Kurum', item.institution], ['Şehir', item.city], ['Alım türü', item.recruitment_type],
         ['Kontenjan', item.vacancy_count], ['Duyuru tarihi', item.announcement_start_date ? date(item.announcement_start_date) : ''],
-        ['Başvuru başlangıcı', item.application_start_date ? date(item.application_start_date) : ''],
-        ['Son başvuru', (item.application_end_date || item.deadline) ? date(item.application_end_date || item.deadline) : ''],
+        ['Başvuru başlangıcı', (sourceFacts.application_start_date || item.application_start_date) ? date(sourceFacts.application_start_date || item.application_start_date) : ''],
+        ['Son başvuru', (sourceFacts.application_end_date || item.application_end_date || item.deadline) ? date(sourceFacts.application_end_date || item.application_end_date || item.deadline) : ''],
         ['Öğrenim düzeyi', list(rules.education_levels)],
         ['Bölüm', list(rules.departments)], ['KPSS puan türü', list(rules.kpss_score_types) || list(sourceFacts.kpss_score_types || sourceFacts.kpss_score_type)],
         ['Asgari KPSS puanı', rules.kpss_min_score || sourceFacts.kpss_min_score], ['KPSS yılı', rules.kpss_year || sourceFacts.kpss_year],
