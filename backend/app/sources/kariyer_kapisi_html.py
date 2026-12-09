@@ -1,0 +1,204 @@
+"""Server-side rendered-page collector for the public Kariyer Kapısı listing site.
+
+This module navigates the public website with a headless browser. It does not call
+Kariyer Kapısı's JSON/API endpoints, use credentials, or access authenticated areas.
+"""
+from __future__ import annotations
+
+import re
+import time
+from datetime import datetime, timezone
+from urllib.parse import urljoin, urlparse, parse_qs
+from zoneinfo import ZoneInfo
+
+from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
+
+from . import kariyer_kapisi as normalize
+
+
+SITE_URL = "https://kariyerkapisi.gov.tr"
+LIST_URL = SITE_URL + "/isealim"
+MAX_LISTINGS = 1200
+MAX_DETAILS = 1200
+_LAST_ERROR = None
+
+
+def _date_from_text(text: str, after: str | None = None):
+    source = text or ""
+    if after:
+        match = re.search(after + r"[^\d]{0,30}(\d{1,2}[./-]\d{1,2}[./-]20\d{2})", source, re.I)
+        if match:
+            source = match.group(1)
+    match = re.search(r"\b(\d{1,2})[./-](\d{1,2})[./-](20\d{2})\b", source)
+    if not match:
+        return None
+    day, month, year = map(int, match.groups())
+    try:
+        return datetime(year, month, day).date().isoformat()
+    except ValueError:
+        return None
+
+
+def _guid_from_href(href: str):
+    parsed = urlparse(href)
+    query = parse_qs(parsed.query)
+    for key in ("i", "ilanGuid", "guid", "id"):
+        values = query.get(key) or []
+        if values and re.fullmatch(r"[0-9a-fA-F-]{16,64}", values[0]):
+            return values[0]
+    match = re.search(r"([0-9a-fA-F]{8}-[0-9a-fA-F-]{27,})", href or "")
+    return match.group(1) if match else None
+
+
+def _read_list_rows(page):
+    return page.evaluate("""() => {
+      const anchors = Array.from(document.querySelectorAll('a[href]'));
+      const found = [];
+      const seen = new Set();
+      for (const a of anchors) {
+        const href = a.href || '';
+        const text = (a.innerText || a.textContent || '').trim();
+        const context = (a.closest('tr') || a.closest('[class*=card]') ||
+          a.closest('[class*=ilan]') || a.parentElement?.parentElement || a.parentElement);
+        const contextText = (context?.innerText || context?.textContent || text).trim();
+        const looksLikeDetail = /IlanDetay|ilanDetay|ilan-detay|ilan\/detay/i.test(href) ||
+          /İlana Git|Detay/i.test(text);
+        if (!looksLikeDetail || !href || seen.has(href)) continue;
+        seen.add(href);
+        found.push({href, linkText: text, rowText: contextText.slice(0, 5000)});
+      }
+      // Fallback: discover rows whose data attributes or onclick contain a public GUID.
+      if (!found.length) {
+        for (const el of document.querySelectorAll('tr, [data-guid], [data-id], [class*=row]')) {
+          const raw = (el.innerText || el.textContent || '').trim();
+          const attrs = [el.getAttribute('onclick'), el.getAttribute('data-guid'),
+            el.getAttribute('data-id')].filter(Boolean).join(' ');
+          const guid = (attrs + ' ' + raw).match(/[0-9a-f]{8}-[0-9a-f-]{27,}/i)?.[0];
+          if (!guid || !raw) continue;
+          const href = new URL('/IlanDetay?i=' + guid, location.origin).href;
+          if (!seen.has(href)) {
+            seen.add(href);
+            found.push({href, linkText: 'İlan detayı', rowText: raw.slice(0, 5000)});
+          }
+        }
+      }
+      return found;
+    }""")
+
+
+def fetch_kariyer_kapisi_html_announcements(progress_callback=None):
+    """Read the public list and public detail pages through Chromium-rendered HTML."""
+    started = time.monotonic()
+    errors = []
+    candidates = []
+
+    def report(stage, percent, completed=0, total=0, found_count=None):
+        if progress_callback:
+            payload = {"stage": stage, "progress": int(percent),
+                       "completed": int(completed), "total": int(total)}
+            if found_count is not None:
+                payload["found"] = int(found_count)
+            try:
+                progress_callback(payload)
+            except Exception:
+                pass
+
+    report("browser_start", 2)
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(
+                headless=True,
+                args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu",
+                      "--disable-extensions", "--disable-background-networking",
+                      "--disable-features=Translate,BackForwardCache"],
+            )
+            context = browser.new_context(
+                locale="tr-TR", timezone_id="Europe/Istanbul",
+                user_agent=("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                            "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"),
+            )
+            page = context.new_page()
+            page.set_default_timeout(20000)
+            response = page.goto(LIST_URL, wait_until="domcontentloaded", timeout=60000)
+            if response and response.status >= 400:
+                raise RuntimeError(f"Kariyer Kapısı ilan sayfası HTTP {response.status}")
+            page.wait_for_timeout(6500)
+            try:
+                page.wait_for_function(
+                    "() => document.querySelectorAll('a[href]').length > 0",
+                    timeout=12000,
+                )
+            except PlaywrightTimeoutError:
+                pass
+            rows = _read_list_rows(page)
+            if not rows:
+                body = page.locator("body").inner_text(timeout=5000)[:1000]
+                raise RuntimeError(
+                    "Kariyer Kapısı sayfası açıldı ancak ilan bağlantıları HTML içinde bulunamadı. "
+                    "Sayfa metni: " + re.sub(r"\s+", " ", body)[:500]
+                )
+            rows = rows[:MAX_LISTINGS]
+            report("listing", 15, len(rows), len(rows), len(rows))
+            detail_page = context.new_page()
+            for index, row in enumerate(rows):
+                href = urljoin(LIST_URL, row.get("href") or "")
+                guid = _guid_from_href(href)
+                if not guid:
+                    errors.append(f"{index + 1}. ilanın herkese açık detay bağlantısında GUID bulunamadı")
+                    continue
+                row_text = re.sub(r"\s+", " ", row.get("rowText") or "").strip()
+                title = (row.get("linkText") or "").strip()
+                if title.casefold() in {"detay", "ilana git"} or len(title) < 5:
+                    parts = [x.strip() for x in re.split(r"\s{2,}|\n", row.get("rowText") or "") if x.strip()]
+                    title = next((x for x in parts if len(x) > 8), "Kamu personel alım ilanı")
+                institution = row_text[:240] if row_text else "Kariyer Kapısı ilanı"
+                listing = {
+                    "guid": guid,
+                    "ilanBaslik": title[:240],
+                    "kurumAdi": institution[:240],
+                    "basTarih": _date_from_text(row_text, r"(?:başvuru\s*başlangıç|başlangıç\s*tarihi)"),
+                    "bitTarih": _date_from_text(row_text, r"(?:bitiş\s*tarihi|son\s*başvuru|başvuru\s*bitiş)"),
+                    "yayinTarihi": None,
+                    "ilanTuru": "Kariyer Kapısı",
+                }
+                detail_url = urljoin(SITE_URL, "/IlanDetay?i=" + guid)
+                try:
+                    detail_response = detail_page.goto(detail_url, wait_until="domcontentloaded", timeout=45000)
+                    if detail_response and detail_response.status >= 400:
+                        raise RuntimeError(f"Detay sayfası HTTP {detail_response.status}")
+                    detail_page.wait_for_timeout(1200)
+                    detail_text = detail_page.locator("body").inner_text(timeout=10000)
+                    detail_text = re.sub(r"\n{3,}", "\n\n", detail_text).strip()[:40000]
+                    if len(detail_text) < 80:
+                        raise RuntimeError("İlan detay sayfasının metni okunamadı")
+                    detail = {"ilanMetni": detail_text}
+                    candidate = normalize._detail_to_candidate(listing, detail, [])
+                    # Keep exact public detail URL and prefer readable row metadata.
+                    candidate["source_url"] = detail_url
+                    candidate["official_url"] = detail_url
+                    if not candidate.get("deadline"):
+                        candidate["deadline"] = _date_from_text(detail_text, r"(?:son\s*başvuru|başvuru\s*bitiş|bitiş\s*tarihi)")
+                    if not candidate.get("application_start_date"):
+                        candidate["application_start_date"] = _date_from_text(detail_text, r"(?:başvuru\s*başlangıç|başlangıç\s*tarihi)")
+                    candidates.append(candidate)
+                except Exception as exc:
+                    errors.append(f"{guid}: {type(exc).__name__}: {str(exc)[:160]}")
+                report("details", 20 + int(65 * (index + 1) / max(1, len(rows))),
+                       index + 1, len(rows), len(rows))
+            detail_page.close()
+            context.close()
+            browser.close()
+
+        if not candidates:
+            raise RuntimeError("Sayfada ilan bağlantıları bulundu ancak ilan detayları okunamadı. " +
+                               " | ".join(errors[:5]))
+        complete = len(candidates) == len(rows) and not errors
+        normalize.mark_browser_scan_status(len(rows), len(candidates),
+            None if complete else " | ".join(errors[:20]))
+        report("ready", 100, len(candidates), len(candidates), len(candidates))
+        print(f"[Kariyer Kapısı HTML] {len(rows)} ilan bağlantısı, {len(candidates)} detay; "
+              f"{time.monotonic() - started:.1f} sn")
+        return candidates
+    except Exception as exc:
+        normalize.mark_browser_scan_status(0, len(candidates), f"{type(exc).__name__}: {str(exc)[:700]}")
+        raise
