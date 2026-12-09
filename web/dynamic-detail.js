@@ -92,7 +92,7 @@
       ];
       const grid = el('div', null, 'detail-facts');
       facts.forEach(([label, value]) => {
-        if (value == null || value === '') return;
+        if (value == null || value === '' || /^kurum bilgisi ilan detayında doğrulanacak$/i.test(String(value)) || /^belirtilmemiş$/i.test(String(value))) return;
         const fact = el('div', null, 'fact');
         fact.append(el('span', label), el('strong', value == null || value === '' ? 'Belirtilmemiş' : value));
         grid.append(fact);
