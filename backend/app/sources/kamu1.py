@@ -136,8 +136,10 @@ def _read_pdf_text(url):
     request = Request(url, headers={"User-Agent":"KamuPusula/1.0 (+public recruitment listing index)", "Accept":"application/pdf,*/*;q=0.5"})
     with build_opener().open(request, timeout=20) as response:
         final = urlparse(response.geturl())
-        if response.status != 200 or final.scheme != "https" or not final.hostname:
-            raise RuntimeError("PDF indirilemedi")
+        final_host = (final.hostname or "").lower()
+        final_allowed = final_host in HOSTS or final_host.endswith(".gov.tr") or final_host == "gov.tr" or final_host.endswith(".edu.tr") or final_host == "edu.tr"
+        if response.status != 200 or final.scheme != "https" or not final_allowed or final.port not in (None, 443):
+            raise RuntimeError("PDF yönlendirmesi izin verilen HTTPS kaynaklarında kalmadı")
         raw = response.read(8_000_001)
     if len(raw) > 8_000_000 or not raw.startswith(b"%PDF-"):
         raise ValueError("PDF geçersiz veya 8 MB sınırını aşıyor")
