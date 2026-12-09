@@ -96,41 +96,52 @@ def _launch_chromium(playwright):
 
 def _read_list_rows(page):
     return page.evaluate("""() => {
-      const anchors = Array.from(document.querySelectorAll('a[href]'));
-      const found = [];
-      const seen = new Set();
-      for (const a of anchors) {
-        const href = a.href || '';
-        const text = (a.innerText || a.textContent || '').trim();
-        const context = (a.closest('tr') || a.closest('[class*=card]') ||
-          a.closest('[class*=ilan]') || a.parentElement?.parentElement || a.parentElement);
-        const contextText = (context?.innerText || context?.textContent || text).trim();
-        const looksLikeDetail = /IlanDetay|ilanDetay|ilan-detay|ilan\/detay/i.test(href) ||
-          /İlana Git|Detay/i.test(text);
-        if (!looksLikeDetail || !href || seen.has(href)) continue;
+      const nodes = Array.from(document.querySelectorAll(
+        'a[href],button,[role=button],[onclick],[data-href],[data-url]'
+      ));
+      const found = [], seen = new Set();
+      for (const el of nodes) {
+        const rawHref = el.getAttribute('href') || el.getAttribute('data-href') ||
+          el.getAttribute('data-url') || '';
+        const onclick = el.getAttribute('onclick') || '';
+        const label = (el.innerText || el.textContent || '').trim();
+        const combined = rawHref + ' ' + onclick + ' ' +
+          (el.getAttribute('data-guid') || '') + ' ' + (el.getAttribute('data-id') || '');
+        const guid = combined.match(/[0-9a-f]{8}-[0-9a-f-]{27,}/i)?.[0];
+        let href = rawHref ? new URL(rawHref, location.href).href : '';
+        if (!href && guid && /ilan|detail/i.test(combined + ' ' + label))
+          href = new URL('/Ilanlar/UyeIlanDetay?i=' + guid, location.origin).href;
+        const isDetail = /IlanDetay|ilan-detay|ilan\/detay|UyeIlan/i.test(href) ||
+          /İlana Git|Detay/i.test(label) || (!!guid && /ilan/i.test(combined + ' ' + label));
+        if (!isDetail || (!href && !guid)) continue;
+        if (!href && guid) href = new URL('/Ilanlar/UyeIlanDetay?i=' + guid, location.origin).href;
+        if (seen.has(href)) continue;
         seen.add(href);
-        const cells = context ? Array.from(context.querySelectorAll('td')).map(x =>
+        const row = el.closest('tr') || el.closest('[role=row]') ||
+          el.closest('[class*=card]') || el.closest('[class*=ilan]') ||
+          el.parentElement?.parentElement || el.parentElement;
+        const rowText = (row?.innerText || row?.textContent || label).trim();
+        const cells = row ? Array.from(row.querySelectorAll('td')).map(x =>
           (x.innerText || x.textContent || '').trim()).filter(Boolean) : [];
-        found.push({href, linkText: text, rowText: contextText.slice(0, 5000), cells});
+        found.push({href, linkText:label, rowText:rowText.slice(0,5000), cells});
       }
-      // Fallback: discover rows whose data attributes or onclick contain a public GUID.
       if (!found.length) {
-        for (const el of document.querySelectorAll('tr, [data-guid], [data-id], [class*=row]')) {
+        for (const el of document.querySelectorAll('tr,[role=row],[data-guid],[data-id],[class*=row]')) {
           const raw = (el.innerText || el.textContent || '').trim();
-          const attrs = [el.getAttribute('onclick'), el.getAttribute('data-guid'),
-            el.getAttribute('data-id')].filter(Boolean).join(' ');
+          const attrs = Array.from(el.attributes || []).map(x => x.value).join(' ');
           const guid = (attrs + ' ' + raw).match(/[0-9a-f]{8}-[0-9a-f-]{27,}/i)?.[0];
           if (!guid || !raw) continue;
-          const href = new URL('/IlanDetay?i=' + guid, location.origin).href;
+          const href = new URL('/Ilanlar/UyeIlanDetay?i=' + guid, location.origin).href;
           if (!seen.has(href)) {
             seen.add(href);
-            found.push({href, linkText: 'İlan detayı', rowText: raw.slice(0, 5000)});
+            const cells = Array.from(el.querySelectorAll('td')).map(x =>
+              (x.innerText || x.textContent || '').trim()).filter(Boolean);
+            found.push({href, linkText:'İlana Git', rowText:raw.slice(0,5000), cells});
           }
         }
       }
       return found;
     }""")
-
 
 def _collect_all_list_rows(page):
     collected = {}
@@ -206,14 +217,22 @@ def fetch_kariyer_kapisi_html_announcements(progress_callback=None):
             response = page.goto(LIST_URL, wait_until="domcontentloaded", timeout=60000)
             if response and response.status >= 400:
                 raise RuntimeError(f"Kariyer Kapısı ilan sayfası HTTP {response.status}")
-            page.wait_for_timeout(6500)
-            try:
-                page.wait_for_function(
-                    "() => document.querySelectorAll('a[href]').length > 0",
-                    timeout=12000,
-                )
-            except PlaywrightTimeoutError:
-                pass
+            # The public table is populated after the visible search action.
+            page.wait_for_timeout(2500)
+            rows = _read_list_rows(page)
+            if not rows:
+                search_control = page.locator(
+                    "button:has-text('Ara'), input[type=submit][value*='Ara'], "
+                    "a:has-text('Ara'), [role=button]:has-text('Ara')"
+                ).first
+                try:
+                    if search_control.count() and search_control.is_visible():
+                        search_control.click(timeout=5000)
+                        page.wait_for_timeout(8000)
+                except Exception as search_exc:
+                    print(f"[Kariyer Kapısı HTML] Arama düğmesi tetiklenemedi: {type(search_exc).__name__}: {str(search_exc)[:180]}")
+            else:
+                page.wait_for_timeout(1500)
             rows = _collect_all_list_rows(page)
             if not rows:
                 body = page.locator("body").inner_text(timeout=5000)[:1000]
