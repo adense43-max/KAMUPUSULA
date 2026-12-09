@@ -377,8 +377,17 @@
     const safeLinks=links.map(link=>({label:String(link&&link.label||'Başvuru bağlantısı'),url:safeUrl(link&&link.url)})).filter(link=>link.url);
     if(safeLinks.length){
       const card=document.createElement('article');card.className='source-detail-card';
-      const h=document.createElement('h3');h.textContent='İlgili başvuru bağlantıları';card.append(h);
+      const h=document.createElement('h3');h.textContent='Başvuru bağlantıları';card.append(h);
       const ul=document.createElement('ul');safeLinks.forEach(link=>{const li=document.createElement('li'),a=document.createElement('a');a.href=link.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=link.label||'Başvuru sayfasını aç';li.append(a);ul.append(li)});card.append(ul);cards.append(card);
+    }
+    const appUrls=new Set(safeLinks.map(link=>link.url));
+    const officialLinks=(Array.isArray(data.official_links)?data.official_links:[])
+      .map(link=>({label:String(link&&link.label||'Resmî kurum duyurusu'),url:safeUrl(link&&link.url)}))
+      .filter(link=>link.url&&!appUrls.has(link.url));
+    if(officialLinks.length){
+      const card=document.createElement('article');card.className='source-detail-card';
+      const h=document.createElement('h3');h.textContent='Resmî kurum kaynakları';card.append(h);
+      const ul=document.createElement('ul');officialLinks.forEach(link=>{const li=document.createElement('li'),a=document.createElement('a');a.href=link.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=link.label||'Resmî duyuruyu aç';li.append(a);ul.append(li)});card.append(ul);cards.append(card);
     }
     if(!cards.childElementCount){target.replaceChildren();return}
     fragment.append(heading,cards);target.replaceChildren(fragment);
