@@ -125,8 +125,9 @@ function postSource_(path, payload) {
   let lastError = '';
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const response = UrlFetchApp.fetch(KP_CONFIG.sourceApi + path,
-        makeSourceRequest_(path, payload));
+      const request = makeSourceRequest_(path, payload);
+      delete request.url;
+      const response = UrlFetchApp.fetch(KP_CONFIG.sourceApi + path, request);
       return parseResponse_(response, path);
     } catch (err) {
       lastError = String(err);
