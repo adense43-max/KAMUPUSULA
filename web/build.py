@@ -713,7 +713,7 @@ def mobile_quick_nav(active=""):
 def footer():
     return f'''<footer class="site-footer"><div class="container footer-grid">
       <div class="footer-brand"><a class="brand brand-light" href="/"><span class="brand-mark">K</span><span>KamuPusula<small>KAMU İLANLARI PLATFORMU</small></span></a><p>Kamu personel alım duyurularını keşfetmenize yardımcı olan bağımsız bilgilendirme platformu. Başvuru öncesinde daima kurumun resmî duyurusunu esas alın.</p></div>
-      <div><h3>Keşfet</h3><a href="/ilanlar/">Güncel ilanlar</a><a href="/rehber-merkezi/">Aday rehber merkezi</a><a href="/kpss-rehberi/">KPSS rehberi</a><a href="/kpss-p3-lisans/">KPSS P3 lisans</a><a href="/kpss-p93-onlisans/">KPSS P93 ön lisans</a><a href="/kpss-p94-lise/">KPSS P94 lise</a><a href="/sozlesmeli-personel-alimi/">Sözleşmeli personel alımı</a><a href="/belediye-personel-alimi/">Belediye personel alımı</a><a href="/ilan-dogrulama/">İlanlar nasıl doğrulanır?</a><a href="/sss/">Sık sorulan sorular</a></div>
+      <div><h3>Keşfet</h3><a href="/ilanlar/">Güncel ilanlar</a><a href="/rehber-merkezi/">Aday rehber merkezi</a><a href="/kpss-rehberi/">KPSS rehberi</a><a href="/kpss-p3-lisans/">KPSS P3 lisans</a><a href="/kpss-p93-onlisans/">KPSS P93 ön lisans</a><a href="/kpss-p94-lise/">KPSS P94 lise</a><a href="/kpss-nitelik-kodu-okuma/">Nitelik kodları rehberi</a><a href="/sozlesmeli-personel-alimi/">Sözleşmeli personel alımı</a><a href="/belediye-personel-alimi/">Belediye personel alımı</a><a href="/ilan-dogrulama/">İlanlar nasıl doğrulanır?</a><a href="/sss/">Sık sorulan sorular</a></div>
       <div><h3>KamuPusula</h3><a href="/hakkimizda/">Hakkımızda</a><a href="/iletisim/">İletişim</a><a href="/kullanim-kosullari/">Kullanım koşulları</a><a href="/site-haritasi/">Site haritası</a><a href="{PRIVACY_URL}">Gizlilik politikası</a></div>
       <div><h3>Önemli bilgi</h3><p>KamuPusula resmî kurum veya işe alım mercii değildir. İlan koşulları, tarihler ve başvuru işlemlerinde yalnızca ilgili kurumun güncel duyurusu geçerlidir.</p></div>
     </div><div class="container footer-bottom"><span>© {datetime.now().year} KamuPusula</span><span>Bağımsız kamu ilanı bilgilendirme platformu</span></div></footer>'''
@@ -782,7 +782,7 @@ def ad_slot(name, placement="display"):
     return '<div class="ad-slot ad-slot-' + esc(placement) + '" data-ad-placement="' + esc(name) + '"><span class="ad-label">Reklam</span></div>'
 
 def make_content_page(path, title, desc, active, inner, crumb=None, robots="index,follow", schema=None):
-    no_ads_paths = {"/gizlilik/", "/kullanim-kosullari/", "/iletisim/", "/hakkimizda/", "/ilanlar/", "/kurumlar/", "/tercih-robotu/", "/site-haritasi/"}
+    no_ads_paths = {"/gizlilik/", "/kullanim-kosullari/", "/iletisim/", "/hakkimizda/", "/ilanlar/", "/kurumlar/", "/tercih-robotu/", "/site-haritasi/", "/lise-mezunu-kamu-personel-alimi/", "/onlisans-mezunu-memur-alimi/", "/lisans-mezunu-memur-alimi/"}
     no_ads = path in no_ads_paths or path.startswith("/kurum/") or path.startswith("/sehir/")
     sidebar_ad = "" if no_ads else ad_slot("guide-sidebar", "rectangle")
     body = page_hero(title, desc, path, crumb or title) + f'<main class="container"><div class="content-layout"><article class="prose">{inner}</article><aside class="side-stack"><div class="side-card"><h3>Güncel kamu ilanları</h3><p>Yeni personel alımlarını inceleyin, son başvuru tarihlerini kontrol edin.</p><a class="button-primary" href="/ilanlar/">İlanları görüntüle →</a></div>{sidebar_ad}<div class="side-card"><h3>Güvenli başvuru hatırlatması</h3><p>Başvurunuzu yalnızca ilgili kurumun resmî sistemi üzerinden yapın. KamuPusula sizden ücret veya başvuru bilgisi istemez.</p></div></aside></div></main>'
@@ -1711,7 +1711,9 @@ def main():
             related = '<h2>İlgili güncel ilanlar</h2><div class="job-grid" style="grid-template-columns:1fr">' + cards_html + '</div>'
         else:
             related = '<h2>Güncel ilanları takip edin</h2><p>Bu rehberin konusu için şu anda eşleşen aktif ilan bulunmuyor. Yeni duyurular yayımlandığında ilan aramasından kontrol edebilirsiniz.</p>'
-        inner = body_html + ad_slot("guide-inline-"+slugify(path),"leaderboard") + related + f'<p><a class="button-primary" href="{search_url}">İlgili ilanları ara →</a></p><p class="notice">Bu içerik genel bilgilendirmedir. Başvuru koşulları, puan türü ve tarihler için kurumun güncel resmî duyurusu ve ÖSYM kılavuzları esas alınmalıdır.</p>'
+        thin_overlap_paths = {"/lise-mezunu-kamu-personel-alimi/", "/onlisans-mezunu-memur-alimi/", "/lisans-mezunu-memur-alimi/"}
+        inline_ad = "" if path in thin_overlap_paths else ad_slot("guide-inline-"+slugify(path),"leaderboard")
+        inner = body_html + inline_ad + related + f'<p><a class="button-primary" href="{search_url}">İlgili ilanları ara →</a></p><p class="notice">Bu içerik genel bilgilendirmedir. Başvuru koşulları, puan türü ve tarihler için kurumun güncel resmî duyurusu ve ÖSYM kılavuzları esas alınmalıdır.</p>'
         make_content_page(path,title,desc,"rehber",inner,schema={"@context":"https://schema.org","@type":"WebPage","name":title,"description":desc,"url":BASE+path,"inLanguage":"tr-TR","isPartOf":{"@type":"WebSite","name":"KamuPusula","url":BASE+"/"}})
         return path
 
@@ -1802,8 +1804,65 @@ def main():
     ]
     for guide in original_guides:
         guide_paths.append(publish_guide(*guide))
+    thin_overlap_paths = {"/lise-mezunu-kamu-personel-alimi/", "/onlisans-mezunu-memur-alimi/", "/lisans-mezunu-memur-alimi/"}
     for guide in guides:
-        guide_paths.append(publish_guide(*guide))
+        published_path = publish_guide(*guide)
+        if published_path in thin_overlap_paths:
+            # Keep legacy pages usable, but avoid indexing near-duplicate pages.
+            page_file = OUT / published_path.strip("/") / "index.html"
+            page_html = page_file.read_text(encoding="utf-8")
+            page_html = page_html.replace('<meta name="robots" content="index,follow">', '<meta name="robots" content="noindex,follow">', 1)
+            page_file.write_text(page_html, encoding="utf-8")
+        else:
+            guide_paths.append(published_path)
+
+    qualification_code_guide = """
+<p>ÖSYM merkezi yerleştirme kılavuzlarında bir kadronun yanında görülen nitelik kodları, adayın öğrenim düzeyi yanında taşıması gereken özel koşulları da belirleyebilir. Kodun anlamını eski bir forum mesajından veya başka bir dönemin listesinden çıkarmak risklidir. Her tercih döneminde yayımlanan güncel kılavuzun açıklama bölümünü esas alın.</p>
+<h2>Nitelik kodu neyi anlatır?</h2>
+<p>Nitelik kodu, kadro için aranan şartların kılavuzda standart biçimde gösterilmesine yardımcı olur. Bir kod mezuniyet programını, birden fazla kod birlikte öğrenim ve ek koşulları, başka bir kod ise belge, ehliyet, sertifika veya özel bir yeterliliği ifade edebilir. Kodun yanında yazan kısa açıklama tek başına yeterli olmayabilir; kılavuzun kod açıklamaları bölümündeki tam metin okunmalıdır.</p>
+<h2>Kodu kontrol etmek için güvenli yöntem</h2>
+<ol>
+<li><b>Doğru dönemin kılavuzunu açın.</b> Tercih dönemi, kılavuz sürümü ve varsa düzeltme duyurusunun aynı döneme ait olduğunu doğrulayın.</li>
+<li><b>Kadro satırını bulun.</b> Kurum, unvan, öğrenim düzeyi, kontenjan ve kadro numarasını birlikte not edin. Benzer unvanlı farklı satırları karıştırmayın.</li>
+<li><b>Satırdaki bütün kodları kaydedin.</b> Tek bir kodu seçip diğerlerini atlamayın. Şartlar çoğu zaman birlikte aranır.</li>
+<li><b>Her kodun tam açıklamasını okuyun.</b> Açıklamanın tamamını güncel kılavuzdan bulun; arama sonucu veya eski yılın kod listesiyle yetinmeyin.</li>
+<li><b>Diploma ve belgelerinizle karşılaştırın.</b> Program adınızı, mezuniyet düzeyinizi ve varsa belge/ehliyet koşullarını resmî kayıtlardaki ifadelerle karşılaştırın.</li>
+<li><b>Tereddüt varsa tercih yapmadan sorun.</b> Kod açıklaması ile mezuniyetiniz arasında yorum gerektiren bir durum varsa ÖSYM'nin veya ilgili kurumun resmî açıklamasını alın.</li>
+</ol>
+<h2>Bir kadro satırı nasıl değerlendirilir?</h2>
+<table><thead><tr><th>Kontrol alanı</th><th>Örnek kayıt (temsili)</th><th>Adayın yapacağı kontrol</th></tr></thead><tbody>
+<tr><td>Kurum ve unvan</td><td>Kurum A – Büro personeli</td><td>Tercih satırındaki kurum ve unvanın doğru olduğundan emin olun.</td></tr>
+<tr><td>Öğrenim düzeyi</td><td>Lisans</td><td>Diplomanızın düzeyi ve programı kılavuzdaki koşulla uyuşmalı.</td></tr>
+<tr><td>Nitelik kodları</td><td>Kod X + Kod Y</td><td>İki kodun da güncel kılavuzdaki tam açıklamasını karşılayıp karşılamadığınızı kontrol edin.</td></tr>
+<tr><td>Diğer koşullar</td><td>Belge veya özel yeterlilik</td><td>Belgenin geçerlilik tarihi, düzenleyen kurum ve istenen aşama gibi ayrıntıları inceleyin.</td></tr>
+</tbody></table>
+<p><strong>Önemli:</strong> Tablodaki kurum, kod ve koşullar yalnızca yöntemi anlatmak için oluşturulmuş temsili örneklerdir; gerçek bir ÖSYM kadrosunu veya kod açıklamasını temsil etmez.</p>
+<h2>En sık yapılan yorum hataları</h2>
+<ul>
+<li>Yalnızca bir nitelik koduna bakıp aynı satırdaki diğer kodları gözden kaçırmak.</li>
+<li>Önceki tercih döneminin kod açıklamasını yeni kılavuza aynen taşımak.</li>
+<li>Benzer bölüm adlarını otomatik olarak eşdeğer kabul etmek.</li>
+<li>Bir sertifika veya ehliyet şartının başvuru anında mı, atama aşamasında mı istendiğini kontrol etmemek.</li>
+<li>Tercih robotu veya üçüncü taraf sayfanın yorumunu resmî kılavuzun önüne koymak.</li>
+</ul>
+<h2>Merkezi yerleştirme ile kurumun özel ilanını karıştırmayın</h2>
+<p>ÖSYM merkezi yerleştirmesinde tercih kılavuzundaki kadro satırı ve nitelik kodları esas alınır. Kurumların kendi personel alımlarında ise kurumun ilan metni, başvuru ekranı ve ilgili mevzuat belirleyicidir. Bir süreçteki kod veya belge yorumunu diğer sürece doğrudan uygulamayın.</p>
+<h2>Resmî kaynaklar</h2>
+<ul>
+<li><a href="https://www.osym.gov.tr/" target="_blank" rel="noopener noreferrer">ÖSYM resmî sitesi</a>: tercih duyuruları ve güncel kılavuzlar.</li>
+<li><a href="https://ais.osym.gov.tr/" target="_blank" rel="noopener noreferrer">ÖSYM Aday İşlemleri Sistemi</a>: adayın kendi tercih ve başvuru işlemleri.</li>
+<li><a href="https://www.mevzuat.gov.tr/" target="_blank" rel="noopener noreferrer">Mevzuat Bilgi Sistemi</a>: mevzuat metinlerinin güncel hâli.</li>
+</ul>
+<p>Tercih yapmadan önce ilgili dönemin kılavuzunu yeniden açın. KamuPusula kodlara ilişkin genel okuma yöntemini açıklar; adayın resmî uygunluk kararını vermez. İlgili adımlar için <a href="/kpss-tercih-rehberi/">merkezi tercih rehberini</a>, <a href="/kpss-merkezi-tercih-adimlari/">tercih işlem adımlarını</a> ve <a href="/ilan-okuma-ve-uygunluk-kontrolu/">ilan uygunluk kontrolünü</a> inceleyin.</p>
+"""
+    guide_paths.append(publish_guide(
+        "/kpss-nitelik-kodu-okuma/",
+        "KPSS Tercihlerinde Nitelik Kodu Nasıl Okunur? Adım Adım Rehber",
+        "ÖSYM tercih kılavuzundaki nitelik kodlarını, kadro satırlarını ve özel koşulları doğru yorumlamak için kaynaklı aday rehberi.",
+        qualification_code_guide,
+        ["nitelik kodu", "merkezi tercih", "ÖSYM"],
+        "/kpss-tercih-rehberi/"
+    ))
 
     institution_pages = []
     institution_links = []
@@ -1828,7 +1887,7 @@ def main():
     make_content_page("/kurumlar/","Kamu kurumları ve personel alımı yapan işverenler","KamuPusula'da güncel ilanı bulunan kurumları ve her kurumun yayındaki ilan sayısını inceleyin.","kurumlar",institution_directory)
     editorial_hub = """<p>Kamu personel alım ilanlarında en önemli adım, duyuruyu doğru okumak ve kendi koşullarınızı resmî şartlarla karşılaştırmaktır. Bu rehber merkezi, adayların sık karşılaştığı işlemleri birbirinden ayrı ve uygulanabilir adımlarla açıklar. Her sayfa genel bilgilendirmedir; güncel ilan ve kılavuzun yerine geçmez.</p>
 <h2>İlanı anlamak ve uygunluğu kontrol etmek</h2><p>İlan başlığından hareketle karar vermek yerine öğrenim, bölüm, KPSS, yaş, belge ve takvim şartlarını birlikte değerlendirin.</p><ul><li><a href="/ilan-okuma-ve-uygunluk-kontrolu/">Kamu personel ilanı nasıl okunur? Uygunluk kontrol rehberi</a></li><li><a href="/ilan-dogrulama/">İlan kaynağı ve doğrulama ilkeleri</a></li><li><a href="/kamu-ilan-duyurusu-degisiklik-takibi/">Düzeltme, erteleme ve iptal duyuruları nasıl takip edilir?</a></li></ul>
-<h2>KPSS ve merkezi tercih süreci</h2><p>Puan türü, öğrenim seviyesi ve nitelik kodları birbirine karıştırılmamalıdır. Döneme ait resmî kılavuzdaki koşullar belirleyicidir.</p><ul><li><a href="/kpss-rehberi/">KPSS P3, P93 ve P94 genel rehberi</a></li><li><a href="/kpss-p3-lisans/">KPSS P3 ve lisans mezunu alımları</a></li><li><a href="/kpss-p93-onlisans/">KPSS P93 ve ön lisans mezunu alımları</a></li><li><a href="/kpss-p94-lise/">KPSS P94 ve ortaöğretim mezunu alımları</a></li><li><a href="/kpss-merkezi-tercih-adimlari/">Merkezi tercih öncesi ve sonrası kontrol listesi</a></li><li><a href="/kpss-tercih-rehberi/">Kılavuz ve nitelik kodları rehberi</a></li></ul>
+<h2>KPSS ve merkezi tercih süreci</h2><p>Puan türü, öğrenim seviyesi ve nitelik kodları birbirine karıştırılmamalıdır. Döneme ait resmî kılavuzdaki koşullar belirleyicidir.</p><ul><li><a href="/kpss-rehberi/">KPSS P3, P93 ve P94 genel rehberi</a></li><li><a href="/kpss-p3-lisans/">KPSS P3 ve lisans mezunu alımları</a></li><li><a href="/kpss-p93-onlisans/">KPSS P93 ve ön lisans mezunu alımları</a></li><li><a href="/kpss-p94-lise/">KPSS P94 ve ortaöğretim mezunu alımları</a></li><li><a href="/kpss-merkezi-tercih-adimlari/">Merkezi tercih öncesi ve sonrası kontrol listesi</a></li><li><a href="/kpss-tercih-rehberi/">Kılavuz ve nitelik kodları rehberi</a></li><li><a href="/kpss-nitelik-kodu-okuma/">Nitelik kodlarını adım adım okuma rehberi</a></li></ul>
 <h2>Başvuru ve belge hazırlığı</h2><p>Başvuru formunu doldurmak, başvurunun tamamlandığı anlamına gelmeyebilir. Belge listesi, yükleme şartları ve son onay adımı ilgili duyurudan kontrol edilmelidir.</p><ul><li><a href="/kamu-personel-alimi-basvuru-rehberi/">Kamu personel alımı başvuru rehberi</a></li><li><a href="/kamu-ilanlarinda-belge-hazirligi/">Belge hazırlığı, dosya ve kişisel veri güvenliği</a></li></ul>
 <h2>KamuPusula nasıl çalışır?</h2><p>Platformun veri toplama sınırlarını, kaynak yaklaşımını ve düzeltme sürecini öğrenin.</p><ul><li><a href="/kamupusula-yayin-ve-dogrulama-ilkeleri/">KamuPusula yayın ve doğrulama ilkeleri</a></li><li><a href="/hakkimizda/">Hakkımızda</a></li><li><a href="/iletisim/">Düzeltme ve geri bildirim gönderin</a></li></ul>
 <p class="notice">Bilgiler genel bilgilendirme amacı taşır. İlanın son sürümü, başvuru koşulları ve tarihleri için ilgili kamu kurumunun veya ÖSYM'nin resmî duyurusu esas alınmalıdır.</p>"""
