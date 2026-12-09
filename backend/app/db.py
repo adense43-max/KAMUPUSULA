@@ -179,6 +179,7 @@ def init_db():
                 "editorial_pool_slot": "INTEGER",
                 "editorial_article_word_count": "INTEGER",
                 "editorial_article_hash": "TEXT",
+                "editorial_source_hash": "TEXT",
                 "editorial_article_error": "TEXT",
                 "editorial_article_generated_at": "TEXT",
             }.items():
@@ -349,6 +350,7 @@ def init_db():
             "editorial_pool_slot": "INTEGER",
             "editorial_article_word_count": "INTEGER",
             "editorial_article_hash": "TEXT",
+            "editorial_source_hash": "TEXT",
             "editorial_article_error": "TEXT",
             "editorial_article_generated_at": "TEXT",
         }.items():
