@@ -1434,7 +1434,7 @@ def main():
     (OUT/"ilanlar/index.html").write_text(listing_page,encoding="utf-8")
 
     # Detail pages: each URL has its own title, canonical, readable content and source.
-    indexed_urls = ["/","/ilanlar/"]
+    indexed_urls = ["/"]
     news_path = "/haberler/"
     news_inner = '<div class="news-listing-intro"><p>Kamu personel alımları, KPSS, eğitim ve kamu gündeminden haberler.</p></div><div class="breaking-news-strip"><b>SON DAKİKA</b><div id="news-breaking-live">' + (breaking_links or "Güncel son dakika haberi bulunmuyor.") + '</div></div><div class="news-home-grid" id="news-list-live">' + (news_cards_all or news_empty) + '</div><article id="news-detail-live" class="news-detail-live" hidden></article>'
     make_content_page(news_path,"Son Dakika Haberleri ve Kamu Gündemi","Kamu personel alımı, KPSS, eğitim ve kamu gündeminden son dakika haberleri.","haberler",news_inner,crumb="Haberler",schema={"@context":"https://schema.org","@type":"CollectionPage","name":"KamuPusula Haberler","description":"Kamu personel alımı, KPSS ve kamu gündeminden son dakika haberleri.","url":BASE+news_path,"inLanguage":"tr-TR"})
