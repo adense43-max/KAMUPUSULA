@@ -385,14 +385,23 @@ def _detail(url, listing_title):
         "content_note": "Bilgiler herkese açık ilan sayfasından derlenmiş, KamuPusula tarafından yapılandırılmıştır. Resmî duyuru esas alınmalıdır.",
     }
     institution = None
-    # Institution is often the first linked organization name in the hero area.
+    # Prefer a linked organization name; never mistake navigation or role
+    # category links for the recruiting institution.
+    organization_pattern = r"üniversite|bakanlık|belediye|müdür|başkanlık|ajans|enstitü|emniyet|jandarma|kurum|işletme|mahkeme|kurul|valilik|tübitak|kosgeb|tcdd|temsan|ösym|işkur"
     for link in links:
         host = (urlparse(link["url"]).hostname or "").lower()
-        if host in HOSTS and link["label"] and link["label"] not in {"İş İlanları", "MemurJet ana sayfa"}:
-            if len(link["label"]) > 4 and not re.search(r"ilan|pozisyon|başvur|personel|memur|kamu|al[ıi]m|işçi|kariyer", link["label"], re.I):
-                institution = link["label"]
+        label = _clean(link.get("label") or "")
+        if host in HOSTS and label and re.search(organization_pattern, label, re.I):
+            if not re.search(r"ilan|pozisyon|başvur|personel|memur|kamu|al[ıi]m|işçi|kariyer|haberler|sınavlar|hesaplama|rehberler|memurjet", label, re.I):
+                institution = label
                 break
-    institution = institution or _first_value(text_all, r"(?:Kurum|İlan sahibi)\s+([^|]{3,120})") or "Kurum bilgisi ilan detayında doğrulanacak"
+    if not institution:
+        institution = _first_value(text_all, r"(?:Kurum|İlan sahibi)\s*[:：]?\s*([^|]{3,120})")
+    if not institution:
+        title_institution = re.match(r"^(.+?)\s+\d[\d.]*\s+(?=(?:sözleşmeli|kadrolu|personel|memur|işçi|uzman|öğretim|araştırmacı|mühendis|zabıta))", _clean(title), re.I)
+        if title_institution:
+            institution = title_institution.group(1).strip()
+    institution = institution or "Kurum bilgisi ilan detayında doğrulanacak"
     deadline = application_end
     if not deadline:
         deadline = _date(_first_value(text_all, r"Son (?:başvuru|gün)\s+([^|]{4,50})") or "")
