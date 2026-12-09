@@ -994,3 +994,6 @@ button,.job-actions a,.job-actions button,.filter-extra button,.nav-link,.mobile
   white-space:normal;
 }
 #dynamic-detail .detail-content-card li.source-role-group:before{content:none!important}
+
+/* Listing-specific SEO editorial article */
+.listing-seo-article{color:var(--text,#263449);line-height:1.8;font-size:15px}.listing-seo-article h3{margin:22px 0 8px;font-size:17px;line-height:1.4;color:var(--heading,#17365f)}.listing-seo-article p{margin:0 0 12px}.listing-seo-article .listing-seo-disclaimer{margin-top:20px;padding:12px 14px;border-left:3px solid var(--blue,#2864bd);background:var(--surface,#f4f7fb);border-radius:6px;font-size:13px}.detail-editorial-card .listing-seo-article{max-width:850px}
