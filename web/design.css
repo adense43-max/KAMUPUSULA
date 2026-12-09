@@ -811,3 +811,104 @@ button,.job-actions a,.job-actions button,.filter-extra button,.nav-link,.mobile
     gap:2px;
   }
 }
+
+
+/* Consistent disclosure panels for every long listing-detail section. */
+#dynamic-detail details.detail-accordion{
+  min-width:0;
+  margin:0;
+  padding:0!important;
+  overflow:hidden;
+  border:1px solid #e2eaf4;
+  border-radius:15px;
+  background:var(--surface,#fff);
+}
+#dynamic-detail .detail-accordion>.detail-accordion-summary{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  min-height:58px;
+  padding:14px 17px;
+  cursor:pointer;
+  list-style:none;
+  color:var(--text,#17243b);
+  font-size:14px;
+  font-weight:850;
+  line-height:1.45;
+}
+#dynamic-detail .detail-accordion>.detail-accordion-summary::-webkit-details-marker{display:none}
+#dynamic-detail .detail-accordion>.detail-accordion-summary:after{
+  content:"+";
+  flex:0 0 28px;
+  width:28px;height:28px;
+  display:grid;place-items:center;
+  border-radius:50%;
+  background:#edf3fc;
+  color:#1746a2;
+  font-size:19px;
+  font-weight:700;
+}
+#dynamic-detail .detail-accordion[open]>.detail-accordion-summary:after{content:"−"}
+#dynamic-detail .detail-accordion-summary>span:first-child{min-width:0;overflow-wrap:anywhere}
+#dynamic-detail .detail-accordion-summary .detail-accordion-count,
+#dynamic-detail .detail-accordion-summary .detail-accordion-hint{
+  margin-left:auto;
+  flex:0 0 auto;
+  padding:4px 8px;
+  border-radius:999px;
+  background:#f1f5fb;
+  color:#60728e;
+  font-size:10px;
+  font-weight:800;
+}
+#dynamic-detail .detail-accordion-body{
+  min-width:0;
+  padding:0 17px 17px;
+  border-top:1px solid #edf1f6;
+}
+#dynamic-detail .detail-accordion-body>ul{margin:12px 0 0}
+#dynamic-detail .detail-accordion-body>p{margin:12px 0 0}
+#dynamic-detail .detail-accordion-body .source-detail-pair{
+  display:grid;
+  grid-template-columns:minmax(110px,.38fr) minmax(0,1fr);
+  align-items:start;
+  gap:6px 14px;
+  list-style:none;
+}
+#dynamic-detail .detail-accordion-body .source-detail-pair:before{content:none}
+#dynamic-detail .detail-accordion-body .source-detail-pair strong{color:var(--text);font-size:13px}
+#dynamic-detail .detail-accordion-body .source-detail-pair span{min-width:0;color:var(--text2);overflow-wrap:anywhere}
+#dynamic-detail .detail-accordion-body .source-detail-link-list li{list-style:none}
+#dynamic-detail .detail-accordion-body .source-detail-link-list li:before{content:none}
+.kp-dark #dynamic-detail details.detail-accordion{background:#19283d;border-color:#34465f}
+.kp-dark #dynamic-detail .detail-accordion>.detail-accordion-summary{color:#f0f5fc}
+.kp-dark #dynamic-detail .detail-accordion>.detail-accordion-summary:after{background:#263c5c;color:#dce9ff}
+.kp-dark #dynamic-detail .detail-accordion-summary .detail-accordion-count,
+.kp-dark #dynamic-detail .detail-accordion-summary .detail-accordion-hint{background:#22344e;color:#c4d0e0}
+.kp-dark #dynamic-detail .detail-accordion-body{border-color:#34465f}
+.kp-dark #dynamic-detail .detail-accordion-body .source-detail-pair strong{color:#f0f5fc}
+@media(max-width:640px){
+  #dynamic-detail .detail-accordion>.detail-accordion-summary{min-height:54px;padding:12px 13px;font-size:13px}
+  #dynamic-detail .detail-accordion-body{padding:0 13px 13px}
+  #dynamic-detail .detail-accordion-body .source-detail-pair{grid-template-columns:minmax(0,1fr);gap:2px}
+}
+
+/* Real percentage scales for career distributions and checklist completion. */
+.career-bar-row{grid-template-columns:minmax(72px,110px) minmax(0,1fr) 28px 34px;gap:7px}
+.career-bar-percent{font-size:10px;font-weight:850;color:#315b91;text-align:right;font-variant-numeric:tabular-nums}
+.candidate-progress{display:grid;grid-template-columns:auto minmax(70px,1fr) 38px auto;align-items:center;gap:9px}
+.candidate-progress-meter{height:8px;min-width:0;overflow:hidden;border-radius:99px;background:#e9eff7}
+.candidate-progress-meter i{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#245fc7,#51a1df);transition:width .2s ease}
+.candidate-progress>[data-check-percent]{font-size:11px;color:#245fc7;font-variant-numeric:tabular-nums;text-align:right}
+.kp-dark .career-bar-percent{color:#b9d2f5}
+.kp-dark .candidate-progress-meter{background:#34465f}
+.kp-dark .candidate-progress>[data-check-percent]{color:#b9d2f5}
+@media(max-width:520px){
+  .career-bar-row{grid-template-columns:minmax(66px,86px) minmax(0,1fr) 25px 31px;gap:5px;font-size:10px}
+  .career-bar-percent{font-size:9px}
+  .candidate-progress{grid-template-columns:1fr 36px;gap:7px}
+  .candidate-progress-meter{grid-column:1/2;grid-row:2}
+  .candidate-progress>[data-check-percent]{grid-column:2;grid-row:2}
+  .candidate-progress button{grid-column:1/-1;justify-self:end}
+}
