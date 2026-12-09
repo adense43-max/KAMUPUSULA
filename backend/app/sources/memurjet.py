@@ -168,7 +168,7 @@ def _listing_url(value):
     slug = match.group(1).casefold()
     # Exclude role/city category pages (e.g. /beden-iscisi, /teknisyen).
     # Detail slugs normally carry an institution, an announcement verb, or a count.
-    return len(slug) >= 24 and bool(re.search(r"\d|al[ıi]m|alacak|personel|memur|işçi", slug, re.I))
+    return len(slug) >= 18 and bool(re.search(r"\d|al[ıi]m|alacak|personel|memur|işçi", slug, re.I))
 
 
 def _is_pdf_card(label, href):
