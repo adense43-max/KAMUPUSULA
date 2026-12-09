@@ -148,3 +148,9 @@ def test_html_position_table_preserves_all_sixteen_rows():
     assert len(details) == 16
     assert details[0]["position"] == "Unvan 1"
     assert details[-1]["vacancy_count"] == 16
+
+
+def test_academic_titles_are_recognized_as_positions():
+    assert memurjet._is_position_title("Profesör")
+    assert memurjet._is_position_title("Doçent")
+    assert memurjet._is_position_title("Araştırma Görevlisi")
