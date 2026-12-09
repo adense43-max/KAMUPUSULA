@@ -31,6 +31,21 @@ main{flex:1;min-width:0;padding:24px;max-width:1480px;margin:0 auto;width:100%}.
   </div>
   <div id="bridge-script-status" class="small muted" style="margin-top:10px">Aktarılan ilanlar yine yönetici onay kuyruğuna alınır; otomatik yayımlanmaz.</div>
  </div>
+ <div class="card" style="margin-bottom:16px;border:1px solid var(--primary)">
+  <div class="between" style="gap:16px;flex-wrap:wrap;align-items:center">
+   <div style="min-width:240px;flex:1">
+    <h3>Google Apps Script otomasyonu</h3>
+    <p class="small muted">GitHub Actions kotasını kullanmadan Kariyer Kapısı ilanlarını altı saatte bir taramak için Google otomasyonunu buradan hazırlayın. Kod ve aktarım anahtarı yalnızca oturum açmış yöneticiye sunulur. İlanlar mevcut onay kuyruğuna aktarılır.</p>
+    <div id="apps-script-status" class="small muted">Kurulum paketi hazır olduğunda Google Apps Script sayfasını açıp bir defalık yetkilendirme yapın.</div>
+   </div>
+   <div class="row" style="flex-wrap:wrap">
+    <button id="apps-script-open" class="primary">Google Apps Script'i aç</button>
+    <button id="apps-script-download">Otomasyon kodunu indir</button>
+    <button id="apps-script-token">Aktarım anahtarını kopyala</button>
+   </div>
+  </div>
+  <div class="small muted" style="margin-top:10px">Kurulum: Kodu Apps Script projesindeki Code.gs dosyasına ekleyin. Proje Ayarları → Komut dosyası özellikleri bölümünde KAMUPUSULA_INGEST_TOKEN anahtarını tanımlayın. Ardından setupKamuPusulaTrigger fonksiyonunu bir kez çalıştırıp Google izinlerini onaylayın.</div>
+ </div>
  <div class="grid g5" style="margin-bottom:16px">
   <div class="card stat"><small>Robot durumu</small><strong id="scraper-state" style="font-size:20px">Kontrol ediliyor</strong><em id="scraper-updated">Henüz tarama yok</em></div>
   <div class="card stat"><small>Bulunan ilan</small><strong id="scraper-found">—</strong><em>Kaynakta tespit edilen</em></div>
@@ -168,6 +183,36 @@ $('bridge-script-download').onclick=async()=>{
   say('Kişisel Kariyer Kapısı aktarım betiği indirildi.');
  }catch(e){$('bridge-script-status').textContent=e.message;say(e.message,true)}
  finally{button.disabled=false;button.textContent='Kişisel Tampermonkey betiğini indir'}
+};
+let appsScriptSetupCache=null;
+async function getAppsScriptSetup(){
+ if(!appsScriptSetupCache)appsScriptSetupCache=await api('/admin/ingest/kariyer-kapisi/apps-script-setup');
+ return appsScriptSetupCache;
+}
+$('apps-script-open').onclick=()=>window.open('https://script.google.com/home/projects/create','_blank','noopener');
+$('apps-script-download').onclick=async()=>{
+ const b=$('apps-script-download');b.disabled=true;b.textContent='Hazırlanıyor…';
+ try{
+  const data=await getAppsScriptSetup();
+  const blob=new Blob([data.script],{type:'text/javascript;charset=utf-8'});
+  const url=URL.createObjectURL(blob);const a=document.createElement('a');
+  a.href=url;a.download='KamuPusula-KariyerKapisi.gs';document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  $('apps-script-status').textContent='Otomasyon kodu indirildi. Apps Script projesinde Code.gs içine aktarın.';
+  say('Google Apps Script otomasyon kodu indirildi.');
+ }catch(e){$('apps-script-status').textContent=e.message;say(e.message,true)}
+ finally{b.disabled=false;b.textContent='Otomasyon kodunu indir'}
+};
+$('apps-script-token').onclick=async()=>{
+ const b=$('apps-script-token');b.disabled=true;
+ try{
+  const data=await getAppsScriptSetup();
+  if(!navigator.clipboard||!navigator.clipboard.writeText)throw Error('Bu tarayıcı panoya kopyalamayı desteklemiyor. Admin panelini HTTPS üzerinden açın.');
+  await navigator.clipboard.writeText(data.token);
+  $('apps-script-status').textContent='Aktarım anahtarı panoya kopyalandı. Apps Script > Proje Ayarları > Komut dosyası özellikleri alanına KAMUPUSULA_INGEST_TOKEN adıyla yapıştırın. Anahtarı kimseyle paylaşmayın.';
+  say('Aktarım anahtarı panoya kopyalandı.');
+ }catch(e){$('apps-script-status').textContent=e.message;say(e.message,true)}
+ finally{b.disabled=false}
 };
 const catalogKinds={institution:'Kurum',category:'Kategori',city:'İl',position:'Pozisyon',kpss:'KPSS'};
 let catalogRows=[],contentRows=[],notificationRows=[],editingNotificationId=null;
