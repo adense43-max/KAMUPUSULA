@@ -283,11 +283,11 @@ def _detail(url, listing_title):
     # explicitly present in the page text; never manufacture empty cards.
     facts = {}
     patterns = {
-        "vacancy_count": r"(?:Kadro|Kontenjan)\s+(\d[\d.]*)\s*(?:kişi|kadro)?",
-        "city": r"(?:Çalışma yeri|Görev yeri|İl)\s+([A-ZÇĞİÖŞÜ][^|]{1,45}?)(?=\s+(?:KPSS|İstihdam|Çalışma şekli|Başlangıç|Son başvuru)|$)",
-        "recruitment_type": r"(?:İstihdam|İstihdam türü)\s+([^|]{2,80}?)(?=\s+(?:Çalışma şekli|KPSS|Başlangıç|Son başvuru)|$)",
-        "work_type": r"(?:Çalışma şekli|Çalışma düzeni)\s+([^|]{2,80}?)(?=\s+(?:KPSS|İstihdam|Başlangıç|Son başvuru)|$)",
-        "kpss": r"KPSS\s+([^|]{2,100}?)(?=\s+(?:İstihdam|Çalışma şekli|Başlangıç|Son başvuru)|$)",
+        "vacancy_count": r"(?:Kadro|Kontenjan)\s*[:：]?\s*(\d[\d.]*)\s*(?:kişi|kadro)?",
+        "city": r"(?:Çalışma yeri|Görev yeri|İl)\s*[:：]?\s*([A-ZÇĞİÖŞÜ][^|]{1,45}?)(?=\s+(?:KPSS|İstihdam|Çalışma şekli|Başlangıç|Son başvuru)|$)",
+        "recruitment_type": r"(?:İstihdam|İstihdam türü)\s*[:：]?\s*([^|]{2,80}?)(?=\s+(?:Çalışma şekli|KPSS|Başlangıç|Son başvuru)|$)",
+        "work_type": r"(?:Çalışma şekli|Çalışma düzeni)\s*[:：]?\s*([^|]{2,80}?)(?=\s+(?:KPSS|İstihdam|Başlangıç|Son başvuru)|$)",
+        "kpss": r"KPSS\s*[:：]?\s*([^|]{2,100}?)(?=\s+(?:İstihdam|Çalışma şekli|Başlangıç|Son başvuru)|$)",
     }
     for key, pattern in patterns.items():
         value = _first_value(text_all, pattern)
@@ -297,8 +297,8 @@ def _detail(url, listing_title):
     if vacancy:
         try: vacancy_count = int(re.sub(r"\D", "", vacancy))
         except ValueError: pass
-    start_value = _first_value(text_all, r"Başlangıç\s+([^|]{4,120})")
-    end_value = _first_value(text_all, r"Son başvuru\s+([^|]{4,120})")
+    start_value = _first_value(text_all, r"Başlangıç\s*[:：]?\s*([^|]{4,120})")")
+    end_value = _first_value(text_all, r"Son başvuru\s*[:：]?\s*([^|]{4,120})")")
     application_start = _date(start_value)
     application_end = _date(end_value)
     position_section = _find_section(sections, "pozisyon", "kadro")
