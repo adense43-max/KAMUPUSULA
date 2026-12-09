@@ -1745,6 +1745,7 @@ def main():
     # Original editorial knowledge base: practical decision guides written for
     # candidates, not thin keyword landing pages. Each page includes a distinct
     # workflow, examples, checklists, caveats and links to primary sources.
+    guide_paths = []
     original_guides = [
       ("/ilan-okuma-ve-uygunluk-kontrolu/","Kamu Personel İlanı Nasıl Okunur? Adaylar İçin Uygunluk Kontrol Rehberi","Bir kamu personel alım ilanını baştan sona inceleme; kadro, öğrenim, bölüm, KPSS, yaş, belge, takvim ve başvuru yöntemini tek tek doğrulama rehberi.",
        """<p>Bir personel alım ilanını değerlendirirken yalnızca unvanı veya başlıktaki “memur alımı” ifadesini okumak yeterli değildir. Başvuru hakkını çoğu zaman ilan metninin farklı bölümlerine dağılmış koşullar birlikte belirler. Bu rehber, ilanı sistemli biçimde incelemek ve başvuru öncesinde kendi kontrol kaydınızı oluşturmak için hazırlanmıştır.</p>
@@ -1801,7 +1802,6 @@ def main():
     ]
     for guide in original_guides:
         guide_paths.append(publish_guide(*guide))
-    guide_paths = []
     for guide in guides:
         guide_paths.append(publish_guide(*guide))
 
