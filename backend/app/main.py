@@ -28,7 +28,7 @@ from .sources.kariyer_kapisi import (
 from .sources.kariyer_kapisi import (
     fetch_kariyer_kapisi_announcements as fetch_memurobotu_announcements,
 )
-from .sources.kamu1 import fetch_kamu1_announcements, source_status as kamu1_source_status
+from .sources.sbb_kamu_ilan import SOURCE_NAME as SBB_SOURCE_NAME, normalize_sbb_record
 from .sources.official import _get_pdf
 from .ai_parser import ai_enabled, enrich_candidate, enrich_candidate_with_rules, max_ai_candidates, summarize_notice_detailed
 from .summary_queue import summary_queue_stats
@@ -76,34 +76,14 @@ async def _automatic_memurobotu_loop():
 async def lifespan(app: FastAPI):
     # AI enrichment remains disabled; scheduled source scanning is independently configurable.
     init_db()
-    # Keep legacy aggregator records for audit/review, but do not continue publishing
-    # them as if they came from the now-exclusive Kariyer Kapısı source.
-    with connect() as db:
-        db.execute("""UPDATE listings SET status='pending'
-            WHERE source_url LIKE ? OR source_url LIKE ? OR source_url LIKE ?
-               OR source_name IN ('MemuRobotu','MemuRobotu (ikincil kaynak)','MemurAlım',
-                                  'MemurAlım (ikincil kaynak)','MemurAlım – Tüm kamu personel ilanları')""",
-            ("https://memurobotu.com/%", "https://www.memurobotu.com/%", "https://memuralim.com.tr/%"))
+    # SBB Kamu İlan is the only active source. Capture occurs in the user's browser
+    # so session-bound detail pages and PDF files can be read without server-side bypasses.
     seed_default_guide_content()
-    # Legacy MemuRobotu repair is intentionally disabled: Kariyer Kapısı is the sole source.
-    scanner_task = None
-    kamu1_bootstrap_task = None
-    auto_scan_enabled = os.getenv("KAMUPUSULA_AUTO_SCAN_ENABLED", "false").lower() == "true"
-    print("[Kariyer Kapısı] otomatik tarama yapılandırması:", "açık" if auto_scan_enabled else "kapalı")
-    if auto_scan_enabled:
-        scanner_task = asyncio.create_task(_automatic_memurobotu_loop())
-    if os.getenv("KAMU1_BOOTSTRAP_SCAN_ONCE", "false").lower() == "true":
-        kamu1_bootstrap_task = asyncio.create_task(_startup_kamu1_scan_once())
+    print("[SBB Kamu İlan] otomatik sunucu taraması kapalı; tarayıcı aktarımı hazır.")
     try:
         yield
     finally:
-        for task in (scanner_task, kamu1_bootstrap_task):
-            if task:
-                task.cancel()
-                try:
-                    await task
-                except asyncio.CancelledError:
-                    pass
+        pass
 
 
 app = FastAPI(title="KamuPusula API", version="0.2.0", lifespan=lifespan)
@@ -1044,7 +1024,9 @@ def memurobotu_components():
 
 @app.get("/sources")
 def public_sources():
-    return source_status()
+    return [{"name": SBB_SOURCE_NAME, "url": "https://kamuilan.sbb.gov.tr",
+             "status": "browser_capture_required",
+             "description": "İlan listesi, ayrıntı ve erişilebilen PDF metinleri tarayıcı aktarımıyla alınır."}]
 
 
 @app.get("/health")
@@ -1631,6 +1613,11 @@ def _listing_status_counts():
     return counts
 
 
+_SBB_JOB = {"status": "idle", "job_id": None, "started_at": None,
+           "finished_at": None, "result": None, "error": None,
+           "progress": 0, "stage": "idle", "completed": 0, "total": 0,
+           "trigger": "browser", "inserted_titles": []}
+
 _MEMUROBOTU_JOB = {"status": "idle", "job_id": None, "started_at": None,
                      "finished_at": None, "result": None, "error": None,
                      "progress": 0, "stage": "idle", "completed": 0, "total": 0,
@@ -2041,13 +2028,8 @@ def memurobotu_scan_status(request: Request, x_admin_token: str | None = Header(
 
 @app.post("/admin/ingest/all")
 def ingest_all(request: Request, x_admin_token: str | None = Header(default=None)):
-    """Scan only the public Kariyer Kapısı active recruitment listings."""
     require_admin(request, x_admin_token)
-    try:
-        candidates = fetch_memurobotu_announcements()
-    except Exception as exc:
-        raise HTTPException(502, f"Kariyer Kapısı şu anda okunamadı: {type(exc).__name__}: {str(exc)[:300]}") from exc
-    return {"source":"Kariyer Kapısı – Kamu İşe Alım",**_ingest_candidates(candidates,"Kariyer Kapısı")}
+    raise HTTPException(409, "Tek kaynak SBB Kamu İlan. Tarama, SBB portalında açılan tarayıcı aktarım düğmesinden başlatılır.")}
 
 
 
