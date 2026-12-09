@@ -267,7 +267,7 @@ def fetch_kariyer_kapisi_html_announcements(progress_callback=None):
                     "yayinTarihi": None,
                     "ilanTuru": "Kariyer Kapısı",
                 }
-                detail_url = urljoin(SITE_URL, "/IlanDetay?i=" + guid)
+                detail_url = href
                 try:
                     detail_response = detail_page.goto(detail_url, wait_until="domcontentloaded", timeout=45000)
                     if detail_response and detail_response.status >= 400:
