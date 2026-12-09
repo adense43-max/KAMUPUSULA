@@ -1165,8 +1165,8 @@ def check_listing_eligibility(listing_id: int, profile: EligibilityProfile):
     # Profile data is used only for this request and is never written to the database.
     with connect() as db:
         row = db.execute(
-            f"SELECT eligibility_rules FROM listings WHERE id=? AND status='approved' AND {_ACTIVE_DEADLINE_SQL}",
-            (listing_id, _istanbul_today()),
+            "SELECT eligibility_rules FROM listings WHERE id=? AND status='approved'",
+            (listing_id,),
         ).fetchone()
     if row is None:
         raise HTTPException(404, "Yayımlanmış ilan bulunamadı")
