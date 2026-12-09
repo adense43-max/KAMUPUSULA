@@ -28,9 +28,9 @@ def _is_listing_page(url: str) -> bool:
     return p.netloc.endswith("kamuilantakip.com") and p.path.rstrip("/") == "/ilanlar"
 
 def _date(text: str, label: str) -> str | None:
-    m = re.search(label + r"\\s*[:：]?\\s*(\\d{1,2})[./-](\\d{1,2})[./-](\\d{4})", text, re.I)
+    m = re.search(label + r"\s*[:：]?\s*(\d{1,2})[./-](\d{1,2})[./-](\d{4})", text, re.I)
     if not m:
-        m = re.search(label + r"\\s*[:：]?\\s*(\\d{1,2})\\s+(Ocak|Şubat|Mart|Nisan|Mayıs|Haziran|Temmuz|Ağustos|Eylül|Ekim|Kasım|Aralık)\\s+(\\d{4})", text, re.I)
+        m = re.search(label + r"\s*[:：]?\s*(\d{1,2})\s+(Ocak|Şubat|Mart|Nisan|Mayıs|Haziran|Temmuz|Ağustos|Eylül|Ekim|Kasım|Aralık)\s+(\d{4})", text, re.I)
         if m:
             months = {"ocak":"01","şubat":"02","mart":"03","nisan":"04","mayıs":"05","haziran":"06","temmuz":"07","ağustos":"08","eylül":"09","ekim":"10","kasım":"11","aralık":"12"}
             try: return f"{m.group(3)}-{months[m.group(2).casefold()]}-{int(m.group(1)):02d}"
@@ -83,15 +83,15 @@ def scan(progress=None):
             for node in soup(["script","style","noscript","svg","nav","footer"]): node.decompose()
             title_node = soup.find("h1") or soup.find("title")
             title = title_node.get_text(" ", strip=True) if title_node else anchor_title
-            title = re.sub(r"\\s*\\|\\s*Kamu İlan Takip.*$", "", title, flags=re.I).strip()
-            full_text = soup.get_text("\\n", strip=True)
+            title = re.sub(r"\s*\|\s*Kamu İlan Takip.*$", "", title, flags=re.I).strip()
+            full_text = soup.get_text("\n", strip=True)
             # Find the institution value from the explicit metadata label where available.
             institution = ""
-            lines = [re.sub(r"\\s+"," ",x).strip() for x in full_text.splitlines() if x.strip()]
+            lines = [re.sub(r"\s+"," ",x).strip() for x in full_text.splitlines() if x.strip()]
             for i, line in enumerate(lines):
-                if re.search(r"^(ilan sahibi|kurum|işveren|ilanı veren kurum)\\s*:?$", line, re.I) and i+1 < len(lines):
+                if re.search(r"^(ilan sahibi|kurum|işveren|ilanı veren kurum)\s*:?$", line, re.I) and i+1 < len(lines):
                     institution = lines[i+1]; break
-                m = re.match(r"^(ilan sahibi|kurum|işveren|ilanı veren kurum)\\s*:\\s*(.+)$", line, re.I)
+                m = re.match(r"^(ilan sahibi|kurum|işveren|ilanı veren kurum)\s*:\s*(.+)$", line, re.I)
                 if m: institution = m.group(2); break
             if not institution:
                 institution = next((x for x in lines if x and x.casefold() not in (title.casefold(), "ilan metninin tamamı")), "Kurum bilgisi kaynak sayfasında belirtilmemiş")
@@ -104,7 +104,7 @@ def scan(progress=None):
                     break
             city = None
             for line in lines:
-                m = re.match(r"^(şehir|il)\\s*:\\s*(.+)$", line, re.I)
+                m = re.match(r"^(şehir|il)\s*:\s*(.+)$", line, re.I)
                 if m: city=m.group(2); break
             start = _date(full_text, r"(?:başvuru başlangıç tarihi|duyuru başlangıç tarihi|başvuruların başlangıç tarihi)")
             end = _date(full_text, r"(?:son başvuru tarihi|başvuru bitiş tarihi|son başvuru)")
