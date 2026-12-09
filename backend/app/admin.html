@@ -24,6 +24,13 @@ main{flex:1;min-width:0;padding:24px;max-width:1480px;margin:0 auto;width:100%}.
  <div class="card" style="background:linear-gradient(120deg,#173b60,#0e7c74);color:#fff;border:0;padding:22px 24px;margin-bottom:16px">
   <div class="between" style="align-items:center;gap:18px;flex-wrap:wrap"><div><div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.8;font-weight:700">KamuPusula · Veri robotu</div><h2 style="font-size:22px;line-height:1.3;color:#fff;margin:8px 0">Kariyer Kapısı ilanlarını içeri aktar</h2><div style="font-size:13px;opacity:.85;max-width:620px">Robot yalnızca Kariyer Kapısı ilan liste ve detay sayfalarını okur. PDF incelemesi, başka sitelerde tarama veya yapay zekâ işlemi yapmaz.</div></div><button id="scraper-run" class="primary" style="background:#fff;color:#145b58;border-color:#fff;padding:12px 20px;font-size:14px">▶ Taramayı başlat</button></div>
  </div>
+ <div class="card" style="margin-bottom:16px;border:1px solid var(--border)">
+  <div class="between" style="gap:16px;flex-wrap:wrap">
+   <div style="min-width:240px;flex:1"><h3>Tarayıcı üzerinden güvenli aktarım</h3><p class="small muted">Render sunucusundan Kariyer Kapısı API'sine bağlantı zaman aşımına uğradığı için, herkese açık ilanları kendi tarayıcınızdan alan yardımcı betik hazırlandı. Betik yalnızca ilan verisini gönderir; aday hesabı veya başvuru bilgisi okumaz. Kişisel anahtarınız indirdiğiniz betiğe eklenir.</p><p class="small muted">Önce <a href="https://www.tampermonkey.net/" target="_blank" rel="noopener noreferrer">Tampermonkey</a> kurulu olmalıdır. Betiği kurduktan sonra Kariyer Kapısı ilan sayfasında çıkan KamuPusula düğmesine basın.</p></div>
+   <button id="bridge-script-download" class="primary">Kişisel Tampermonkey betiğini indir</button>
+  </div>
+  <div id="bridge-script-status" class="small muted" style="margin-top:10px">Aktarılan ilanlar yine yönetici onay kuyruğuna alınır; otomatik yayımlanmaz.</div>
+ </div>
  <div class="grid g5" style="margin-bottom:16px">
   <div class="card stat"><small>Robot durumu</small><strong id="scraper-state" style="font-size:20px">Kontrol ediliyor</strong><em id="scraper-updated">Henüz tarama yok</em></div>
   <div class="card stat"><small>Bulunan ilan</small><strong id="scraper-found">—</strong><em>Kaynakta tespit edilen</em></div>
@@ -148,6 +155,20 @@ async function loadScraperStatus(){try{const s=await api('/admin/ingest/kariyer-
 async function watchScan(){try{const s=await api('/admin/ingest/kariyer-kapisi/status');renderScraperState(s);if(s.status==='running'){const label={queued:'Tarama kuyruğa alındı',connecting:'Kariyer Kapısı sitesine bağlanılıyor',listing:'İlan liste sayfaları taranıyor',details:'İlan kartlarının detayları alınıyor',saving:'İlanlar veritabanına kaydediliyor'}[s.stage]||'Tarama devam ediyor';if(lastScraperStage!==s.stage){addScraperEvent(label);lastScraperStage=s.stage}scraperTimer=setTimeout(watchScan,1800);return}scraperTimer=null;if(s.status==='completed'){addScraperEvent('Tarama tamamlandı. Yeni: '+((s.result||{}).inserted_pending||0)+' · yinelenen: '+((s.result||{}).duplicates_skipped||0),'success');await Promise.all([loadSources(),loadQueue(),loadListings(),loadDashboard()])}else if(s.status==='partial'){addScraperEvent('Tarama kısmi tamamlandı: '+(s.error||'Bazı sayfalar doğrulanamadı'),'error');await Promise.all([loadSources(),loadQueue(),loadListings(),loadDashboard()])}else if(s.status==='failed'){addScraperEvent('Tarama başarısız: '+(s.error||'Bilinmeyen hata'),'error')} }catch(e){scraperTimer=setTimeout(watchScan,5000);addScraperEvent(e.message,'error')}}
 async function runScan(){if($('scraper-run').disabled)return;if(!confirm('Kariyer Kapısı ilan listesi ve detay sayfaları taranarak KamuPusula’ya aktarılsın mı? Yalnızca bu siteden veri alınır; PDF ve diğer siteler taranmaz.'))return;$('scraper-run').disabled=true;addScraperEvent('Tarama başlatma isteği gönderildi.');try{const started=await api('/admin/ingest/kariyer-kapisi',{method:'POST'});addScraperEvent(started.status==='running'?'Devam eden tarama izleniyor.':'Tarama başlatıldı.');if(!scraperTimer)watchScan()}catch(e){$('scraper-run').disabled=false;addScraperEvent(e.message,'error');$('scraper-error').textContent=e.message;$('scraper-error').classList.remove('hidden')}}
 $('scraper-run').onclick=runScan;$('scraper-refresh').onclick=loadScraperStatus;$('scraper-clear-log').onclick=()=>{scraperEvents=[];renderScraperEvents()};
+$('bridge-script-download').onclick=async()=>{
+ const button=$('bridge-script-download');button.disabled=true;button.textContent='Betiğin hazırlanması bekleniyor…';
+ try{
+  const result=await api('/admin/ingest/kariyer-kapisi/userscript');
+  if(!result.script)throw Error('Kişisel betik oluşturulamadı.');
+  const blob=new Blob([result.script],{type:'text/javascript'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download='KamuPusula-KariyerKapisi.user.js';document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  $('bridge-script-status').textContent='Kişisel betik indirildi. Tampermonkey içinden içe aktarın; ardından Kariyer Kapısı ilan sayfasında KamuPusula düğmesine basın.';
+  say('Kişisel Kariyer Kapısı aktarım betiği indirildi.');
+ }catch(e){$('bridge-script-status').textContent=e.message;say(e.message,true)}
+ finally{button.disabled=false;button.textContent='Kişisel Tampermonkey betiğini indir'}
+};
 const catalogKinds={institution:'Kurum',category:'Kategori',city:'İl',position:'Pozisyon',kpss:'KPSS'};
 let catalogRows=[],contentRows=[],notificationRows=[],editingNotificationId=null;
 async function loadCatalog(){try{catalogRows=await api('/admin/catalog');renderCatalog()}catch(e){say(e.message,true)}}
