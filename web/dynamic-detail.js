@@ -27,15 +27,19 @@
     catch (_) { return ''; }
   };
   function section(heading, content) {
-    const wrap = el('section', null, 'dynamic-detail-section detail-content-card');
-    wrap.append(el('h2', heading));
+    const wrap = el('details', null, 'dynamic-detail-section detail-content-card detail-accordion');
+    const summary = el('summary', null, 'detail-accordion-summary');
+    summary.append(el('span', heading), el('span', 'Aç', 'detail-accordion-hint'));
+    wrap.append(summary);
+    const body = el('div', null, 'detail-accordion-body');
     if (Array.isArray(content)) {
       const ul = el('ul');
       content.forEach(value => { if (value) ul.append(el('li', value)); });
-      wrap.append(ul);
+      body.append(ul);
     } else if (content) {
-      wrap.append(el('p', content));
+      body.append(el('p', content));
     }
+    wrap.append(body);
     root.append(wrap);
   }
   function sourceCard(heading, content, links) {
@@ -45,13 +49,17 @@
       url: safeHttps(link && link.url)
     })).filter(link => link.url) : [];
     if (!String(heading || '').trim() || (!values.length && !validLinks.length)) return;
-    const card = el('article', null, 'source-detail-card detail-content-card' + (heading === 'Başvuru öncesi aday kontrol listesi' ? ' candidate-checklist-card' : ''));
-    card.append(el('h3', heading));
+    const card = el('details', null, 'source-detail-card detail-content-card detail-accordion' + (heading === 'Başvuru öncesi aday kontrol listesi' ? ' candidate-checklist-card' : ''));
+    const summary = el('summary', null, 'detail-accordion-summary');
+    const total = values.length + validLinks.length;
+    summary.append(el('span', heading), el('span', total + ' bilgi', 'detail-accordion-count'));
+    card.append(summary);
+    const body = el('div', null, 'detail-accordion-body');
     if (values.length) {
       const ul = el('ul');
       for (let i = 0; i < values.length; i++) {
         const value = values[i];
-        if (/^son başvuru$/i.test(value) && values[i + 1] && /(?:\\d{1,2}\\s+(?:ocak|şubat|subat|mart|nisan|mayıs|mayis|haziran|temmuz|ağustos|agustos|eylül|eylul|ekim|kasım|kasim|aralık|aralik)\\b|\\d{1,2}[./-]\\d{1,2}[./-]\\d{2,4})/i.test(values[i + 1])) {
+        if (/^(?:son başvuru|son başvuru tarihi|başvuru bitiş tarihi)$/i.test(value) && values[i + 1]) {
           const pair = el('li', null, 'source-detail-pair');
           pair.append(el('strong', value), el('span', values[i + 1]));
           ul.append(pair);
@@ -60,18 +68,19 @@
           ul.append(el('li', value));
         }
       }
-      card.append(ul);
+      body.append(ul);
     }
     if (validLinks.length) {
-      const ul = el('ul');
+      const ul = el('ul', null, 'source-detail-link-list');
       validLinks.forEach(link => {
         const li = el('li');
         const a = el('a', link.label || 'Bağlantıyı aç');
         a.href = link.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
         li.append(a); ul.append(li);
       });
-      card.append(ul);
+      body.append(ul);
     }
+    card.append(body);
     root.append(card);
   }
   async function load() {
@@ -174,16 +183,20 @@
       sourceCard('Kurum ve duyuru bağlantıları', [], otherOfficialLinks);
       const sourcePageUrl = safeHttps(sourceDetails.source_page_url || item.source_url);
       if (sourceDetails.content_note || sourcePageUrl || sourceDetails.fetched_at) {
-        const note = el('section', null, 'source-detail-card');
-        note.append(el('h3', 'Kaynak ve güncellik'));
-        if (sourceDetails.content_note) note.append(el('p', sourceDetails.content_note));
+        const note = el('details', null, 'source-detail-card detail-content-card detail-accordion');
+        const summary = el('summary', null, 'detail-accordion-summary');
+        summary.append(el('span', 'Kaynak ve güncellik'), el('span', 'Kaynak bilgisi', 'detail-accordion-count'));
+        note.append(summary);
+        const body = el('div', null, 'detail-accordion-body');
+        if (sourceDetails.content_note) body.append(el('p', sourceDetails.content_note));
         if (sourcePageUrl) {
           const p = el('p');
           const a = el('a', 'MemurJet ilan detayını aç ↗');
           a.href = sourcePageUrl; a.target = '_blank'; a.rel = 'nofollow noopener noreferrer';
-          p.append(a); note.append(p);
+          p.append(a); body.append(p);
         }
-        if (sourceDetails.fetched_at) note.append(el('p', 'KamuPusula son kontrol: ' + date(sourceDetails.fetched_at)));
+        if (sourceDetails.fetched_at) body.append(el('p', 'KamuPusula son kontrol: ' + date(sourceDetails.fetched_at)));
+        note.append(body);
         root.append(note);
       }
       const application = safeHttps(item.application_method);
