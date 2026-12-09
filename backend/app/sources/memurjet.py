@@ -542,12 +542,14 @@ def _detail(url, listing_title):
         )
         if official:
             official_links.append(link)
-        application = external and (
-            host in {"kariyerkapisi.gov.tr", "www.kariyerkapisi.gov.tr",
-                     "turkiye.gov.tr", "www.turkiye.gov.tr",
-                     "iskur.gov.tr", "esube.iskur.gov.tr"}
-            or re.search(r"başvur|basvur|kariyer|apply|e-devlet|işkur", label, re.I)
-        )
+        # Never infer the application destination from a familiar platform host.
+        # Accept only links whose own visible label explicitly identifies an
+        # application action; unrelated links to Kariyer Kapısı/e-Devlet must not
+        # become the apply URL merely because of their hostname.
+        application = external and bool(re.search(
+            r"başvur(?:u|uya|ular)?(?:\s+(?:yap|et|için| bağlantısı))?|basvur(?:u|uya|ular)?(?:\s+(?:yap|et|icin|baglantisi))?|apply\s+now|başvuru\s+ekranı|basvuru\s+ekrani",
+            label, re.I
+        ))
         if application:
             application_links.append(link)
     facts["application_start_date"] = application_start
