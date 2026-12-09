@@ -374,8 +374,8 @@
       for(let i=0;i<values.length;i++){
         const raw=display(values[i]);if(!raw)continue;
         const cleaned=raw.replace(/^[\\s–—-]+/,'').trim();
-        const inline=cleaned.match(/^(son başvuru(?: tarihi)?|başvuru bitiş tarihi)\\s*[:：-]\\s*(.+)$/i);
-        const label=/^(son başvuru|son başvuru tarihi|başvuru bitiş tarihi)$/i.test(cleaned);
+        const inline=cleaned.match(/^(son başvuru(?: tarihi)?|başvuru bitiş tarihi|başvuru(?: başlangıç)? tarihi|başvuru başlangıcı|başlangıç tarihi)\\s*[:：-]\\s*(.+)$/i);
+        const label=/^(son başvuru(?: tarihi)?|başvuru bitiş tarihi|başvuru(?: başlangıç)? tarihi|başvuru başlangıcı|başlangıç tarihi)$/i.test(cleaned);
         if(inline||(label&&values[i+1])){
           const li=document.createElement('li');li.className='source-detail-pair';
           const b=document.createElement('b');b.textContent=inline?inline[1]:cleaned;
