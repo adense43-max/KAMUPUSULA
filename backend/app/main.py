@@ -1779,6 +1779,92 @@ async def ingest_kariyer_kapisi_from_browser(payload: dict, request: Request):
     }
 
 
+@app.post("/ingest/kariyer-kapisi/github-actions")
+async def ingest_kariyer_kapisi_from_github_actions(payload: dict, request: Request):
+    """Accept public Kariyer Kapisi records from the repository's scheduled GitHub workflow using OIDC."""
+    authorization = request.headers.get("authorization", "")
+    if not authorization.startswith("Bearer "):
+        raise HTTPException(401, "GitHub Actions kimlik doğrulaması gerekli")
+    token = authorization[7:].strip()
+    if not token or len(token) > 20000:
+        raise HTTPException(401, "GitHub Actions kimlik belirteci geçersiz")
+    try:
+        import jwt
+        jwks = jwt.PyJWKClient(
+            "https://token.actions.githubusercontent.com/.well-known/jwks",
+            cache_jwk_set=True, lifespan=3600, timeout=8
+        )
+        signing_key = jwks.get_signing_key_from_jwt(token)
+        claims = jwt.decode(
+            token, signing_key.key, algorithms=["RS256"],
+            audience="kamupusula-kariyer-ingest",
+            issuer="https://token.actions.githubusercontent.com",
+            options={"require": ["exp", "iat", "iss", "aud", "sub"]}
+        )
+    except Exception as exc:
+        raise HTTPException(401, "GitHub Actions kimlik belirteci doğrulanamadı") from exc
+    if (claims.get("repository") != "adense43-max/KAMUPUSULA"
+            or str(claims.get("repository_id")) != "1482065008"
+            or claims.get("ref") != "refs/heads/main"
+            or claims.get("workflow_ref") !=
+               "adense43-max/KAMUPUSULA/.github/workflows/kariyer-kapisi-mirror.yml@refs/heads/main"
+            or claims.get("event_name") not in {"schedule", "workflow_dispatch", "push"}):
+        raise HTTPException(403, "Bu GitHub iş akışının ilan aktarım yetkisi yok")
+    try:
+        content_length = int(request.headers.get("content-length", "0") or 0)
+    except ValueError:
+        content_length = 0
+    if content_length > 25 * 1024 * 1024:
+        raise HTTPException(413, "Aktarım boyutu 25 MB sınırını aşıyor")
+    records = payload.get("records")
+    if not isinstance(records, list) or not records or len(records) > 1200:
+        raise HTTPException(422, "1-1200 arası ilan kaydı gönderilmelidir")
+    candidates = []
+    errors = []
+    for index, record in enumerate(records):
+        if not isinstance(record, dict):
+            errors.append(f"{index + 1}. kayıt biçimi geçersiz")
+            continue
+        detail_value = record.get("detail") if isinstance(record.get("detail"), dict) else {}
+        if detail_value.get("_readError") or detail_value.get("_positionsReadError") or record.get("_error"):
+            errors.append(f"{index + 1}. kayıt ayrıntısı eksik")
+        try:
+            candidates.append(normalize_public_record(
+                record.get("listing"), detail_value, record.get("positions") or []
+            ))
+        except Exception as exc:
+            errors.append(f"{index + 1}. kayıt: {type(exc).__name__}: {str(exc)[:120]}")
+    if not candidates:
+        mark_browser_scan_status(len(records), 0, "Hiçbir ilan ayrıntısı doğrulanamadı")
+        raise HTTPException(422, "Gönderilen kayıtlardan kullanılabilir ilan üretilemedi")
+    result = await asyncio.to_thread(_ingest_candidates, candidates, "Kariyer Kapısı")
+    error_summary = " | ".join(errors[:15]) if errors else None
+    mark_browser_scan_status(len(records), len(candidates), error_summary)
+    job_id = uuid.uuid4().hex
+    _MEMUROBOTU_JOB.update({
+        "status": "partial" if errors else "completed",
+        "job_id": job_id,
+        "started_at": source_checked_at(),
+        "finished_at": source_checked_at(),
+        "result": result,
+        "error": error_summary,
+        "progress": 100,
+        "stage": "completed",
+        "completed": len(candidates),
+        "total": len(records),
+        "trigger": "github-actions",
+        "inserted_titles": (result.get("inserted_titles") or [])[:200],
+    })
+    _save_automatic_scan_history()
+    return {
+        "source": "Kariyer Kapısı",
+        "received": len(records),
+        "normalized": len(candidates),
+        "errors": errors[:20],
+        **result,
+    }
+
+
 @app.post("/admin/ingest/kariyer-kapisi", status_code=202)
 @app.post("/admin/ingest/memuralim", status_code=202)
 @app.post("/admin/ingest/memurobotu", status_code=202)
