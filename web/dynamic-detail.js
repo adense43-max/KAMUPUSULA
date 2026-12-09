@@ -170,21 +170,26 @@
     const titleText = clean(item.title) || 'Kamu personel alımı';
     const city = clean(item.city);
     const quota = item.vacancy_count ? Number(item.vacancy_count).toLocaleString('tr-TR') + ' kişilik' : '';
-    const positions = Array.isArray(item.positions) ? item.positions.map(p => typeof p === 'string' ? p : clean(p.position || p.title || p.name)).filter(Boolean) : [];
+    const rolePattern = /^(?:destek\\s+personel(?:i|leri)|mühendis|mimar|tekniker|teknisyen|memur|uzman(?:\\s+yardımcısı)?|şoför|aşçı|hemşire|ebe|öğretmen|avukat|operatör|zabıta|itfaiye|koruma\\s+ve\\s+güvenlik\\s+görevlisi|büro\\s+personel(?:i|leri)|işçi|hizmetli)(?:\\b|\\s*\\()/i;
+    const positions = Array.isArray(item.positions) ? [...new Set(item.positions
+      .map(p => typeof p === 'string' ? clean(p) : clean(p.position || p.title || p.name))
+      .filter(value => value && rolePattern.test(value) && !/tüm pozisyonları göster|aranan bölüm|ünvan|kpss|öğrenim|cinsiyet|kontenjan/i.test(value)))] : [];
     const education = clean(rules.education_levels || sourceFacts.education_levels || sourceFacts.education);
     const departments = clean(rules.departments || rules.department_requirement || sourceFacts.departments || sourceFacts.department);
     const scoreTypes = clean(rules.kpss_score_types || rules.kpss_score_type || sourceFacts.kpss_score_types || sourceFacts.kpss_score_type);
     const minScore = clean(rules.kpss_min_score || sourceFacts.kpss_min_score);
     const scoreYear = clean(rules.kpss_year || sourceFacts.kpss_year);
-    const start = item.application_start_date ? date(item.application_start_date) : '';
-    const endValue = item.application_end_date || item.deadline;
+    const startValue = sourceFacts.application_start_date || item.application_start_date;
+    const endValue = sourceFacts.application_end_date || item.application_end_date || item.deadline;
+    const start = startValue ? date(startValue) : '';
     const end = endValue ? date(endValue) : '';
     const method = clean(item.application_method || sourceFacts.application_method);
     const age = rules.age_min || rules.age_max ? (rules.age_min || '—') + ' - ' + (rules.age_max || '—') : '';
     const special = clean(rules.special_conditions || sourceFacts.special_conditions);
     const documents = clean(rules.required_documents || sourceFacts.required_documents);
-    const sectionTexts = (sourceSections || []).filter(s => s && s.title && !/pdf|resm[iî] belge/i.test(s.title))
-      .map(s => ({title: clean(s.title), text: clean(s.content)})).filter(s => s.text);
+    // Raw source-section text is intentionally not used in editorial prose:
+    // those cards may contain mixed labels, counters, chips and adjacent values.
+    // They remain visible below as attributed, expandable source details.
     const facts = [];
     if (education) facts.push('Öğrenim düzeyi: ' + education + '.');
     if (departments) facts.push('Aranan bölüm veya mezuniyet alanları: ' + departments + '.');
@@ -206,8 +211,8 @@
       const h = document.createElement('h3'); h.textContent = heading; article.append(h);
       const p = document.createElement('p'); p.textContent = text; article.append(p);
     };
-    const roleText = positions.length ? 'İlanda yer alan kadro veya pozisyonlar: ' + positions.join('; ') + '. Her pozisyon için belirtilen kontenjan ve nitelikler ayrı değerlendirilmelidir.' :
-      'Pozisyonun ayrıntılı görev tanımı kaynak kartlarında ayrıca verilmişse adaylar bu açıklamaları incelemelidir. Unvanın kapsamı hakkında kaynakta yer almayan görev veya sorumluluklar varsayılmamalıdır.';
+    const roleText = positions.length ? 'Kaynak kartlarında pozisyon unvanı olarak ayrıştırılabilen kadrolar: ' + positions.join('; ') + '. Bu liste yalnızca unvanları gösterir; kontenjan, öğrenim ve özel şartlar her kadro için ayrı kaynak bilgilerinden kontrol edilmelidir.' :
+      'Pozisyon unvanları kaynak kartlarından güvenilir biçimde ayrıştırılamadığı için bu bölümde unvan tahmini yapılmamıştır. Kadro dağılımını aşağıdaki kaynak ilan kartlarından inceleyin.';
     addSection('Alım yapılacak kadro ve görev yeri', roleText);
     const requirementText = facts.length ? facts.join(' ') :
       'İlan kartlarında eğitim, bölüm veya sınav koşullarına ilişkin ayrıntı bulunmayan alanlar için varsayım yapılmamıştır. Adayların kendi mezuniyet ve niteliklerinin duyuruda belirtilen koşullarla örtüşüp örtüşmediğini kurum açıklamasından kontrol etmesi gerekir.';
@@ -216,10 +221,6 @@
       (end ? 'Son başvuru tarihi ' + end + ' şeklindedir. Adayların işlemlerini bu takvime göre tamamlaması gerekir.' : 'Başvuru bitiş tarihi ayrıca doğrulanmalıdır.') :
       'Başvuru başlangıç ve bitiş tarihleri ilan kartlarında doğrulanabilir biçimde bulunmuyorsa adaylar tarih bilgisi için kurumun duyurusunu kontrol etmelidir.';
     addSection('Başvuru tarihleri ve başvuru yöntemi', dateText + (method ? ' Başvuru yöntemi veya adresi: ' + method + '.' : ' Başvurunun hangi kanal üzerinden alınacağı kaynakta açıkça belirtilmemişse ilgili kurum duyurusu esas alınmalıdır.'));
-    if (sectionTexts.length) {
-      const selected = sectionTexts.slice(0, 4).map(s => s.title + ': ' + s.text).join(' ');
-      addSection('İlan kartlarında yer alan ek açıklamalar', selected);
-    }
     addSection('Adaylar için değerlendirme notu', 'Birden fazla kadronun bulunduğu alımlarda genel başlık tek başına başvuru uygunluğunu göstermez. Adayların başvuracakları pozisyona ait öğrenim düzeyini, bölüm koşulunu, varsa KPSS puan türünü ve özel şartları ayrı ayrı karşılaştırması önemlidir. Başvuru öncesinde kişisel bilgiler ile beyan edilen belgelerin doğru ve güncel olması, başvurunun eksiksiz tamamlanmasına yardımcı olur.');
     const note = document.createElement('p'); note.className = 'listing-seo-disclaimer';
     note.textContent = 'Bu içerik KamuPusula tarafından ilan kartlarında yer alan bilgiler esas alınarak özgün biçimde oluşturulmuştur. Resmî duyuru ve kurum açıklamaları başvuru sürecinde önceliklidir.';
