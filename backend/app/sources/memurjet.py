@@ -368,7 +368,7 @@ def _detail(url, listing_title):
     for link in links:
         host = (urlparse(link["url"]).hostname or "").lower()
         if host in HOSTS and link["label"] and link["label"] not in {"İş İlanları", "MemurJet ana sayfa"}:
-            if len(link["label"]) > 4 and not re.search(r"ilan|pozisyon|başvur", link["label"], re.I):
+            if len(link["label"]) > 4 and not re.search(r"ilan|pozisyon|başvur|personel|memur|kamu|al[ıi]m|işçi|kariyer", link["label"], re.I):
                 institution = link["label"]
                 break
     institution = institution or _first_value(text_all, r"(?:Kurum|İlan sahibi)\s+([^|]{3,120})") or "Kurum bilgisi ilan detayında doğrulanacak"
