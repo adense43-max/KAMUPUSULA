@@ -164,6 +164,68 @@
     card.append(body);
     root.append(card);
   }
+  function buildEditorialArticle(item, rules, sourceFacts, sourceSections) {
+    const clean = value => list(value).replace(/\\s+/g, ' ').trim();
+    const institution = clean(item.institution) || 'İlanı yayımlayan kurum';
+    const titleText = clean(item.title) || 'Kamu personel alımı';
+    const city = clean(item.city);
+    const quota = item.vacancy_count ? Number(item.vacancy_count).toLocaleString('tr-TR') + ' kişilik' : '';
+    const positions = Array.isArray(item.positions) ? item.positions.map(p => typeof p === 'string' ? p : clean(p.position || p.title || p.name)).filter(Boolean) : [];
+    const education = clean(rules.education_levels || sourceFacts.education_levels || sourceFacts.education);
+    const departments = clean(rules.departments || rules.department_requirement || sourceFacts.departments || sourceFacts.department);
+    const scoreTypes = clean(rules.kpss_score_types || rules.kpss_score_type || sourceFacts.kpss_score_types || sourceFacts.kpss_score_type);
+    const minScore = clean(rules.kpss_min_score || sourceFacts.kpss_min_score);
+    const scoreYear = clean(rules.kpss_year || sourceFacts.kpss_year);
+    const start = item.application_start_date ? date(item.application_start_date) : '';
+    const endValue = item.application_end_date || item.deadline;
+    const end = endValue ? date(endValue) : '';
+    const method = clean(item.application_method || sourceFacts.application_method);
+    const age = rules.age_min || rules.age_max ? (rules.age_min || '—') + ' - ' + (rules.age_max || '—') : '';
+    const special = clean(rules.special_conditions || sourceFacts.special_conditions);
+    const documents = clean(rules.required_documents || sourceFacts.required_documents);
+    const sectionTexts = (sourceSections || []).filter(s => s && s.title && !/pdf|resm[iî] belge/i.test(s.title))
+      .map(s => ({title: clean(s.title), text: clean(s.content)})).filter(s => s.text);
+    const facts = [];
+    if (education) facts.push('Öğrenim düzeyi: ' + education + '.');
+    if (departments) facts.push('Aranan bölüm veya mezuniyet alanları: ' + departments + '.');
+    if (scoreTypes) facts.push('KPSS puan türü: ' + scoreTypes + '.');
+    if (minScore) facts.push('Asgari KPSS puanı: ' + minScore + (scoreYear ? ' (' + scoreYear + ' yılı)' : '') + '.');
+    if (age) facts.push('Yaş koşulu: ' + age + '.');
+    if (special) facts.push('Pozisyona özel koşullar: ' + special + '.');
+    if (documents) facts.push('İstenen belgeler: ' + documents + '.');
+    const article = document.createElement('article');
+    article.className = 'listing-seo-article';
+    const intro = document.createElement('p');
+    intro.textContent = institution + ' tarafından yayımlanan ' + titleText + ' duyurusu, kamu personel alımlarını takip eden adayların inceleyebileceği güncel ilanlardan biridir. ' +
+      (city ? 'Alımın görev yeri ' + city + ' olarak belirtilmiştir. ' : '') +
+      (quota ? 'Duyuruda toplam ' + quota + ' alım bilgisi bulunmaktadır. ' : '') +
+      'Başvuru yapmayı düşünen adayların, ilan başlığının yanı sıra kadro dağılımını, öğrenim koşullarını ve başvuru takvimini birlikte değerlendirmesi gerekir.';
+    article.append(intro);
+    const addSection = (heading, text) => {
+      if (!text) return;
+      const h = document.createElement('h3'); h.textContent = heading; article.append(h);
+      const p = document.createElement('p'); p.textContent = text; article.append(p);
+    };
+    const roleText = positions.length ? 'İlanda yer alan kadro veya pozisyonlar: ' + positions.join('; ') + '. Her pozisyon için belirtilen kontenjan ve nitelikler ayrı değerlendirilmelidir.' :
+      'Pozisyonun ayrıntılı görev tanımı kaynak kartlarında ayrıca verilmişse adaylar bu açıklamaları incelemelidir. Unvanın kapsamı hakkında kaynakta yer almayan görev veya sorumluluklar varsayılmamalıdır.';
+    addSection('Alım yapılacak kadro ve görev yeri', roleText);
+    const requirementText = facts.length ? facts.join(' ') :
+      'İlan kartlarında eğitim, bölüm veya sınav koşullarına ilişkin ayrıntı bulunmayan alanlar için varsayım yapılmamıştır. Adayların kendi mezuniyet ve niteliklerinin duyuruda belirtilen koşullarla örtüşüp örtüşmediğini kurum açıklamasından kontrol etmesi gerekir.';
+    addSection('Başvuru şartları ve adaylarda aranan nitelikler', requirementText);
+    const dateText = start || end ? (start ? 'Başvuruların başlangıç tarihi ' + start + ' olarak belirtilmiştir. ' : '') +
+      (end ? 'Son başvuru tarihi ' + end + ' şeklindedir. Adayların işlemlerini bu takvime göre tamamlaması gerekir.' : 'Başvuru bitiş tarihi ayrıca doğrulanmalıdır.') :
+      'Başvuru başlangıç ve bitiş tarihleri ilan kartlarında doğrulanabilir biçimde bulunmuyorsa adaylar tarih bilgisi için kurumun duyurusunu kontrol etmelidir.';
+    addSection('Başvuru tarihleri ve başvuru yöntemi', dateText + (method ? ' Başvuru yöntemi veya adresi: ' + method + '.' : ' Başvurunun hangi kanal üzerinden alınacağı kaynakta açıkça belirtilmemişse ilgili kurum duyurusu esas alınmalıdır.'));
+    if (sectionTexts.length) {
+      const selected = sectionTexts.slice(0, 4).map(s => s.title + ': ' + s.text).join(' ');
+      addSection('İlan kartlarında yer alan ek açıklamalar', selected);
+    }
+    addSection('Adaylar için değerlendirme notu', 'Birden fazla kadronun bulunduğu alımlarda genel başlık tek başına başvuru uygunluğunu göstermez. Adayların başvuracakları pozisyona ait öğrenim düzeyini, bölüm koşulunu, varsa KPSS puan türünü ve özel şartları ayrı ayrı karşılaştırması önemlidir. Başvuru öncesinde kişisel bilgiler ile beyan edilen belgelerin doğru ve güncel olması, başvurunun eksiksiz tamamlanmasına yardımcı olur.');
+    const note = document.createElement('p'); note.className = 'listing-seo-disclaimer';
+    note.textContent = 'Bu içerik KamuPusula tarafından ilan kartlarında yer alan bilgiler esas alınarak özgün biçimde oluşturulmuştur. Resmî duyuru ve kurum açıklamaları başvuru sürecinde önceliklidir.';
+    article.append(note);
+    return article;
+  }
   async function load() {
     if (!id || !/^\d+$/.test(id)) {
       root.textContent = 'İlan numarası bulunamadı. Güncel ilanlara dönerek tekrar deneyin.';
@@ -209,35 +271,9 @@
       }
       const descriptionSection = el('section', null, 'dynamic-detail-section');
       descriptionSection.classList.add('detail-editorial-card');
-      descriptionSection.append(el('div', 'KAMUPUSULA EDİTÖR NOTU', 'detail-section-kicker'));
-      descriptionSection.append(el('h2', 'İlanın kısa özeti'));
-      const descriptionBody = el('div', null, 'listing-description-html');
-      const rawDescription = String(item.description || '');
-      const parsedDescription = new DOMParser().parseFromString(rawDescription, 'text/html');
-      const allowedTags = new Set(['P','BR','DIV','SECTION','ARTICLE','H1','H2','H3','H4','H5','H6','UL','OL','LI','STRONG','B','EM','I','U','BLOCKQUOTE','TABLE','THEAD','TBODY','TFOOT','TR','TH','TD','A','HR','SUP','SUB']);
-      const cleanNode = node => {
-        if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.textContent || '');
-        if (node.nodeType !== Node.ELEMENT_NODE) return document.createDocumentFragment();
-        if (!allowedTags.has(node.tagName)) {
-          const fragment = document.createDocumentFragment();
-          Array.from(node.childNodes).forEach(child => fragment.append(cleanNode(child)));
-          return fragment;
-        }
-        const clean = document.createElement(node.tagName.toLowerCase());
-        if (node.tagName === 'A') {
-          try {
-            const href = new URL(node.getAttribute('href') || '', location.origin);
-            if (href.protocol === 'https:' || (href.origin === location.origin && href.pathname.startsWith('/'))) {
-              clean.href = href.href; clean.target = '_blank'; clean.rel = 'nofollow noopener noreferrer';
-            }
-          } catch (_) {}
-        }
-        Array.from(node.childNodes).forEach(child => clean.append(cleanNode(child)));
-        return clean;
-      };
-      Array.from(parsedDescription.body.childNodes).forEach(node => descriptionBody.append(cleanNode(node)));
-      if (!descriptionBody.childNodes.length) descriptionBody.textContent = 'İlanın doğrulanabilen temel bilgileri aşağıdaki bilgi kartlarında sunulmuştur. Başvuru şartları için kurumun resmî duyurusunu kontrol edin.';
-      descriptionSection.append(descriptionBody);
+      descriptionSection.append(el('div', 'KAMUPUSULA ÖZGÜN İLAN ANALİZİ', 'detail-section-kicker'));
+      descriptionSection.append(el('h2', 'İlan özeti ve başvuru rehberi'));
+      descriptionSection.append(buildEditorialArticle(item, rules, sourceFacts, Array.isArray(sourceDetails.sections) ? sourceDetails.sections : []));
       root.append(descriptionSection);
       if (Array.isArray(rules.special_conditions) && rules.special_conditions.length) section('Özel şartlar', rules.special_conditions);
       if (Array.isArray(rules.required_documents) && rules.required_documents.length) section('Gerekli belgeler', rules.required_documents);
