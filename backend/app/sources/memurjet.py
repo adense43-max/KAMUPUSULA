@@ -321,7 +321,7 @@ def _extract_city(page):
             continue
         candidates = [label.group(1)]
         if not label.group(1).strip():
-            for following in blocks[index + 1:index + 4]:
+            for following in blocks[index + 1:index + 2]:
                 if _OTHER_FACT_LABEL.match(following) or _CITY_LABEL.match(following):
                     break
                 candidates.append(following)
