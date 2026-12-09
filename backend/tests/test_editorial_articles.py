@@ -22,6 +22,7 @@ def test_editorial_pool_rejects_invalid_slot():
 
 
 def test_pool_assignment_wraps_after_one_hundred(monkeypatch):
+    monkeypatch.setattr(editorial, "ai_enabled", lambda: False)
     db = sqlite3.connect(":memory:")
     db.row_factory = sqlite3.Row
     db.execute("""CREATE TABLE listings(
