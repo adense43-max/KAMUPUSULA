@@ -997,3 +997,26 @@ button,.job-actions a,.job-actions button,.filter-extra button,.nav-link,.mobile
 
 /* Listing-specific SEO editorial article */
 .listing-seo-article{color:var(--text,#263449);line-height:1.8;font-size:15px}.listing-seo-article h3{margin:22px 0 8px;font-size:17px;line-height:1.4;color:var(--heading,#17365f)}.listing-seo-article p{margin:0 0 12px}.listing-seo-article .listing-seo-disclaimer{margin-top:20px;padding:12px 14px;border-left:3px solid var(--blue,#2864bd);background:var(--surface,#f4f7fb);border-radius:6px;font-size:13px}.detail-editorial-card .listing-seo-article{max-width:850px}
+
+
+/* Listing visitor comments */
+.listing-comments{margin:28px 0 12px;padding:22px;border:1px solid var(--border,#dbe3ef);border-radius:18px;background:var(--surface,#fff)}
+.listing-comments-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.listing-comments-head h2{margin:0;font-size:1.25rem}
+.listing-comments-count{font-size:.85rem;color:var(--muted,#64748b);white-space:nowrap}
+.listing-comments-intro{color:var(--muted,#64748b);font-size:.92rem}
+.listing-comments-list{display:grid;gap:12px;margin:18px 0}
+.listing-comment{padding:14px 16px;border:1px solid var(--border,#dbe3ef);border-radius:13px;background:var(--surface-secondary,#f8fafc)}
+.listing-comment-meta{display:flex;justify-content:space-between;gap:12px;align-items:center;font-size:.9rem}
+.listing-comment-meta time{font-size:.78rem;color:var(--muted,#64748b)}
+.listing-comment-body{margin:9px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.listing-comments-empty{padding:14px;color:var(--muted,#64748b);background:var(--surface-secondary,#f8fafc);border-radius:12px}
+.listing-comment-form{display:grid;gap:12px;margin-top:18px}
+.listing-comment-form label{display:grid;gap:6px;font-weight:600;font-size:.9rem}
+.listing-comment-form input,.listing-comment-form textarea{width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--border,#cbd5e1);border-radius:10px;background:var(--surface,#fff);color:inherit;font:inherit}
+.listing-comment-form textarea{resize:vertical;min-height:100px}
+.listing-comment-form button{justify-self:start;border:0;cursor:pointer}
+.listing-comment-form button:disabled{opacity:.6;cursor:wait}
+.listing-comment-status{margin:0;color:var(--muted,#64748b);font-size:.88rem}
+.comment-honeypot{position:absolute!important;left:-10000px!important;top:auto!important;width:1px!important;height:1px!important;overflow:hidden!important}
+@media(max-width:600px){.listing-comments{padding:16px}.listing-comment-meta{align-items:flex-start;flex-direction:column;gap:4px}}
