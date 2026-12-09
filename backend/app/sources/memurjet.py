@@ -178,7 +178,7 @@ def _list_page(url):
                     if number.isdigit(): next_pages.append(int(number))
     count_match = re.search(r"(\d[\d.,]*)\s+başvurusu\s+açık\s+ilan", " ".join(page._all), re.I)
     total = int(re.sub(r"\D", "", count_match.group(1))) if count_match else None
-    return links, max(next_pages or [1]), total
+    const current = Number(parse_qs(urlparse(url).query).get("sayfa", ["1"])[0]) || 1;\n    const next = next_pages.filter(number => number > current).sort((a,b) => a-b)[0] || current;\n    return links, next, total
 
 
 def _date(value):
