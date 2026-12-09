@@ -338,7 +338,7 @@ def _extract_kpss_facts(page, text_all):
 
     # KPSS P3 / P93 / P94 can appear before or after the words "puan türü".
     type_patterns = (
-        r"\bKPSS\s*(?:puan\s*türü\s*)?(P\d{1,3})\b",
+        r"\bKPSS\s*(?:(?:puanı|puan\s*türü)\s*)?(P\d{1,3})\b",
         r"\b(P\d{1,3})\s*(?:puan\s*türü|puanı|puan\s*şartı)\b",
         r"\b(P\d{1,3})\b(?=.{0,45}\bKPSS\b)",
     )
@@ -352,7 +352,7 @@ def _extract_kpss_facts(page, text_all):
     score_patterns = (
         r"KPSS.{0,140}?(?:en\s*az|asgari|taban|minimum)\s*[:：]?\s*(\d{2}(?:[.,]\d+)?)",
         r"(?:en\s*az|asgari|taban|minimum)\s*(\d{2}(?:[.,]\d+)?)\s*(?:KPSS\s*)?(?:puan)?",
-        r"KPSS\s*(?:puanı|puan\s*şartı)?\s*[:：]?\s*(\d{2}(?:[.,]\d+)?)\s*(?:puan)?",
+        r"KPSS\s*(?:(?:puanı|puan\s*şartı)\s*)?(?:P\d{1,3}\s*)?[:：]?\s*(\d{2}(?:[.,]\d+)?)\s*(?:puan)?",
     )
     for pattern in score_patterns:
         match = re.search(pattern, text, re.I)
