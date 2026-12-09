@@ -10,9 +10,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from html.parser import HTMLParser
-from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
-from urllib.request import Request, urlopen
+import requests
 
 SITE_URL = "https://kariyerkapisi.gov.tr"
 API_URL = "https://api.kariyerkapisi.gov.tr/api"
@@ -30,6 +29,8 @@ _HEADERS = {
     "Accept": "application/json, text/plain, */*",
     "Accept-Language": "tr-TR,tr;q=0.9",
 }
+_SESSION = requests.Session()
+_SESSION.headers.update(_HEADERS)
 
 
 class KariyerKapisiError(RuntimeError):
@@ -40,38 +41,32 @@ def checked_at():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def _post_json(path, payload, timeout=28, retries=3):
+def _post_json(path, payload, timeout=24, retries=2):
     if not path.startswith("/") or ".." in path:
         raise ValueError("Geçersiz Kariyer Kapısı API yolu")
     last_error = None
     for attempt in range(retries):
-        request = Request(
-            API_URL + path,
-            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-            headers=_HEADERS,
-            method="POST",
-        )
         try:
-            with urlopen(request, timeout=timeout) as response:
-                if response.status != 200:
-                    raise KariyerKapisiError(f"Kariyer Kapısı API HTTP {response.status}")
-                raw = response.read(8_000_001)
-            if len(raw) > 8_000_000:
+            response = _SESSION.post(API_URL + path, json=payload, timeout=(8, timeout))
+            if response.status_code == 204:
+                return None
+            response.raise_for_status()
+            if len(response.content) > 8_000_000:
                 raise KariyerKapisiError("Kariyer Kapısı API yanıtı boyut sınırını aştı")
             try:
-                return json.loads(raw.decode("utf-8-sig"))
-            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                return response.json()
+            except ValueError as exc:
                 raise KariyerKapisiError("Kariyer Kapısı API geçerli JSON döndürmedi") from exc
-        except HTTPError as exc:
-            last_error = f"HTTP {exc.code}"
-            if exc.code in (400, 401, 403, 404, 405):
-                break
-        except (URLError, TimeoutError, OSError, KariyerKapisiError) as exc:
+        except requests.RequestException as exc:
             last_error = f"{type(exc).__name__}: {str(exc)[:180]}"
+            if getattr(exc.response, "status_code", None) in (400, 401, 403, 404, 405):
+                break
+        except KariyerKapisiError as exc:
+            last_error = str(exc)
+            break
         if attempt + 1 < retries:
             time.sleep(1.0 * (2 ** attempt))
     raise KariyerKapisiError(f"{path} isteği başarısız: {last_error or 'bilinmeyen hata'}")
-
 
 def _unwrap(value):
     if isinstance(value, dict):
