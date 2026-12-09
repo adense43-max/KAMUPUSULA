@@ -137,16 +137,16 @@ class _Page(HTMLParser):
         if self._section:
             values = []
             for part in self._section_parts:
-                part = re.sub(r"\\s+", " ", part).strip()
+                part = re.sub(r"\s+", " ", part).strip()
                 if part and (not values or values[-1].casefold() != part.casefold()):
                     values.append(part)
             joined = " ".join(values).casefold()
             # Education chips and result counters belong to the source site's
             # filter toolbar, not to the actual recruitment requirements.
-            if re.search(r"\\btümü\\b", joined) and re.search(r"\\d+\\s+pozisyon\\b", joined):
+            if re.search(r"\btümü\b", joined) and re.search(r"\d+\s+pozisyon\b", joined):
                 ui_labels = {"tümü", "lisans", "ortaöğretim", "ön lisans"}
                 values = [v for v in values if v.casefold() not in ui_labels
-                          and not re.search(r"^\\d+\\s+pozisyon(?:\\s*[·•|/]\\s*\\d+)?$", v, re.I)]
+                          and not re.search(r"^\d+\s+pozisyon(?:\s*[·•|/]\s*\d+)?$", v, re.I)]
             unique, seen = [], set()
             for value in values:
                 key = value.casefold()
