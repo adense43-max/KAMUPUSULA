@@ -64,7 +64,7 @@ DEĞİŞMEZ ŞABLON:
 - Aynı genel cümleleri tekrar tekrar kullanma. Bu ilana ait bilgileri doğal ve özgün bir anlatımla işle.
 
 DOĞRULUK VE ÖZGÜNLÜK:
-- Yalnızca verilen ilan kartları, yapılandırılmış alanlar ve resmî HTML metninde açıkça bulunan bilgileri kullan.
+- Yalnızca verilen ilan kartları, yapılandırılmış alanlar ve PDF dışındaki kart açıklamalarında açıkça bulunan bilgileri kullan.
 - PDF dosyaları alınmaz ve kullanılmaz. PDF bağlantısı, PDF içeriği veya PDF kartı hakkında bilgi üretme.
 - Tarih, kontenjan, şehir, KPSS türü/yılı/puanı, bölüm, eğitim düzeyi, yaş, belge, özel koşul, ücret veya başvuru adresi uydurma.
 - Birden fazla kadro varsa her kadronun şartlarını birbirine karıştırma. Kaynakta pozisyona özel eşleştirme varsa onu koru.
