@@ -235,7 +235,8 @@ def fetch_kamu1_announcements(progress_callback=None, max_articles=MAX_ARTICLES)
     for href, label in parser.links:
         if not href: continue
         url = urljoin(BASE_URL, href)
-        if _article_url(url) and url not in seen and (re.search(r"al|personel|memur|işçi|kamu", label + " " + url, re.I)):
+        if _article_url(url) and url not in seen and re.search(
+                r"alım|alacak|personel|memur|işçi|başvuru|ilan", label + " " + url, re.I):
             seen.add(url); links.append((url, label))
     links = links[:max_articles]
     if not links:
