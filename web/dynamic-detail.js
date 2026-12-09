@@ -138,7 +138,7 @@
       const editorialChecklist = Array.isArray(sourceDetails.candidate_checklist) ? sourceDetails.candidate_checklist : [];
       sourceCard('Başvuru öncesi aday kontrol listesi', editorialChecklist);
       const extraFacts = sourceDetails.facts && typeof sourceDetails.facts === 'object' ? sourceDetails.facts : {};
-      const factLabels = {kpss:'KPSS bilgileri',work_type:'Çalışma şekli',vacancy_count:'Kontenjan',city:'Çalışma yeri',recruitment_type:'İstihdam türü'};
+      const factLabels = {kpss:'KPSS bilgileri',kpss_score_type:'KPSS puan türü',kpss_min_score:'Asgari KPSS puanı',kpss_year:'KPSS yılı',work_type:'Çalışma şekli',vacancy_count:'Kontenjan',city:'Çalışma yeri',recruitment_type:'İstihdam türü'};
       const extraFactRows = Object.entries(extraFacts)
         .filter(([key,value]) => value != null && value !== '' && !['vacancy_count','city','recruitment_type','application_start_date','application_end_date'].includes(key))
         .map(([key,value]) => (factLabels[key] || key.replace(/_/g,' ')) + ': ' + (Array.isArray(value) ? value.join(', ') : String(value)));
