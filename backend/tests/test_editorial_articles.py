@@ -61,11 +61,22 @@ def _sample_article():
         "edilmelidir. Böylece başvuru kararı varsayıma değil açık bilgilere "
         "dayanır ve süreç daha düzenli yürütülebilir."
     )
+    prefixes = [
+        "Kurumun duyurusu incelendiğinde",
+        "Kadro dağılımı bakımından",
+        "Görev yeri bilgisi yönünden",
+        "Kontenjan açıklaması değerlendirilirken",
+        "Öğrenim koşulları ele alındığında",
+        "KPSS şartları karşılaştırılırken",
+        "Başvuru takvimi planlanırken",
+        "Başvuru yöntemi kontrol edildiğinde",
+    ]
+    paragraphs = [prefix + " " + paragraph for prefix in prefixes]
     return {
         "intro": paragraph,
         "sections": [
-            {"heading": heading, "paragraphs": [paragraph, paragraph]}
-            for heading in editorial.ARTICLE_HEADINGS
+            {"heading": heading, "paragraphs": paragraphs[index * 2:index * 2 + 2]}
+            for index, heading in enumerate(editorial.ARTICLE_HEADINGS)
         ],
     }
 
