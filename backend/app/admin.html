@@ -203,7 +203,7 @@ function renderKamu1Status(s){
  $('kamu1-new').textContent=result.inserted_pending??'—';
  $('kamu1-duplicates').textContent=result.duplicates_skipped??'—';
  $('kamu1-updated').textContent=s.finished_at?'Son çalışma: '+new Date(s.finished_at).toLocaleString('tr-TR'):s.started_at?'Başladı: '+new Date(s.started_at).toLocaleString('tr-TR'):'Henüz tarama yok';
- $('kamu1-summary').textContent=s.status==='completed'?'Tarama tamamlandı. Bulunan: '+(result.found||0)+' · Yeni inceleme adayı: '+(result.inserted_pending||0)+' · Yinelenen: '+(result.duplicates_skipped||0):s.status==='partial'?'Tarama kısmen tamamlandı; bazı ilan detayları okunamadı.':s.status==='failed'?'Tarama başarısız oldu.':running?'Kamu1 ilan listesi ve haber detayları okunuyor.':'Kamu1 kaynağı taramaya hazır.';
+ $('kamu1-summary').textContent=s.status==='completed'?'Tarama tamamlandı. Bulunan: '+(result.found||0)+' · Yeni inceleme adayı: '+(result.inserted_pending||0)+' · Yinelenen: '+(result.duplicates_skipped||0)+' · Alakasız içerik ayıklandı: '+((result.source_check||{}).filtered_non_recruitment||0):s.status==='partial'?'Tarama kısmen tamamlandı; bazı ilan detayları okunamadı.':s.status==='failed'?'Tarama başarısız oldu.':running?'Kamu1 ilan listesi ve haber detayları okunuyor.':'Kamu1 kaynağı taramaya hazır.';
  const error=s.error||s.source?.error||'';$('kamu1-error').textContent=error;$('kamu1-error').classList.toggle('hidden',!error);
  const titles=result.inserted_titles||[];$('kamu1-titles').innerHTML=titles.length?'<b>Yeni inceleme adayları</b><ul>'+titles.slice(0,20).map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>':'';
 }
