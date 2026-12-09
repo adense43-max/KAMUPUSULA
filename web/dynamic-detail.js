@@ -149,10 +149,17 @@
       });
       sourceCard('Başvuru bağlantıları', [], sourceDetails.application_links);
       sourceCard('Resmî kurum kaynakları', [], sourceDetails.official_links);
-      if (sourceDetails.content_note) {
+      const sourcePageUrl = safeHttps(sourceDetails.source_page_url || item.source_url);
+      if (sourceDetails.content_note || sourcePageUrl || sourceDetails.fetched_at) {
         const note = el('section', null, 'source-detail-card');
         note.append(el('h3', 'Kaynak ve güncellik'));
-        note.append(el('p', sourceDetails.content_note));
+        if (sourceDetails.content_note) note.append(el('p', sourceDetails.content_note));
+        if (sourcePageUrl) {
+          const p = el('p');
+          const a = el('a', 'MemurJet ilan detayını aç ↗');
+          a.href = sourcePageUrl; a.target = '_blank'; a.rel = 'nofollow noopener noreferrer';
+          p.append(a); note.append(p);
+        }
         if (sourceDetails.fetched_at) note.append(el('p', 'KamuPusula son kontrol: ' + date(sourceDetails.fetched_at)));
         root.append(note);
       }
