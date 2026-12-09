@@ -370,7 +370,6 @@ def _detail(url, listing_title):
         "description": description[:80000],
         "ai_readable_content": editorial_summary,
         "source_url": url,
-        "source_reference_url": url,
         "source_name": SOURCE_NAME,
         "last_checked_at": checked_at(),
         "deadline": deadline,
