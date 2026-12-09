@@ -185,7 +185,7 @@ def _too_similar(candidate_text, previous_texts):
         if not other:
             continue
         overlap = len(candidate & other) / max(1, len(candidate | other))
-        if overlap >= 0.74:
+        if overlap >= 0.82:
             return True
     return False
 
@@ -254,12 +254,12 @@ def generate_editorial_article(listing, source_text, pool_slot, previous_article
     except (TypeError, ValueError):
         return None, "Makale havuz numarası geçersiz"
     bundle = _source_bundle(listing, source_text)
-    previous = [str(value)[:1800] for value in list(previous_articles or [])[:3] if value]
+    previous_all = [str(value)[:1800] for value in list(previous_articles or []) if value]
     user_payload = {
         "editorial_pool_slot": int(pool_slot),
         "editorial_focus": brief,
         "verified_listing_data": bundle,
-        "previous_articles_to_avoid_repeating": previous,
+        "previous_articles_to_avoid_repeating": previous_all[:3],
         "fixed_section_headings": list(ARTICLE_HEADINGS),
         "fixed_disclaimer": ARTICLE_DISCLAIMER,
         "target_word_count": 400,
@@ -313,7 +313,7 @@ def generate_editorial_article(listing, source_text, pool_slot, previous_article
     for url in urls:
         if url.rstrip(".,") not in source_blob:
             return None, "Kaynakta bulunmayan başvuru bağlantısı üretildi"
-    if _too_similar(text, previous):
+    if _too_similar(text, previous_all):
         return None, "Makale önceki içeriklerle fazla benzer"
     digest = hashlib.sha256(text.casefold().encode("utf-8")).hexdigest()
     return {
@@ -330,9 +330,9 @@ def _previous_articles_for_slot(slot, listing_id):
     previous = []
     with connect() as db:
         rows = db.execute("""SELECT editorial_article FROM listings
-            WHERE status='approved' AND editorial_pool_slot=? AND id<>?
-            AND editorial_article IS NOT NULL ORDER BY editorial_article_generated_at DESC LIMIT 3""",
-            (slot, listing_id)).fetchall()
+            WHERE status='approved' AND id<>? AND editorial_article IS NOT NULL
+            ORDER BY editorial_article_generated_at DESC LIMIT 100""",
+            (listing_id,)).fetchall()
     for row in rows:
         try:
             article = json.loads(row["editorial_article"]) if isinstance(row["editorial_article"], str) else row["editorial_article"]
