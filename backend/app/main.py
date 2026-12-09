@@ -1724,9 +1724,12 @@ async def ingest_kariyer_kapisi_from_browser(payload: dict, request: Request):
         if not isinstance(record, dict):
             errors.append(f"{index + 1}. kayıt biçimi geçersiz")
             continue
+        detail_value = record.get("detail") if isinstance(record.get("detail"), dict) else {}
+        if detail_value.get("_readError") or detail_value.get("_positionsReadError") or record.get("_error"):
+            errors.append(f"{index + 1}. kayıt ayrıntısı kısmi: {str(detail_value.get('_readError') or detail_value.get('_positionsReadError') or record.get('_error'))[:120]}")
         try:
             candidates.append(normalize_public_record(
-                record.get("listing"), record.get("detail"), record.get("positions") or []
+                record.get("listing"), detail_value, record.get("positions") or []
             ))
         except Exception as exc:
             errors.append(f"{index + 1}. kayıt: {type(exc).__name__}: {str(exc)[:120]}")
@@ -1749,6 +1752,7 @@ async def ingest_kariyer_kapisi_from_browser(payload: dict, request: Request):
         "completed": len(candidates),
         "total": len(records),
         "trigger": "browser",
+        "inserted_titles": (result.get("inserted_titles") or [])[:200],
     })
     _save_automatic_scan_history()
     return {
