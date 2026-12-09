@@ -386,7 +386,7 @@
       .filter(link=>link.url&&!appUrls.has(link.url));
     if(officialLinks.length){
       const card=document.createElement('article');card.className='source-detail-card';
-      const h=document.createElement('h3');h.textContent='Resmî kurum kaynakları';card.append(h);
+      const h=document.createElement('h3');h.textContent='Kurum ve duyuru bağlantıları';card.append(h);
       const ul=document.createElement('ul');officialLinks.forEach(link=>{const li=document.createElement('li'),a=document.createElement('a');a.href=link.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=link.label||'Resmî duyuruyu aç';li.append(a);ul.append(li)});card.append(ul);cards.append(card);
     }
     if(!cards.childElementCount){target.replaceChildren();return}
