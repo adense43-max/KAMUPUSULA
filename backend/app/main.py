@@ -21,7 +21,8 @@ from .text_cleaning import clean_listing_text
 from .eligibility import evaluate_eligibility
 from .schemas import (EligibilityProfile, ListingCreate, ListingOut, FavoriteOut,
                       UserProfile, SavedSearchCreate, ApplicationCreate, ReminderCreate)
-from .sources.official import fetch_memurobotu_announcements, fetch_all_announcements, source_status, checked_at as source_checked_at, _get_pdf, _detail
+from .sources.kariyer_kapisi import fetch_kariyer_kapisi_announcements as fetch_memurobotu_announcements, source_status, checked_at as source_checked_at
+from .sources.official import _get_pdf
 from .ai_parser import ai_enabled, enrich_candidate, enrich_candidate_with_rules, max_ai_candidates, summarize_notice_detailed
 from .summary_queue import summary_queue_stats
 
@@ -69,14 +70,14 @@ async def lifespan(app: FastAPI):
     # AI enrichment remains disabled; scheduled source scanning is independently configurable.
     init_db()
     seed_default_guide_content()
-    repair_task = asyncio.create_task(_startup_memurobotu_notice_repair())
+    # Legacy MemuRobotu repair is intentionally disabled: Kariyer Kapısı is the sole source.
     scanner_task = None
     if os.getenv("KAMUPUSULA_AUTO_SCAN_ENABLED", "false").lower() == "true":
         scanner_task = asyncio.create_task(_automatic_memurobotu_loop())
     try:
         yield
     finally:
-        for task in (repair_task, scanner_task):
+        for task in (scanner_task,):
             if task:
                 task.cancel()
                 try:
@@ -1653,7 +1654,7 @@ def _run_memurobotu_scan(job_id: str, auto_publish: bool = False):
         source_check = source_rows[0] if source_rows else {}
         report_progress({"stage": "saving", "progress": 85,
                          "completed": 0, "total": len(candidates), "found": len(candidates)})
-        result = _ingest_candidates(candidates, "MemurAlım", progress_callback=report_progress, auto_publish=auto_publish)
+        result = _ingest_candidates(candidates, "Kariyer Kapısı", progress_callback=report_progress, auto_publish=auto_publish)
         result["source_check"] = {
             "result": source_check.get("last_result"),
             "found": source_check.get("candidates_found"),
@@ -1680,6 +1681,7 @@ def _run_memurobotu_scan(job_id: str, auto_publish: bool = False):
             pass
 
 
+@app.post("/admin/ingest/kariyer-kapisi", status_code=202)
 @app.post("/admin/ingest/memuralim", status_code=202)
 @app.post("/admin/ingest/memurobotu", status_code=202)
 def ingest_memurobotu(background_tasks: BackgroundTasks, request: Request,
@@ -1734,37 +1736,25 @@ async def _startup_memurobotu_notice_repair():
 
 
 def _run_memurobotu_refresh(force_summary_refresh=False):
+    """Refresh only current public Kariyer Kapısı listings; never revisit legacy aggregators."""
     try:
         candidates = fetch_memurobotu_announcements()
-        # Also revisit every archived MemurAlım detail URL already linked to a record.
-        # This includes expired/older notices that are no longer on the live listing pages.
-        with connect() as db:
-            archived_urls = db.execute("""SELECT DISTINCT source_url FROM listing_sources
-                WHERE source_url LIKE ?
-                UNION SELECT source_url FROM listings
-                WHERE source_url LIKE ?""",
-                ("https://memuralim.com.tr/ilanlar/%", "https://memuralim.com.tr/ilanlar/%")).fetchall()
-        known_urls = {str(item.get("source_reference_url") or "") for item in candidates}
-        historical_urls = [str(row["source_url"]) for row in archived_urls
-                           if row["source_url"] and str(row["source_url"]) not in known_urls]
-        historical_rows = []
-        if historical_urls:
-            with ThreadPoolExecutor(max_workers=6) as pool:
-                futures = {pool.submit(_detail, url): url for url in historical_urls[:3000]}
-                for future in as_completed(futures):
-                    try:
-                        historical_rows.append(future.result())
-                    except Exception:
-                        continue
-        candidates.extend(historical_rows)
-        result = _ingest_candidates(candidates, "MemurAlım", force_summary_refresh=force_summary_refresh)
-        result["historical_source_pages_checked"] = len(historical_rows)
-        result["historical_source_pages_found"] = len(historical_urls)
-        _MEMUROBOTU_REFRESH_JOB.update({"status":"completed","finished_at":source_checked_at(),"result":result,"error":None})
+        result = _ingest_candidates(
+            candidates, "Kariyer Kapısı",
+            force_summary_refresh=force_summary_refresh,
+        )
+        _MEMUROBOTU_REFRESH_JOB.update({
+            "status": "completed", "finished_at": source_checked_at(),
+            "result": result, "error": None,
+        })
     except Exception as exc:
-        _MEMUROBOTU_REFRESH_JOB.update({"status":"failed","finished_at":source_checked_at(),"result":None,
-                                        "error":f"{type(exc).__name__}: {str(exc)[:1200]}"})
+        _MEMUROBOTU_REFRESH_JOB.update({
+            "status": "failed", "finished_at": source_checked_at(),
+            "result": None, "error": f"{type(exc).__name__}: {str(exc)[:1200]}",
+        })
 
+
+@app.post("/admin/refresh/kariyer-kapisi", status_code=202)
 @app.post("/admin/refresh/memuralim", status_code=202)
 @app.post("/admin/refresh/memurobotu", status_code=202)
 def refresh_memurobotu_listings(background_tasks: BackgroundTasks, request: Request,
@@ -1796,6 +1786,7 @@ def notice_summary_queue_status(request: Request,
     return summary_queue_stats()
 
 
+@app.get("/admin/refresh/kariyer-kapisi/status")
 @app.get("/admin/refresh/memuralim/status")
 @app.get("/admin/refresh/memurobotu/status")
 def memurobotu_refresh_status(request: Request, x_admin_token: str | None = Header(default=None)):
@@ -1803,6 +1794,7 @@ def memurobotu_refresh_status(request: Request, x_admin_token: str | None = Head
     return dict(_MEMUROBOTU_REFRESH_JOB)
 
 
+@app.get("/admin/ingest/kariyer-kapisi/status")
 @app.get("/admin/ingest/memuralim/status")
 @app.get("/admin/ingest/memurobotu/status")
 def memurobotu_scan_status(request: Request, x_admin_token: str | None = Header(default=None)):
@@ -1812,13 +1804,13 @@ def memurobotu_scan_status(request: Request, x_admin_token: str | None = Header(
 
 @app.post("/admin/ingest/all")
 def ingest_all(request: Request, x_admin_token: str | None = Header(default=None)):
-    """Backward-compatible route; it now scans only MemurAlım Personel Alımı."""
+    """Scan only the public Kariyer Kapısı active recruitment listings."""
     require_admin(request, x_admin_token)
     try:
         candidates = fetch_memurobotu_announcements()
     except Exception as exc:
-        raise HTTPException(502, f"MemurAlım şu anda okunamadı: {type(exc).__name__}") from exc
-    return {"source":"MemurAlım – Tüm kamu personel ilanları",**_ingest_candidates(candidates,"MemurAlım")}
+        raise HTTPException(502, f"Kariyer Kapısı şu anda okunamadı: {type(exc).__name__}: {str(exc)[:300]}") from exc
+    return {"source":"Kariyer Kapısı – Kamu İşe Alım",**_ingest_candidates(candidates,"Kariyer Kapısı")}
 
 
 
