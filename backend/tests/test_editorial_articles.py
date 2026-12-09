@@ -130,3 +130,35 @@ def test_pdf_cards_are_excluded_from_article_source_bundle():
     assert "pdf_url" not in serialized
     assert "ilan.pdf" not in serialized
     assert "PDF kartı içeriği" not in serialized
+
+
+
+def test_source_hash_changes_when_listing_card_facts_change():
+    listing = {
+        "title": "Örnek personel alımı",
+        "institution": "Örnek kurum",
+        "vacancy_count": 4,
+        "source_details": {"facts": {"application_end_date": "2026-12-20"}},
+    }
+    first = editorial._editorial_source_hash(listing)
+    listing["vacancy_count"] = 5
+    second = editorial._editorial_source_hash(listing)
+    assert first != second
+
+
+def test_article_generator_rejects_repeated_paragraphs(monkeypatch):
+    monkeypatch.setattr(editorial, "ai_enabled", lambda: True)
+    article = _sample_article()
+    article["sections"][1]["paragraphs"][0] = article["sections"][0]["paragraphs"][0]
+    monkeypatch.setattr(
+        editorial,
+        "generate_json",
+        lambda *args, **kwargs: (article, "gemini", None),
+    )
+    result, error = editorial.generate_editorial_article(
+        {"title": "Örnek ilan"},
+        "Örnek kurum için başvuru koşulları açıklanmıştır.",
+        2,
+    )
+    assert result is None
+    assert "yinelenen paragraf" in error
