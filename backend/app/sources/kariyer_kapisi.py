@@ -9,6 +9,7 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 from html.parser import HTMLParser
 from urllib.parse import urlparse
 import requests
@@ -175,6 +176,28 @@ def _total_count(response, rows):
                 return value
     return len(rows) if rows else None
 
+def _active_rows(rows):
+    """Mirror Kariyer Kapısı's active-list behavior using Türkiye local dates."""
+    now = datetime.now(ZoneInfo("Europe/Istanbul"))
+    active = []
+    for row in rows:
+        raw = row.get("bitTarih") if isinstance(row, dict) else None
+        if not raw:
+            active.append(row)
+            continue
+        try:
+            end = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+            if end.tzinfo is None:
+                end = end.replace(tzinfo=ZoneInfo("Europe/Istanbul"))
+            else:
+                end = end.astimezone(ZoneInfo("Europe/Istanbul"))
+            end = end.replace(hour=23, minute=59, second=59, microsecond=999999)
+            if end >= now:
+                active.append(row)
+        except ValueError:
+            active.append(row)
+    return active
+
 
 def _listing_detail_url(guid):
     return SITE_URL + "/IlanDetay?i=" + str(guid)
@@ -325,6 +348,7 @@ def fetch_kariyer_kapisi_announcements(progress_callback=None):
                               {"krM_ID": 0, "searchText": "", "il": "0", "ilanTuru": "0"}))
         rows = _as_list(response)
         total = _total_count(response, rows)
+        rows = _active_rows(rows)
         if not isinstance(response, dict) or not isinstance(response.get("searchIlan"), list):
             raise KariyerKapisiError("Kariyer Kapısı aktif ilan API yanıtında searchIlan listesi bulunamadı")
         if not rows and total is None:
@@ -399,6 +423,16 @@ def fetch_kariyer_kapisi_announcements(progress_callback=None):
             "candidates_found": 0, "total_count": None, "pages_checked": 0, "pages_expected": None,
             "error": f"{type(exc).__name__}: {str(exc)[:500]}", "sort": "source_default"}
         raise
+
+
+def normalize_public_record(listing, detail, positions=None):
+    """Normalize one public browser-fetched Kariyer Kapısı record."""
+    if not isinstance(listing, dict) or not isinstance(detail, dict):
+        raise KariyerKapisiError("İlan ve detay verisi nesne olmalıdır")
+    guid = str(listing.get("guid") or "").strip()
+    if not guid or len(guid) > 100:
+        raise KariyerKapisiError("Geçersiz Kariyer Kapısı ilan GUID değeri")
+    return _detail_to_candidate(listing, detail, positions if isinstance(positions, list) else [])
 
 
 def source_status():
