@@ -285,6 +285,7 @@ def _detail(url, listing_title):
     for section in page.sections:
         heading = _clean(section["title"])
         if _is_pdf_card(heading, ""): continue
+        if re.search(r"benzer ilan|ilgili ilan|il il kamu|son dakika|haberler|kategoriler|şehirler|hakkımızda|iletişim|gizlilik|kullanım şart", heading, re.I): continue
         content = [_clean(x) for x in section["content"] if _clean(x)]
         content = [x for x in content if not _is_pdf_card(x, "")]
         if content:
