@@ -52,7 +52,7 @@
   }
   const isRoleTitle = value => /^(?:destek\s+personel(?:i|leri)|büro\s+personel(?:i|leri)|büro\s+görevlisi|koruma\s+ve\s+güvenlik\s+görevlisi|güvenlik\s+görevlisi|şoför|mühendis|mimar|tekniker|teknisyen|memur|uzman(?:\s+yardımcısı)?|öğretmen|hemşire|ebe|sağlık\s+personeli|işçi|hizmetli|aşçı|avukat|operatör|zabıta|itfaiye|akademik\s+personel)\b/i.test(String(value || '').trim()) || /\((?:şoför|sürücü|güvenlik|tekniker|teknisyen)[^)]*\)/i.test(String(value || ''));
   function sourceCard(heading, content, links) {
-    const values = Array.isArray(content) ? content.map(displayValue).filter(Boolean) : [];
+    const values = Array.isArray(content) ? content.map(displayValue).filter((value, index, all) => Boolean(value) && (index === 0 || value !== all[index - 1])) : [];
     const validLinks = Array.isArray(links) ? links.map(link => ({
       label: String(link && link.label || heading),
       url: safeHttps(link && link.url)
