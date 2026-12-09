@@ -4,10 +4,12 @@ The 100-slot pool rotates editorial focus briefs. Each listing receives a newly
 written article from its own verified card facts; a slot is reused after 100
 assignments, never another listing's finished article.
 """
+import asyncio
 import hashlib
 import json
 import random
 import re
+from datetime import datetime, timezone
 
 from .ai_parser import ai_enabled
 from .ai_providers import generate_json
@@ -140,8 +142,8 @@ def assign_editorial_pool_slots():
             slot = pool[index % ARTICLE_POOL_SIZE]
             db.execute(
                 "UPDATE listings SET editorial_pool_slot=?, "
-                "editorial_article_status='queued' WHERE id=? AND editorial_pool_slot IS NULL",
-                (slot, listing_id),
+                "editorial_article_status=? WHERE id=? AND editorial_pool_slot IS NULL",
+                ("queued" if ai_enabled() else "awaiting_ai", slot, listing_id),
             )
             previous_slot = slot
             assigned += 1
@@ -219,7 +221,7 @@ def _source_bundle(listing, source_text):
         known["source_card_sections"] = safe_sections
     return {
         "listing_facts": known,
-        "official_html_text": str(source_text or "")[:18000],
+        "additional_source_card_text": str(source_text or "")[:18000],
     }
 
 
@@ -295,3 +297,85 @@ def generate_editorial_article(listing, source_text, pool_slot, previous_article
         "content_hash": digest,
         "provider": provider,
     }, None
+
+
+
+def _previous_articles_for_slot(slot, listing_id):
+    previous = []
+    with connect() as db:
+        rows = db.execute("""SELECT editorial_article FROM listings
+            WHERE status='approved' AND editorial_pool_slot=? AND id<>?
+            AND editorial_article IS NOT NULL ORDER BY editorial_article_generated_at DESC LIMIT 3""",
+            (slot, listing_id)).fetchall()
+    for row in rows:
+        try:
+            article = json.loads(row["editorial_article"]) if isinstance(row["editorial_article"], str) else row["editorial_article"]
+            if isinstance(article, dict):
+                previous.append(" ".join([str(article.get("intro") or "")] + [
+                    str(paragraph) for section in article.get("sections", []) if isinstance(section, dict)
+                    for paragraph in section.get("paragraphs", [])
+                ]))
+        except (TypeError, ValueError):
+            continue
+    return previous
+
+
+def _process_next_editorial_article():
+    """Process one approved listing using only already-saved non-PDF card data."""
+    if not ai_enabled():
+        return False
+    assign_editorial_pool_slots()
+    with connect() as db:
+        row = db.execute("""SELECT * FROM listings
+            WHERE status='approved' AND editorial_pool_slot IS NOT NULL
+            AND editorial_article IS NULL
+            AND editorial_article_status IN ('queued','awaiting_ai')
+            ORDER BY id LIMIT 1""").fetchone()
+        if not row:
+            return False
+        listing = dict(row)
+        slot = int(listing["editorial_pool_slot"])
+        claim = db.execute("""UPDATE listings SET editorial_article_status='processing',
+            editorial_article_error=NULL WHERE id=? AND editorial_article IS NULL
+            AND editorial_article_status IN ('queued','awaiting_ai')""", (listing["id"],))
+        if claim.rowcount == 0:
+            return True
+    try:
+        details = _json_value(listing.get("source_details"), {})
+        card_text = "\n".join([
+            str(listing.get("description") or ""),
+            str(listing.get("ai_readable_content") or ""),
+            json.dumps(details, ensure_ascii=False) if details else "",
+        ])
+        previous = _previous_articles_for_slot(slot, int(listing["id"]))
+        result, error = generate_editorial_article(listing, card_text, slot, previous)
+        if not result:
+            with connect() as db:
+                db.execute("""UPDATE listings SET editorial_article_status='review_required',
+                    editorial_article_error=? WHERE id=?""",
+                    (str(error or "Makale kalite kontrolünden geçemedi")[:500], listing["id"]))
+            return True
+        article_json = json.dumps(result["article"], ensure_ascii=False)
+        generated = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        with connect() as db:
+            db.execute("""UPDATE listings SET editorial_article=?,editorial_article_status='ready',
+                editorial_article_word_count=?,editorial_article_hash=?,editorial_article_error=NULL,
+                editorial_article_generated_at=? WHERE id=?""",
+                (article_json, result["word_count"], result["content_hash"], generated, listing["id"]))
+        return True
+    except Exception as exc:
+        with connect() as db:
+            db.execute("""UPDATE listings SET editorial_article_status='review_required',
+                editorial_article_error=? WHERE id=?""",
+                (str(exc)[:500], listing["id"]))
+        return True
+
+
+async def editorial_article_worker():
+    """Background worker; only starts when the server's AI feature flag is enabled."""
+    while True:
+        try:
+            processed = await asyncio.to_thread(_process_next_editorial_article)
+        except Exception:
+            processed = False
+        await asyncio.sleep(2 if processed else 20)
