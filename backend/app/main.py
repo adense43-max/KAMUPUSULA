@@ -1683,8 +1683,9 @@ def replace_memurjet_listings(background_tasks: BackgroundTasks, request: Reques
         raise HTTPException(status_code=409, detail="MemurJet taraması zaten çalışıyor.")
     with connect() as db:
         old_rows = db.execute("""SELECT id FROM listings
-            WHERE LOWER(COALESCE(source_name,'')) LIKE '%memurjet%'
-               OR LOWER(COALESCE(source_url,'')) LIKE '%memurjet.com%'""").fetchall()
+            WHERE LOWER(COALESCE(source_name,'')) LIKE ?
+               OR LOWER(COALESCE(source_url,'')) LIKE ?""",
+            ("%memurjet%", "%memurjet.com%")).fetchall()
         old_ids = [int(row["id"]) for row in old_rows]
         if old_ids:
             marks = ",".join("?" for _ in old_ids)
