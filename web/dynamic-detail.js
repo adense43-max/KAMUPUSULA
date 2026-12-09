@@ -117,8 +117,14 @@
     const body = el('div', null, 'detail-accordion-body');
     if (values.length) {
       const ul = el('ul');
+      const dateCard = /başvuru.*tarih|tarih.*başvuru/i.test(String(heading || ''));
+      if (dateCard && values.length === 1 && /\\d{1,2}[./-]\\d{1,2}[./-]20\\d{2}|20\\d{2}[./-]\\d{1,2}[./-]\\d{1,2}/.test(values[0])) {
+        const pair = el('li', null, 'source-detail-pair');
+        pair.append(el('strong', heading), el('span', values[0]));
+        ul.append(pair);
+      }
       const positionConditions = /pozisyon|kadro|aranan\\s+bölüm/i.test(String(heading || ''));
-      for (let i = 0; i < values.length; i++) {
+      for (let i = 0; i < values.length && !(dateCard && values.length === 1 && ul.childElementCount); i++) {
         const value = values[i];
         const cleaned = value.replace(/^[\s–—-]+/, '').trim();
         const inlineDeadline = cleaned.match(/^(son başvuru(?: tarihi)?|başvuru bitiş tarihi)\s*[:：-]\s*(.+)$/i);
