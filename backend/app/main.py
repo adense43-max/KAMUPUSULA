@@ -28,6 +28,7 @@ from .sources.kariyer_kapisi import (
 from .sources.kariyer_kapisi import (
     fetch_kariyer_kapisi_announcements as fetch_memurobotu_announcements,
 )
+from .sources.kamu1 import fetch_kamu1_announcements, source_status as kamu1_source_status
 from .sources.official import _get_pdf
 from .ai_parser import ai_enabled, enrich_candidate, enrich_candidate_with_rules, max_ai_candidates, summarize_notice_detailed
 from .summary_queue import summary_queue_stats
@@ -2018,6 +2019,35 @@ def ingest_all(request: Request, x_admin_token: str | None = Header(default=None
         raise HTTPException(502, f"Kariyer Kapısı şu anda okunamadı: {type(exc).__name__}: {str(exc)[:300]}") from exc
     return {"source":"Kariyer Kapısı – Kamu İşe Alım",**_ingest_candidates(candidates,"Kariyer Kapısı")}
 
+
+
+@app.get("/admin/ingest/kamu1/status")
+def kamu1_ingest_status(request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    return kamu1_source_status()
+
+
+@app.post("/admin/ingest/kamu1")
+def ingest_kamu1(request: Request, x_admin_token: str | None = Header(default=None),
+                 max_articles: int = Query(default=120, ge=1, le=500)):
+    """Fetch Kamu1 article details and place factual, original summaries in admin review."""
+    require_admin(request, x_admin_token)
+    try:
+        candidates = fetch_kamu1_announcements(max_articles=max_articles)
+    except Exception as exc:
+        raise HTTPException(502, f"Kamu1 şu anda okunamadı: {type(exc).__name__}: {str(exc)[:300]}") from exc
+    result = _ingest_candidates(candidates, "Kamu1")
+    status = kamu1_source_status()
+    return {
+        "source": "Kamu1",
+        "source_check": {
+            "result": status.get("last_result"),
+            "found": status.get("candidates_found"),
+            "expected": status.get("total_count"),
+            "error": status.get("error"),
+        },
+        **result,
+    }
 
 
 # Personalization, saved searches, application tracking and reminders.
