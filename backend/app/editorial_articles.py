@@ -9,6 +9,7 @@ import hashlib
 import json
 import random
 import re
+import time
 from datetime import datetime, timezone
 
 from .ai_parser import ai_enabled
@@ -326,6 +327,46 @@ def generate_editorial_article(listing, source_text, pool_slot, previous_article
 
 
 
+def _editorial_source_hash(listing):
+    bundle = _source_bundle(listing, listing.get("description") or "")
+    return hashlib.sha256(
+        json.dumps(bundle, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+
+
+def sync_editorial_article_sources():
+    """Refresh an article when its saved non-PDF listing-card facts have changed."""
+    assign_editorial_pool_slots()
+    with connect() as db:
+        rows = db.execute("""SELECT * FROM listings
+            WHERE status='approved' AND editorial_pool_slot IS NOT NULL""").fetchall()
+    changed = 0
+    initialized = 0
+    next_status = "queued" if ai_enabled() else "awaiting_ai"
+    for row in rows:
+        listing = dict(row)
+        current_hash = _editorial_source_hash(listing)
+        saved_hash = str(listing.get("editorial_source_hash") or "")
+        if not saved_hash:
+            with connect() as db:
+                db.execute("""UPDATE listings SET editorial_source_hash=?
+                    WHERE id=? AND COALESCE(editorial_source_hash,'')=''""",
+                    (current_hash, listing["id"]))
+            initialized += 1
+            continue
+        if saved_hash != current_hash:
+            with connect() as db:
+                cur = db.execute("""UPDATE listings SET editorial_article=NULL,
+                    editorial_article_status=?,editorial_article_word_count=NULL,
+                    editorial_article_hash=NULL,editorial_article_error=?,
+                    editorial_article_generated_at=NULL,editorial_source_hash=?
+                    WHERE id=? AND editorial_source_hash=?""",
+                    (next_status, "İlan kartı bilgileri değişti; makale yeniden hazırlanacak.",
+                     current_hash, listing["id"], saved_hash))
+                changed += max(0, cur.rowcount or 0)
+    return {"initialized": initialized, "refreshed": changed}
+
+
 def _previous_articles_for_slot(slot, listing_id):
     previous = []
     with connect() as db:
@@ -361,13 +402,13 @@ def _process_next_editorial_article():
             return False
         listing = dict(row)
         slot = int(listing["editorial_pool_slot"])
+        source_hash = _editorial_source_hash(listing)
         claim = db.execute("""UPDATE listings SET editorial_article_status='processing',
-            editorial_article_error=NULL WHERE id=? AND editorial_article IS NULL
-            AND editorial_article_status IN ('queued','awaiting_ai')""", (listing["id"],))
+            editorial_source_hash=?,editorial_article_error=NULL WHERE id=? AND editorial_article IS NULL
+            AND editorial_article_status IN ('queued','awaiting_ai')""", (source_hash, listing["id"]))
         if claim.rowcount == 0:
             return True
     try:
-        details = _json_value(listing.get("source_details"), {})
         # Structured card facts and non-PDF sections are added by _source_bundle;
         # do not pass raw source_details, which may contain a PRO/PDF card reference.
         card_text = "\n".join([
@@ -378,29 +419,34 @@ def _process_next_editorial_article():
         if not result:
             with connect() as db:
                 db.execute("""UPDATE listings SET editorial_article_status='review_required',
-                    editorial_article_error=? WHERE id=?""",
-                    (str(error or "Makale kalite kontrolünden geçemedi")[:500], listing["id"]))
+                    editorial_article_error=? WHERE id=? AND editorial_source_hash=?""",
+                    (str(error or "Makale kalite kontrolünden geçemedi")[:500], listing["id"], source_hash))
             return True
         article_json = json.dumps(result["article"], ensure_ascii=False)
         generated = datetime.now(timezone.utc).isoformat(timespec="seconds")
         with connect() as db:
             db.execute("""UPDATE listings SET editorial_article=?,editorial_article_status='ready',
                 editorial_article_word_count=?,editorial_article_hash=?,editorial_article_error=NULL,
-                editorial_article_generated_at=? WHERE id=?""",
-                (article_json, result["word_count"], result["content_hash"], generated, listing["id"]))
+                editorial_article_generated_at=? WHERE id=? AND editorial_source_hash=?""",
+                (article_json, result["word_count"], result["content_hash"], generated, listing["id"], source_hash))
         return True
     except Exception as exc:
         with connect() as db:
             db.execute("""UPDATE listings SET editorial_article_status='review_required',
-                editorial_article_error=? WHERE id=?""",
-                (str(exc)[:500], listing["id"]))
+                editorial_article_error=? WHERE id=? AND editorial_source_hash=?""",
+                (str(exc)[:500], listing["id"], source_hash))
         return True
 
 
 async def editorial_article_worker():
     """Background worker; only starts when the server's AI feature flag is enabled."""
+    last_source_sync = 0.0
     while True:
         try:
+            now = time.monotonic()
+            if now - last_source_sync >= 300:
+                await asyncio.to_thread(sync_editorial_article_sources)
+                last_source_sync = now
             processed = await asyncio.to_thread(_process_next_editorial_article)
         except Exception:
             processed = False
