@@ -552,9 +552,17 @@ def job_is_live(job):
     return not deadline or deadline >= today_local()
 
 def job_indexable(job):
-    # Do not index thin, expired, or near-empty records.
-    text = job_text(job)
-    return job_is_live(job) and len(text) >= 350 and bool(safe_http_url(job.get("source_url"))) and bool(job.get("institution")) and bool(job.get("title"))
+    # Source-syndicated job facts are useful to visitors but are not original
+    # editorial pages. Keep them out of search until an editor adds substantial,
+    # listing-specific analysis that is stored separately from the source text.
+    editorial = str(job.get("editorial_content") or job.get("editorial_summary") or "").strip()
+    return (
+        job_is_live(job)
+        and len(editorial) >= 400
+        and bool(safe_http_url(job.get("source_url")))
+        and bool(job.get("institution"))
+        and bool(job.get("title"))
+    )
 
 def job_posting_schema(job, title, description, institution, path, deadline):
     # Google JobPosting is emitted only for a substantive individual job page with a real posting date.
@@ -1418,7 +1426,7 @@ def main():
         cards.append(job_card(j))
     listing_body = page_hero("Güncel kamu personel ilanları","Memur, sözleşmeli personel, işçi ve diğer kamu personel alımlarını arayın. İlan ayrıntılarını ve resmî başvuru kaynağını kontrol edin.","/ilanlar/","İlanlar")
     listing_body += f'''<main class="container"><div class="listing-page-grid"><div><form class="listing-filters filter-sheet" id="listing-search"><button type="button" class="filter-sheet-toggle" data-filter-toggle aria-expanded="false" aria-controls="listing-filter-fields">Filtreleri aç <span aria-hidden="true">⌃</span></button><div id="listing-filter-fields"><div class="filter-row"><input name="q" list="institution-options" placeholder="Kurum veya pozisyon ara..." aria-label="Kurum veya pozisyon ara"><datalist id="institution-options">{institution_options}</datalist><input name="city" list="city-options" placeholder="Tüm şehirler" aria-label="Şehir"><datalist id="city-options">{city_options}</datalist><select name="kind" aria-label="Alım türü"><option value="">Tüm alım türleri</option>{''.join(f'<option value="{esc(slugify(k))}">{esc(k)}</option>' for k,n in kinds.most_common())}</select><select name="education" aria-label="Öğrenim düzeyi"><option value="">Tüm öğrenim düzeyleri</option><option value="lise">Lise / Ortaöğretim</option><option value="on lisans">Ön lisans</option><option value="lisans">Lisans</option></select><select name="kpss" aria-label="KPSS puan türü"><option value="">Tüm KPSS türleri</option><option value="p94">P94</option><option value="p93">P93</option><option value="p3">P3</option></select><button type="submit">Filtrele</button></div><div class="filter-extra"><label>Sırala <select name="sort"><option value="newest">En yeni</option><option value="deadline">Son tarihi yaklaşan</option><option value="vacancy">En çok kontenjan</option></select></label><button type="button" id="nearby-button">{icon_svg("map-pin")} Bana yakın</button><button type="button" id="save-alert" class="alert-button">{icon_svg("bookmark")} Bu filtre için ilan alarmı kur</button><a class="text-link" href="/ilanlar/?favorites=1">{icon_svg("bookmark")} Kaydedilen ilanlarım</a><span class="muted small">Alarm, bu tarayıcıda bildirim izniyle ve siteyi ziyaret ettiğinizde çalışır.</span></div></div></form><section class="fit-mode-panel" id="fit-mode-panel"><div class="fit-mode-heading"><div><span class="widget-kicker">KİŞİSEL İLAN EŞLEŞTİRME</span><h2>Sana uygun ilanları bul</h2><p>Eğitimini, KPSS puan türünü ve şehrini seç. Eksik bilgi içeren ilanları ayrıca gösterelim.</p></div><button type="button" class="fit-mode-toggle" data-fit-toggle aria-pressed="false">Sana uygun modunu aç</button></div><div class="fit-profile-fields"><label>Öğrenim düzeyin<select id="fit-education"><option value="">Seçiniz</option><option value="lise">Lise / Ortaöğretim</option><option value="on lisans">Ön lisans</option><option value="lisans">Lisans</option></select></label><label>KPSS puan türün<select id="fit-kpss"><option value="">Seçiniz</option><option value="p94">KPSS P94</option><option value="p93">KPSS P93</option><option value="p3">KPSS P3</option><option value="kpsssiz">KPSS'siz ilanları da göster</option></select></label><label>Şehrin<select id="fit-city"><option value="">Tüm şehirler</option>{province_options}</select></label></div><div class="fit-groups" hidden><section class="fit-group fit-good"><h3>Uygun</h3><div data-fit-results="good"></div></section><section class="fit-group fit-unknown"><h3>Şartı belirsiz</h3><div data-fit-results="unknown"></div></section><section class="fit-group fit-bad"><h3>Uygun değil</h3><div data-fit-results="bad"></div></section></div></section><p class="results-label" id="result-count">{len(jobs)} ilan listeleniyor</p><div class="job-grid" style="grid-template-columns:1fr">{''.join(cards) or '<div class="empty"><strong>Henüz yayındaki ilan bulunmuyor.</strong>Yeni duyurular eklendiğinde burada gösterilecektir.</div>'}</div></div><aside class="side-stack"><div class="side-card"><h3>İlanı nasıl değerlendirmelisin?</h3><p>Öğrenim düzeyi, bölüm, KPSS puan türü, özel şartlar, başvuru belgeleri ve son tarihi birlikte kontrol edin.</p><a class="text-link" href="/kpss-rehberi/">KPSS rehberini oku →</a></div><div class="side-card"><h3>Başvuru güvenliği</h3><p>Başvurularınızı yalnızca resmî kurum sistemlerinde tamamlayın. KamuPusula sizden ödeme almaz.</p><a class="text-link" href="/ilan-dogrulama/">İlan doğrulama ilkeleri →</a></div></aside></div></main>'''
-    listing_page = shell(f"Güncel Kamu Personel İlanları ({len(jobs)}) | KamuPusula","Güncel memur, kamu işçisi ve sözleşmeli personel alımlarını şehir, kurum ve alım türüne göre arayın.","/ilanlar/",listing_body,"ilanlar",ads_enabled=False)
+    listing_page = shell(f"Güncel Kamu Personel İlanları ({len(jobs)}) | KamuPusula","Güncel memur, kamu işçisi ve sözleşmeli personel alımlarını şehir, kurum ve alım türüne göre arayın.","/ilanlar/",listing_body,"ilanlar","noindex,follow",ads_enabled=False)
     live_listing_js = (ROOT/"live-listing-cards.js").read_text(encoding="utf-8")
     live_listing_script = f'<script data-api="{esc(API)}">{live_listing_js}</script>'
     listing_page = listing_page.replace("</body>",live_listing_script+"</body>",1)
@@ -1647,8 +1655,10 @@ def main():
         content=page_hero(city+" kamu personel ilanları",f"{city} için yayındaki kamu personel alım duyuruları. İlanların resmî başvuru şartlarını ve tarihlerini kurum kaynaklarından doğrulayın.",path,"Şehirler")
         content+=f'<main class="container"><section class="section"><div class="section-heading"><div><h2>{esc(city)} için yayındaki ilanlar</h2><p>{len(group)} ilan listeleniyor.</p></div><a class="section-link" href="/ilanlar/">Tüm ilanlar →</a></div><div class="job-grid">{cards_html}</div></section></main>'
         (OUT/path.strip("/")/"index.html").parent.mkdir(parents=True,exist_ok=True)
-        (OUT/path.strip("/")/"index.html").write_text(shell(f"{city} Kamu Personel İlanları | KamuPusula",f"{city} ilindeki güncel memur, sözleşmeli personel ve kamu personel alım ilanları.",path,content,"ilanlar",ads_enabled=False),encoding="utf-8")
-        city_pages.append(path); indexed_urls.append(path)
+        (OUT/path.strip("/")/"index.html").write_text(shell(f"{city} Kamu Personel İlanları | KamuPusula",f"{city} ilindeki güncel memur, sözleşmeli personel ve kamu personel alım ilanları.",path,content,"ilanlar","noindex,follow",ads_enabled=False),encoding="utf-8")
+        # Auto-generated city listings remain visitor-accessible but are not
+        # indexed until a genuinely local editorial guide is written.
+        city_pages.append(path)
         city_modified = [job_modified_date(j) for j in group]
         city_modified = [d for d in city_modified if d]
         if city_modified:
@@ -1909,13 +1919,15 @@ def main():
         institution_description = institution_name + " için KamuPusula kayıtlarında yer alan kamu personel alım ilanlarını, son 12 aylık ilan dağılımını ve erişilebilen güncel duyuruları inceleyin."
         # Thin institution profiles with only one or two recent records remain
         # reachable from the directory, but are not promoted for indexing.
-        institution_indexable = len(recent_jobs) >= 3
+        # Aggregated institution counts and job cards are not original institution
+        # profiles. Keep these pages reachable, but noindex until researched copy exists.
+        institution_indexable = False
         make_content_page(institution_path, institution_title, institution_description, "kurumlar", body, crumb="Kurumlar", robots="index,follow" if institution_indexable else "noindex,follow", schema={"@context":"https://schema.org","@type":"WebPage","name":institution_title,"description":institution_description,"url":BASE+institution_path,"isPartOf":{"@type":"WebSite","name":"KamuPusula","url":BASE+"/"},"inLanguage":"tr-TR"})
         if institution_indexable:
             institution_pages.append(institution_path)
         institution_links.append((institution_name,current_count,institution_path))
     institution_directory = '<div class="institution-directory">' + "".join(f'<a class="institution-row" href="{path}"><span><b>{esc(name)}</b></span><strong>{count} yayındaki ilan →</strong></a>' for name,count,path in institution_links) + '</div><p class="notice">Kurum adları, ilan kaynaklarında yer alan işveren veya duyuruyu yayımlayan birim bilgilerine dayanır. Şirket tüzel kişilikleri için kamu kurumu statüsü ayrıca resmî ilandan doğrulanmalıdır. Kurum geçmişi sayfalarındaki sayılar KamuPusula kayıtlarıyla sınırlıdır.</p>'
-    make_content_page("/kurumlar/","Kamu kurumları ve personel alımı yapan işverenler","KamuPusula'da güncel ilanı bulunan kurumları ve her kurumun yayındaki ilan sayısını inceleyin.","kurumlar",institution_directory)
+    make_content_page("/kurumlar/","Kamu kurumları ve personel alımı yapan işverenler","KamuPusula'da güncel ilanı bulunan kurumları ve her kurumun yayındaki ilan sayısını inceleyin.","kurumlar",institution_directory,robots="noindex,follow")
     editorial_hub = """<p>Kamu personel alım ilanlarında en önemli adım, duyuruyu doğru okumak ve kendi koşullarınızı resmî şartlarla karşılaştırmaktır. Bu rehber merkezi, adayların sık karşılaştığı işlemleri birbirinden ayrı ve uygulanabilir adımlarla açıklar. Her sayfa genel bilgilendirmedir; güncel ilan ve kılavuzun yerine geçmez.</p>
 <h2>İlanı anlamak ve uygunluğu kontrol etmek</h2><p>İlan başlığından hareketle karar vermek yerine öğrenim, bölüm, KPSS, yaş, belge ve takvim şartlarını birlikte değerlendirin.</p><ul><li><a href="/ilan-okuma-ve-uygunluk-kontrolu/">Kamu personel ilanı nasıl okunur? Uygunluk kontrol rehberi</a></li><li><a href="/ilan-dogrulama/">İlan kaynağı ve doğrulama ilkeleri</a></li><li><a href="/kamu-ilan-duyurusu-degisiklik-takibi/">Düzeltme, erteleme ve iptal duyuruları nasıl takip edilir?</a></li></ul>
 <h2>KPSS ve merkezi tercih süreci</h2><p>Puan türü, öğrenim seviyesi ve nitelik kodları birbirine karıştırılmamalıdır. Döneme ait resmî kılavuzdaki koşullar belirleyicidir.</p><ul><li><a href="/kpss-rehberi/">KPSS P3, P93 ve P94 genel rehberi</a></li><li><a href="/kpss-p3-lisans/">KPSS P3 ve lisans mezunu alımları</a></li><li><a href="/kpss-p93-onlisans/">KPSS P93 ve ön lisans mezunu alımları</a></li><li><a href="/kpss-p94-lise/">KPSS P94 ve ortaöğretim mezunu alımları</a></li><li><a href="/kpss-merkezi-tercih-adimlari/">Merkezi tercih öncesi ve sonrası kontrol listesi</a></li><li><a href="/kpss-tercih-rehberi/">Kılavuz ve nitelik kodları rehberi</a></li><li><a href="/kpss-nitelik-kodu-okuma/">Nitelik kodlarını adım adım okuma rehberi</a></li></ul>
