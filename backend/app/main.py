@@ -131,7 +131,7 @@ def sbb_userscript(request: Request, x_admin_token: str | None = Header(default=
     token = os.getenv("SBB_INGEST_TOKEN") or os.getenv("KARIYER_INGEST_TOKEN")
     if not token:
         raise HTTPException(503, "SBB aktarım anahtarı yapılandırılmamış; SBB_INGEST_TOKEN veya KARIYER_INGEST_TOKEN gerekli")
-    script_path = Path(__file__).resolve().parents[2] / "tools" / "sbb-kamu-ilan-kamupusula.user.js"
+    script_path = Path(__file__).resolve().parents[1] / "tools" / "sbb-kamu-ilan-kamupusula.user.js"
     try:
         script = script_path.read_text(encoding="utf-8")
     except OSError as exc:
