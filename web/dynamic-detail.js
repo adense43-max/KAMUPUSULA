@@ -77,7 +77,7 @@
       !(Array.isArray(value) && value.length === 0) &&
       !(typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 0)
     ).map(([key, value]) => ({
-      label: labels[key] || key.replace(/_/g, ' ').replace(/\\b\\w/g, c => c.toLocaleUpperCase('tr-TR')),
+      label: labels[key] || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toLocaleUpperCase('tr-TR')),
       value: displayValue(value)
     })).filter(row => row.value);
     const seen = new Set();
@@ -165,12 +165,12 @@
     root.append(card);
   }
   function buildEditorialArticle(item, rules, sourceFacts, sourceSections) {
-    const clean = value => list(value).replace(/\\s+/g, ' ').trim();
+    const clean = value => list(value).replace(/\s+/g, ' ').trim();
     const institution = clean(item.institution) || 'İlanı yayımlayan kurum';
     const titleText = clean(item.title) || 'Kamu personel alımı';
     const city = clean(item.city);
     const quota = item.vacancy_count ? Number(item.vacancy_count).toLocaleString('tr-TR') + ' kişilik' : '';
-    const rolePattern = /^(?:destek\\s+personel(?:i|leri)|mühendis|mimar|tekniker|teknisyen|memur|uzman(?:\\s+yardımcısı)?|şoför|aşçı|hemşire|ebe|öğretmen|avukat|operatör|zabıta|itfaiye|koruma\\s+ve\\s+güvenlik\\s+görevlisi|büro\\s+personel(?:i|leri)|işçi|hizmetli)(?:\\b|\\s*\\()/i;
+    const rolePattern = /^(?:destek\s+personel(?:i|leri)|mühendis|mimar|tekniker|teknisyen|memur|uzman(?:\s+yardımcısı)?|şoför|aşçı|hemşire|ebe|öğretmen|avukat|operatör|zabıta|itfaiye|koruma\s+ve\s+güvenlik\s+görevlisi|büro\s+personel(?:i|leri)|işçi|hizmetli)(?:\b|\s*\()/i;
     const positions = Array.isArray(item.positions) ? [...new Set(item.positions
       .map(p => typeof p === 'string' ? clean(p) : clean(p.position || p.title || p.name))
       .filter(value => value && rolePattern.test(value) && !/tüm pozisyonları göster|aranan bölüm|ünvan|kpss|öğrenim|cinsiyet|kontenjan/i.test(value)))] : [];
