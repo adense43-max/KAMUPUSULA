@@ -21,7 +21,15 @@
     const d = new Date(String(value).slice(0, 10) + 'T12:00:00+03:00');
     return Number.isNaN(d.getTime()) ? 'Belirtilmemiş' : d.toLocaleDateString('tr-TR');
   };
-  const list = value => Array.isArray(value) ? value.filter(Boolean).join(', ') : (value == null ? '' : String(value));
+  const displayValue = value => {
+    if (value == null || value === '') return '';
+    if (Array.isArray(value)) return value.map(displayValue).filter(Boolean).join(', ');
+    if (typeof value === 'object') {
+      return Object.entries(value).filter(([, part]) => part != null && part !== '').map(([key, part]) => key.replace(/_/g, ' ') + ': ' + displayValue(part)).join(' · ');
+    }
+    return String(value).trim();
+  };
+  const list = value => Array.isArray(value) ? value.map(displayValue).filter(Boolean).join(', ') : displayValue(value);
   const safeHttps = value => {
     try { const u = new URL(String(value || '')); return u.protocol === 'https:' ? u.href : ''; }
     catch (_) { return ''; }
@@ -29,12 +37,12 @@
   function section(heading, content) {
     const wrap = el('details', null, 'dynamic-detail-section detail-content-card detail-accordion');
     const summary = el('summary', null, 'detail-accordion-summary');
-    summary.append(el('span', heading), el('span', 'Aç', 'detail-accordion-hint'));
+    summary.append(el('span', heading));
     wrap.append(summary);
     const body = el('div', null, 'detail-accordion-body');
     if (Array.isArray(content)) {
       const ul = el('ul');
-      content.forEach(value => { if (value) ul.append(el('li', value)); });
+      content.forEach(value => { const text = displayValue(value); if (text) ul.append(el('li', text)); });
       body.append(ul);
     } else if (content) {
       body.append(el('p', content));
@@ -43,7 +51,7 @@
     root.append(wrap);
   }
   function sourceCard(heading, content, links) {
-    const values = Array.isArray(content) ? content.map(x => String(x || '').trim()).filter(Boolean) : [];
+    const values = Array.isArray(content) ? content.map(displayValue).filter(Boolean) : [];
     const validLinks = Array.isArray(links) ? links.map(link => ({
       label: String(link && link.label || heading),
       url: safeHttps(link && link.url)
@@ -59,11 +67,16 @@
       const ul = el('ul');
       for (let i = 0; i < values.length; i++) {
         const value = values[i];
-        if (/^(?:son başvuru|son başvuru tarihi|başvuru bitiş tarihi)$/i.test(value) && values[i + 1]) {
+        const cleaned = value.replace(/^[\\s–—-]+/, '').trim();
+        const inlineDeadline = cleaned.match(/^(son başvuru(?: tarihi)?|başvuru bitiş tarihi)\\s*[:：-]\\s*(.+)$/i);
+        const isDeadlineLabel = /^(?:son başvuru|son başvuru tarihi|başvuru bitiş tarihi)$/i.test(cleaned);
+        if (inlineDeadline || (isDeadlineLabel && values[i + 1])) {
           const pair = el('li', null, 'source-detail-pair');
-          pair.append(el('strong', value), el('span', values[i + 1]));
+          const label = inlineDeadline ? inlineDeadline[1] : cleaned;
+          const deadlineValue = inlineDeadline ? inlineDeadline[2] : values[i + 1].replace(/^[\\s–—-]+/, '').trim();
+          pair.append(el('strong', label), el('span', deadlineValue));
           ul.append(pair);
-          i++;
+          if (!inlineDeadline) i++;
         } else {
           ul.append(el('li', value));
         }
