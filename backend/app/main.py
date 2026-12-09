@@ -58,22 +58,6 @@ async def lifespan(app: FastAPI):
     yield
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    init_db()
-    seed_default_guide_content()
-    task = asyncio.create_task(_automatic_sbb_loop())
-    print("[SBB Kamu İlan] sunucu taraflı otomatik tarama etkin; 6 saatte bir çalışacak.")
-    try:
-        yield
-    finally:
-        task.cancel()
-        try:
-            await task
-        except asyncio.CancelledError:
-            pass
-
-
 app = FastAPI(title="KamuPusula API", version="0.2.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
