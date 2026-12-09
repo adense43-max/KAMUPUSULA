@@ -30,6 +30,7 @@ from .sources.kariyer_kapisi import (
 )
 from .sources.sbb_kamu_ilan import SOURCE_NAME as SBB_SOURCE_NAME, normalize_sbb_record
 from .sources.official import _get_pdf
+from .sources.memurjet import SOURCE_NAME as MEMURJET_SOURCE_NAME, fetch_memurjet_announcements, source_status as memurjet_source_status
 from .ai_parser import ai_enabled, enrich_candidate, enrich_candidate_with_rules, max_ai_candidates, summarize_notice_detailed
 from .summary_queue import summary_queue_stats
 
@@ -934,7 +935,7 @@ def listing_dict(row):
         if polluted:
             summary = ""
         item["ai_readable_content"] = summary
-    for json_field, fallback in (("eligibility_rules", {}), ("positions", []), ("ai_evidence", [])):
+    for json_field, fallback in (("eligibility_rules", {}), ("positions", []), ("ai_evidence", []), ("source_details", {})):
         raw_value = item.get(json_field) or fallback
         try:
             item[json_field] = json.loads(raw_value) if isinstance(raw_value, str) else raw_value
@@ -1478,11 +1479,14 @@ def _ingest_candidates(candidates, source_label, progress_callback=None, force_s
                         rules_value = json.dumps(rules_value, ensure_ascii=False)
                     db.execute("UPDATE listings SET eligibility_rules=? WHERE id=?", (rules_value, duplicate["id"]))
                     positions_value = item.get("positions") or []
+                    source_details_value = item.get("source_details") or {}
                     if USE_POSTGRES:
                         from psycopg.types.json import Jsonb
                         positions_value = Jsonb(positions_value)
+                        source_details_value = Jsonb(source_details_value)
                     else:
                         positions_value = json.dumps(positions_value, ensure_ascii=False)
+                        source_details_value = json.dumps(source_details_value, ensure_ascii=False)
                     db.execute("""UPDATE listings SET
                         title=CASE WHEN ?<>'' THEN ? ELSE title END,
                         institution=CASE WHEN institution LIKE 'Kurum bilgisi%%' THEN ? ELSE institution END,
@@ -1498,6 +1502,7 @@ def _ingest_candidates(candidates, source_label, progress_callback=None, force_s
                         application_method=?,
                         vacancy_count=?,
                         positions=?,
+                        source_details=?,
                         ai_readable_content=CASE WHEN ?<>'' THEN ? ELSE ai_readable_content END
                         WHERE id=?""",
                         (item.get("title") or "",item.get("title") or "",item.get("institution"),item.get("description") or "",item.get("description") or "",item["source_url"],
@@ -1534,22 +1539,25 @@ def _ingest_candidates(candidates, source_label, progress_callback=None, force_s
                 else:
                     rules_value = item.get("eligibility_rules") or {}
                     positions_value = item.get("positions") or []
+                    source_details_value = item.get("source_details") or {}
                     if USE_POSTGRES:
                         from psycopg.types.json import Jsonb
                         rules_value = Jsonb(rules_value)
                         positions_value = Jsonb(positions_value)
+                        source_details_value = Jsonb(source_details_value)
                     else:
                         rules_value = json.dumps(rules_value, ensure_ascii=False)
                         positions_value = json.dumps(positions_value, ensure_ascii=False)
+                        source_details_value = json.dumps(source_details_value, ensure_ascii=False)
                     cur = db.execute("""INSERT INTO listings
-                        (title,institution,description,source_url,last_checked_at,status,source_name,pdf_url,eligibility_rules,city,deadline,recruitment_type,vacancy_count,application_method,announcement_start_date,application_start_date,application_end_date,positions,ai_readable_content)
-                        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                        (title,institution,description,source_url,last_checked_at,status,source_name,pdf_url,eligibility_rules,city,deadline,recruitment_type,vacancy_count,application_method,announcement_start_date,application_start_date,application_end_date,positions,source_details,ai_readable_content)
+                        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                         (item["title"],item["institution"],item.get("description",""),item["source_url"],item.get("last_checked_at") or checked,
                          "approved" if auto_publish else "pending",
                          item.get("source_name") or source_label,item.get("pdf_url"),rules_value,item.get("city"),
                          item.get("deadline"),item.get("recruitment_type"),item.get("vacancy_count"),item.get("application_method"),
                          item.get("announcement_start_date"),item.get("application_start_date"),
-                         item.get("application_end_date"),positions_value,item.get("ai_readable_content")))
+                         item.get("application_end_date"),positions_value,source_details_value,item.get("ai_readable_content")))
                     db.execute("""INSERT INTO listing_sources
                         (listing_id,source_url,source_name,last_checked_at) VALUES(?,?,?,?)
                         ON CONFLICT DO NOTHING""",
@@ -1607,6 +1615,64 @@ def _listing_status_counts():
         counts[row["status"]] = int(row["total"])
     counts["all"] = sum(counts.values())
     return counts
+
+
+
+_MEMURJET_JOB = {"status":"idle","job_id":None,"started_at":None,"finished_at":None,
+                 "result":None,"error":None,"progress":0,"stage":"idle",
+                 "completed":0,"total":0,"trigger":"manual","inserted_titles":[]}
+
+
+def _run_memurjet_scan(job_id):
+    if _MEMURJET_JOB.get("job_id") != job_id:
+        return
+    def report_progress(values):
+        if _MEMURJET_JOB.get("job_id") == job_id:
+            _MEMURJET_JOB.update(values)
+    try:
+        report_progress({"stage":"connecting","progress":2,"completed":0,"total":0})
+        candidates = fetch_memurjet_announcements(progress_callback=report_progress)
+        report_progress({"stage":"saving","progress":92,"completed":0,"total":len(candidates)})
+        result = _ingest_candidates(candidates, MEMURJET_SOURCE_NAME, progress_callback=report_progress)
+        source = memurjet_source_status()
+        errors = source.get("errors") or []
+        result["source_check"] = {"pages_checked":source.get("pages_checked"),
+            "expected_total":source.get("expected_total"),"detail_errors":errors[:30],
+            "pdf_cards_excluded":True}
+        partial = source.get("status") != "completed" or bool(errors) or bool(result.get("failed_candidates"))
+        _MEMURJET_JOB.update({"status":"partial" if partial else "completed",
+            "finished_at":source_checked_at(),"result":result,
+            "error":" | ".join(errors[:12]) if errors else None,
+            "progress":100,"stage":"partial" if partial else "completed",
+            "completed":len(candidates),"total":source.get("expected_total") or len(candidates),
+            "inserted_titles":(result.get("inserted_titles") or [])[:200]})
+        _save_automatic_scan_history()
+    except Exception as exc:
+        _MEMURJET_JOB.update({"status":"failed","finished_at":source_checked_at(),
+            "result":None,"error":f"{type(exc).__name__}: {str(exc)[:1200]}",
+            "progress":100,"stage":"failed"})
+        _save_automatic_scan_history()
+
+
+@app.get("/admin/ingest/memurjet/status")
+def memurjet_ingest_status(request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    return {**_MEMURJET_JOB, "source":memurjet_source_status()}
+
+
+@app.post("/admin/ingest/memurjet", status_code=202)
+def ingest_memurjet(background_tasks: BackgroundTasks, request: Request,
+                     x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    if _MEMURJET_JOB.get("status") == "running":
+        return {"status":"running","job_id":_MEMURJET_JOB.get("job_id")}
+    job_id = uuid.uuid4().hex
+    _MEMURJET_JOB.update({"status":"running","job_id":job_id,
+        "started_at":source_checked_at(),"finished_at":None,"result":None,"error":None,
+        "progress":0,"stage":"queued","completed":0,"total":0,"trigger":"manual",
+        "inserted_titles":[]})
+    background_tasks.add_task(_run_memurjet_scan, job_id)
+    return {"status":"started","job_id":job_id}
 
 
 _SBB_JOB = {"status": "idle", "job_id": None, "started_at": None,
