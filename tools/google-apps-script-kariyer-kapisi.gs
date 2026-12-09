@@ -199,7 +199,7 @@ function parseResponse_(response, label) {
     throw new Error(label + ' HTTP ' + code + ': ' + body.slice(0, 500));
   }
   try {
-    return JSON.parse(body.replace(/^\\uFEFF/, ''));
+    return JSON.parse(body.replace(/^\uFEFF/, ''));
   } catch (err) {
     throw new Error(label + ' JSON olarak çözümlenemedi: ' + String(err));
   }
