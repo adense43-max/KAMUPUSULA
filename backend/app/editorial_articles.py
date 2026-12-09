@@ -143,7 +143,7 @@ def assign_editorial_pool_slots():
             db.execute(
                 "UPDATE listings SET editorial_pool_slot=?, "
                 "editorial_article_status=? WHERE id=? AND editorial_pool_slot IS NULL",
-                ("queued" if ai_enabled() else "awaiting_ai", slot, listing_id),
+                (slot, "queued" if ai_enabled() else "awaiting_ai", listing_id),
             )
             previous_slot = slot
             assigned += 1
