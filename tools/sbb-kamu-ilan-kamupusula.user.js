@@ -158,11 +158,11 @@
     };
   }
 
-  function postRecords(records) {
+  function postRecords(records, scanId, batchIndex, batchCount, totalRecords) {
     return new Promise((resolve,reject) => GM_xmlhttpRequest({
       method:"POST", url:INGEST_URL,
       headers:{"Content-Type":"application/json","Authorization":"Bearer "+INGEST_TOKEN},
-      data:JSON.stringify({records}),
+      data:JSON.stringify({records, scan_id:scanId, batch_index:batchIndex, batch_count:batchCount, total_records:totalRecords}),
       timeout:300000,
       onload:r => {
         if (r.status < 200 || r.status >= 300) return reject(new Error("Aktarım HTTP "+r.status+": "+(r.responseText||"").slice(0,240)));
@@ -188,16 +188,25 @@
         button.textContent="SBB ilan sayfaları taranıyor…";
         const {items,pages}=await collectPages();
         if (!items.length) throw new Error("Bu sayfada ilanDetay.aspx bağlantısı bulunamadı. SBB ilan listesini açıp tekrar deneyin.");
-        const records=[];
-        let failed=0;
-        for (let i=0;i<items.length;i++) {
-          button.textContent="İlan ayrıntıları: "+(i+1)+"/"+items.length;
-          try { records.push(await collectDetail(items[i])); } catch { failed++; }
-          if (i%8===7) await sleep(150);
+        const batchSize=12;
+        const batchCount=Math.ceil(items.length/batchSize);
+        const scanId=(crypto.randomUUID ? crypto.randomUUID() : String(Date.now())+"-"+Math.random().toString(36).slice(2));
+        let failed=0, collected=0, result=null;
+        for (let start=0; start<items.length; start+=batchSize) {
+          const batch=[];
+          const end=Math.min(start+batchSize,items.length);
+          for (let i=start;i<end;i++) {
+            button.textContent="İlan ayrıntıları: "+(i+1)+"/"+items.length;
+            try { batch.push(await collectDetail(items[i])); } catch { failed++; }
+            if (i%4===3) await sleep(120);
+          }
+          if (batch.length) {
+            button.textContent="KamuPusula'ya aktarılıyor: "+Math.min(end,items.length)+"/"+items.length;
+            result=await postRecords(batch,scanId,Math.floor(start/batchSize),batchCount,items.length);
+            collected+=batch.length;
+          }
         }
-        if (!records.length) throw new Error("Hiçbir ilan ayrıntısı okunamadı.");
-        button.textContent="PDF metinleriyle birlikte KamuPusula'ya aktarılıyor…";
-        const result=await postRecords(records);
+        if (!collected || !result) throw new Error("Hiçbir ilan ayrıntısı okunamadı.");
         const inserted=Number(result.inserted_pending||0);
         const duplicates=Number(result.duplicates_skipped||0);
         GM_setValue("sbbLastScan",Date.now());
