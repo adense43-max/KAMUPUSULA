@@ -146,6 +146,22 @@ def test_eligibility_endpoint_uses_approved_listing_rules_and_does_not_store_pro
             assert "1998-12-04" not in row["eligibility_rules"]
 
 
+def test_eligibility_remains_available_for_an_expired_approved_listing():
+    with TestClient(app) as client:
+        listing_id = approved_listing(client, {"education_levels": ["Lisans"]})
+        with connect() as db:
+            db.execute(
+                "UPDATE listings SET application_end_date=?, deadline=? WHERE id=?",
+                ("2026-12-01", "2026-12-01", listing_id),
+            )
+        response = client.post(
+            f"/listings/{listing_id}/eligibility",
+            json={"education_level": "Lisans"},
+        )
+        assert response.status_code == 200
+        assert response.json()["status"] == "eligible"
+
+
 def test_eligibility_not_available_for_pending_listing():
     with TestClient(app) as client:
         response = client.post(
