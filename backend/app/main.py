@@ -87,14 +87,17 @@ async def lifespan(app: FastAPI):
     seed_default_guide_content()
     # Legacy MemuRobotu repair is intentionally disabled: Kariyer Kapısı is the sole source.
     scanner_task = None
+    kamu1_bootstrap_task = None
     auto_scan_enabled = os.getenv("KAMUPUSULA_AUTO_SCAN_ENABLED", "false").lower() == "true"
     print("[Kariyer Kapısı] otomatik tarama yapılandırması:", "açık" if auto_scan_enabled else "kapalı")
     if auto_scan_enabled:
         scanner_task = asyncio.create_task(_automatic_memurobotu_loop())
+    if os.getenv("KAMU1_BOOTSTRAP_SCAN_ONCE", "false").lower() == "true":
+        kamu1_bootstrap_task = asyncio.create_task(_startup_kamu1_scan_once())
     try:
         yield
     finally:
-        for task in (scanner_task,):
+        for task in (scanner_task, kamu1_bootstrap_task):
             if task:
                 task.cancel()
                 try:
@@ -1636,6 +1639,29 @@ _MEMUROBOTU_JOB = {"status": "idle", "job_id": None, "started_at": None,
 _KAMU1_JOB = {"status":"idle","job_id":None,"started_at":None,"finished_at":None,
               "result":None,"error":None,"progress":0,"stage":"idle",
               "completed":0,"total":0,"inserted_titles":[]}
+
+
+async def _startup_kamu1_scan_once():
+    """Run one explicitly enabled bootstrap scan and persist its one-time marker."""
+    marker = "kamu1_bootstrap_scan_20261209"
+    try:
+        with connect() as db:
+            db.execute("CREATE TABLE IF NOT EXISTS app_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)")
+            if db.execute("SELECT name FROM app_migrations WHERE name=?", (marker,)).fetchone():
+                print("[Kamu1] tek seferlik başlangıç taraması daha önce tamamlanmış; atlandı.")
+                return
+        job_id = uuid.uuid4().hex
+        _KAMU1_JOB.update({"status":"running","job_id":job_id,"started_at":source_checked_at(),
+                           "finished_at":None,"result":None,"error":None,"progress":0,
+                           "stage":"queued","completed":0,"total":0,"trigger":"bootstrap",
+                           "inserted_titles":[]})
+        await asyncio.to_thread(_run_kamu1_scan, job_id, 200)
+        with connect() as db:
+            db.execute("INSERT INTO app_migrations(name,applied_at) VALUES(?,?) ON CONFLICT(name) DO NOTHING",
+                       (marker, source_checked_at()))
+        print("[Kamu1] tek seferlik başlangıç taraması tamamlandı:", _KAMU1_JOB.get("status"))
+    except Exception as exc:
+        print("[Kamu1] başlangıç taraması hatası:", type(exc).__name__, str(exc)[:500])
 
 
 def _save_automatic_scan_history():
