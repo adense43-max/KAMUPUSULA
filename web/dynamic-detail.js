@@ -119,7 +119,7 @@
         ['Başvuru başlangıcı', item.application_start_date ? date(item.application_start_date) : ''],
         ['Son başvuru', (item.application_end_date || item.deadline) ? date(item.application_end_date || item.deadline) : ''],
         ['Öğrenim düzeyi', list(rules.education_levels)],
-        ['Bölüm', list(rules.departments)], ['KPSS puan türü', list(rules.kpss_score_types) || sourceFacts.kpss_score_type],
+        ['Bölüm', list(rules.departments)], ['KPSS puan türü', list(rules.kpss_score_types) || list(sourceFacts.kpss_score_types || sourceFacts.kpss_score_type)],
         ['Asgari KPSS puanı', rules.kpss_min_score || sourceFacts.kpss_min_score], ['KPSS yılı', rules.kpss_year || sourceFacts.kpss_year],
         ['Yaş şartı', rules.age_min || rules.age_max ? (rules.age_min || '—') + ' - ' + (rules.age_max || '—') : ''],
         ['İkamet şartı', rules.residency_requirement], ['Cinsiyet', rules.gender],
@@ -180,7 +180,7 @@
       const editorialChecklist = Array.isArray(sourceDetails.candidate_checklist) ? sourceDetails.candidate_checklist : [];
       sourceCard('Başvuru öncesi aday kontrol listesi', editorialChecklist);
       const extraFacts = sourceFacts;
-      const factLabels = {kpss:'KPSS bilgileri',kpss_score_type:'KPSS puan türü',kpss_min_score:'Asgari KPSS puanı',kpss_year:'KPSS yılı',work_type:'Çalışma şekli',vacancy_count:'Kontenjan',city:'Çalışma yeri',recruitment_type:'İstihdam türü'};
+      const factLabels = {kpss:'KPSS bilgileri',kpss_score_type:'KPSS puan türü',kpss_score_types:'KPSS puan türleri',kpss_min_score:'Asgari KPSS puanı',kpss_year:'KPSS yılı',work_type:'Çalışma şekli',vacancy_count:'Kontenjan',city:'Çalışma yeri',recruitment_type:'İstihdam türü'};
       const extraFactRows = Object.entries(extraFacts)
         .filter(([key,value]) => value != null && value !== '' && !['vacancy_count','city','recruitment_type','application_start_date','application_end_date'].includes(key))
         .map(([key,value]) => (factLabels[key] || key.replace(/_/g,' ')) + ': ' + (Array.isArray(value) ? value.join(', ') : String(value)));
