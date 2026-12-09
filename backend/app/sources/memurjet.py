@@ -512,6 +512,7 @@ def _extract_position_table_details(table_rows):
         "position": ("ünvan", "unvan", "pozisyon", "kadro adı", "kadro unvanı", "görev"),
         "vacancy_count": ("kadro", "kontenjan", "kişi sayısı", "alınacak kişi", "adet"),
         "education_levels": ("öğrenim", "ogrenim", "eğitim", "egitim", "öğrenim durumu"),
+        "departments": ("aranan bölüm", "bölüm", "program", "alan", "anabilim dalı"),
         "exam_type": ("sınav", "sinav", "kpss puan türü", "puan türü"),
         "kpss_min_score": ("asgari kpss", "taban puan", "minimum puan"),
     }
@@ -537,7 +538,7 @@ def _extract_position_table_details(table_rows):
             count_match = re.search(r"\d[\d.,]*", count_raw)
             count = int(re.sub(r"\D", "", count_match.group(0))) if count_match else count_raw
             item = {"position": title, "vacancy_count": count}
-            for field in ("education_levels", "exam_type", "kpss_min_score"):
+            for field in ("education_levels", "departments", "exam_type", "kpss_min_score"):
                 index = indexes.get(field)
                 if index is not None and index < len(cells) and cells[index]:
                     item[field] = cells[index]
