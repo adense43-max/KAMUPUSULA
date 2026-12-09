@@ -5,6 +5,7 @@ No login, e-Devlet credentials, private candidate data, or access-control bypass
 """
 import html
 import json
+import os
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -20,6 +21,7 @@ LIST_URL = SITE_URL + "/isealim"
 SOURCE_NAME = "Kariyer Kapısı"
 MAX_LISTINGS = 1200
 MAX_DETAIL_WORKERS = 4
+FEED_URL = os.getenv("KARIYER_KAPISI_FEED_URL", "").strip()
 _LAST_STATUS = {}
 
 _HEADERS = {
@@ -327,6 +329,42 @@ def _detail_to_candidate(listing, detail, positions):
     }
 
 
+
+def _load_mirror_feed():
+    """Load the fresh public feed mirrored by the scheduled GitHub Actions runner."""
+    if not FEED_URL:
+        return None
+    response = requests.get(
+        FEED_URL,
+        headers={"Accept": "application/json", "Cache-Control": "no-cache"},
+        timeout=(5, 20),
+    )
+    response.raise_for_status()
+    if len(response.content) > 25_000_000:
+        raise KariyerKapisiError("Kariyer Kapısı yedek akışı boyut sınırını aştı")
+    try:
+        feed = response.json()
+    except ValueError as exc:
+        raise KariyerKapisiError("Kariyer Kapısı yedek akışı geçerli JSON değil") from exc
+    if not isinstance(feed, dict) or feed.get("source") != "Kariyer Kapısı":
+        raise KariyerKapisiError("Kariyer Kapısı yedek akışının kaynağı doğrulanamadı")
+    updated = feed.get("fetched_at")
+    try:
+        fetched_at = datetime.fromisoformat(str(updated).replace("Z", "+00:00"))
+        if fetched_at.tzinfo is None:
+            fetched_at = fetched_at.replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError):
+        raise KariyerKapisiError("Kariyer Kapısı yedek akışının güncelleme zamanı geçersiz")
+    age_seconds = (datetime.now(timezone.utc) - fetched_at.astimezone(timezone.utc)).total_seconds()
+    if age_seconds < -300 or age_seconds > 30 * 60 * 60:
+        raise KariyerKapisiError("Kariyer Kapısı yedek akışı 30 saatten eski; eski ilanlar kullanılmadı")
+    records = feed.get("records")
+    if not isinstance(records, list) or len(records) > MAX_LISTINGS:
+        raise KariyerKapisiError("Kariyer Kapısı yedek akışındaki ilan listesi geçersiz")
+    return feed
+
+
+
 def fetch_kariyer_kapisi_announcements(progress_callback=None):
     """Fetch the public active list, then enrich each record with its public detail and positions."""
     key = "KARIYER_KAPISI"
@@ -344,13 +382,33 @@ def fetch_kariyer_kapisi_announcements(progress_callback=None):
             pass
 
     try:
-        response = _unwrap(_post_json("/ilan/GetIseAlimPage",
-                              {"krM_ID": 0, "searchText": "", "il": "0", "ilanTuru": "0"}))
-        rows = _as_list(response)
-        total = _total_count(response, rows)
+        mirror_records = {}
+        mirror_loaded = False
+        total = None
+        if FEED_URL:
+            try:
+                feed = _load_mirror_feed()
+                if feed is not None:
+                    mirror_loaded = True
+                    total = feed.get("total_count")
+                    for record in feed.get("records", []):
+                        if not isinstance(record, dict):
+                            continue
+                        listing = record.get("listing")
+                        if isinstance(listing, dict) and listing.get("guid"):
+                            mirror_records[str(listing["guid"])] = record
+                    rows = [record["listing"] for record in feed.get("records", [])
+                            if isinstance(record, dict) and isinstance(record.get("listing"), dict)]
+            except Exception as mirror_exc:
+                print(f"[Kariyer Kapısı] GitHub yedek akışı kullanılamadı: {type(mirror_exc).__name__}: {str(mirror_exc)[:180]}")
+        if not mirror_loaded:
+            response = _unwrap(_post_json("/ilan/GetIseAlimPage",
+                                  {"krM_ID": 0, "searchText": "", "il": "0", "ilanTuru": "0"}))
+            rows = _as_list(response)
+            total = _total_count(response, rows)
+            if not isinstance(response, dict) or not isinstance(response.get("searchIlan"), list):
+                raise KariyerKapisiError("Kariyer Kapısı aktif ilan API yanıtında searchIlan listesi bulunamadı")
         rows = _active_rows(rows)
-        if not isinstance(response, dict) or not isinstance(response.get("searchIlan"), list):
-            raise KariyerKapisiError("Kariyer Kapısı aktif ilan API yanıtında searchIlan listesi bulunamadı")
         if not rows and total is None:
             raise KariyerKapisiError("Kariyer Kapısı boş yanıt döndürdü; sıfır ilan olduğu doğrulanamadı")
         if len(rows) > MAX_LISTINGS:
@@ -371,8 +429,13 @@ def fetch_kariyer_kapisi_announcements(progress_callback=None):
             guid = str(listing.get("guid") or "").strip()
             if not guid:
                 raise KariyerKapisiError("İlan listesinde GUID bulunamadı")
-            detail = _fetch_detail(guid)
-            positions = _fetch_sub_listings(guid)
+            mirrored = mirror_records.get(guid) if mirror_loaded else None
+            if mirrored:
+                detail = mirrored.get("detail") if isinstance(mirrored.get("detail"), dict) else {}
+                positions = mirrored.get("positions") if isinstance(mirrored.get("positions"), list) else []
+            else:
+                detail = _fetch_detail(guid)
+                positions = _fetch_sub_listings(guid)
             return _detail_to_candidate(listing, detail, positions)
 
         with ThreadPoolExecutor(max_workers=MAX_DETAIL_WORKERS) as pool:
