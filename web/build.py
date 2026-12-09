@@ -301,11 +301,21 @@ def job_department_label(job):
     rules = job_rule_data(job)
     values = rules.get("departments") or job.get("departments") or []
     if isinstance(values, str):
-        values = [x.strip() for x in re.split(r"[,;/|]", values) if x.strip()]
-    if values:
-        return ", ".join(str(x) for x in values if x)
-    match = re.search(r"(?i)([^.\n]{0,100}(?:bölümünden|programından|mezunu|mezun olmak)[^.\n]{0,100})", job_source_text(job))
-    return re.sub(r"\s+", " ", match.group(1)).strip() if match else "Belirtilmemiş"
+        values = [x.strip(" \\t\\r\\n;,.") for x in re.split(r"\\s*(?:[,;|]|\\s+\\/\\s+)\\s*", values) if x.strip(" \\t\\r\\n;,.")]
+    elif isinstance(values, (list, tuple)):
+        values = [str(x).strip() for x in values if x not in (None, "")]
+    else:
+        values = []
+    if not values:
+        match = re.search(r"(?i)([^.\\n]{0,100}(?:bölümünden|programından|mezunu|mezun olmak)[^.\\n]{0,100})", job_source_text(job))
+        values = [re.sub(r"\\s+", " ", match.group(1)).strip()] if match else []
+    # The home card is a compact preview, not a substitute for the full notice.
+    # Long eligibility clauses and large department lists belong on the detail page.
+    if not values:
+        return "Belirtilmemiş"
+    if len(values) > 3 or any(len(value) > 100 for value in values):
+        return "İlan içerisine bakınız"
+    return ", ".join(values)
 
 def job_city_label(job):
     raw = str(job.get("city") or "").strip()
