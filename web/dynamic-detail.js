@@ -148,7 +148,9 @@
         sourceCard(title, Array.isArray(s.content) ? s.content : []);
       });
       sourceCard('Başvuru bağlantıları', [], sourceDetails.application_links);
-      sourceCard('Kurum ve duyuru bağlantıları', [], sourceDetails.official_links);
+      const applicationUrls = new Set((Array.isArray(sourceDetails.application_links) ? sourceDetails.application_links : []).map(link => safeHttps(link && link.url)).filter(Boolean));
+      const otherOfficialLinks = (Array.isArray(sourceDetails.official_links) ? sourceDetails.official_links : []).filter(link => !applicationUrls.has(safeHttps(link && link.url)));
+      sourceCard('Kurum ve duyuru bağlantıları', [], otherOfficialLinks);
       const sourcePageUrl = safeHttps(sourceDetails.source_page_url || item.source_url);
       if (sourceDetails.content_note || sourcePageUrl || sourceDetails.fetched_at) {
         const note = el('section', null, 'source-detail-card');
