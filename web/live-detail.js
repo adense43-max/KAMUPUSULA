@@ -437,24 +437,16 @@
     if(!cards.childElementCount){target.replaceChildren();return}
     fragment.append(heading,cards);target.replaceChildren(fragment);
   }
-  function updateSources(item,links){
-    const box=$('#live-source-box');if(!box)return;
-    if(!links.length){box.replaceChildren();return}
-    let panel=box.querySelector('.source-box');
-    if(!panel){panel=document.createElement('div');panel.className='source-box';box.replaceChildren(panel)}
-    let heading=panel.querySelector('strong');if(!heading){heading=document.createElement('strong');panel.append(heading)}
-    heading.textContent='İlan kaynak bağlantıları';
-    let note=panel.querySelector('p');if(!note){note=document.createElement('p');panel.append(note)}
-    note.textContent='Bu bağlantılar ilanın kaynak kayıtlarında yer alır. Bağlantının resmî kuruma ait olduğunu ve ilanın güncelliğini başvuru öncesinde ayrıca kontrol edin.';
-    let ul=panel.querySelector('#live-official-source-list');if(!ul){ul=document.createElement('ul');ul.id='live-official-source-list';panel.append(ul)}
-    ul.replaceChildren();
-    links.slice(0,8).forEach(source=>{const li=document.createElement('li'),a=document.createElement('a');a.href=source.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=source.name;li.append(a);ul.append(li)});
+  function updateSources(){
+    const box=$('#live-source-box');if(box)box.replaceChildren();
   }
   function updateApplication(item,rules){
     const target=$('#live-application-method');if(!target)return;
-    const url=safeUrl(item.application_method);
+    const sourceDetails=item.source_details&&typeof item.source_details==='object'?item.source_details:{};
+    const sourceApplicationLinks=Array.isArray(sourceDetails.application_links)?sourceDetails.application_links.map(link=>safeUrl(link&&link.url)).filter(Boolean):[];
+    const url=sourceApplicationLinks[0]||safeUrl(item.application_method);
     target.replaceChildren();
-    if(!url&&!rules.application_method_detail)return;
+    if(sourceApplicationLinks.length||!url&&!rules.application_method_detail)return;
     if(url){const h=document.createElement('h2');h.textContent='Başvuru sistemi';const p=document.createElement('p'),a=document.createElement('a');a.className='button-primary';a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Doğrudan başvuru portalına git →';p.append(a);target.append(h,p)}
     else if(rules.application_method_detail){const h=document.createElement('h2');h.textContent='Başvuru yöntemi';const p=document.createElement('p');p.textContent=rules.application_method_detail;target.append(h,p)}
   }
