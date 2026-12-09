@@ -49,3 +49,8 @@ def test_deadline_requires_date_immediately_after_label():
 def test_deadline_does_not_borrow_a_later_unrelated_date():
     text = "Son başvuru tarihi açıklanacaktır. İlan tarihi 20.11.2026"
     assert memurjet._date_after_label(text, "Son başvuru") is None
+
+
+def test_deadline_accepts_application_end_label_variant():
+    text = "Başvuru bitiş tarihi: 8 Aralık 2026"
+    assert memurjet._date_after_label(text, "Başvuru bitiş") == "2026-12-08"
