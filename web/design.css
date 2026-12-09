@@ -454,6 +454,14 @@ button,.job-actions a,.job-actions button,.filter-extra button,.nav-link,.mobile
 .source-box li{margin:7px 0;font-size:12px;line-height:1.6}
 .source-box a{font-weight:800}
 @media(max-width:700px){.position-detail-list{grid-template-columns:1fr}}
+.position-table-wrap{width:100%;max-width:100%;margin:14px 0 22px;overflow-x:auto;border:1px solid var(--border);border-radius:13px;background:var(--surface);-webkit-overflow-scrolling:touch}
+.position-source-table{width:100%;min-width:680px;border-collapse:separate;border-spacing:0;font-size:13px;line-height:1.6}
+.position-source-table th{padding:12px 13px;text-align:left;white-space:nowrap;background:var(--brand-pale);color:var(--brand);font-weight:850;border-bottom:1px solid var(--border)}
+.position-source-table td{padding:12px 13px;vertical-align:top;color:var(--text2);border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.position-source-table tbody tr:last-child td{border-bottom:0}
+.position-source-table tbody tr:nth-child(even){background:color-mix(in srgb,var(--surface) 90%,var(--brand-pale))}
+.position-source-table .position-table-quota{text-align:center;font-weight:850;white-space:nowrap;color:var(--text)}
+
 
 
 /* İlan detay sayfası: kısa özet alanında taşmayı önle, metni rahat okunur yap */
