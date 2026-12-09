@@ -1023,7 +1023,19 @@ def memurobotu_components():
 
 @app.get("/sources")
 def public_sources():
-    return []
+    state = memurjet_source_status()
+    status = state.get("status") or "idle"
+    label = {"idle":"Taramaya hazır","completed":"Son tarama tamamlandı",
+             "partial":"Son tarama kısmi tamamlandı","failed":"Son tarama başarısız"}.get(status,status)
+    return [{
+        "name": MEMURJET_SOURCE_NAME,
+        "url": "https://www.memurjet.com/is-ilanlari",
+        "mode": "Herkese açık ilan kartları ve PDF dışı detaylar · yönetici onaylı aktarım",
+        "last_result": label,
+        "last_checked_at": state.get("checked_at"),
+        "candidates_found": state.get("found", 0),
+        "error": " | ".join(state.get("errors") or []) or None,
+    }]
 
 
 @app.get("/health")
