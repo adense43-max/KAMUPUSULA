@@ -363,6 +363,7 @@
         const key=value.trim().toLocaleLowerCase('tr-TR');
         if(hasFilterChips&&['tümü','lisans','ortaöğretim','ön lisans'].includes(key))return false;
         if(/^\d+\s+pozisyon(?:\s*[·•|/]\s*\d+)?$/i.test(key))return false;
+        if(/^(?:tüm pozisyonları göster(?:\s*\(\d+\))?|yeni ilanları ilk sen gör|ilgilendiğin kadrolar için anlık bildirim al|uygulamayı indir|bildirimleri aç)[.!]?$/i.test(key))return false;
         return true;
       });
       const seen=new Set();
@@ -410,9 +411,16 @@
       const values=cleanCardValues(section.content.filter(value=>value!=null&&value!==''));
       if(!values.length)return;
       const panel=makeDisclosure(String(section.title),values.length+' bilgi');
-      const listLike=/pozisyon|kadro|şart|belge|dikkat|sık sorulan|diğer açıklama/i.test(section.title);
-      if(listLike&&values.length>1)appendValues(panel.body,values);
-      else values.forEach(value=>{const p=document.createElement('p');p.textContent=display(value);panel.body.append(p)});
+      const dateCard=/başvuru.*tarih|tarih.*başvuru/i.test(String(section.title));
+      if(dateCard&&values.length===1&&/[0-9]{1,2}[./-][0-9]{1,2}[./-]20[0-9]{2}|20[0-9]{2}[./-][0-9]{1,2}[./-][0-9]{1,2}/.test(values[0])){
+        const ul=document.createElement('ul'),li=document.createElement('li');li.className='source-detail-pair';
+        const b=document.createElement('b');b.textContent=String(section.title);
+        const span=document.createElement('span');span.textContent=display(values[0]);li.append(b,span);ul.append(li);panel.body.append(ul);
+      }else{
+        const listLike=/pozisyon|kadro|şart|belge|dikkat|sık sorulan|diğer açıklama|başvuru.*tarih|tarih.*başvuru/i.test(section.title);
+        if(listLike&&values.length>1)appendValues(panel.body,values);
+        else values.forEach(value=>{const p=document.createElement('p');p.textContent=display(value);panel.body.append(p)});
+      }
       cards.append(panel.details);
     });
     const safeLinks=links.map(link=>({label:String(link&&link.label||'Başvuru bağlantısı'),url:safeUrl(link&&link.url)})).filter(link=>link.url);
