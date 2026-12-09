@@ -149,9 +149,9 @@
       title,
       institution: institutionMatch ? clean(institutionMatch[1]) : "",
       source_url: item.url,
-      text,
+      text: text.slice(0,30000),
       pdf_url: pdfUrl || null,
-      pdf_text: pdfText
+      pdf_text: pdfText.slice(0,20000)
     };
   }
 
@@ -160,7 +160,7 @@
       method:"POST", url:INGEST_URL,
       headers:{"Content-Type":"application/json","Authorization":"Bearer "+INGEST_TOKEN},
       data:JSON.stringify({records}),
-      timeout:120000,
+      timeout:300000,
       onload:r => {
         if (r.status < 200 || r.status >= 300) return reject(new Error("Aktarım HTTP "+r.status+": "+(r.responseText||"").slice(0,240)));
         try { resolve(JSON.parse(r.responseText)); } catch { reject(new Error("API yanıtı JSON değil")); }
