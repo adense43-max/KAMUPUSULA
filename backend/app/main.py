@@ -73,11 +73,10 @@ async def lifespan(app: FastAPI):
     # them as if they came from the now-exclusive Kariyer Kapısı source.
     with connect() as db:
         db.execute("""UPDATE listings SET status='pending'
-            WHERE source_url LIKE 'https://memurobotu.com/%'
-               OR source_url LIKE 'https://www.memurobotu.com/%'
-               OR source_url LIKE 'https://memuralim.com.tr/%'
+            WHERE source_url LIKE ? OR source_url LIKE ? OR source_url LIKE ?
                OR source_name IN ('MemuRobotu','MemuRobotu (ikincil kaynak)','MemurAlım',
-                                  'MemurAlım (ikincil kaynak)','MemurAlım – Tüm kamu personel ilanları')""")
+                                  'MemurAlım (ikincil kaynak)','MemurAlım – Tüm kamu personel ilanları')""",
+            ("https://memurobotu.com/%", "https://www.memurobotu.com/%", "https://memuralim.com.tr/%"))
     seed_default_guide_content()
     # Legacy MemuRobotu repair is intentionally disabled: Kariyer Kapısı is the sole source.
     scanner_task = None
