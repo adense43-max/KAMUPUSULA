@@ -29,7 +29,6 @@ from .sources.kariyer_kapisi import (
     fetch_kariyer_kapisi_announcements as fetch_memurobotu_announcements,
 )
 from .sources.sbb_kamu_ilan import SOURCE_NAME as SBB_SOURCE_NAME, normalize_sbb_record
-from .sources.kamuilantakip import scan as scan_kamuilantakip
 from .sources.official import _get_pdf
 from .ai_parser import ai_enabled, enrich_candidate, enrich_candidate_with_rules, max_ai_candidates, summarize_notice_detailed
 from .summary_queue import summary_queue_stats
@@ -1023,7 +1022,7 @@ def memurobotu_components():
 
 @app.get("/sources")
 def public_sources():
-    return [{"name":"Kamu İlan Takip","url":"https://kamuilantakip.com/ilanlar","mode":"Yetkili, yönetici tarafından başlatılan tüm sayfalı tarama","last_result":_KAMUILANTAKIP_JOB.get("status"),"candidates_found":((_KAMUILANTAKIP_JOB.get("result") or {}).get("found",0)),"last_checked_at":_KAMUILANTAKIP_JOB.get("finished_at")}]
+    return []
 
 
 @app.get("/health")
@@ -1623,175 +1622,6 @@ _MEMUROBOTU_JOB = {"status": "idle", "job_id": None, "started_at": None,
 _KAMU1_JOB = {"status":"idle","job_id":None,"started_at":None,"finished_at":None,
               "result":None,"error":None,"progress":0,"stage":"idle",
               "completed":0,"total":0,"inserted_titles":[]}
-
-_KAMUILANTAKIP_JOB = {"status":"idle","job_id":None,"started_at":None,"finished_at":None,
-                     "result":None,"error":None,"progress":0,"stage":"idle",
-                     "completed":0,"total":0,"inserted_titles":[],"trigger":"manual"}
-
-def _run_kamuilantakip_scan(job_id: str):
-    if _KAMUILANTAKIP_JOB.get("job_id") != job_id: return
-    def report(values):
-        if _KAMUILANTAKIP_JOB.get("job_id") == job_id: _KAMUILANTAKIP_JOB.update(values)
-    try:
-        report({"stage":"listing","progress":1,"completed":0,"total":0})
-        candidates, source_check = scan_kamuilantakip(progress=report)
-        report({"stage":"saving","progress":85,"completed":0,"total":len(candidates),"found":len(candidates)})
-        result = _ingest_candidates(candidates, "Kamu İlan Takip", progress_callback=report, auto_publish=False)
-        result["source_check"] = source_check
-        partial = bool(source_check.get("errors"))
-        _KAMUILANTAKIP_JOB.update({"status":"partial" if partial else "completed",
-            "finished_at":source_checked_at(),"result":result,
-            "error":(f'{source_check.get("errors")} sayfa/detay hatası var.' if partial else None),
-            "inserted_titles":result.get("inserted_titles") or [],"progress":100,
-            "stage":"partial" if partial else "completed","completed":len(candidates),"total":len(candidates)})
-    except Exception as exc:
-        _KAMUILANTAKIP_JOB.update({"status":"failed","finished_at":source_checked_at(),
-            "error":f"{type(exc).__name__}: {str(exc)[:1200]}","stage":"failed"})
-
-@app.post("/admin/ingest/kamuilantakip")
-def start_kamuilantakip_scan(background_tasks: BackgroundTasks, request: Request,
-                            x_admin_token: str | None = Header(default=None)):
-    require_admin(request, x_admin_token)
-    if _KAMUILANTAKIP_JOB.get("status") == "running": return dict(_KAMUILANTAKIP_JOB)
-    job_id = uuid.uuid4().hex
-    _KAMUILANTAKIP_JOB.update({"status":"running","job_id":job_id,"started_at":source_checked_at(),
-        "finished_at":None,"result":None,"error":None,"progress":0,"stage":"queued",
-        "completed":0,"total":0,"inserted_titles":[],"trigger":"manual"})
-    background_tasks.add_task(_run_kamuilantakip_scan, job_id)
-    return {"status":"running","job_id":job_id}
-
-@app.get("/admin/ingest/kamuilantakip/status")
-def kamuilantakip_scan_status(request: Request, x_admin_token: str | None = Header(default=None)):
-    require_admin(request, x_admin_token)
-    return dict(_KAMUILANTAKIP_JOB)
-
-
-async def _startup_kamu1_scan_once():
-    """Run one explicitly enabled bootstrap scan and persist its one-time marker."""
-    marker = "kamu1_bootstrap_scan_20261209"
-    try:
-        with connect() as db:
-            db.execute("CREATE TABLE IF NOT EXISTS app_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)")
-            if db.execute("SELECT name FROM app_migrations WHERE name=?", (marker,)).fetchone():
-                print("[Kamu1] tek seferlik başlangıç taraması daha önce tamamlanmış; atlandı.")
-                return
-        job_id = uuid.uuid4().hex
-        _KAMU1_JOB.update({"status":"running","job_id":job_id,"started_at":source_checked_at(),
-                           "finished_at":None,"result":None,"error":None,"progress":0,
-                           "stage":"queued","completed":0,"total":0,"trigger":"bootstrap",
-                           "inserted_titles":[]})
-        await asyncio.to_thread(_run_kamu1_scan, job_id, 200)
-        with connect() as db:
-            db.execute("INSERT INTO app_migrations(name,applied_at) VALUES(?,?) ON CONFLICT(name) DO NOTHING",
-                       (marker, source_checked_at()))
-        print("[Kamu1] tek seferlik başlangıç taraması tamamlandı:", _KAMU1_JOB.get("status"))
-    except Exception as exc:
-        print("[Kamu1] başlangıç taraması hatası:", type(exc).__name__, str(exc)[:500])
-
-
-def _save_automatic_scan_history():
-    job = _MEMUROBOTU_JOB
-    started = job.get("started_at") or source_checked_at()
-    finished = job.get("finished_at") or source_checked_at()
-    try:
-        start_dt = datetime.fromisoformat(str(started).replace("Z", "+00:00"))
-        finish_dt = datetime.fromisoformat(str(finished).replace("Z", "+00:00"))
-        duration = max(0.0, (finish_dt - start_dt).total_seconds())
-    except Exception:
-        duration = None
-    result = job.get("result") or {}
-    with connect() as db:
-        scan_trigger = job.get("trigger") or "manual"
-        db.execute("""INSERT INTO automatic_scan_runs
-            (job_id,"trigger",run_type,status,started_at,finished_at,duration_seconds,found_count,added_count,
-             duplicate_count,titles_json,error)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(job_id) DO NOTHING""",
-            (job.get("job_id") or uuid.uuid4().hex, scan_trigger, scan_trigger,
-             job.get("status") or "failed", str(started), str(finished), duration,
-             int(result.get("found") or 0), int(result.get("inserted_pending") or 0),
-             int(result.get("duplicates_skipped") or 0),
-             json.dumps(job.get("inserted_titles") or [], ensure_ascii=False),
-             str(job.get("error") or "")[:2000] or None))
-
-
-@app.get("/admin/automatic-scans")
-def admin_automatic_scans(request: Request, limit: int = Query(default=40, ge=1, le=200),
-                          x_admin_token: str | None = Header(default=None)):
-    require_admin(request, x_admin_token)
-    enabled = os.getenv("KAMUPUSULA_AUTO_SCAN_ENABLED", "false").lower() == "true"
-    interval = max(3600, int(os.getenv("KAMUPUSULA_SCAN_INTERVAL_SECONDS", "3600")))
-    with connect() as db:
-        rows = db.execute("SELECT * FROM automatic_scan_runs ORDER BY started_at DESC,id DESC LIMIT ?", (limit,)).fetchall()
-    runs = []
-    for row in rows:
-        item = dict(row)
-        try:
-            item["titles"] = json.loads(item.pop("titles_json") or "[]")
-        except Exception:
-            item["titles"] = []
-            item.pop("titles_json", None)
-        runs.append(item)
-    latest_auto = next((x for x in runs if x.get("run_type") == "automatic"), None)
-    next_run_at = None
-    if enabled and _MEMUROBOTU_JOB.get("status") != "running":
-        if latest_auto and latest_auto.get("finished_at"):
-            try:
-                next_run_at = (datetime.fromisoformat(str(latest_auto["finished_at"]).replace("Z", "+00:00"))
-                               + timedelta(seconds=interval)).isoformat()
-            except Exception:
-                pass
-        elif not latest_auto:
-            next_run_at = datetime.now(timezone.utc).isoformat()
-    return {"enabled": enabled, "interval_seconds": interval, "next_run_at": next_run_at,
-            "current": dict(_MEMUROBOTU_JOB), "runs": runs,
-            "server_time": datetime.now(timezone.utc).isoformat()}
-
-
-def _run_memurobotu_scan(job_id: str, auto_publish: bool = False):
-    if _MEMUROBOTU_JOB.get("job_id") != job_id:
-        return
-
-    def report_progress(values):
-        if _MEMUROBOTU_JOB.get("job_id") == job_id:
-            _MEMUROBOTU_JOB.update(values)
-
-    try:
-        print("[Kariyer Kapısı] tarama başladı:", job_id)
-        report_progress({"stage": "connecting", "progress": 1, "completed": 0, "total": 0})
-        candidates = fetch_memurobotu_announcements(progress_callback=report_progress)
-        print("[Kariyer Kapısı] aktif listeden kayıt alındı:", len(candidates))
-        source_rows = source_status()
-        source_check = source_rows[0] if source_rows else {}
-        report_progress({"stage": "saving", "progress": 85,
-                         "completed": 0, "total": len(candidates), "found": len(candidates)})
-        result = _ingest_candidates(candidates, "Kariyer Kapısı", progress_callback=report_progress, auto_publish=auto_publish)
-        result["source_check"] = {
-            "result": source_check.get("last_result"),
-            "found": source_check.get("candidates_found"),
-            "expected": source_check.get("total_count"),
-            "pages_checked": source_check.get("pages_checked"),
-            "pages_expected": source_check.get("pages_expected"),
-            "error": source_check.get("error"),
-        }
-        partial = source_check.get("last_result") != "success"
-        _MEMUROBOTU_JOB.update({"status": "partial" if partial else "completed",
-                                "finished_at": source_checked_at(), "result": result,
-                                "error": source_check.get("error") if partial else None,
-                                "inserted_titles": result.get("inserted_titles") or [],
-                                "progress": 100, "stage": "partial" if partial else "completed",
-                                "completed": len(candidates), "total": len(candidates)})
-        _save_automatic_scan_history()
-        print("[Kariyer Kapısı] tarama sonucu:", result)
-    except Exception as exc:
-        print("[Kariyer Kapısı] tarama hatası:", type(exc).__name__, str(exc)[:500])
-        _MEMUROBOTU_JOB.update({"status": "failed", "finished_at": source_checked_at(),
-                                "result": None, "error": f"{type(exc).__name__}: {str(exc)[:1200]}",
-                                "stage": "failed"})
-        try:
-            _save_automatic_scan_history()
-        except Exception:
-            pass
-
 
 @app.post("/ingest/sbb/browser")
 async def ingest_sbb_from_browser(payload: dict, request: Request):
