@@ -54,3 +54,12 @@ def test_deadline_does_not_borrow_a_later_unrelated_date():
 def test_deadline_accepts_application_end_label_variant():
     text = "Başvuru bitiş tarihi: 8 Aralık 2026"
     assert memurjet._date_after_label(text, "Başvuru bitiş") == "2026-12-08"
+
+
+def test_ignores_global_kpss_filter_chips_when_they_are_not_a_requirement():
+    page = _page(
+        "<span>KPSS Puan Türü</span><span>P3</span>"
+        "<span>P93</span><span>P94</span>"
+    )
+    facts = memurjet._extract_kpss_facts(page, "KPSS Puan Türü P3 P93 P94")
+    assert facts["kpss_score_types"] == ["P3"]
