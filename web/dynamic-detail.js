@@ -81,7 +81,7 @@
     })).filter(row => row.value);
     const seen = new Set();
     const unique = rows.filter(row => {
-      const key = (row.label + '|' + row.value).replace(/\\s+/g, ' ').toLocaleLowerCase('tr-TR');
+      const key = (row.label + '|' + row.value).replace(/\s+/g, ' ').toLocaleLowerCase('tr-TR');
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
@@ -118,17 +118,17 @@
     if (values.length) {
       const ul = el('ul');
       const dateCard = /başvuru.*tarih|tarih.*başvuru/i.test(String(heading || ''));
-      if (dateCard && values.length === 1 && /\\d{1,2}[./-]\\d{1,2}[./-]20\\d{2}|20\\d{2}[./-]\\d{1,2}[./-]\\d{1,2}/.test(values[0])) {
+      if (dateCard && values.length === 1 && /\d{1,2}[./-]\d{1,2}[./-]20\d{2}|20\d{2}[./-]\d{1,2}[./-]\d{1,2}/.test(values[0])) {
         const pair = el('li', null, 'source-detail-pair');
         pair.append(el('strong', heading), el('span', values[0]));
         ul.append(pair);
       }
-      const positionConditions = /pozisyon|kadro|aranan\\s+bölüm/i.test(String(heading || ''));
+      const positionConditions = /pozisyon|kadro|aranan\s+bölüm/i.test(String(heading || ''));
       for (let i = 0; i < values.length && !(dateCard && values.length === 1 && ul.childElementCount); i++) {
         const value = values[i];
         const cleaned = value.replace(/^[\s–—-]+/, '').trim();
-        const inlineDeadline = cleaned.match(/^(son başvuru(?: tarihi)?|başvuru bitiş tarihi)\s*[:：-]\s*(.+)$/i);
-        const isDeadlineLabel = /^(?:son başvuru|son başvuru tarihi|başvuru bitiş tarihi)$/i.test(cleaned);
+        const inlineDeadline = cleaned.match(/^(son başvuru(?: tarihi)?|başvuru bitiş tarihi|başvuru(?: başlangıç)? tarihi|başvuru başlangıcı|başlangıç tarihi)\s*[:：-]\s*(.+)$/i);
+        const isDeadlineLabel = /^(?:son başvuru(?: tarihi)?|başvuru bitiş tarihi|başvuru(?: başlangıç)? tarihi|başvuru başlangıcı|başlangıç tarihi)$/i.test(cleaned);
         if (inlineDeadline || (isDeadlineLabel && values[i + 1])) {
           const pair = el('li', null, 'source-detail-pair');
           const label = inlineDeadline ? inlineDeadline[1] : cleaned;
