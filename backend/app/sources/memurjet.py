@@ -158,7 +158,7 @@ def _listing_url(value):
 
 def _is_pdf_card(label, href):
     text = (str(label or "") + " " + str(href or "")).casefold()
-    return bool(re.search(r"pdf|resm[iî]\s+belge|belgeyi\s+gör|indir", text))
+    return bool(re.search(r"pdf|resm[iî]\s+belge|belgeyi\s+gör", text))
 
 
 def _list_page(url):
@@ -168,9 +168,12 @@ def _list_page(url):
     links, seen, next_pages = [], set(), []
     for href, label in page.links:
         absolute = urljoin(BASE_URL, href)
-        if _listing_url(absolute) and absolute not in seen and label:
+        clean_label = _clean(label)
+        is_notice = bool(re.search(r"al[ıi]m[ıi]?|alacak|personel|memur|i[sş]çi|zab[ıi]ta|öğretim (?:üyesi|elemanı)", clean_label, re.I))
+        is_category = bool(re.search(r"(?:il|şehir|kurum|pozisyon)\s+i[sş] ilanlar[ıi]$", clean_label, re.I))
+        if _listing_url(absolute) and absolute not in seen and clean_label and is_notice and not is_category:
             seen.add(absolute)
-            links.append((absolute, _clean(label)))
+            links.append((absolute, clean_label))
         parsed = urlparse(absolute)
         if parsed.hostname in HOSTS:
             for key in ("sayfa", "page", "paged"):
@@ -178,7 +181,9 @@ def _list_page(url):
                     if number.isdigit(): next_pages.append(int(number))
     count_match = re.search(r"(\d[\d.,]*)\s+başvurusu\s+açık\s+ilan", " ".join(page._all), re.I)
     total = int(re.sub(r"\D", "", count_match.group(1))) if count_match else None
-    const current = Number(parse_qs(urlparse(url).query).get("sayfa", ["1"])[0]) || 1;\n    const next = next_pages.filter(number => number > current).sort((a,b) => a-b)[0] || current;\n    return links, next, total
+    current = int(parse_qs(urlparse(url).query).get("sayfa", ["1"])[0] or 1)
+    next_page = min((number for number in next_pages if number > current), default=current)
+    return links, next_page, total
 
 
 def _date(value):
@@ -265,15 +270,15 @@ def _detail(url, listing_title):
     if vacancy:
         try: vacancy_count = int(re.sub(r"\D", "", vacancy))
         except ValueError: pass
-    start_match = re.search(r"Başlangıç\s+(\d{1,2}\s+[A-Za-zÇĞİÖŞÜçğıöşü]+\s+20\d{2})", text_all, re.I)
-    end_match = re.search(r"Son başvuru\s+(\d{1,2}\s+[A-Za-zÇĞİÖŞÜçğıöşü]+\s+20\d{2})", text_all, re.I)
-    application_start = _date(start_match.group(1)) if start_match else None
-    application_end = _date(end_match.group(1)) if end_match else None
+    start_value = _first_value(text_all, r"Başlangıç\s+([^|]{4,120})")
+    end_value = _first_value(text_all, r"Son başvuru\s+([^|]{4,120})")
+    application_start = _date(start_value)
+    application_end = _date(end_value)
     position_section = _find_section(sections, "pozisyon", "kadro")
     positions = []
     if position_section:
         for value in position_section["content"]:
-            if len(value) <= 120 and not re.search(r"\b(kadro|pozisyon|toplam)\b", value, re.I):
+            if len(value) <= 120 and not re.search(r"\b(kadro|pozisyon|toplam|aranan bölüm|tümü|ortaöğretim|lisans)\b", value, re.I):
                 positions.append(value)
     application_links = [
         link for link in links
