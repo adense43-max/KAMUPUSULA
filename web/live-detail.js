@@ -338,6 +338,19 @@
     const fragment=document.createDocumentFragment();
     const heading=document.createElement('h2');heading.textContent='İlanın diğer bilgi kartları';
     const cards=document.createElement('div');cards.className='source-detail-cards';
+    const checklist=Array.isArray(data.candidate_checklist)?data.candidate_checklist.filter(Boolean):[];
+    if(checklist.length){
+      const card=document.createElement('article');card.className='source-detail-card source-editorial-card';
+      const h=document.createElement('h3');h.textContent='Başvuru öncesi aday kontrol listesi';card.append(h);
+      const ul=document.createElement('ul');checklist.forEach(value=>{const li=document.createElement('li');li.textContent=String(value);ul.append(li)});card.append(ul);cards.append(card);
+    }
+    if(data.content_note){
+      const card=document.createElement('article');card.className='source-detail-card source-attribution-card';
+      const h=document.createElement('h3');h.textContent='Kaynak ve güncellik';card.append(h);
+      const p=document.createElement('p');p.textContent=String(data.content_note);card.append(p);
+      if(data.fetched_at){const time=document.createElement('p');time.className='muted small';time.textContent='KamuPusula son kontrol: '+date(data.fetched_at);card.append(time)}
+      cards.append(card);
+    }
     const labels={kpss:'KPSS bilgileri',work_type:'Çalışma şekli',vacancy_count:'Kontenjan',city:'Çalışma yeri',recruitment_type:'İstihdam türü',application_start_date:'Başvuru başlangıcı',application_end_date:'Son başvuru'};
     const overview=Object.entries(facts).filter(([key,value])=>value!==null&&value!==''&&key!=='vacancy_count'&&key!=='city'&&key!=='recruitment_type'&&key!=='application_start_date'&&key!=='application_end_date');
     if(overview.length){
