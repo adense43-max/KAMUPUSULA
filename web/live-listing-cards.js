@@ -28,7 +28,9 @@
     const detailUrl='/ilan-detay/?id='+encodeURIComponent(item.id);
     const titleLink=card.querySelector('h3 a');if(titleLink)titleLink.href=detailUrl;
     card.querySelectorAll('a.text-link[href*="/ilan/"]').forEach(link=>{link.href=detailUrl;});
-    set(card,'.institution',item.institution||'Kurum bilgisi');
+    const institutionNode=card.querySelector('.institution');
+    const institutionValue=String(item.institution||'').trim();
+    if(institutionNode){institutionNode.textContent=institutionValue;institutionNode.title=institutionValue;institutionNode.hidden=!institutionValue||/^kurum bilgisi ilan detayında doğrulanacak$/i.test(institutionValue);}
     set(card,'.pill',item.recruitment_type||'Personel alımı');
     set(card,'.institution-type-label',item.institution_type||'Kamu kurumu');
     set(card,'.posted-date',date(item.announcement_start_date));
