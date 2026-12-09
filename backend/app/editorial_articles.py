@@ -16,6 +16,7 @@ ARTICLE_HEADINGS = (
 DISCLAIMER = ("Bu içerik KamuPusula editör ekibi tarafından önceden hazırlanmış özgün rehber metin ile "
               "ilan kartlarında doğrulanabilen bilgiler birleştirilerek oluşturulmuştur. Başvuru öncesinde "
               "kurumun güncel resmî duyurusu esas alınmalıdır.")
+ARTICLE_DISCLAIMER = DISCLAIMER
 
 # Her konu ve bakış açısı metni önceden yazılmıştır. 10 x 10 kombinasyon,
 # sabit ve tekrarlanabilir 100 ayrı makale kaydı oluşturur.
@@ -45,7 +46,8 @@ ANGLES = [
 ]
 def _safe(v):
     if v is None or v == "": return ""
-    if isinstance(v, (dict, list)): return ""
+    if isinstance(v, list): return ", ".join(_safe(x) for x in v if _safe(x))
+    if isinstance(v, dict): return ""
     return re.sub(r"\s+", " ", str(v)).strip()
 def _listing_facts(row):
     details = row.get("source_details") or {}
