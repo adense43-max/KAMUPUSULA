@@ -64,6 +64,30 @@ def _listing_facts(row):
             text = _safe(value)
             if text: return text
         return ""
+    raw_positions = row.get("positions") or []
+    if isinstance(raw_positions, str):
+        try: raw_positions = json.loads(raw_positions)
+        except Exception: raw_positions = []
+    positions = []
+    if isinstance(raw_positions, list):
+        for position in raw_positions:
+            if isinstance(position, dict):
+                name = pick(position.get("title"), position.get("name"), position.get("position"))
+                score = pick(position.get("kpss_score_types"), position.get("kpss_score_type"))
+                positions.append((name + (" (KPSS: " + score + ")" if score else "")).strip())
+            else:
+                name = pick(position)
+                if name: positions.append(name)
+    kpss = pick(rules.get("kpss_score_types"), facts.get("kpss_score_types"), facts.get("kpss_score_type"))
+    # A global list of score types cannot safely be attributed to every job
+    # when the announcement contains multiple positions without per-position mapping.
+    structured_mapping = isinstance(raw_positions, list) and any(
+        isinstance(position, dict) and
+        (position.get("kpss_score_types") or position.get("kpss_score_type"))
+        for position in raw_positions
+    )
+    if len(positions) > 1 and not structured_mapping:
+        kpss = ""
     return {
         "institution": pick(row.get("institution")),
         "title": pick(row.get("title")),
@@ -73,32 +97,44 @@ def _listing_facts(row):
         "end": pick(facts.get("application_end_date"), row.get("application_end_date"), row.get("deadline")),
         "education": pick(rules.get("education_levels"), facts.get("education_levels")),
         "department": pick(rules.get("departments"), facts.get("departments")),
-        "kpss": pick(rules.get("kpss_score_types"), facts.get("kpss_score_types"), facts.get("kpss_score_type")),
+        "kpss": kpss,
+        "positions": ", ".join(dict.fromkeys(positions[:12])),
     }
 def _build_article(row, slot):
     topic, explanation = TOPICS[(slot - 1) // 10]
     angle = ANGLES[(slot - 1) % 10]
     f = _listing_facts(row)
     details = [("Kurum", f["institution"]), ("İlan", f["title"]), ("Görev yeri", f["city"]),
-               ("Kontenjan", f["vacancy"]), ("Başlangıç", f["start"]), ("Bitiş", f["end"]),
+               ("Kontenjan", f["vacancy"]), ("Pozisyonlar", f["positions"]),
+               ("Başlangıç", f["start"]), ("Bitiş", f["end"]),
                ("Öğrenim", f["education"]), ("Bölüm", f["department"]), ("KPSS", f["kpss"])]
     known = "; ".join(label + ": " + value for label, value in details if value)
     intro = (f["institution"] or "İlgili kurum") + " tarafından yayımlanan " + (f["title"] or "personel alımı duyurusu") + \
         " için adayın ilk yapması gereken, kartta doğrulanabilen bilgileri kendi nitelikleriyle karşılaştırmaktır. " + topic + " konusu bu değerlendirmede öne çıkar. " + angle + \
         ((" Bu ilana ait kartta yer alan bilgiler: " + known + ".") if known else " Kartta açıklanmayan alanlar kesin koşul kabul edilmeden resmî duyurudan teyit edilmelidir.")
     sections = []
+    section_guidance = (
+        "Pozisyonun adı, kurum ve görev yeri birlikte değerlendirilmelidir. Bir ilanda birden fazla unvan varsa her unvanın görev kapsamı ayrı ele alınmalıdır.",
+        "Öğrenim düzeyi, mezun olunan bölüm ve pozisyona özgü koşullar birbirinden ayrılmalıdır. Bir kadroya ait şart, açıkça ortak olduğu belirtilmedikçe diğer kadrolar için geçerli sayılmamalıdır.",
+        "Başvuru başlangıcı ve son günü ayrı bilgilerdir. Kaynakta bulunmayan tarih tahmin edilmemeli; başvuru yöntemi de yalnızca açıkça doğrulanmış bilgiye dayanmalıdır.",
+        "Aday, kendi belgelerini yalnızca başvuracağı pozisyonun doğrulanmış koşullarıyla karşılaştırmalıdır. Kartta bulunmayan ayrıntılar uygunluk kararı vermek için yeterli değildir.",
+    )
     for idx, heading in enumerate(ARTICLE_HEADINGS):
-        p1 = explanation + " " + ANGLES[(slot + idx * 2) % 10]
+        p1 = section_guidance[idx] + " " + ANGLES[(slot + idx * 2) % 10]
+        extras = []
         if idx == 1:
-            p1 += " " + ("Kartta görülen öğrenim: " + f["education"] + ". ") if f["education"] else ""
-            p1 += ("Bölüm bilgisi: " + f["department"] + ". ") if f["department"] else ""
-            p1 += ("KPSS bilgisi: " + f["kpss"] + ". ") if f["kpss"] else ""
+            if f["education"]: extras.append("Kartta görülen öğrenim: " + f["education"] + ".")
+            if f["department"]: extras.append("Bölüm bilgisi: " + f["department"] + ".")
+            if f["kpss"]: extras.append("KPSS bilgisi: " + f["kpss"] + ".")
         if idx == 0:
-            p1 += (" Görev yeri: " + f["city"] + ".") if f["city"] else ""
-            p1 += (" Kontenjan: " + f["vacancy"] + ".") if f["vacancy"] else ""
+            if f["positions"]: extras.append("Pozisyonlar: " + f["positions"] + ".")
+            if f["city"]: extras.append("Görev yeri: " + f["city"] + ".")
+            if f["vacancy"]: extras.append("Toplam kontenjan: " + f["vacancy"] + ".")
         if idx == 2:
-            p1 += (" Başlangıç tarihi: " + f["start"] + ".") if f["start"] else " Başlangıç tarihi kartta belirtilmemiştir."
-            p1 += (" Bitiş tarihi: " + f["end"] + ".") if f["end"] else " Bitiş tarihi kartta belirtilmemiştir."
+            extras.append(("Başlangıç tarihi: " + f["start"] + ".") if f["start"] else "Başlangıç tarihi kartta belirtilmemiştir.")
+            extras.append(("Bitiş tarihi: " + f["end"] + ".") if f["end"] else "Bitiş tarihi kartta belirtilmemiştir.")
+        if extras:
+            p1 += " " + " ".join(extras)
         p2 = [
             "Kurum ve pozisyon adı birlikte okunmalı; görev yeri veya kontenjan gibi bilgiler yalnızca kartta açıkça yer alıyorsa değerlendirmeye katılmalıdır. Bir başlık altında birden fazla görev bulunması halinde her görevin ayrı şartları olabileceği unutulmamalıdır. " + ANGLES[(slot + 1 + idx) % 10],
             "Genel koşullarla pozisyona özgü koşullar birbirine karıştırılmamalıdır. Bir kadroya ait belge veya nitelik, kaynak açıkça ortak olduğunu söylemedikçe diğer pozisyonlara taşınamaz. Eksik bilgi adayın uygun ya da uygun olmadığı şeklinde yorumlanmamalıdır. " + ANGLES[(slot + 3 + idx) % 10],
@@ -107,6 +143,26 @@ def _build_article(row, slot):
         ][idx]
         sections.append({"heading": heading, "paragraphs": [p1, p2]})
     return {"intro": intro, "sections": sections, "disclaimer": DISCLAIMER, "editorial_pool_slot": slot}
+def _article_quality_issues(article):
+    """Post-publication diagnostics; issues are logged and never block publication."""
+    paragraphs = [article.get("intro") or ""]
+    for section in article.get("sections") or []:
+        paragraphs.extend(section.get("paragraphs") or [])
+    issues = []
+    seen = set()
+    for paragraph in paragraphs:
+        normalized = re.sub(r"[^\wçğıöşü]+", " ", str(paragraph).casefold()).strip()
+        if normalized and normalized in seen:
+            issues.append("Aynı paragraf makalede birden fazla kullanılmış.")
+            break
+        if normalized:
+            seen.add(normalized)
+        if re.search(r"[.!?][A-ZÇĞİÖŞÜ]", str(paragraph)):
+            issues.append("Cümleler arasında boşluk eksik olabilir.")
+            break
+    return issues
+
+
 def _source_hash(row):
     relevant = {k: row.get(k) for k in ("title","institution","city","vacancy_count","deadline",
         "application_start_date","application_end_date","eligibility_rules","source_details","positions")}
@@ -145,12 +201,14 @@ def assign_editorial_pool_slots():
             article = _build_article(item, slot)
             text = " ".join([article["intro"]] + [p for s in article["sections"] for p in s["paragraphs"]])
             words = len(re.findall(r"\b[\wçğıöşüÇĞİÖŞÜ]+\b", text, re.I))
+            quality_issues = _article_quality_issues(article)
             db.execute("""UPDATE listings SET editorial_pool_slot=?, editorial_article=?,
                 editorial_article_status='ready', editorial_article_word_count=?,
-                editorial_article_hash=?, editorial_source_hash=?, editorial_article_error=NULL,
+                editorial_article_hash=?, editorial_source_hash=?, editorial_article_error=?,
                 editorial_article_generated_at=? WHERE id=?""",
                 (slot, json.dumps(article, ensure_ascii=False), words,
                  hashlib.sha256(text.encode()).hexdigest(), digest,
+                 json.dumps(quality_issues, ensure_ascii=False) if quality_issues else None,
                  datetime.now(timezone.utc).isoformat(timespec="seconds"), item["id"]))
             previous = slot
     return assigned
@@ -159,7 +217,8 @@ def editorial_article_metrics():
         row = db.execute("""SELECT
             COUNT(*) AS live_total,
             SUM(CASE WHEN editorial_article_status='ready' AND editorial_article IS NOT NULL THEN 1 ELSE 0 END) AS live_with_article,
-            COUNT(DISTINCT CASE WHEN editorial_article_status='ready' AND editorial_article IS NOT NULL THEN editorial_pool_slot END) AS distinct_articles
+            COUNT(DISTINCT CASE WHEN editorial_article_status='ready' AND editorial_article IS NOT NULL THEN editorial_pool_slot END) AS distinct_articles,
+            SUM(CASE WHEN editorial_article_error IS NOT NULL AND editorial_article_error<>'' THEN 1 ELSE 0 END) AS quality_issue_listings
             FROM listings WHERE status='approved'""").fetchone()
         active = db.execute("""SELECT
             COUNT(*) AS total,
@@ -175,6 +234,7 @@ def editorial_article_metrics():
         "live_listings_without_article": max(0, total - matched),
         "distinct_articles_used": distinct,
         "article_reuse_assignments": max(0, matched - distinct),
+        "quality_issue_listings": int(row["quality_issue_listings"] or 0),
         "active_listings_total": int(active["total"] or 0),
         "active_listings_with_article": int(active["with_article"] or 0),
         "active_listings_without_article": max(0, int(active["total"] or 0) - int(active["with_article"] or 0)),
