@@ -392,12 +392,6 @@
       panel.details.classList.add('source-editorial-card','candidate-checklist-card');
       appendValues(panel.body,checklist);cards.append(panel.details);
     }
-    if(data.content_note){
-      const panel=makeDisclosure('Kaynak ve güncellik','Kaynak bilgisi');
-      const p=document.createElement('p');p.textContent=String(data.content_note);panel.body.append(p);
-      if(data.fetched_at){const time=document.createElement('p');time.className='muted small';time.textContent='KamuPusula son kontrol: '+date(data.fetched_at);panel.body.append(time)}
-      cards.append(panel.details);
-    }
     const labels={kpss:'KPSS bilgileri',work_type:'Çalışma şekli',vacancy_count:'Kontenjan',city:'Çalışma yeri',recruitment_type:'İstihdam türü',application_start_date:'Başvuru başlangıcı',application_end_date:'Son başvuru'};
     const overview=Object.entries(facts).filter(([key,value])=>value!==null&&value!==''&&key!=='vacancy_count'&&key!=='city'&&key!=='recruitment_type'&&key!=='application_start_date'&&key!=='application_end_date');
     if(overview.length){
