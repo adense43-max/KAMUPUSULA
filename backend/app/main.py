@@ -128,9 +128,9 @@ def admin_session(request: Request):
 @app.get("/admin/ingest/sbb/userscript")
 def sbb_userscript(request: Request, x_admin_token: str | None = Header(default=None)):
     require_admin(request, x_admin_token)
-    token = os.getenv("SBB_INGEST_TOKEN") or ADMIN_TOKEN or SESSION_SECRET
+    token = os.getenv("SBB_INGEST_TOKEN") or os.getenv("KARIYER_INGEST_TOKEN")
     if not token:
-        raise HTTPException(503, "SBB aktarım anahtarı yapılandırılmamış; KAMUPUSULA_ADMIN_TOKEN gerekli")
+        raise HTTPException(503, "SBB aktarım anahtarı yapılandırılmamış; SBB_INGEST_TOKEN veya KARIYER_INGEST_TOKEN gerekli")
     script_path = Path(__file__).resolve().parents[2] / "tools" / "sbb-kamu-ilan-kamupusula.user.js"
     try:
         script = script_path.read_text(encoding="utf-8")
@@ -1782,7 +1782,7 @@ def _run_memurobotu_scan(job_id: str, auto_publish: bool = False):
 @app.post("/ingest/sbb/browser")
 async def ingest_sbb_from_browser(payload: dict, request: Request):
     """Accept SBB notice pages and PDF text captured by the user's own browser."""
-    expected = os.getenv("SBB_INGEST_TOKEN") or ADMIN_TOKEN or SESSION_SECRET or ""
+    expected = os.getenv("SBB_INGEST_TOKEN") or os.getenv("KARIYER_INGEST_TOKEN") or ""
     provided = request.headers.get("authorization", "")
     if not expected:
         raise HTTPException(503, "SBB aktarım anahtarı yapılandırılmamış")
