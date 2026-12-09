@@ -1804,8 +1804,6 @@ async def ingest_sbb_from_browser(payload: dict, request: Request):
             candidates.append(normalize_sbb_record(record))
         except Exception as exc:
             errors.append(f"{index + 1}. kayıt: {type(exc).__name__}: {str(exc)[:160]}")
-    if not candidates and not payload.get("finalize"):
-        raise HTTPException(422, "Gönderilen kayıtlardan kullanılabilir SBB ilanı üretilemedi: " + " | ".join(errors[:5]))
     scan_id = str(payload.get("scan_id") or uuid.uuid4().hex)[:80]
     try:
         batch_index = int(payload.get("batch_index", 0))
