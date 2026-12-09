@@ -75,18 +75,19 @@ main{flex:1;min-width:0;padding:24px;max-width:1480px;margin:0 auto;width:100%}.
  <div class="grid g5" style="margin-bottom:16px">
   <div class="card stat"><small>Robot durumu</small><strong id="scraper-state" style="font-size:20px">Kontrol ediliyor</strong><em id="scraper-updated">Henüz tarama yok</em></div>
   <div class="card stat"><small>Bulunan ilan</small><strong id="scraper-found">—</strong><em>Kaynakta tespit edilen</em></div>
-  <div class="card stat"><small>Yeni ilan</small><strong id="scraper-new">—</strong><em>İnceleme kuyruğuna eklenen</em></div>
+  <div class="card stat"><small>Yeni ilan</small><strong id="scraper-new">—</strong><em>Otomatik yayımlanan</em></div>
   <div class="card stat"><small>Yinelenen</small><strong id="scraper-duplicates">—</strong><em>Tekrar eklenmeyen</em></div>
   <div class="card stat"><small>Kontrol edilen sayfa</small><strong id="scraper-pages">—</strong><em id="scraper-page-total">Liste sayfaları</em></div>
  </div>
  <div class="card" style="margin-top:16px;border:1px solid var(--primary)">
-  <div class="between" style="flex-wrap:wrap"><div><h3>İlan–makale eşleştirmesi</h3><div class="small muted">Yalnızca yayındaki ilanlar sayılır. Bekleyen ilanlara da onay öncesinde makale hazırlanır.</div></div><span class="tag success">Sabit 100 makale · AI üretimi kapalı</span></div>
+  <div class="between" style="flex-wrap:wrap"><div><h3>İlan–makale eşleştirmesi</h3><div class="small muted">Yayındaki ilanlar, makale eşleşmeleri ve yayın sonrası kalite uyarıları.</div></div><span class="tag success">Sabit 100 makale · AI üretimi kapalı</span></div>
   <div class="grid g5" style="margin-top:12px">
    <div class="card stat"><small>Yayındaki ilan</small><strong id="article-live-total">—</strong></div>
    <div class="card stat"><small>Makale eşleşen</small><strong id="article-live-matched">—</strong></div>
    <div class="card stat"><small>Farklı makale</small><strong id="article-distinct">—</strong></div>
    <div class="card stat"><small>Tekrar kullanım</small><strong id="article-reuse">—</strong></div>
    <div class="card stat"><small>Makalesiz ilan</small><strong id="article-live-missing">—</strong></div>
+   <div class="card stat"><small>Kalite uyarısı olan ilan</small><strong id="article-quality-issues">—</strong></div>
   </div>
  </div>
  <div class="grid g2">
@@ -203,9 +204,10 @@ function renderScraperState(s){
  $('article-distinct').textContent=Number(article.distinct_articles_used||0).toLocaleString('tr-TR');
  $('article-reuse').textContent=Number(article.article_reuse_assignments||0).toLocaleString('tr-TR');
  $('article-live-missing').textContent=Number(article.live_listings_without_article||0).toLocaleString('tr-TR');
+ $('article-quality-issues').textContent=Number(article.quality_issue_listings||0).toLocaleString('tr-TR');
  const source=result.source_check||{};$('scraper-pages').textContent=source.pages_checked??'—';$('scraper-page-total').textContent=source.expected_total?'Kaynakta '+source.expected_total+' açık ilan':'Liste sayfaları';
  $('scraper-updated').textContent=s.finished_at?'Son çalışma: '+new Date(s.finished_at).toLocaleString('tr-TR'):s.started_at?'Başladı: '+new Date(s.started_at).toLocaleString('tr-TR'):'Henüz tarama yok';
- $('scraper-summary').textContent=s.status==='completed'?'Bulunan '+(result.found||0)+' ilan · '+(result.inserted_pending||0)+' yeni kayıt · '+(result.duplicates_skipped||0)+' yinelenen ilan atlandı.':s.status==='partial'?'Bazı sayfalar okunamadı. Alınan ilanlar kaydedildi; hata ayrıntısını aşağıda görebilirsiniz.':s.status==='failed'?'Tarama tamamlanamadı. Hata ayrıntısı aşağıda gösteriliyor.':running?'Robot kaynak sayfalarını okuyup kayıtları hazırlıyor.':'MemurJet kaynağı hazır. Taramayı başlattığınızda açık ilanlar ve PDF dışındaki detay kartları sunucuda okunur; yeni kayıtlar onay kuyruğuna eklenir.';
+ $('scraper-summary').textContent=s.status==='completed'?'Bulunan '+(result.found||0)+' ilan · '+(result.inserted_pending||0)+' yeni ilan otomatik yayımlandı · '+(result.duplicates_skipped||0)+' yinelenen ilan atlandı.':s.status==='partial'?'Bazı sayfalar okunamadı. Alınan ilanlar kaydedildi; hata ayrıntısını aşağıda görebilirsiniz.':s.status==='failed'?'Tarama tamamlanamadı. Hata ayrıntısı aşağıda gösteriliyor.':running?'Robot kaynak sayfalarını okuyup kayıtları hazırlıyor.':'MemurJet kaynağı hazır. Taramayı başlattığınızda açık ilanlar ve PDF dışındaki detay kartları sunucuda okunur; yeni kayıtlar otomatik yayımlanır.';
  const error=s.error||source.error||'';$('scraper-error').textContent=error;$('scraper-error').classList.toggle('hidden',!error);
  if(s.status==='completed')$('scraper-updated').textContent='Son çalışma: '+(s.finished_at?new Date(s.finished_at).toLocaleString('tr-TR'):'—');
 }
