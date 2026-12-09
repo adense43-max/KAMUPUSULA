@@ -1173,7 +1173,7 @@ def _comment_normalize(value: str) -> str:
 
 _COMMENT_FLAG_TERMS = {
     "amk", "aq", "mk", "siktir", "sikeyim", "sikik", "sik", "orospu",
-    "pic", "yav sak", "yavsak", "pezevenk", "kahpe", "serefsiz",
+    "pic", "yavsak", "pezevenk", "kahpe", "serefsiz",
     "gerizekali", "salak", "aptal", "haysiyetsiz", "ibne", "got",
     "bok", "fuck", "shit", "bitch", "asshole", "motherfucker",
 }
@@ -1185,12 +1185,12 @@ def _comment_moderation_reasons(body: str) -> list[str]:
     reasons = []
     if words & _COMMENT_FLAG_TERMS:
         reasons.append("Küfür, hakaret veya argo ifade kontrolü")
-    if len(re.findall(r"https?://|www\\.", body, re.I)) > 0:
+    if len(re.findall(r"https?://|www\.", body, re.I)) > 0:
         reasons.append("Bağlantı içeren yorum")
     letters = [ch for ch in body if ch.isalpha()]
     if len(letters) >= 20 and sum(ch.isupper() for ch in letters) / len(letters) > 0.72:
         reasons.append("Aşırı büyük harf kullanımı")
-    if re.search(r"(.)\\1{7,}", body, re.I):
+    if re.search(r"(.)\1{7,}", body, re.I):
         reasons.append("Tekrarlanan karakter / olası spam")
     return reasons
 
@@ -1213,7 +1213,7 @@ def create_listing_comment(listing_id: int, payload: dict, request: Request):
     # The invisible website field is a honeypot for simple automated form spam.
     if str(payload.get("website") or "").strip():
         return {"received": True, "status": "pending", "message": "Yorumunuz alındı."}
-    name = re.sub(r"\\s+", " ", str(payload.get("name") or "").strip())
+    name = re.sub(r"\s+", " ", str(payload.get("name") or "").strip())
     body = re.sub(r"\\r\\n?", "\\n", str(payload.get("body") or "")).strip()
     if len(name) < 2 or len(name) > 40:
         raise HTTPException(422, "İsim 2-40 karakter arasında olmalıdır.")
