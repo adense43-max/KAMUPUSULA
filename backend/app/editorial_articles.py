@@ -193,6 +193,10 @@ def _too_similar(candidate_text, previous_texts):
 def _source_bundle(listing, source_text):
     details = _json_value(listing.get("source_details"), {})
     facts = details.get("facts", {}) if isinstance(details, dict) else {}
+    if isinstance(facts, dict):
+        facts = {key: value for key, value in facts.items()
+                 if "pdf" not in str(key).casefold()
+                 and not re.search(r"\bPDF\b", str(value), re.I)}
     sections = details.get("sections", []) if isinstance(details, dict) else []
     safe_sections = []
     for section in sections if isinstance(sections, list) else []:
@@ -200,7 +204,8 @@ def _source_bundle(listing, source_text):
             continue
         content = section.get("content")
         if isinstance(content, list):
-            content = [str(value)[:1200] for value in content if str(value).strip()]
+            content = [str(value)[:1200] for value in content
+                       if str(value).strip() and not re.search(r"\bPDF\b", str(value), re.I)]
         else:
             content = []
         if content:
@@ -342,10 +347,11 @@ def _process_next_editorial_article():
             return True
     try:
         details = _json_value(listing.get("source_details"), {})
+        # Structured card facts and non-PDF sections are added by _source_bundle;
+        # do not pass raw source_details, which may contain a PRO/PDF card reference.
         card_text = "\n".join([
             str(listing.get("description") or ""),
             str(listing.get("ai_readable_content") or ""),
-            json.dumps(details, ensure_ascii=False) if details else "",
         ])
         previous = _previous_articles_for_slot(slot, int(listing["id"]))
         result, error = generate_editorial_article(listing, card_text, slot, previous)
