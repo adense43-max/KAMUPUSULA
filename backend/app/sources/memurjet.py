@@ -351,6 +351,7 @@ def _extract_kpss_facts(page, text_all):
     # Keep score thresholds distinct from placement results and unrelated numbers.
     score_patterns = (
         r"KPSS.{0,140}?(?:en\s*az|asgari|taban|minimum)\s*[:：]?\s*(\d{2}(?:[.,]\d+)?)",
+        r"KPSS\s*P\d{1,3}\s*puan\s*türü\s*[:：]?\s*(\d{2}(?:[.,]\d+)?)",
         r"(?:en\s*az|asgari|taban|minimum)\s*(\d{2}(?:[.,]\d+)?)\s*(?:KPSS\s*)?(?:puan)?",
         r"KPSS\s*(?:(?:puanı|puan\s*şartı)\s*)?(?:P\d{1,3}\s*)?[:：]?\s*(\d{2}(?:[.,]\d+)?)\s*(?:puan)?",
     )
