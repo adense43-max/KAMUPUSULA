@@ -332,28 +332,43 @@ def _extract_city(page):
 
 
 def _extract_kpss_facts(page, text_all):
-    """Extract only explicit KPSS score type, threshold and exam year."""
+    """Extract every explicitly stated KPSS score type, threshold and exam year."""
     text = _clean(text_all)
     result = {}
 
-    # KPSS P3 / P93 / P94 can appear before or after the words "puan türü".
-    type_patterns = (
-        r"\bKPSS\s*(?:(?:puanı|puan\s*türü)\s*)?(P\d{1,3})\b",
-        r"\b(P\d{1,3})\s*(?:puan\s*türü|puanı|puan\s*şartı)\b",
-        r"\b(P\d{1,3})\b(?=.{0,45}\bKPSS\b)",
-    )
-    for pattern in type_patterns:
-        match = re.search(pattern, text, re.I)
-        if match:
-            result["kpss_score_type"] = match.group(1).upper()
-            break
+    # Collect all score types, not just the first one. A score type is accepted
+    # only when its nearby context explicitly refers to KPSS or a score type.
+    score_types = []
+    for match in re.finditer(r"\\b(P\\d{1,3})\\b", text, re.I):
+        before = text[max(0, match.start() - 90):match.start()]
+        after = text[match.end():min(len(text), match.end() + 90)]
+        context = before + " " + after
+        if re.search(r"KPSS|puan\\s*türü|puanı|puan\\s*şartı", context, re.I):
+            value = match.group(1).upper()
+            if value not in score_types:
+                score_types.append(value)
+
+    # Some pages render the KPSS label and its value in separate adjacent spans.
+    blocks = [_clean(value) for _, value in page.blocks if _clean(value)]
+    for index, block in enumerate(blocks):
+        if re.fullmatch(r"KPSS(?:\\s+puanı|\\s+puan türü|\\s+puan şartı)?\\s*[:：]?", block, re.I):
+            adjacent = " ".join(blocks[index + 1:index + 5])
+            for match in re.finditer(r"\\b(P\\d{1,3})\\b", adjacent, re.I):
+                value = match.group(1).upper()
+                if value not in score_types:
+                    score_types.append(value)
+
+    if score_types:
+        result["kpss_score_types"] = score_types
+        # Keep the original scalar field for older API clients and records.
+        result["kpss_score_type"] = ", ".join(score_types)
 
     # Keep score thresholds distinct from placement results and unrelated numbers.
     score_patterns = (
-        r"KPSS.{0,140}?(?:en\s*az|asgari|taban|minimum)\s*[:：]?\s*(\d{2}(?:[.,]\d+)?)",
-        r"KPSS\s*P\d{1,3}\s*puan\s*türü\s*[:：]?\s*(\d{2}(?:[.,]\d+)?)",
-        r"(?:en\s*az|asgari|taban|minimum)\s*(\d{2}(?:[.,]\d+)?)\s*(?:KPSS\s*)?(?:puan)?",
-        r"KPSS\s*(?:(?:puanı|puan\s*şartı)\s*)?(?:P\d{1,3}\s*)?[:：]?\s*(\d{2}(?:[.,]\d+)?)\s*(?:puan)?",
+        r"KPSS.{0,140}?(?:en\\s*az|asgari|taban|minimum)\\s*[:：]?\\s*(\\d{2}(?:[.,]\\d+)?)",
+        r"KPSS\\s*P\\d{1,3}\\s*puan\\s*türü\\s*[:：]?\\s*(\\d{2}(?:[.,]\\d+)?)",
+        r"(?:en\\s*az|asgari|taban|minimum)\\s*(\\d{2}(?:[.,]\\d+)?)\\s*(?:KPSS\\s*)?(?:puan)?",
+        r"KPSS\\s*(?:(?:puanı|puan\\s*şartı)\\s*)?(?:P\\d{1,3}\\s*)?[:：]?\\s*(\\d{2}(?:[.,]\\d+)?)\\s*(?:puan)?",
     )
     for pattern in score_patterns:
         match = re.search(pattern, text, re.I)
@@ -366,21 +381,16 @@ def _extract_kpss_facts(page, text_all):
             except ValueError:
                 pass
 
-    year_match = re.search(r"KPSS.{0,140}?\b(20\d{2})\b", text, re.I)
+    year_match = re.search(r"KPSS.{0,140}?\\b(20\\d{2})\\b", text, re.I)
     if year_match:
         result["kpss_year"] = year_match.group(1)
 
-    # Detail pages sometimes render each fact in separate adjacent spans.
-    blocks = [_clean(value) for _, value in page.blocks if _clean(value)]
+    # If the page separates the KPSS label from a numeric threshold, read nearby blocks.
     for index, block in enumerate(blocks):
-        if re.fullmatch(r"KPSS(?:\s+puanı|\s+puan türü|\s+puan şartı)?\s*[:：]?", block, re.I):
+        if re.fullmatch(r"KPSS(?:\\s+puanı|\\s+puan türü|\\s+puan şartı)?\\s*[:：]?", block, re.I):
             adjacent = " ".join(blocks[index + 1:index + 4])
-            if "kpss_score_type" not in result:
-                match = re.search(r"\b(P\d{1,3})\b", adjacent, re.I)
-                if match:
-                    result["kpss_score_type"] = match.group(1).upper()
             if "kpss_min_score" not in result:
-                match = re.search(r"\b(\d{2}(?:[.,]\d+)?)\s*(?:puan)?\b", adjacent, re.I)
+                match = re.search(r"\\b(\\d{2}(?:[.,]\\d+)?)\\s*(?:puan)?\\b", adjacent, re.I)
                 if match:
                     try:
                         score = float(match.group(1).replace(",", "."))
