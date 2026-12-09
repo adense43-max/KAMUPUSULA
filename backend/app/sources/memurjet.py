@@ -510,7 +510,6 @@ def _detail(url, listing_title):
     if vacancy:
         try: vacancy_count = int(re.sub(r"\D", "", vacancy))
         except ValueError: pass
-    date_labels = ("Başlangıç", "Son başvuru", "Kadro", "Kontenjan", "İstihdam", "Çalışma şekli", "KPSS")
     application_start = (
         _date_after_label(text_all, "Başlangıç")
         or _date_after_label(text_all, "Başvuru başlangıcı")
