@@ -6,6 +6,8 @@
 // @match        https://kariyerkapisi.gov.tr/isealim*
 // @grant        GM_xmlhttpRequest
 // @grant        GM_addStyle
+// @grant        GM_getValue
+// @grant        GM_setValue
 // @connect      api.kariyerkapisi.gov.tr
 // @connect      kamupusula-api.onrender.com
 // ==/UserScript==
@@ -143,6 +145,7 @@
         const normalized = uploaded.reduce((n, x) => n + Number(x.normalized || 0), 0);
         const inserted = uploaded.reduce((n, x) => n + Number(x.inserted_pending || 0), 0);
         const duplicates = uploaded.reduce((n, x) => n + Number(x.duplicates_skipped || 0), 0);
+        GM_setValue("lastSuccessfulScan", Date.now());
         alert(
           "KamuPusula aktarımı tamamlandı.\n" +
           "Aktif ilan: " + active.length + "\n" +
@@ -160,6 +163,12 @@
       }
     });
     document.body.appendChild(button);
+    const last = Number(GM_getValue("lastSuccessfulScan", 0));
+    if (Date.now() - last > 6 * 60 * 60 * 1000) {
+      setTimeout(() => {
+        if (document.body.contains(button) && !button.disabled) button.click();
+      }, 5000);
+    }
   }
 
   if (document.readyState === "loading") {
