@@ -33,6 +33,7 @@ class _Page(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.links = []
+        self.events = []
         self.blocks = []
         self.headings = []
         self.current_link = None
@@ -99,6 +100,7 @@ class _Page(HTMLParser):
         if self.current_link is not None:
             label = " ".join(self.link_text).strip()
             self.links.append((self.current_link, label))
+            self.events.append(("link", self.current_link, label))
         self.current_link, self.link_text = None, []
     def _flush_block(self):
         value = " ".join(self.block_text).strip()
@@ -111,6 +113,7 @@ class _Page(HTMLParser):
         if value:
             self._flush_section()
             self.headings.append((self.current_heading, value))
+            self.events.append(("heading", value))
             self._section = value
         self.current_heading, self.heading_text = None, []
     def _flush_section(self):
@@ -185,7 +188,18 @@ def _list_page(url):
         indexed.append((absolute, label))
     # The open-list cards end at the next-page control. The page may then
     # append recently closed notices, which must not be re-imported as open jobs.
-    cutoff = min(pagination_indexes) if pagination_indexes else len(indexed)
+    closed_heading_link_count = None
+    link_count = 0
+    for event in page.events:
+        if event[0] == "heading" and re.search(r"yakın zamanda kapanan|kapanan ilanlar", event[1], re.I):
+            closed_heading_link_count = link_count
+            break
+        if event[0] == "link":
+            link_count += 1
+    cutoffs = list(pagination_indexes)
+    if closed_heading_link_count is not None:
+        cutoffs.append(closed_heading_link_count)
+    cutoff = min(cutoffs) if cutoffs else len(indexed)
     for absolute, label in indexed[:cutoff]:
         clean_label = _clean(label)
         is_notice = bool(re.search(r"al[ıi]m[ıi]?|alacak|personel|memur|i[sş]çi|zab[ıi]ta|öğretim (?:üyesi|elemanı)", clean_label, re.I))
