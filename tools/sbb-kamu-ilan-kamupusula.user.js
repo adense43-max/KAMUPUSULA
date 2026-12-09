@@ -141,8 +141,11 @@
     const pdfCandidates = [...doc.querySelectorAll("a[href], iframe[src], embed[src], object[data]")]
       .map(el => absolute(el.getAttribute("href") || el.getAttribute("src") || el.getAttribute("data")))
       .filter(Boolean);
+    const pdfAnchor = [...doc.querySelectorAll("a[href]")].find(a =>
+      /pdf|ilan dosyası|ilan metni|doküman|ek\s*\d+/i.test(clean(a.innerText || a.textContent) + " " + (a.title || "")));
     const pdfUrl = pdfCandidates.find(url => /\.pdf(?:[?#]|$)/i.test(url)) ||
-      pdfCandidates.find(url => /pdf|dokuman|belge|ek/i.test(url));
+      pdfCandidates.find(url => /pdf|dokuman|belge|ek/i.test(url)) ||
+      (pdfAnchor ? absolute(pdfAnchor.getAttribute("href")) : null);
     const pdfText = await extractPdfText(pdfUrl);
     const institutionMatch = text.match(/(?:Kurum Adı|İlan Sahibi|Kurum|İdare)\s*[:：-]\s*([^\n]+)/i);
     return {
@@ -210,7 +213,7 @@
     });
     document.body.appendChild(button);
     const last = Number(GM_getValue("sbbLastScan", 0));
-    if (Date.now() - last > 6 * 60 * 60 * 1000) {
+    if (detailLinks(document).length && Date.now() - last > 6 * 60 * 60 * 1000) {
       setTimeout(() => {
         if (document.body.contains(button) && !button.disabled) button.click();
       }, 3500);
