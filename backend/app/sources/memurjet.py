@@ -93,7 +93,10 @@ class _Page(HTMLParser):
         if self.current_link is not None: self.link_text.append(value)
         if self.current_block is not None: self.block_text.append(value)
         if self.current_heading is not None: self.heading_text.append(value)
-        elif self._section is not None: self._section_parts.append(value)
+        elif self._section is not None and self.current_block is None:
+            # Avoid adding raw text fragments when the same text is collected
+            # again as a semantic block (p, span, li, dt, dd, etc.).
+            self._section_parts.append(value)
     def handle_startendtag(self, tag, attrs):
         self.handle_starttag(tag, attrs)
         self.handle_endtag(tag)
