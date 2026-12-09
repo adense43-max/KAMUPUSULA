@@ -1,5 +1,18 @@
 # Geliştirme durumu
 
+## Güncel üretim yönü — 9 Aralık 2026
+
+- Otomatik ilan toplama için tek kaynak Kariyer Kapısı Kamu İşe Alım olarak sabitlendi.
+- Yeni adaptör, Kariyer Kapısı'nın kamuya açık ilan listesi, ilan detay ve alt pozisyon JSON servislerini kullanır.
+- Yönetici panelinin veri çekme ekranı Kariyer Kapısı olarak güncellendi.
+- Eski MemuRobotu/MemurAlım kayıtları silinmez; kaynak doğrulaması yapılana kadar bekleyen inceleme kuyruğuna taşınır.
+- Kaynak erişimi veya yanıt biçimi doğrulanamazsa tarama boş başarı olarak gösterilmez.
+- Web rehberlerinde 400 kelimenin altında kalan/tekrarlı içerikler noindex yapılır, site haritasından çıkarılır ve reklamları kapatılır.
+- Kariyer Kapısı başvuru rehberi eklendi; web ve API dağıtımları ayrı ayrı doğrulanıyor.
+- Otomatik tarama, Render servisinin ücretsiz planda uyuduğu zamanlarda gecikebilir.
+
+Aşağıdaki eski kayıtlar önceki geliştirme aşamalarının tarihsel notlarıdır; güncel kaynak tercihini veya canlı üretim durumunu geçersiz kılmaz.
+
 ## Doğrulananlar
 - Backend testleri GitHub Actions üzerinde başarılı.
 - Android debug APK derlemesi GitHub Actions üzerinde başarılı.
