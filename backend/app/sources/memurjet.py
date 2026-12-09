@@ -184,6 +184,19 @@ def _clean(value):
     return re.sub(r"\s+", " ", value).strip()
 
 
+def _is_ui_noise(value):
+    """Reject promotional widgets and page controls, never recruitment conditions."""
+    text = _clean(value).casefold()
+    patterns = (
+        r"^tüm pozisyonları göster(?:\\s*\\(\\d+\\))?$",
+        r"^yeni ilanları ilk sen gör[.!]?$",
+        r"^ilgilendiğin kadrolar için anlık bildirim al[.!]?$",
+        r"^uygulamayı indir[.!]?$",
+        r"^bildirimleri aç[.!]?$",
+    )
+    return not text or any(re.search(pattern, text, re.I) for pattern in patterns)
+
+
 def _listing_url(value):
     parsed = urlparse(value)
     match = re.match(r"^/is-ilanlari/([^/]+)/?$", parsed.path, re.I)
