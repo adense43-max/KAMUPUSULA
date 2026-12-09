@@ -50,9 +50,27 @@
     wrap.append(body);
     root.append(wrap);
   }
+  function cleanCardValues(content) {
+    const values = (Array.isArray(content) ? content : [content]).map(displayValue).filter(Boolean);
+    const joined = values.join(' ').toLocaleLowerCase('tr-TR');
+    const hasFilterChips = /\\btümü\\b/.test(joined) && /\\d+\\s+pozisyon\\b/.test(joined);
+    const filtered = values.filter(value => {
+      const key = value.trim().toLocaleLowerCase('tr-TR');
+      if (hasFilterChips && ['tümü','lisans','ortaöğretim','ön lisans'].includes(key)) return false;
+      if (/^\\d+\\s+pozisyon(?:\\s*[·•|/]\\s*\\d+)?$/i.test(key)) return false;
+      return true;
+    });
+    const seen = new Set();
+    return filtered.filter(value => {
+      const key = value.trim().replace(/\\s+/g,' ').toLocaleLowerCase('tr-TR');
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
   const isRoleTitle = value => /^(?:destek\s+personel(?:i|leri)|büro\s+personel(?:i|leri)|büro\s+görevlisi|koruma\s+ve\s+güvenlik\s+görevlisi|güvenlik\s+görevlisi|şoför|mühendis|mimar|tekniker|teknisyen|memur|uzman(?:\s+yardımcısı)?|öğretmen|hemşire|ebe|sağlık\s+personeli|işçi|hizmetli|aşçı|avukat|operatör|zabıta|itfaiye|akademik\s+personel)\b/i.test(String(value || '').trim()) || /\((?:şoför|sürücü|güvenlik|tekniker|teknisyen)[^)]*\)/i.test(String(value || ''));
   function sourceCard(heading, content, links) {
-    const values = Array.isArray(content) ? content.map(displayValue).filter((value, index, all) => Boolean(value) && (index === 0 || value !== all[index - 1])) : [];
+    const values = cleanCardValues(content);
     const validLinks = Array.isArray(links) ? links.map(link => ({
       label: String(link && link.label || heading),
       url: safeHttps(link && link.url)
@@ -66,7 +84,7 @@
     const body = el('div', null, 'detail-accordion-body');
     if (values.length) {
       const ul = el('ul');
-      const positionConditions = /pozisyon.{0,35}(?:özel|şart)|(?:özel|şart).{0,35}pozisyon/i.test(String(heading || ''));
+      const positionConditions = /pozisyon|kadro|aranan\\s+bölüm/i.test(String(heading || ''));
       for (let i = 0; i < values.length; i++) {
         const value = values[i];
         const cleaned = value.replace(/^[\s–—-]+/, '').trim();
