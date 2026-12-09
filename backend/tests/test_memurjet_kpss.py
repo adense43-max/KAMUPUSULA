@@ -120,3 +120,31 @@ def test_position_parser_reads_score_type_and_score_from_adjacent_spans():
     details = memurjet._extract_position_details(section)
     assert details[0]["kpss_score_types"] == ["P94"]
     assert details[0]["kpss_min_score"] == "50"
+
+
+def test_html_table_keeps_position_title_quota_and_education_on_same_row():
+    page = _page(
+        "<table><thead><tr><th>Ünvan</th><th>Kadro</th><th>Öğrenim</th></tr></thead>"
+        "<tbody><tr><td>Profesör</td><td>1</td>"
+        "<td>Doktora</td></tr></tbody></table>"
+    )
+    assert page.table_rows == [
+        ["Ünvan", "Kadro", "Öğrenim"],
+        ["Profesör", "1", "Doktora"],
+    ]
+    assert memurjet._extract_position_table_details(page.table_rows) == [
+        {
+            "position": "Profesör",
+            "vacancy_count": 1,
+            "education_levels": "Doktora",
+        }
+    ]
+
+
+def test_html_position_table_preserves_all_sixteen_rows():
+    rows = [["Ünvan", "Kadro", "Öğrenim"]]
+    rows.extend([[f"Unvan {index}", str(index), "Lisans"] for index in range(1, 17)])
+    details = memurjet._extract_position_table_details(rows)
+    assert len(details) == 16
+    assert details[0]["position"] == "Unvan 1"
+    assert details[-1]["vacancy_count"] == 16
