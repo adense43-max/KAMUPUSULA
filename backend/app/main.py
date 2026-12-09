@@ -1214,7 +1214,7 @@ def create_listing_comment(listing_id: int, payload: dict, request: Request):
     if str(payload.get("website") or "").strip():
         return {"received": True, "status": "pending", "message": "Yorumunuz alındı."}
     name = re.sub(r"\s+", " ", str(payload.get("name") or "").strip())
-    body = re.sub(r"\\r\\n?", "\\n", str(payload.get("body") or "")).strip()
+    body = re.sub(r"\r\n?", "\n", str(payload.get("body") or "")).strip()
     if len(name) < 2 or len(name) > 40:
         raise HTTPException(422, "İsim 2-40 karakter arasında olmalıdır.")
     if len(body) < 5 or len(body) > 1200:
@@ -1231,7 +1231,7 @@ def create_listing_comment(listing_id: int, payload: dict, request: Request):
         if not listing:
             raise HTTPException(404, "Yayımlanmış ilan bulunamadı")
         ip = request.client.host if request.client else "unknown"
-        salt = os.getenv("KAMUPUSULA_COMMENT_SALT") or SESSION_SECRET
+        salt = os.getenv("KAMUPUSULA_COMMENT_SALT") or ADMIN_TOKEN or SESSION_SECRET
         ip_hash = hashlib.sha256((salt + "|" + ip).encode("utf-8")).hexdigest()
         now_dt = datetime.now(timezone.utc)
         now = now_dt.isoformat()
