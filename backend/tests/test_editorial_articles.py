@@ -47,7 +47,7 @@ def test_pool_assignment_wraps_after_one_hundred(monkeypatch):
     assert min(counts.values()) == 2
     assert max(counts.values()) == 3
     assert db.execute(
-        "SELECT COUNT(*) FROM listings WHERE editorial_article_status='queued'"
+        "SELECT COUNT(*) FROM listings WHERE editorial_article_status='awaiting_ai'"
     ).fetchone()[0] == 205
     db.close()
 
