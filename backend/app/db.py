@@ -183,6 +183,7 @@ def init_db():
                 "editorial_article_generated_at": "TEXT",
             }.items():
                 db.execute(f"ALTER TABLE listings ADD COLUMN IF NOT EXISTS {column} {declaration}")
+            db.execute("CREATE INDEX IF NOT EXISTS idx_listings_editorial_pool_slot ON listings(editorial_pool_slot)")
         return
 
     with connect() as db:
