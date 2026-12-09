@@ -1,0 +1,408 @@
+"""MemurJet public listing collector for KamuPusula.
+
+Reads public listing pages and detail-page information cards. PDF cards and
+PDF URLs are intentionally ignored. No login, paywall, or access-control
+circumvention is attempted.
+"""
+import html
+import re
+import time
+from datetime import datetime, timezone
+from html.parser import HTMLParser
+from urllib.parse import urljoin, urlparse, parse_qs
+from urllib.request import Request, build_opener
+
+BASE_URL = "https://www.memurjet.com/is-ilanlari"
+HOSTS = {"www.memurjet.com", "memurjet.com"}
+SOURCE_NAME = "MemurJet – Kamu personel ilanları"
+MAX_PAGES = 500
+MAX_LISTINGS = 5000
+MAX_HTML_BYTES = 5_000_000
+_SESSION = build_opener()
+_LAST_STATUS = {"status": "idle", "checked_at": None, "found": 0, "errors": []}
+
+
+def checked_at():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+class _Page(HTMLParser):
+    """Collect semantic text, links and heading-delimited sections."""
+    SKIP = {"script", "style", "noscript", "svg", "iframe", "template"}
+    BLOCK = {"p", "li", "dt", "dd", "td", "th", "time", "span"}
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.links = []
+        self.blocks = []
+        self.headings = []
+        self.current_link = None
+        self.link_text = []
+        self.current_block = None
+        self.block_text = []
+        self.current_heading = None
+        self.heading_text = []
+        self.skip_depth = 0
+        self._section = None
+        self.sections = []
+        self._section_parts = []
+        self._all = []
+    def handle_starttag(self, tag, attrs):
+        tag = tag.lower()
+        attrs = dict(attrs)
+        if self.skip_depth:
+            if tag in self.SKIP: self.skip_depth += 1
+            return
+        if tag in self.SKIP:
+            self._flush_block()
+            self.skip_depth = 1
+            return
+        if tag == "a":
+            self._flush_link()
+            self.current_link = attrs.get("href")
+            self.link_text = []
+        if tag in self.BLOCK:
+            self._flush_block()
+            self.current_block = tag
+            self.block_text = []
+        if tag in {"h1", "h2", "h3", "h4", "h5", "h6"}:
+            self._flush_block()
+            self._flush_heading()
+            self.current_heading = tag
+            self.heading_text = []
+    def handle_endtag(self, tag):
+        tag = tag.lower()
+        if self.skip_depth:
+            if tag in self.SKIP: self.skip_depth = max(0, self.skip_depth - 1)
+            return
+        if tag == "a": self._flush_link()
+        if tag in self.BLOCK: self._flush_block()
+        if tag in {"h1", "h2", "h3", "h4", "h5", "h6"}: self._flush_heading()
+    def handle_data(self, data):
+        if self.skip_depth: return
+        value = " ".join((data or "").split())
+        if not value: return
+        self._all.append(value)
+        if self.current_link is not None: self.link_text.append(value)
+        if self.current_block is not None: self.block_text.append(value)
+        if self.current_heading is not None: self.heading_text.append(value)
+        elif self._section is not None: self._section_parts.append(value)
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
+        self.handle_endtag(tag)
+    def close(self):
+        super().close()
+        self._flush_link()
+        self._flush_block()
+        self._flush_heading()
+        self._flush_section()
+    def _flush_link(self):
+        if self.current_link is not None:
+            label = " ".join(self.link_text).strip()
+            self.links.append((self.current_link, label))
+        self.current_link, self.link_text = None, []
+    def _flush_block(self):
+        value = " ".join(self.block_text).strip()
+        if value:
+            self.blocks.append((self.current_block or "", value))
+            if self._section is not None: self._section_parts.append(value)
+        self.current_block, self.block_text = None, []
+    def _flush_heading(self):
+        value = " ".join(self.heading_text).strip()
+        if value:
+            self._flush_section()
+            self.headings.append((self.current_heading, value))
+            self._section = value
+        self.current_heading, self.heading_text = None, []
+    def _flush_section(self):
+        if self._section:
+            values = []
+            for part in self._section_parts:
+                part = re.sub(r"\s+", " ", part).strip()
+                if part and (not values or values[-1] != part): values.append(part)
+            self.sections.append({"title": self._section, "content": values[:300]})
+        self._section, self._section_parts = None, []
+
+
+def _get(url, timeout=20):
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or parsed.hostname not in HOSTS or parsed.username or parsed.password:
+        raise ValueError("Yalnızca herkese açık MemurJet HTTPS sayfaları okunabilir.")
+    req = Request(url, headers={
+        "User-Agent": "KamuPusula/1.0 (+public listing source integration)",
+        "Accept": "text/html,application/xhtml+xml",
+        "Accept-Language": "tr-TR,tr;q=0.9",
+    })
+    with _SESSION.open(req, timeout=timeout) as response:
+        final = urlparse(response.geturl())
+        if response.status != 200 or final.scheme != "https" or final.hostname not in HOSTS:
+            raise RuntimeError(f"MemurJet sayfası HTTP {response.status}")
+        content_type = response.headers.get("Content-Type", "").lower()
+        if "html" not in content_type:
+            raise RuntimeError("MemurJet yanıtı HTML değil.")
+        raw = response.read(MAX_HTML_BYTES + 1)
+    if len(raw) > MAX_HTML_BYTES:
+        raise RuntimeError("MemurJet sayfası izin verilen boyutu aşıyor.")
+    return raw.decode("utf-8", "replace")
+
+
+def _clean(value):
+    value = html.unescape(re.sub(r"<[^>]+>", " ", str(value or "")))
+    return re.sub(r"\s+", " ", value).strip()
+
+
+def _listing_url(value):
+    parsed = urlparse(value)
+    return (parsed.scheme == "https" and parsed.hostname in HOSTS
+            and re.match(r"^/is-ilanlari/[^/]+/?$", parsed.path, re.I) is not None)
+
+
+def _is_pdf_card(label, href):
+    text = (str(label or "") + " " + str(href or "")).casefold()
+    return bool(re.search(r"pdf|resm[iî]\s+belge|belgeyi\s+gör|indir", text))
+
+
+def _list_page(url):
+    page = _Page()
+    page.feed(_get(url))
+    page.close()
+    links, seen, next_pages = [], set(), []
+    for href, label in page.links:
+        absolute = urljoin(BASE_URL, href)
+        if _listing_url(absolute) and absolute not in seen and label:
+            seen.add(absolute)
+            links.append((absolute, _clean(label)))
+        parsed = urlparse(absolute)
+        if parsed.hostname in HOSTS:
+            for key in ("sayfa", "page", "paged"):
+                for number in parse_qs(parsed.query).get(key, []):
+                    if number.isdigit(): next_pages.append(int(number))
+    count_match = re.search(r"(\d[\d.,]*)\s+başvurusu\s+açık\s+ilan", " ".join(page._all), re.I)
+    total = int(re.sub(r"\D", "", count_match.group(1))) if count_match else None
+    return links, max(next_pages or [1]), total
+
+
+def _date(value):
+    value = str(value or "")
+    patterns = [
+        (r"\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b", "ymd"),
+        (r"\b(\d{1,2})[./-](\d{1,2})[./-](20\d{2})\b", "dmy"),
+    ]
+    for pattern, kind in patterns:
+        match = re.search(pattern, value)
+        if match:
+            try:
+                a, b, c = map(int, match.groups())
+                year, month, day = (a, b, c) if kind == "ymd" else (c, b, a)
+                return datetime(year, month, day).date().isoformat()
+            except ValueError:
+                return None
+    months = {"ocak":1,"şubat":2,"mart":3,"nisan":4,"mayıs":5,"haziran":6,
+              "temmuz":7,"ağustos":8,"eylül":9,"ekim":10,"kasım":11,"aralık":12}
+    match = re.search(r"\b(\d{1,2})\s+([a-zçğıöşü]+)\s+(20\d{2})\b", value, re.I)
+    if match and match.group(2).casefold() in months:
+        try:
+            return datetime(int(match.group(3)), months[match.group(2).casefold()], int(match.group(1))).date().isoformat()
+        except ValueError:
+            return None
+    return None
+
+
+def _find_section(sections, *terms):
+    for section in sections:
+        title = section["title"].casefold()
+        if any(term in title for term in terms):
+            return section
+    return None
+
+
+def _first_value(text, pattern):
+    match = re.search(pattern, text or "", re.I)
+    return _clean(match.group(1)) if match else None
+
+
+def _detail(url, listing_title):
+    page = _Page()
+    page.feed(_get(url))
+    page.close()
+    title = next((value for tag, value in page.headings if tag == "h1"), None) or listing_title
+    # Strip PDF/PRO controls and their links. Their existence is not represented as
+    # a downloadable asset, and no attempt is made to fetch gated documents.
+    links = []
+    for href, label in page.links:
+        absolute = urljoin(url, href or "")
+        if _is_pdf_card(label, absolute): continue
+        if absolute.startswith("https://") and urlparse(absolute).hostname:
+            links.append({"label": _clean(label), "url": absolute})
+    sections = []
+    for section in page.sections:
+        heading = _clean(section["title"])
+        if _is_pdf_card(heading, ""): continue
+        content = [_clean(x) for x in section["content"] if _clean(x)]
+        content = [x for x in content if not _is_pdf_card(x, "")]
+        if content:
+            sections.append({"title": heading, "content": content})
+    text_all = " ".join(page._all)
+    intro = ""
+    for tag, value in page.blocks:
+        if tag == "p" and len(value) > 50:
+            intro = value
+            break
+    # Top-of-page fact cards vary by announcement. Keep only facts that are
+    # explicitly present in the page text; never manufacture empty cards.
+    facts = {}
+    patterns = {
+        "vacancy_count": r"(?:Kadro|Kontenjan)\s+(\d[\d.]*)\s*(?:kişi|kadro)?",
+        "city": r"(?:Çalışma yeri|Görev yeri|İl)\s+([A-ZÇĞİÖŞÜ][^|]{1,45}?)(?=\s+(?:KPSS|İstihdam|Çalışma şekli|Başlangıç|Son başvuru)|$)",
+        "recruitment_type": r"(?:İstihdam|İstihdam türü)\s+([^|]{2,80}?)(?=\s+(?:Çalışma şekli|KPSS|Başlangıç|Son başvuru)|$)",
+        "work_type": r"(?:Çalışma şekli|Çalışma düzeni)\s+([^|]{2,80}?)(?=\s+(?:KPSS|İstihdam|Başlangıç|Son başvuru)|$)",
+        "kpss": r"KPSS\s+([^|]{2,100}?)(?=\s+(?:İstihdam|Çalışma şekli|Başlangıç|Son başvuru)|$)",
+    }
+    for key, pattern in patterns.items():
+        value = _first_value(text_all, pattern)
+        if value: facts[key] = value
+    vacancy = facts.get("vacancy_count")
+    vacancy_count = None
+    if vacancy:
+        try: vacancy_count = int(re.sub(r"\D", "", vacancy))
+        except ValueError: pass
+    start_match = re.search(r"Başlangıç\s+(\d{1,2}\s+[A-Za-zÇĞİÖŞÜçğıöşü]+\s+20\d{2})", text_all, re.I)
+    end_match = re.search(r"Son başvuru\s+(\d{1,2}\s+[A-Za-zÇĞİÖŞÜçğıöşü]+\s+20\d{2})", text_all, re.I)
+    application_start = _date(start_match.group(1)) if start_match else None
+    application_end = _date(end_match.group(1)) if end_match else None
+    position_section = _find_section(sections, "pozisyon", "kadro")
+    positions = []
+    if position_section:
+        for value in position_section["content"]:
+            if len(value) <= 120 and not re.search(r"\b(kadro|pozisyon|toplam)\b", value, re.I):
+                positions.append(value)
+    application_links = [
+        link for link in links
+        if any(host in urlparse(link["url"]).hostname.lower()
+               for host in ("kariyerkapisi.gov.tr", "turkiye.gov.tr", "iskur.gov.tr", "esube.iskur.gov.tr"))
+    ]
+    facts["application_start_date"] = application_start
+    facts["application_end_date"] = application_end
+    facts["vacancy_count"] = vacancy_count
+    if facts.get("city"):
+        facts["city"] = re.split(r"\s{2,}| · ", facts["city"])[0].strip()
+    # A concise KamuPusula editorial summary: actionable, factual and distinct
+    # from the source's prose. Detailed source cards remain separately available.
+    summary_parts = []
+    if vacancy_count: summary_parts.append(f"Bu duyuruda toplam {vacancy_count} kişilik alım bulunuyor.")
+    if facts.get("recruitment_type"): summary_parts.append(f"İstihdam türü: {facts['recruitment_type']}.")
+    if facts.get("city"): summary_parts.append(f"Görev yeri: {facts['city']}.")
+    if application_start or application_end:
+        period = "Başvuru takvimi"
+        if application_start: period += f" {application_start}"
+        if application_end: period += f" – {application_end}"
+        summary_parts.append(period + ".")
+    if positions: summary_parts.append("İlan sayfasında listelenen pozisyonlar: " + ", ".join(positions[:8]) + ".")
+    summary_parts.append("Başvuru yapmadan önce pozisyonunuza ait eğitim, bölüm, puan ve özel şartları aşağıdaki kartlardan kontrol edin; son ve bağlayıcı bilgi kurumun resmî duyurusudur.")
+    editorial_summary = " ".join(summary_parts)
+    details = {
+        "schema_version": 1,
+        "source": SOURCE_NAME,
+        "source_page_url": url,
+        "fetched_at": checked_at(),
+        "intro": intro or None,
+        "facts": {key: value for key, value in facts.items() if value not in (None, "", [], {})},
+        "positions": positions,
+        "sections": sections,
+        "application_links": application_links,
+        "pdf_cards_excluded": True,
+        "editorial_summary": editorial_summary,
+        "content_note": "Bilgiler herkese açık ilan sayfasından derlenmiş, KamuPusula tarafından yapılandırılmıştır. Resmî duyuru esas alınmalıdır.",
+    }
+    institution = None
+    # Institution is often the first linked organization name in the hero area.
+    for link in links:
+        host = (urlparse(link["url"]).hostname or "").lower()
+        if host in HOSTS and link["label"] and link["label"] not in {"İş İlanları", "MemurJet ana sayfa"}:
+            if len(link["label"]) > 4 and not re.search(r"ilan|pozisyon|başvur", link["label"], re.I):
+                institution = link["label"]
+                break
+    institution = institution or _first_value(text_all, r"(?:Kurum|İlan sahibi)\s+([^|]{3,120})") or "Kurum bilgisi ilan detayında doğrulanacak"
+    deadline = application_end
+    if not deadline:
+        deadline = _date(_first_value(text_all, r"Son (?:başvuru|gün)\s+([^|]{4,50})") or "")
+    recruitment_type = facts.get("recruitment_type")
+    if not recruitment_type:
+        recruitment_type = _first_value(text_all, r"(4/B\s*Sözleşmeli|Kadrolu memur|Sürekli işçi|Geçici işçi|Akademik personel)")
+    city = facts.get("city")
+    # Preserve the entire non-PDF card set as structured JSON; plain text remains
+    # available for search and accessibility.
+    description = editorial_summary
+    return {
+        "title": _clean(title)[:240],
+        "institution": institution[:180],
+        "description": description[:80000],
+        "ai_readable_content": editorial_summary,
+        "source_url": url,
+        "source_reference_url": url,
+        "source_name": SOURCE_NAME,
+        "last_checked_at": checked_at(),
+        "deadline": deadline,
+        "application_start_date": application_start,
+        "application_end_date": application_end,
+        "positions": list(dict.fromkeys(positions))[:100],
+        "eligibility_rules": {},
+        "city": city,
+        "recruitment_type": recruitment_type,
+        "vacancy_count": vacancy_count,
+        "application_method": application_links[0]["url"] if application_links else None,
+        "pdf_url": None,
+        "source_details": details,
+    }
+
+
+def fetch_memurjet_announcements(progress_callback=None):
+    """Fetch all currently open listing pages and their public detail pages."""
+    global _LAST_STATUS
+    checked = checked_at()
+    errors, candidates, seen_urls = [], [], set()
+    page_number = 1
+    pages_checked = 0
+    expected_total = None
+    while page_number <= MAX_PAGES and len(candidates) < MAX_LISTINGS:
+        page_url = BASE_URL if page_number == 1 else f"{BASE_URL}?sayfa={page_number}"
+        try:
+            links, discovered_page, total = _list_page(page_url)
+        except Exception as exc:
+            errors.append(f"Liste sayfası {page_number}: {type(exc).__name__}: {str(exc)[:240]}")
+            break
+        pages_checked += 1
+        if total is not None: expected_total = total
+        fresh = [(url, title) for url, title in links if url not in seen_urls]
+        if not fresh:
+            break
+        for url, title in fresh:
+            seen_urls.add(url)
+            try:
+                candidates.append(_detail(url, title))
+            except Exception as exc:
+                errors.append(f"{title[:100]}: {type(exc).__name__}: {str(exc)[:220]}")
+            if progress_callback:
+                try:
+                    progress_callback({"stage":"details","progress":min(90, int(10 + 80 * len(seen_urls) / max(1, expected_total or len(seen_urls) + 10))),
+                                       "completed":len(seen_urls),"total":expected_total or 0,"found":len(candidates)})
+                except Exception: pass
+            time.sleep(0.25)
+        if discovered_page <= page_number:
+            page_number += 1
+        else:
+            page_number = discovered_page
+        time.sleep(0.2)
+    if not candidates and errors:
+        _LAST_STATUS = {"status":"failed","checked_at":checked,"found":0,"pages_checked":pages_checked,"errors":errors[:30]}
+        raise RuntimeError("MemurJet ilanları alınamadı: " + " | ".join(errors[:5]))
+    _LAST_STATUS = {"status":"partial" if errors else "completed","checked_at":checked,
+                    "found":len(candidates),"pages_checked":pages_checked,
+                    "expected_total":expected_total,"errors":errors[:30]}
+    if progress_callback:
+        try: progress_callback({"stage":"details","progress":90,"completed":len(seen_urls),"total":expected_total or len(seen_urls),"found":len(candidates)})
+        except Exception: pass
+    return candidates
+
+
+def source_status():
+    return dict(_LAST_STATUS)
