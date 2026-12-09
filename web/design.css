@@ -969,3 +969,28 @@ button,.job-actions a,.job-actions button,.filter-extra button,.nav-link,.mobile
   #live-rules .detail-accordion-body{padding:0 13px 13px}
   #live-source-cards .detail-accordion-body .source-detail-pair{grid-template-columns:1fr;gap:2px}
 }
+
+
+/* Pozisyon unvanı ile ona bağlı şartları tek grup olarak göster. */
+#dynamic-detail .detail-content-card li.source-role-group{
+  list-style:none;
+  margin:10px 0;
+  padding:12px 14px;
+  border:1px solid var(--border,#e5eaf2);
+  border-radius:12px;
+  background:var(--surface,#fff);
+}
+#dynamic-detail .source-role-title{
+  display:block;
+  color:var(--text,#172033);
+  font-weight:850;
+  line-height:1.5;
+}
+#dynamic-detail .source-role-condition{
+  margin:5px 0 0!important;
+  padding:0 0 0 12px;
+  color:var(--text2,#5f6b7d);
+  line-height:1.65;
+  white-space:normal;
+}
+#dynamic-detail .detail-content-card li.source-role-group:before{content:none!important}
