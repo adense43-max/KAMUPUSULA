@@ -178,6 +178,20 @@ def editorial_article_metrics():
         "active_listings_without_article": max(0, int(active["total"] or 0) - int(active["with_article"] or 0)),
         "runtime_ai_generation": False,
     }
+def editorial_pool_brief(slot):
+    """Compatibility helper; the slot selects a prewritten article, not a prompt."""
+    slot = int(slot)
+    if not 1 <= slot <= ARTICLE_POOL_SIZE:
+        raise ValueError("Makale havuz numarası 1-100 arasında olmalıdır")
+    return "Önceden yazılmış sabit makale " + str(slot)
+
+def generate_editorial_article(*args, **kwargs):
+    """Legacy API compatibility: dynamic article generation is permanently disabled."""
+    return None, "Dinamik makale üretimi kapalı; sabit makale havuzu kullanılıyor"
+
+def sync_editorial_article_sources():
+    return {"initialized": 0, "refreshed": 0, "mode": "static_pool"}
+
 def editorial_article_worker():
     """Compatibility no-op: article generation is intentionally disabled."""
     return None
