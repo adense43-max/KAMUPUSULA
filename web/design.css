@@ -667,3 +667,46 @@ button,.job-actions a,.job-actions button,.filter-extra button,.nav-link,.mobile
 
 /* Variable source detail cards (e.g. MemurJet) */
 .source-detail-cards{display:grid;grid-template-columns:1fr;gap:12px;margin:14px 0 20px}.source-detail-card{min-width:0;padding:16px 18px;border:1px solid var(--border,#dce3eb);border-radius:14px;background:var(--surface,#fff);overflow-wrap:anywhere}.source-detail-card h3{margin:0 0 10px;font-size:16px;line-height:1.4}.source-detail-card p{margin:7px 0;line-height:1.65;white-space:normal}.source-detail-card ul{margin:8px 0 0;padding-left:20px}.source-detail-card li{margin:7px 0;line-height:1.6}.source-detail-card a{overflow-wrap:anywhere}.source-detail-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.source-detail-fact{display:flex;flex-direction:column;gap:4px;padding:10px;border-radius:10px;background:var(--page,#f6f8fb)}.source-detail-fact b{font-size:12px;color:var(--muted,#64748b)}.source-detail-fact span{font-size:14px;line-height:1.5}@media(max-width:600px){.source-detail-facts{grid-template-columns:1fr}.source-detail-card{padding:14px}}
+
+
+/* Dynamic listing detail: consistent spacing, clear hierarchy and mobile-safe cards. */
+#dynamic-detail.dynamic-detail-content{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:14px;
+  align-items:start;min-width:0;
+}
+#dynamic-detail .detail-facts{width:100%;margin:0;gap:10px}
+#dynamic-detail .dynamic-detail-section{
+  min-width:0;margin:0;padding:18px 20px;
+  border:1px solid var(--border);border-radius:15px;background:var(--surface);
+}
+#dynamic-detail .dynamic-detail-section h2{
+  margin:0 0 12px;font-size:18px;line-height:1.35;color:var(--text);
+}
+#dynamic-detail .listing-description-html{
+  color:var(--text2);font-size:14px;line-height:1.8;overflow-wrap:anywhere;
+}
+#dynamic-detail .listing-description-html p{margin:0 0 12px}
+#dynamic-detail .listing-description-html p:last-child{margin-bottom:0}
+#dynamic-detail .listing-description-html ul,
+#dynamic-detail .listing-description-html ol{padding-left:22px;margin:10px 0}
+#dynamic-detail .listing-description-html li{margin:6px 0}
+#dynamic-detail .listing-description-html table{display:block;max-width:100%;overflow-x:auto;border-collapse:collapse}
+#dynamic-detail .listing-description-html th,
+#dynamic-detail .listing-description-html td{padding:8px 10px;border:1px solid var(--border);text-align:left}
+#dynamic-detail .source-detail-card{margin:0;padding:17px 19px}
+#dynamic-detail .source-detail-card h3{font-size:15px;color:var(--text)}
+#dynamic-detail .source-detail-card li,
+#dynamic-detail .source-detail-card p{font-size:14px;line-height:1.75;color:var(--text2)}
+#dynamic-detail .text-link{display:inline-flex;align-items:center;min-height:42px}
+.kp-dark #dynamic-detail .dynamic-detail-section{background:#19283d;border-color:#34465f}
+.kp-dark #dynamic-detail .dynamic-detail-section h2,
+.kp-dark #dynamic-detail .source-detail-card h3{color:#f0f5fc}
+.kp-dark #dynamic-detail .listing-description-html,
+.kp-dark #dynamic-detail .source-detail-card li,
+.kp-dark #dynamic-detail .source-detail-card p{color:#c4d0e0}
+@media(max-width:640px){
+  #dynamic-detail .dynamic-detail-section{padding:14px;border-radius:12px}
+  #dynamic-detail .dynamic-detail-section h2{font-size:17px}
+  #dynamic-detail .source-detail-card{padding:14px}
+  #dynamic-detail .detail-facts{grid-template-columns:minmax(0,1fr)}
+}
