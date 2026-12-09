@@ -291,6 +291,14 @@
     // Kaynakta kadro eşleşmesi net değilse, tek bir genel şart üretmek yerine belirsizliği korur.
     target.replaceChildren(...content.childNodes);
   }
+  function makeDisclosure(title, meta){
+    const details=document.createElement('details');details.className='source-detail-card detail-accordion';
+    const summary=document.createElement('summary');summary.className='detail-accordion-summary';
+    const label=document.createElement('span');label.textContent=title;summary.append(label);
+    if(meta){const badge=document.createElement('span');badge.className='detail-accordion-count';badge.textContent=meta;summary.append(badge)}
+    const body=document.createElement('div');body.className='detail-accordion-body';
+    details.append(summary,body);return {details,body};
+  }
   function updateRules(rules,item){
     const target=$('#live-rules');if(!target)return;
     const labels=[['kpss_year','KPSS yılı'],['age_as_of','Yaşın hesaplanacağı tarih'],['gender','Cinsiyet'],
@@ -305,14 +313,13 @@
     [['kpss_score_types','KPSS puan türü'],['education_levels','Öğrenim düzeyi'],['departments','Bölüm'],
      ['driving_license','Ehliyet'],['special_conditions','Özel şartlar'],['required_documents','Gerekli belgeler'],
      ['application_steps','Başvuru adımları'],['language_requirements','Yabancı dil şartı'],['other_conditions','Diğer koşullar']]
-     .forEach(([key,label])=>{const value=list(rules[key]);if(value&&!(hasSeparatePositions&&['kpss_score_types','education_levels','departments'].includes(key)))rows.push([label,value])});
-    // Do not erase server-rendered conditions when structured API fields are absent.
+      .forEach(([key,label])=>{const value=list(rules[key]);if(value&&!(hasSeparatePositions&&['kpss_score_types','education_levels','departments'].includes(key)))rows.push([label,value])});
     if(!rows.length){target.replaceChildren();return}
-    const heading=document.createElement('h2');heading.textContent='Kaynak metinden çıkarılan başvuru koşulları';
+    const panel=makeDisclosure('Kaynak metinden çıkarılan başvuru koşulları',rows.length+' koşul');
     const ul=document.createElement('ul');
     rows.forEach(([label,value])=>{const li=document.createElement('li'),b=document.createElement('b');b.textContent=label+': ';li.append(b,document.createTextNode(value));ul.append(li)});
     const note=document.createElement('p');note.textContent='Bu bilgiler kaynak metinden otomatik çıkarılmıştır; eksik veya hatalı ayrıştırılmış olabilir. Başvuru öncesinde kaynak duyurudaki şartları kontrol edin.';
-    target.replaceChildren(heading,ul,note);
+    panel.body.append(ul,note);target.replaceChildren(panel.details);
   }
   function updateEvidence(item){
     const current=$('#live-ai-evidence');if(!current)return;
@@ -338,56 +345,74 @@
     const fragment=document.createDocumentFragment();
     const heading=document.createElement('h2');heading.textContent='İlanın diğer bilgi kartları';
     const cards=document.createElement('div');cards.className='source-detail-cards';
+    const display=value=>{
+      if(value==null||value==='')return '';
+      if(Array.isArray(value))return value.map(display).filter(Boolean).join(', ');
+      if(typeof value==='object')return Object.entries(value).filter(([,v])=>v!=null&&v!=='').map(([k,v])=>k.replace(/_/g,' ')+': '+display(v)).join(' · ');
+      return String(value).trim();
+    };
+    const appendValues=(body,values)=>{
+      const ul=document.createElement('ul');
+      for(let i=0;i<values.length;i++){
+        const raw=display(values[i]);if(!raw)continue;
+        const cleaned=raw.replace(/^[\\s–—-]+/,'').trim();
+        const inline=cleaned.match(/^(son başvuru(?: tarihi)?|başvuru bitiş tarihi)\\s*[:：-]\\s*(.+)$/i);
+        const label=/^(son başvuru|son başvuru tarihi|başvuru bitiş tarihi)$/i.test(cleaned);
+        if(inline||(label&&values[i+1])){
+          const li=document.createElement('li');li.className='source-detail-pair';
+          const b=document.createElement('b');b.textContent=inline?inline[1]:cleaned;
+          const span=document.createElement('span');span.textContent=inline?inline[2]:display(values[++i]).replace(/^[\\s–—-]+/,'').trim();
+          li.append(b,span);ul.append(li);
+        }else{const li=document.createElement('li');li.textContent=raw;ul.append(li)}
+      }
+      if(ul.childElementCount)body.append(ul);
+    };
     const checklist=Array.isArray(data.candidate_checklist)?data.candidate_checklist.filter(Boolean):[];
     if(checklist.length){
-      const card=document.createElement('article');card.className='source-detail-card source-editorial-card';
-      const h=document.createElement('h3');h.textContent='Başvuru öncesi aday kontrol listesi';card.append(h);
-      const ul=document.createElement('ul');checklist.forEach(value=>{const li=document.createElement('li');li.textContent=String(value);ul.append(li)});card.append(ul);cards.append(card);
+      const panel=makeDisclosure('Başvuru öncesi aday kontrol listesi',checklist.length+' madde');
+      panel.details.classList.add('source-editorial-card','candidate-checklist-card');
+      appendValues(panel.body,checklist);cards.append(panel.details);
     }
     if(data.content_note){
-      const card=document.createElement('article');card.className='source-detail-card source-attribution-card';
-      const h=document.createElement('h3');h.textContent='Kaynak ve güncellik';card.append(h);
-      const p=document.createElement('p');p.textContent=String(data.content_note);card.append(p);
-      if(data.fetched_at){const time=document.createElement('p');time.className='muted small';time.textContent='KamuPusula son kontrol: '+date(data.fetched_at);card.append(time)}
-      cards.append(card);
+      const panel=makeDisclosure('Kaynak ve güncellik','Kaynak bilgisi');
+      const p=document.createElement('p');p.textContent=String(data.content_note);panel.body.append(p);
+      if(data.fetched_at){const time=document.createElement('p');time.className='muted small';time.textContent='KamuPusula son kontrol: '+date(data.fetched_at);panel.body.append(time)}
+      cards.append(panel.details);
     }
     const labels={kpss:'KPSS bilgileri',work_type:'Çalışma şekli',vacancy_count:'Kontenjan',city:'Çalışma yeri',recruitment_type:'İstihdam türü',application_start_date:'Başvuru başlangıcı',application_end_date:'Son başvuru'};
     const overview=Object.entries(facts).filter(([key,value])=>value!==null&&value!==''&&key!=='vacancy_count'&&key!=='city'&&key!=='recruitment_type'&&key!=='application_start_date'&&key!=='application_end_date');
     if(overview.length){
-      const card=document.createElement('article');card.className='source-detail-card';
-      const h=document.createElement('h3');h.textContent='Ek ilan bilgileri';card.append(h);
+      const panel=makeDisclosure('Ek ilan bilgileri',overview.length+' bilgi');
       const grid=document.createElement('div');grid.className='source-detail-facts';
-      overview.forEach(([key,value])=>{const row=document.createElement('div');row.className='source-detail-fact';const b=document.createElement('b');b.textContent=labels[key]||key.replace(/_/g,' ');const span=document.createElement('span');span.textContent=Array.isArray(value)?value.join(', '):String(value);row.append(b,span);grid.append(row)});
-      card.append(grid);cards.append(card);
+      overview.forEach(([key,value])=>{const row=document.createElement('div');row.className='source-detail-fact';const b=document.createElement('b');b.textContent=labels[key]||key.replace(/_/g,' ');const span=document.createElement('span');span.textContent=display(value);row.append(b,span);grid.append(row)});
+      panel.body.append(grid);cards.append(panel.details);
     }
     sections.forEach(section=>{
       if(!section||!String(section.title||'').trim()||!Array.isArray(section.content))return;
-      const values=section.content.map(value=>String(value||'').trim()).filter(Boolean);
+      const values=section.content.filter(value=>value!=null&&value!=='');
       if(!values.length)return;
-      const card=document.createElement('article');card.className='source-detail-card';
-      const h=document.createElement('h3');h.textContent=section.title;card.append(h);
+      const panel=makeDisclosure(String(section.title),values.length+' bilgi');
       const listLike=/pozisyon|kadro|şart|belge|dikkat|sık sorulan|diğer açıklama/i.test(section.title);
-      if(listLike&&values.length>1){
-        const ul=document.createElement('ul');values.forEach(value=>{const li=document.createElement('li');li.textContent=value;ul.append(li)});card.append(ul);
-      }else{
-        values.forEach(value=>{const p=document.createElement('p');p.textContent=value;card.append(p)});
-      }
-      cards.append(card);
+      if(listLike&&values.length>1)appendValues(panel.body,values);
+      else values.forEach(value=>{const p=document.createElement('p');p.textContent=display(value);panel.body.append(p)});
+      cards.append(panel.details);
     });
     const safeLinks=links.map(link=>({label:String(link&&link.label||'Başvuru bağlantısı'),url:safeUrl(link&&link.url)})).filter(link=>link.url);
     if(safeLinks.length){
-      const card=document.createElement('article');card.className='source-detail-card';
-      const h=document.createElement('h3');h.textContent='Başvuru bağlantıları';card.append(h);
-      const ul=document.createElement('ul');safeLinks.forEach(link=>{const li=document.createElement('li'),a=document.createElement('a');a.href=link.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=link.label||'Başvuru sayfasını aç';li.append(a);ul.append(li)});card.append(ul);cards.append(card);
+      const panel=makeDisclosure('Başvuru bağlantıları',safeLinks.length+' bağlantı');
+      const ul=document.createElement('ul');
+      safeLinks.forEach(link=>{const li=document.createElement('li'),a=document.createElement('a');a.href=link.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=link.label||'Başvuru sayfasını aç';li.append(a);ul.append(li)});
+      panel.body.append(ul);cards.append(panel.details);
     }
     const appUrls=new Set(safeLinks.map(link=>link.url));
     const officialLinks=(Array.isArray(data.official_links)?data.official_links:[])
       .map(link=>({label:String(link&&link.label||'Resmî kurum duyurusu'),url:safeUrl(link&&link.url)}))
       .filter(link=>link.url&&!appUrls.has(link.url));
     if(officialLinks.length){
-      const card=document.createElement('article');card.className='source-detail-card';
-      const h=document.createElement('h3');h.textContent='Kurum ve duyuru bağlantıları';card.append(h);
-      const ul=document.createElement('ul');officialLinks.forEach(link=>{const li=document.createElement('li'),a=document.createElement('a');a.href=link.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=link.label||'Resmî duyuruyu aç';li.append(a);ul.append(li)});card.append(ul);cards.append(card);
+      const panel=makeDisclosure('Kurum ve duyuru bağlantıları',officialLinks.length+' bağlantı');
+      const ul=document.createElement('ul');
+      officialLinks.forEach(link=>{const li=document.createElement('li'),a=document.createElement('a');a.href=link.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=link.label||'Resmî duyuruyu aç';li.append(a);ul.append(li)});
+      panel.body.append(ul);cards.append(panel.details);
     }
     if(!cards.childElementCount){target.replaceChildren();return}
     fragment.append(heading,cards);target.replaceChildren(fragment);
