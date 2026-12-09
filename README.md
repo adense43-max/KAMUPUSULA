@@ -6,7 +6,7 @@ KamuPusula, Türkiye'deki kamu personel alımlarını keşfetmeye ve adayların 
 - Web: Render üzerinde sunulan, statik HTML üreten SEO odaklı yayın sitesi.
 - API: Python + FastAPI.
 - Veritabanı: Render/Supabase PostgreSQL; yerel geliştirmede SQLite.
-- Tek otomatik ilan kaynağı: https://kariyerkapisi.gov.tr/isealim
+- Ana resmî ilan kaynağı: https://kariyerkapisi.gov.tr/isealim\n- İkincil keşif ve içerik zenginleştirme kaynağı: https://www.kamu1.net/kategori/kamu-alimlari (yönetici tarafından başlatılır; otomatik yayın yapmaz).\n- Kamu1 detay sayfalarındaki yapılandırılmış bilgilerden özgün, kısa ilan özeti üretilir; bağlantılı, metin tabanlı PDF'ler sınırlandırılmış şekilde okunur. Taranmış PDF'ler OCR gerektirir ve OCR yapılmış gibi gösterilmez.
 - İlanlar otomatik olarak yönetici inceleme kuyruğuna alınır; yönetici onayı olmadan yayımlanmaz.
 - İlan detayları, pozisyonlar, kontenjanlar, başvuru tarihleri ve resmî bağlantılar herkese açık Kariyer Kapısı servislerinden okunur.
 - e-Devlet girişi, aday hesabı, özel başvuru verisi veya kimlik bilgileri toplanmaz.
