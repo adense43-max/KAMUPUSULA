@@ -18,7 +18,7 @@
   list.append(empty);
   const form=el('form',null,'listing-comment-form');
   const nameLabel=el('label','Adınız');
-  const name=el('input);name.type='text';name.name='name';name.maxLength=40;name.minLength=2;name.required=true;name.autocomplete='name';name.placeholder='Görünen adınız';
+  const name=el('input');name.type='text';name.name='name';name.maxLength=40;name.minLength=2;name.required=true;name.autocomplete='name';name.placeholder='Görünen adınız';
   nameLabel.append(name);
   const bodyLabel=el('label','Yorumunuz');
   const body=el('textarea');body.name='body';body.rows=4;body.maxLength=1200;body.minLength=5;body.required=true;body.placeholder='İlan hakkındaki yorumunuzu yazın…';
