@@ -79,8 +79,8 @@
 
       const allPostbackAnchors = [...doc.querySelectorAll("a[href],a[onclick]")]
         .map(el => ({el, handler:(el.getAttribute("href") || "") + " " + (el.getAttribute("onclick") || "")}))
-        .map(x => ({el:x.el, match:x.handler.match(/__doPostBack\\(['"]([^'"]+)['"]\\s*,\\s*['"]([^'"]*)['"]\\)/i)}))
-        .filter(x => x.match && /^Page\\$\\d+$/i.test(x.match[2]));
+        .map(x => ({el:x.el, match:x.handler.match(/__doPostBack\(['"]([^'"]+)['"]\s*,\s*['"]([^'"]*)['"]\)/i)}))
+        .filter(x => x.match && /^Page\$\d+$/i.test(x.match[2]));
       const form = doc.querySelector("form");
       const fields = form ? [...new FormData(form).entries()] : [];
       for (const item of allPostbackAnchors) {
