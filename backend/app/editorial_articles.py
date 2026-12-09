@@ -278,6 +278,7 @@ def generate_editorial_article(listing, source_text, pool_slot, previous_article
     if len(intro) < 80 or not isinstance(sections, list) or len(sections) != len(ARTICLE_HEADINGS):
         return None, "Makale sabit şablon yapısını karşılamadı"
     clean_sections = []
+    paragraph_fingerprints = set()
     for expected, section in zip(ARTICLE_HEADINGS, sections):
         if not isinstance(section, dict) or section.get("heading") != expected:
             return None, "Makale bölüm başlıkları veya sırası değiştirildi"
@@ -287,6 +288,11 @@ def generate_editorial_article(listing, source_text, pool_slot, previous_article
         clean_paragraphs = [str(value).strip() for value in paragraphs if isinstance(value, str) and value.strip()]
         if len(clean_paragraphs) != len(paragraphs) or any(len(value) < 45 for value in clean_paragraphs):
             return None, "Makale içinde boş veya çok kısa paragraf bulundu"
+        for paragraph in clean_paragraphs:
+            fingerprint = re.sub(r"\s+", " ", paragraph.casefold()).strip()
+            if fingerprint in paragraph_fingerprints:
+                return None, "Makale içinde yinelenen paragraf bulundu"
+            paragraph_fingerprints.add(fingerprint)
         clean_sections.append({"heading": expected, "paragraphs": clean_paragraphs})
     article = {
         "intro": intro,
