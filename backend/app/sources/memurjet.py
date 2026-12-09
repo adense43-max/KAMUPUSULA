@@ -481,6 +481,74 @@ def _extract_kpss_facts(page, text_all):
         result["kpss_year"] = year_match.group(1)
     return result
 
+def _extract_position_details(position_section):
+    """Keep education and KPSS conditions attached to the position they describe."""
+    if not position_section:
+        return []
+    values = [_clean(value) for value in position_section.get("content", []) if _clean(value)]
+    entries = []
+    current = None
+
+    def finish():
+        if not current:
+            return
+        record = {"position": current["position"]}
+        for key in ("education_levels", "departments", "kpss_score_types"):
+            if current[key]:
+                record[key] = list(dict.fromkeys(current[key]))
+        if current["kpss_min_score"] is not None:
+            record["kpss_min_score"] = current["kpss_min_score"]
+        entries.append(record)
+
+    for value in values:
+        if _is_position_title(value):
+            finish()
+            current = {
+                "position": value, "education_levels": [], "departments": [],
+                "kpss_score_types": [], "kpss_min_score": None,
+            }
+            continue
+        if current is None:
+            continue
+        score_matches = re.finditer(
+            r"(?<![A-Z0-9])(P\d{1,3})(?![A-Z0-9])\s*(?:(?:puan(?:ı)?|puan türü)\s*)?(?:≥|>=|>|en az|asgari|taban|minimum)\s*(\d{2,3}(?:[.,]\d+)?)",
+            value, re.I
+        )
+        for match in score_matches:
+            code = match.group(1).upper()
+            if code not in current["kpss_score_types"]:
+                current["kpss_score_types"].append(code)
+            try:
+                score = float(match.group(2).replace(",", "."))
+                if 0 <= score <= 100:
+                    current["kpss_min_score"] = str(int(score) if score.is_integer() else score)
+            except ValueError:
+                pass
+        if not current["kpss_score_types"]:
+            code_match = re.search(r"\b(?:KPSS\s*)?(P\d{1,3})\b", value, re.I)
+            if code_match and re.search(r"(?:≥|>=|>|en az|asgari|taban|minimum|\bpuan\b)", value, re.I):
+                current["kpss_score_types"].append(code_match.group(1).upper())
+                score_match = re.search(r"(?:≥|>=|>|en az|asgari|taban|minimum|:)?\s*(\d{2,3}(?:[.,]\d+)?)\s*(?:puan)?\b", value[code_match.end():], re.I)
+                if score_match:
+                    try:
+                        score = float(score_match.group(1).replace(",", "."))
+                        if 0 <= score <= 100:
+                            current["kpss_min_score"] = str(int(score) if score.is_integer() else score)
+                    except ValueError:
+                        pass
+        folded = value.casefold()
+        if re.search(r"ortaöğretim|ortaogretim|lise", folded):
+            current["education_levels"].append(value)
+        elif re.search(r"ön\s*lisans|önlisans", folded):
+            current["education_levels"].append(value)
+        elif re.search(r"lisans", folded) and not re.search(r"mühendisliği|muhendisligi|bölümü|bolumu|programı|programi", folded):
+            current["education_levels"].append(value)
+        elif re.search(r"mühendisliği|muhendisligi|bölümü|bolumu|programı|programi|fakültesi|fakultesi", folded):
+            current["departments"].append(value)
+    finish()
+    return entries
+
+
 def _detail(url, listing_title):
     page = _Page()
     page.feed(_get(url))
@@ -562,6 +630,7 @@ def _detail(url, listing_title):
             if len(value) <= 120 and _is_position_title(value) and not _is_ui_noise(value):
                 positions.append(value)
         positions = list(dict.fromkeys(positions))
+    position_details = _extract_position_details(position_section)
     official_links = []
     application_links = []
     for link in links:
@@ -689,7 +758,7 @@ def _detail(url, listing_title):
         "application_start_date": application_start,
         "application_end_date": application_end,
         "positions": list(dict.fromkeys(positions))[:100],
-        "eligibility_rules": {},
+        "eligibility_rules": ({"position_details": position_details} if position_details else {}),
         "city": city,
         "recruitment_type": recruitment_type,
         "vacancy_count": vacancy_count,
