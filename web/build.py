@@ -1010,6 +1010,7 @@ def main():
     (OUT/"assets/turkiye_iller.geojson").write_text((ROOT/"turkiye_iller.geojson").read_text(encoding="utf-8"), encoding="utf-8")
     (OUT/"assets/og-kamupusula.svg").write_text((ROOT/"og-kamupusula.svg").read_text(encoding="utf-8"), encoding="utf-8")
     (OUT/"assets/dynamic-detail.js").write_text((ROOT/"dynamic-detail.js").read_text(encoding="utf-8"), encoding="utf-8")
+    (OUT/"assets/comments.js").write_text((ROOT/"comments.js").read_text(encoding="utf-8"), encoding="utf-8")
     (OUT/"assets/site.css").write_text(CSS + "\n" + (ROOT/"design.css").read_text(encoding="utf-8"), encoding="utf-8")
     preference_robot_path = publish_preference_robot(jobs)
     js = r"""
@@ -1651,6 +1652,8 @@ def main():
         page=page.replace("</head>",live_seo_script+"</head>",1)
         live_detail_script = f'<script data-api="{esc(API)}" data-listing-id="{jid}">{live_detail_js}</script>'
         page=page.replace("</body>",live_detail_script+"</body>",1)
+        comments_script = f'<script defer src="/assets/comments.js" data-api="{esc(API)}" data-listing-id="{jid}"></script>'
+        page=page.replace("</body>",comments_script+"</body>",1)
         dest=OUT/path.strip("/")/"index.html"
         dest.parent.mkdir(parents=True,exist_ok=True)
         dest.write_text(page,encoding="utf-8")
@@ -1667,7 +1670,7 @@ def main():
     dynamic_detail_body = page_hero("İlan detayları", "İlanın güncel bilgileri ve resmî başvuru kaynakları.", "/ilan-detay/", "İlan detayı")
     dynamic_detail_body += '<main class="container"><article class="detail-panel" id="dynamic-detail"><p>İlan bilgileri yükleniyor…</p></article></main>'
     dynamic_detail_page = shell("İlan detayları | KamuPusula", "Kamu personel ilanı ayrıntıları ve resmî başvuru bağlantıları.", "/ilan-detay/", dynamic_detail_body, "ilanlar", "noindex,follow", ads_enabled=False)
-    dynamic_detail_page = dynamic_detail_page.replace("</body>", '<script defer src="/assets/dynamic-detail.js" data-api="'+esc(API)+'"></script></body>', 1)
+    dynamic_detail_page = dynamic_detail_page.replace("</body>", '<script defer src="/assets/dynamic-detail.js" data-api="'+esc(API)+'"></script><script defer src="/assets/comments.js" data-api="'+esc(API)+'"></script></body>', 1)
     (OUT/"ilan-detay"/"index.html").parent.mkdir(parents=True, exist_ok=True)
     (OUT/"ilan-detay"/"index.html").write_text(dynamic_detail_page, encoding="utf-8")
 
