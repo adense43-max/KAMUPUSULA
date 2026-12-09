@@ -307,11 +307,15 @@ def _detail(url, listing_title):
         for value in position_section["content"]:
             if len(value) <= 120 and not re.search(r"\b(kadro|pozisyon|toplam|aranan bölüm|tümü|ortaöğretim|lisans)\b", value, re.I):
                 positions.append(value)
-    application_links = [
-        link for link in links
-        if any(host in urlparse(link["url"]).hostname.lower()
-               for host in ("kariyerkapisi.gov.tr", "turkiye.gov.tr", "iskur.gov.tr", "esube.iskur.gov.tr"))
-    ]
+    application_links = []
+    for link in links:
+        host = (urlparse(link["url"]).hostname or "").lower()
+        label = link.get("label") or ""
+        if host and host not in HOSTS and (
+            host.endswith((".gov.tr", ".bel.tr", ".edu.tr", ".k12.tr"))
+            or re.search(r"başvur|basvur|kariyer|apply", label, re.I)
+        ):
+            application_links.append(link)
     facts["application_start_date"] = application_start
     facts["application_end_date"] = application_end
     facts["vacancy_count"] = vacancy_count
