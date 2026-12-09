@@ -276,7 +276,7 @@ def _detail_to_candidate(listing, detail, positions):
     application_link = str(listing.get("basvuruLinki") or "").strip()
     if application_link and not application_link.startswith("https://"):
         application_link = None
-    if listing.get("ilanTipi") == 1 or not application_link:
+    if str(listing.get("ilanTipi") or "") == "1" or not application_link:
         application_link = detail_url
     rules = _extract_rules(source_material)
     if position_rows:
@@ -326,8 +326,8 @@ def fetch_kariyer_kapisi_announcements(progress_callback=None):
             pass
 
     try:
-        response = _post_json("/ilan/GetIseAlimPage",
-                              {"krM_ID": 0, "searchText": "", "il": "0", "ilanTuru": "0"})
+        response = _unwrap(_post_json("/ilan/GetIseAlimPage",
+                              {"krM_ID": 0, "searchText": "", "il": "0", "ilanTuru": "0"}))
         rows = _as_list(response)
         total = _total_count(response, rows)
         if not isinstance(response, dict) or not isinstance(response.get("searchIlan"), list):
