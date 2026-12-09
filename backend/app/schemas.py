@@ -48,6 +48,7 @@ class ListingOut(BaseModel):
     vacancy_count: int | None = None
     application_method: str | None = None
     pdf_url: str | None = None
+    source_details: dict[str, Any] = Field(default_factory=dict)
     seo_title: str | None = None
     seo_description: str | None = None
     seo_keywords: str | None = None
