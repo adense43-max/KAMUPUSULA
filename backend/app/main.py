@@ -131,6 +131,8 @@ def create_contact_message(payload: dict):
     email = str(payload.get("email") or "").strip()
     subject = str(payload.get("subject") or "").strip()[:180]
     message = str(payload.get("message") or "").strip()
+    if str(payload.get("consent") or "").casefold() not in {"on", "true", "1"}:
+        raise HTTPException(422, "İletişim formunu göndermek için gizlilik onayı gereklidir.")
     if len(email) > 254 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
         raise HTTPException(422, "Geçerli bir e-posta adresi zorunludur.")
     if len(message) < 10 or len(message) > 10000:
