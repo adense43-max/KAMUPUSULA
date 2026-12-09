@@ -155,8 +155,13 @@ def _clean(value):
 
 def _listing_url(value):
     parsed = urlparse(value)
-    return (parsed.scheme == "https" and parsed.hostname in HOSTS
-            and re.match(r"^/is-ilanlari/[^/]+/?$", parsed.path, re.I) is not None)
+    match = re.match(r"^/is-ilanlari/([^/]+)/?$", parsed.path, re.I)
+    if parsed.scheme != "https" or parsed.hostname not in HOSTS or not match:
+        return False
+    slug = match.group(1).casefold()
+    # Exclude role/city category pages (e.g. /beden-iscisi, /teknisyen).
+    # Detail slugs normally carry an institution, an announcement verb, or a count.
+    return len(slug) >= 24 and bool(re.search(r"\d|al[ıi]m|alacak|personel|memur|işçi", slug, re.I))
 
 
 def _is_pdf_card(label, href):
