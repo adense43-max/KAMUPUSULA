@@ -1,4 +1,4 @@
-name: Kariyer Kapisi public feed mirror
+name: Kariyer Kapisi public feed mirror\n# Scheduled public-data mirror; no account data or secrets required.
 
 on:
   workflow_dispatch:
