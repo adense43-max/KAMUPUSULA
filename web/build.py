@@ -1376,7 +1376,9 @@ def main():
  const homeFeedObserver=new MutationObserver(()=>{homePage=1;paginateHome()});
  homeFeedObserver.observe(grid,{childList:true});
  function render(j){
-  const url='/ilan/'+slug(j.title)+'-'+encodeURIComponent(j.id)+'/',r=j.eligibility_rules||{};
+  // Runtime homepage cards must never point to a slug page that may not exist
+  // until the next static rebuild after a bot import or title update.
+  const url='/ilan-detay/?id='+encodeURIComponent(j.id),r=j.eligibility_rules||{};
   const list=v=>Array.isArray(v)?v.filter(Boolean).join(', '):(v||'');
   const positionText=(Array.isArray(j.positions)?j.positions:[]).map(p=>typeof p==='string'?p:(p&&typeof p==='object'?Object.values(p).filter(v=>v!==null&&v!==undefined).join(' '):'')).join(' ');
   const ruleText=JSON.stringify(r);
