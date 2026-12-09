@@ -21,3 +21,31 @@ def test_extract_kpss_score_from_adjacent_card_blocks():
 def test_does_not_invent_kpss_requirement_when_absent():
     page = _page("<p>Başvuru şartları kurumun duyurusunda açıklanmıştır.</p>")
     assert memurjet._extract_kpss_facts(page, "Başvuru şartları kurumun duyurusunda açıklanmıştır.") == {}
+
+
+def test_kpss_does_not_collect_other_score_codes_nearby_on_page():
+    page = _page(
+        "<p>KPSS P3 puan türünden en az 70 puan</p>"
+        "<p>Örnek puan türleri P93 ve P94 hakkında açıklama</p>"
+    )
+    facts = memurjet._extract_kpss_facts(
+        page,
+        "KPSS P3 puan türünden en az 70 puan. Örnek puan türleri P93 ve P94 hakkında açıklama."
+    )
+    assert facts["kpss_score_types"] == ["P3"]
+
+
+def test_kpss_keeps_multiple_codes_only_when_explicitly_attached():
+    page = _page("<p>KPSS P3, P93 ve P94 puan türlerinden biri</p>")
+    facts = memurjet._extract_kpss_facts(page, "KPSS P3, P93 ve P94 puan türlerinden biri")
+    assert facts["kpss_score_types"] == ["P3", "P93", "P94"]
+
+
+def test_deadline_requires_date_immediately_after_label():
+    text = "Başvuru başlangıcı 01.12.2026 Son başvuru 18.12.2026 İlan tarihi 20.11.2026"
+    assert memurjet._date_after_label(text, "Son başvuru") == "2026-12-18"
+
+
+def test_deadline_does_not_borrow_a_later_unrelated_date():
+    text = "Son başvuru tarihi açıklanacaktır. İlan tarihi 20.11.2026"
+    assert memurjet._date_after_label(text, "Son başvuru") is None
