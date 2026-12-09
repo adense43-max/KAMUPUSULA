@@ -152,6 +152,7 @@ def sbb_ingest_status(request: Request, x_admin_token: str | None = Header(defau
 @app.get("/admin/ingest/kariyer-kapisi/userscript")
 def kariyer_kapisi_userscript(request: Request, x_admin_token: str | None = Header(default=None)):
     require_admin(request, x_admin_token)
+    raise HTTPException(410, "Kariyer Kapısı aktarımı kapatıldı. SBB betiğini kullanın.")
     token = os.getenv("KARIYER_INGEST_TOKEN", "")
     if not token:
         raise HTTPException(503, "Tarayıcı aktarım anahtarı yapılandırılmamış")
@@ -167,8 +168,8 @@ def kariyer_kapisi_userscript(request: Request, x_admin_token: str | None = Head
 
 @app.get("/admin/ingest/kariyer-kapisi/apps-script-setup")
 def kariyer_kapisi_apps_script_setup(request: Request):
-    """Return the Apps Script source and existing ingest secret to an authenticated admin only."""
     require_admin(request, None)
+    raise HTTPException(410, "Eski kaynak otomasyonu kapatıldı. SBB tarayıcı aktarımını kullanın.")
     token = os.getenv("KARIYER_INGEST_TOKEN", "")
     if not token:
         raise HTTPException(503, "KARIYER_INGEST_TOKEN sunucuda yapılandırılmamış")
