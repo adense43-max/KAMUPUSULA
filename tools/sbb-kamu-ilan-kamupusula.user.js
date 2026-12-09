@@ -67,15 +67,17 @@
   }
 
   async function extractPdfText(pdfUrl) {
-    if (!pdfUrl || !window.pdfjsLib) return "";
+    const PDFJS = globalThis.pdfjsLib || window.pdfjsLib;
+    if (!pdfUrl || !PDFJS) return "";
     try {
+      PDFJS.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
       const url = new URL(pdfUrl, location.href);
       if (url.protocol !== "https:" || url.hostname !== "kamuilan.sbb.gov.tr") return "";
       const response = await fetch(url.href, {credentials:"include", cache:"no-store"});
       if (!response.ok) return "";
       const bytes = new Uint8Array(await response.arrayBuffer());
       if (bytes.byteLength > 18 * 1024 * 1024) return "";
-      const task = window.pdfjsLib.getDocument({data:bytes, isEvalSupported:false, useSystemFonts:true});
+      const task = PDFJS.getDocument({data:bytes, isEvalSupported:false, useSystemFonts:true});
       const pdf = await task.promise;
       const pages = [];
       for (let i=1; i<=Math.min(pdf.numPages,80); i++) {
