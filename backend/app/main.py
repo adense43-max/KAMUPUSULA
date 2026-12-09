@@ -139,6 +139,21 @@ def admin_login(payload: dict, request: Request):
 def admin_session(request: Request):
     return {"authenticated": request.session.get("admin_authenticated") is True}
 
+@app.get("/admin/ingest/kariyer-kapisi/userscript")
+def kariyer_kapisi_userscript(request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    token = os.getenv("KARIYER_INGEST_TOKEN", "")
+    if not token:
+        raise HTTPException(503, "Tarayıcı aktarım anahtarı yapılandırılmamış")
+    script_path = Path(__file__).resolve().parents[2] / "tools" / "kariyer-kapisi-kamupusula.user.js"
+    try:
+        script = script_path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise HTTPException(500, "Tarayıcı aktarım betiği sunucuda bulunamadı") from exc
+    if "PASTE_TOKEN_HERE" not in script:
+        raise HTTPException(500, "Aktarım betiği şablonu beklenen biçimde değil")
+    return {"script": script.replace("PASTE_TOKEN_HERE", token)}
+
 
 @app.post("/contact-messages", status_code=201)
 def create_contact_message(payload: dict):
