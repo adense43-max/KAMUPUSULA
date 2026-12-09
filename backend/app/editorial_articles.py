@@ -230,7 +230,7 @@ def _source_bundle(listing, source_text):
         "title", "institution", "city", "recruitment_type", "vacancy_count",
         "deadline", "announcement_start_date", "application_start_date",
         "application_end_date", "application_method", "positions",
-        "eligibility_rules", "ai_readable_content",
+        "eligibility_rules",
     ):
         value = listing.get(key)
         if value not in (None, "", [], {}):
@@ -372,7 +372,6 @@ def _process_next_editorial_article():
         # do not pass raw source_details, which may contain a PRO/PDF card reference.
         card_text = "\n".join([
             _strip_pdf_data(str(listing.get("description") or "")),
-            _strip_pdf_data(str(listing.get("ai_readable_content") or "")),
         ])
         previous = _previous_articles_for_slot(slot, int(listing["id"]))
         result, error = generate_editorial_article(listing, card_text, slot, previous)
