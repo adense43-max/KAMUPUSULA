@@ -1020,3 +1020,7 @@ button,.job-actions a,.job-actions button,.filter-extra button,.nav-link,.mobile
 .listing-comment-status{margin:0;color:var(--muted,#64748b);font-size:.88rem}
 .comment-honeypot{position:absolute!important;left:-10000px!important;top:auto!important;width:1px!important;height:1px!important;overflow:hidden!important}
 @media(max-width:600px){.listing-comments{padding:16px}.listing-comment-meta{align-items:flex-start;flex-direction:column;gap:4px}}
+
+
+.detail-overview-application{display:flex;justify-content:flex-start;margin-top:18px;padding-top:16px;border-top:1px solid var(--border,#e2e8f0)}
+.detail-overview-application .button-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;font-weight:700}
