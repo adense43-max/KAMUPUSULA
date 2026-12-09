@@ -476,14 +476,17 @@ def _detail(url, listing_title):
     # Original KamuPusula editorial copy, composed only from verified source facts.
     # Source cards remain separately available as attributed detail.
     summary_parts = []
-    opening = [_clean(title)] if _clean(title) else []
-    if vacancy_count: opening.append(f"{vacancy_count} kişilik alım")
-    if facts.get("recruitment_type"): opening.append(facts["recruitment_type"] + " statüsünde")
-    if positions: opening.append("pozisyonlar: " + ", ".join(positions[:5]))
-    if len(opening) > 1:
-        summary_parts.append("İlan, " + "; ".join(opening) + " için yayımlandı.")
+    recruitment = facts.get("recruitment_type")
+    if vacancy_count and recruitment:
+        summary_parts.append(f"{vacancy_count} kişilik {recruitment.lower()} personel alımı yapılacak.")
+    elif vacancy_count:
+        summary_parts.append(f"İlanda toplam {vacancy_count} kişilik kontenjan bulunuyor.")
+    elif recruitment:
+        summary_parts.append(f"Alım türü: {recruitment}.")
     else:
-        summary_parts.append("İlan, kamu kurumundaki açık pozisyonlar için personel alımını duyuruyor.")
+        summary_parts.append("İlan, kamu kurumundaki personel alımına ilişkin bilgileri içeriyor.")
+    if positions:
+        summary_parts.append("Alım yapılacak pozisyonlar: " + ", ".join(positions[:5]) + ".")
     if facts.get("city"): summary_parts.append(f"Görev yeri bilgisi: {facts['city']}.")
     if facts.get("kpss_score_type") or facts.get("kpss_min_score") or facts.get("kpss_year"):
         kpss_parts = []
