@@ -132,6 +132,46 @@ def _read_list_rows(page):
     }""")
 
 
+def _collect_all_list_rows(page):
+    collected = {}
+    for _ in range(80):
+        current = _read_list_rows(page)
+        before = _guid_from_href(current[0].get("href") or "") if current else None
+        for row in current:
+            guid = _guid_from_href(row.get("href") or "")
+            if guid:
+                collected.setdefault(guid, row)
+        next_state = page.evaluate("""() => {
+          const nodes = Array.from(document.querySelectorAll('a,button,[role=button]'));
+          const el = nodes.find(x => {
+            const label = [x.innerText, x.textContent, x.getAttribute('aria-label'),
+              x.getAttribute('title'), x.className].filter(Boolean).join(' ').trim();
+            return /sonraki|next|›|»|→/i.test(label);
+          });
+          if (!el) return null;
+          const disabled = el.disabled || el.getAttribute('aria-disabled') === 'true' ||
+            el.classList.contains('disabled') || !!el.closest('.disabled');
+          return {disabled};
+        }""")
+        if not next_state or next_state.get("disabled"):
+            break
+        page.evaluate("""() => {
+          const nodes = Array.from(document.querySelectorAll('a,button,[role=button]'));
+          const el = nodes.find(x => {
+            const label = [x.innerText, x.textContent, x.getAttribute('aria-label'),
+              x.getAttribute('title'), x.className].filter(Boolean).join(' ').trim();
+            return /sonraki|next|›|»|→/i.test(label);
+          });
+          if (el) el.click();
+        }""")
+        page.wait_for_timeout(900)
+        after_rows = _read_list_rows(page)
+        after = _guid_from_href(after_rows[0].get("href") or "") if after_rows else None
+        if not after or after == before:
+            break
+    return list(collected.values())
+
+
 def fetch_kariyer_kapisi_html_announcements(progress_callback=None):
     """Read the public list and public detail pages through Chromium-rendered HTML."""
     started = time.monotonic()
@@ -158,6 +198,9 @@ def fetch_kariyer_kapisi_html_announcements(progress_callback=None):
                 user_agent=("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
                             "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"),
             )
+            context.route("**/*", lambda route: route.abort()
+                          if route.request.resource_type in {"image", "media", "font"}
+                          else route.continue_())
             page = context.new_page()
             page.set_default_timeout(20000)
             response = page.goto(LIST_URL, wait_until="domcontentloaded", timeout=60000)
@@ -171,7 +214,7 @@ def fetch_kariyer_kapisi_html_announcements(progress_callback=None):
                 )
             except PlaywrightTimeoutError:
                 pass
-            rows = _read_list_rows(page)
+            rows = _collect_all_list_rows(page)
             if not rows:
                 body = page.locator("body").inner_text(timeout=5000)[:1000]
                 raise RuntimeError(
