@@ -615,10 +615,17 @@ def _detail(url, listing_title):
         or _date_after_label(text_all, "Son gün")
         or _date_after_label(text_all, "Başvuru için son tarih")
     )
-    position_section = _find_section(sections, "pozisyon", "kadro")
+    position_values = []
+    for section in sections:
+        heading = _clean(section.get("title") or "")
+        if re.search(r"pozisyon|kadro", heading, re.I):
+            position_values.extend(section.get("content") or [])
+        elif _is_position_title(heading):
+            position_values.append(heading)
+            position_values.extend(section.get("content") or [])
+    position_section = {"content": position_values} if position_values else None
     positions = []
     if position_section:
-        position_values = position_section["content"]
         joined_positions = " ".join(position_values).casefold()
         has_filter_chips = "tümü" in joined_positions and re.search(r"\d+\s+pozisyon\b", joined_positions)
         for value in position_values:
