@@ -173,6 +173,7 @@ def init_db():
                 "seo_title": "TEXT",
                 "seo_description": "TEXT",
                 "seo_keywords": "TEXT",
+                "source_details": "JSONB NOT NULL DEFAULT '{}'::jsonb",
             }.items():
                 db.execute(f"ALTER TABLE listings ADD COLUMN IF NOT EXISTS {column} {declaration}")
         return
@@ -334,6 +335,7 @@ def init_db():
             "seo_title": "TEXT",
             "seo_description": "TEXT",
             "seo_keywords": "TEXT",
+            "source_details": "TEXT NOT NULL DEFAULT '{}'",
         }.items():
             if column not in columns:
                 db.execute(f"ALTER TABLE listings ADD COLUMN {column} {declaration}")
