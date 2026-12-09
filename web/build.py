@@ -1700,6 +1700,7 @@ def main():
 
     # Focused, genuinely useful search landing pages. Each guide has a distinct
     # user intent, practical checklist, internal links and live matching listings.
+    nonindexable_guide_paths = set()
     def publish_guide(path, title, desc, body_html, terms, search_url):
         matching = []
         for job in jobs:
@@ -1713,10 +1714,13 @@ def main():
             related = '<h2>Güncel ilanları takip edin</h2><p>Bu rehberin konusu için şu anda eşleşen aktif ilan bulunmuyor. Yeni duyurular yayımlandığında ilan aramasından kontrol edebilirsiniz.</p>'
         thin_overlap_paths = {"/lise-mezunu-kamu-personel-alimi/", "/onlisans-mezunu-memur-alimi/", "/lisans-mezunu-memur-alimi/"}
         guide_word_count = len(re.findall(r"\b[\wçğıöşüÇĞİÖŞÜ-]+\b", re.sub(r"<[^>]*>", " ", body_html)))
-        guide_ads_enabled = guide_word_count >= 400 and path not in thin_overlap_paths
+        guide_indexable = guide_word_count >= 400 and path not in thin_overlap_paths
+        guide_ads_enabled = guide_indexable
+        if not guide_indexable:
+            nonindexable_guide_paths.add(path)
         inline_ad = ad_slot("guide-inline-"+slugify(path),"leaderboard") if guide_ads_enabled else ""
         inner = body_html + inline_ad + related + f'<p><a class="button-primary" href="{search_url}">İlgili ilanları ara →</a></p><p class="notice">Bu içerik genel bilgilendirmedir. Başvuru koşulları, puan türü ve tarihler için kurumun güncel resmî duyurusu ve ÖSYM kılavuzları esas alınmalıdır.</p>'
-        make_content_page(path,title,desc,"rehber",inner,ads_enabled=guide_ads_enabled,schema={"@context":"https://schema.org","@type":"WebPage","name":title,"description":desc,"url":BASE+path,"inLanguage":"tr-TR","isPartOf":{"@type":"WebSite","name":"KamuPusula","url":BASE+"/"}})
+        make_content_page(path,title,desc,"rehber",inner,robots="index,follow" if guide_indexable else "noindex,follow",ads_enabled=guide_ads_enabled,schema={"@context":"https://schema.org","@type":"WebPage","name":title,"description":desc,"url":BASE+path,"inLanguage":"tr-TR","isPartOf":{"@type":"WebSite","name":"KamuPusula","url":BASE+"/"}})
         return path
 
     guides = [
@@ -1925,6 +1929,10 @@ def main():
 <h2>9. Politika değişiklikleri</h2><p>Site özellikleri, kullanılan hizmetler veya mevzuat değiştiğinde bu politika güncellenebilir. Güncel metin her zaman bu sayfada yayımlanır.</p>
 <p><strong>İlgili sayfalar:</strong> <a href="/hakkimizda/">Hakkımızda</a> · <a href="/kullanim-kosullari/">Kullanım koşulları</a> · <a href="/iletisim/">İletişim</a></p>"""
     make_content_page("/gizlilik/","Gizlilik politikası","KamuPusula web sitesinde kullanılan tarayıcı teknolojileri, ziyaret ölçümü, reklamlar ve kişisel veri uygulamaları hakkında açıklama.","",privacy_inner)
+
+    # Remove every thin/overlapping guide from search indexing and the XML sitemap.
+    # Keep these pages reachable through internal links for visitors who need them.
+    guide_paths = [path for path in guide_paths if path not in nonindexable_guide_paths]
 
     # Only useful, sufficiently populated city pages are indexable.
     # Sitemap is kept focused: no search query URLs, no thin job pages.
