@@ -1646,13 +1646,11 @@ def _run_memurjet_scan(job_id):
             "progress":100,"stage":"partial" if partial else "completed",
             "completed":len(candidates),"total":source.get("expected_total") or len(candidates),
             "inserted_titles":(result.get("inserted_titles") or [])[:200]})
-        _save_automatic_scan_history()
+
     except Exception as exc:
         _MEMURJET_JOB.update({"status":"failed","finished_at":source_checked_at(),
             "result":None,"error":f"{type(exc).__name__}: {str(exc)[:1200]}",
             "progress":100,"stage":"failed"})
-        _save_automatic_scan_history()
-
 
 @app.get("/admin/ingest/memurjet/status")
 def memurjet_ingest_status(request: Request, x_admin_token: str | None = Header(default=None)):
@@ -1815,7 +1813,7 @@ async def ingest_kariyer_kapisi_from_browser(payload: dict, request: Request):
         "trigger": "browser",
         "inserted_titles": (result.get("inserted_titles") or [])[:200],
     })
-    _save_automatic_scan_history()
+
     return {
         "source": "Kariyer Kapısı",
         "received": len(records),
@@ -1902,7 +1900,7 @@ async def ingest_kariyer_kapisi_from_github_actions(payload: dict, request: Requ
         "trigger": "github-actions",
         "inserted_titles": (result.get("inserted_titles") or [])[:200],
     })
-    _save_automatic_scan_history()
+
     return {
         "source": "Kariyer Kapısı",
         "received": len(records),
