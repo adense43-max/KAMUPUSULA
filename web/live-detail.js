@@ -169,7 +169,7 @@
       ]:[])
     ];
     const fragment=document.createDocumentFragment();
-    facts.forEach(([label,value])=>{if(value==null||value==='')return;fragment.append(fact(label,value));});
+    facts.forEach(([label,value])=>{if(value==null||value===''||/^kurum bilgisi ilan detayında doğrulanacak$/i.test(String(value))||/^belirtilmemiş$/i.test(String(value)))return;fragment.append(fact(label,value));});
     target.replaceChildren(fragment);
   }
   function extractNoticePositions(item){
