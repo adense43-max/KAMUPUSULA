@@ -1821,6 +1821,7 @@ async def ingest_sbb_from_browser(payload: dict, request: Request):
 
 @app.post("/ingest/kariyer-kapisi/browser")
 async def ingest_kariyer_kapisi_from_browser(payload: dict, request: Request):
+    raise HTTPException(410, "Kariyer Kapısı kaynağı kapatıldı. Tek kaynak SBB Kamu İlan.")
     """Accept public source records fetched by a user's browser in Türkiye."""
     expected = os.getenv("KARIYER_INGEST_TOKEN", "")
     provided = request.headers.get("authorization", "")
@@ -1885,6 +1886,7 @@ async def ingest_kariyer_kapisi_from_browser(payload: dict, request: Request):
 
 @app.post("/ingest/kariyer-kapisi/github-actions")
 async def ingest_kariyer_kapisi_from_github_actions(payload: dict, request: Request):
+    raise HTTPException(410, "Kariyer Kapısı kaynağı kapatıldı. Tek kaynak SBB Kamu İlan.")
     """Accept public Kariyer Kapisi records from the repository's scheduled GitHub workflow using OIDC."""
     authorization = request.headers.get("authorization", "")
     if not authorization.startswith("Bearer "):
@@ -1974,8 +1976,8 @@ async def ingest_kariyer_kapisi_from_github_actions(payload: dict, request: Requ
 @app.post("/admin/ingest/memurobotu", status_code=202)
 def ingest_memurobotu(background_tasks: BackgroundTasks, request: Request,
                        x_admin_token: str | None = Header(default=None)):
-    """Start a background scan of the only configured source."""
     require_admin(request, x_admin_token)
+    raise HTTPException(410, "Eski kaynak taraması kapatıldı. Tek kaynak SBB Kamu İlan.")
     if _MEMUROBOTU_JOB.get("status") == "running":
         return {"status": "running", "job_id": _MEMUROBOTU_JOB.get("job_id")}
     job_id = uuid.uuid4().hex
@@ -2047,8 +2049,8 @@ def _run_memurobotu_refresh(force_summary_refresh=False):
 @app.post("/admin/refresh/memurobotu", status_code=202)
 def refresh_memurobotu_listings(background_tasks: BackgroundTasks, request: Request,
                                 x_admin_token: str | None = Header(default=None)):
-    """Re-read source pages and fill missing fields on existing listings without changing review status."""
     require_admin(request, x_admin_token)
+    raise HTTPException(410, "Eski kaynak yenileme işlemi kapatıldı. Tek kaynak SBB Kamu İlan.")
     if _MEMUROBOTU_JOB.get("status") == "running":
         raise HTTPException(409, "MemurAlım taraması devam ediyor; bitince tüm ilanları güncelleyebilirsiniz.")
     if _MEMUROBOTU_REFRESH_JOB.get("status") == "running":
@@ -2079,7 +2081,7 @@ def notice_summary_queue_status(request: Request,
 @app.get("/admin/refresh/memurobotu/status")
 def memurobotu_refresh_status(request: Request, x_admin_token: str | None = Header(default=None)):
     require_admin(request, x_admin_token)
-    return dict(_MEMUROBOTU_REFRESH_JOB)
+    raise HTTPException(410, "Eski kaynak durumu kaldırıldı. Tek kaynak SBB Kamu İlan.")
 
 
 @app.get("/admin/ingest/kariyer-kapisi/status")
@@ -2087,7 +2089,7 @@ def memurobotu_refresh_status(request: Request, x_admin_token: str | None = Head
 @app.get("/admin/ingest/memurobotu/status")
 def memurobotu_scan_status(request: Request, x_admin_token: str | None = Header(default=None)):
     require_admin(request, x_admin_token)
-    return dict(_MEMUROBOTU_JOB)
+    raise HTTPException(410, "Eski kaynak durumu kaldırıldı. SBB aktarım durumu /admin/ingest/sbb/status adresindedir.")
 
 
 @app.post("/admin/ingest/all")
@@ -2133,15 +2135,15 @@ def _run_kamu1_scan(job_id: str, max_articles: int):
 @app.get("/admin/ingest/kamu1/status")
 def kamu1_ingest_status(request: Request, x_admin_token: str | None = Header(default=None)):
     require_admin(request, x_admin_token)
-    return {**dict(_KAMU1_JOB), "source":kamu1_source_status()}
+    raise HTTPException(410, "Kamu1 kaynağı iptal edildi. Tek kaynak SBB Kamu İlan.")
 
 
 @app.post("/admin/ingest/kamu1", status_code=202)
 def ingest_kamu1(background_tasks: BackgroundTasks, request: Request,
                  x_admin_token: str | None = Header(default=None),
                  max_articles: int = Query(default=120, ge=1, le=500)):
-    """Start a background Kamu1 scan; results always enter the admin review queue."""
     require_admin(request, x_admin_token)
+    raise HTTPException(410, "Kamu1 kaynağı iptal edildi. Tek kaynak SBB Kamu İlan.")
     if _KAMU1_JOB.get("status") == "running":
         return {"status":"running","job_id":_KAMU1_JOB.get("job_id")}
     job_id = uuid.uuid4().hex
