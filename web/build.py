@@ -74,6 +74,9 @@ def job_education(job):
     vals = rules.get("education_levels") or job.get("education_levels") or []
     if isinstance(vals, str): vals = [x.strip() for x in re.split(r"[,;/|]", vals) if x.strip()]
     raw_values = ", ".join(str(x) for x in vals if x)
+    title = fold(job.get("title") or "")
+    if any(term in title for term in ("ogretim uyesi", "profesor", "docent", "doktor ogretim uyesi")):
+        return raw_values or "Belirtilmemiş"
     score_values = rules.get("kpss_score_types") or job.get("kpss_score_types") or []
     if isinstance(score_values, str): score_values = re.split(r"[,;/|]", score_values)
     score_codes = {str(x).upper().strip() for x in score_values}
