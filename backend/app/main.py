@@ -2083,10 +2083,11 @@ def backfill_all_notice_summaries(request: Request,
         cur = db.execute("""UPDATE listings SET editorial_article_status=?,editorial_article_error=NULL
             WHERE status='approved' AND editorial_article IS NULL
             AND editorial_article_status IN ('unassigned','queued','awaiting_ai')""", (status,))
+        queued_count = max(0, cur.rowcount or 0)
     return {
         "status": status,
         "assigned_pool_slots": assigned,
-        "queued": max(0, cur.rowcount or 0) if enabled else 0,
+        "queued": queued_count if enabled else 0,
         "ai_enabled": enabled,
         "message": ("Özgün makaleler üretim kuyruğuna alındı." if enabled else
                     "Makale havuzu hazır. Üretimi başlatmak için sunucuda yapay zekâ özelliği etkinleştirilmelidir."),
