@@ -356,6 +356,7 @@ def _is_position_title(value):
         r"mühendis|mimar|tekniker|teknisyen|memur|uzman(?:\s+yardımcısı)?|"
         r"şoför|aşçı|hemşire|ebe|öğretmen|avukat|operatör|zabıta|itfaiye|"
         r"koruma\s+ve\s+güvenlik\s+görevlisi|büro\s+personel(?:i|leri)|"
+        r"profesör|doçent|öğretim\s+görevlisi|araştırma\s+görevlisi|dr\.?\s+öğretim\s+üyesi|"
         r"işçi|hizmetli)\b",
         value, re.I
     ))
