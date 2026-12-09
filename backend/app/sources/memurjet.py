@@ -332,40 +332,61 @@ def _extract_city(page):
 
 
 def _extract_kpss_facts(page, text_all):
-    """Capture explicit KPSS type, minimum score and exam year from detail cards."""
+    """Extract only explicit KPSS score type, threshold and exam year."""
     text = _clean(text_all)
     result = {}
-    type_match = re.search(r"\\b(P\\d{1,3})\\b(?=\\s*(?:puan|tür|şart|ile|:|,|\\.|$))", text, re.I)
-    if type_match and re.search(r"KPSS", text[max(0, type_match.start()-100):type_match.start()+100], re.I):
-        result["kpss_score_type"] = type_match.group(1).upper()
-    patterns = (
-        r"KPSS.{0,100}?(?:en az|asgari|taban|minimum)\\s*[:：]?\\s*(\\d{2}(?:[.,]\\d+)?)",
-        r"(?:en az|asgari|taban|minimum)\\s*(\\d{2}(?:[.,]\\d+)?)\\s*KPSS",
+
+    # KPSS P3 / P93 / P94 can appear before or after the words "puan türü".
+    type_patterns = (
+        r"\\bKPSS\\s*(?:puan\\s*türü\\s*)?(P\\d{1,3})\\b",
+        r"\\b(P\\d{1,3})\\s*(?:puan\\s*türü|puanı|puan\\s*şartı)\\b",
+        r"\\b(P\\d{1,3})\\b(?=.{0,45}\\bKPSS\\b)",
     )
-    for pattern in patterns:
+    for pattern in type_patterns:
         match = re.search(pattern, text, re.I)
         if match:
-            result["kpss_min_score"] = match.group(1).replace(",", ".")
+            result["kpss_score_type"] = match.group(1).upper()
             break
-    year_match = re.search(r"KPSS.{0,100}?\\b(20\\d{2})\\b", text, re.I)
+
+    # Keep score thresholds distinct from placement results and unrelated numbers.
+    score_patterns = (
+        r"KPSS.{0,140}?(?:en\\s*az|asgari|taban|minimum)\\s*[:：]?\\s*(\\d{2}(?:[.,]\\d+)?)",
+        r"(?:en\\s*az|asgari|taban|minimum)\\s*(\\d{2}(?:[.,]\\d+)?)\\s*(?:KPSS\\s*)?(?:puan)?",
+        r"KPSS\\s*(?:puanı|puan\\s*şartı)?\\s*[:：]?\\s*(\\d{2}(?:[.,]\\d+)?)\\s*(?:puan)?",
+    )
+    for pattern in score_patterns:
+        match = re.search(pattern, text, re.I)
+        if match:
+            try:
+                score = float(match.group(1).replace(",", "."))
+                if 50 <= score <= 100:
+                    result["kpss_min_score"] = str(int(score) if score.is_integer() else score)
+                    break
+            except ValueError:
+                pass
+
+    year_match = re.search(r"KPSS.{0,140}?\\b(20\\d{2})\\b", text, re.I)
     if year_match:
         result["kpss_year"] = year_match.group(1)
+
+    # Detail pages sometimes render each fact in separate adjacent spans.
     blocks = [_clean(value) for _, value in page.blocks if _clean(value)]
     for index, block in enumerate(blocks):
-        if re.fullmatch(r"KPSS(?: puanı| puan türü| puan şartı)?\\s*[:：]?", block, re.I):
-            adjacent = " ".join(blocks[index+1:index+3])
-            if adjacent:
-                if "kpss_score_type" not in result:
-                    match = re.search(r"\\bP\\d{1,3}\\b", adjacent, re.I)
-                    if match: result["kpss_score_type"] = match.group(0).upper()
-                if "kpss_min_score" not in result:
-                    match = re.search(r"\\b(\\d{2}(?:[.,]\\d+)?)\\s*(?:puan)?\\b", adjacent, re.I)
-                    if match:
-                        try:
-                            score = float(match.group(1).replace(",", "."))
-                            if 50 <= score <= 100:
-                                result["kpss_min_score"] = str(int(score) if score.is_integer() else score)
-                        except ValueError: pass
+        if re.fullmatch(r"KPSS(?:\\s+puanı|\\s+puan türü|\\s+puan şartı)?\\s*[:：]?", block, re.I):
+            adjacent = " ".join(blocks[index + 1:index + 4])
+            if "kpss_score_type" not in result:
+                match = re.search(r"\\b(P\\d{1,3})\\b", adjacent, re.I)
+                if match:
+                    result["kpss_score_type"] = match.group(1).upper()
+            if "kpss_min_score" not in result:
+                match = re.search(r"\\b(\\d{2}(?:[.,]\\d+)?)\\s*(?:puan)?\\b", adjacent, re.I)
+                if match:
+                    try:
+                        score = float(match.group(1).replace(",", "."))
+                        if 50 <= score <= 100:
+                            result["kpss_min_score"] = str(int(score) if score.is_integer() else score)
+                    except ValueError:
+                        pass
     return result
 
 def _detail(url, listing_title):
@@ -460,16 +481,16 @@ def _detail(url, listing_title):
     if facts.get("recruitment_type"): opening.append(facts["recruitment_type"] + " statüsünde")
     if positions: opening.append("pozisyonlar: " + ", ".join(positions[:5]))
     if len(opening) > 1:
-        summary_parts.append("Bu duyuru " + "; ".join(opening) + " için yayımlandı.")
+        summary_parts.append("İlan, " + "; ".join(opening) + " için yayımlandı.")
     else:
-        summary_parts.append("Bu duyuru, kamu personeli alımına ilişkin başvuru koşullarını ve kadro bilgilerini içeriyor.")
+        summary_parts.append("İlan, kamu kurumundaki açık pozisyonlar için personel alımını duyuruyor.")
     if facts.get("city"): summary_parts.append(f"Görev yeri bilgisi: {facts['city']}.")
     if facts.get("kpss_score_type") or facts.get("kpss_min_score") or facts.get("kpss_year"):
         kpss_parts = []
         if facts.get("kpss_score_type"): kpss_parts.append(f"{facts['kpss_score_type']} puan türü")
         if facts.get("kpss_min_score"): kpss_parts.append(f"en az {facts['kpss_min_score']} puan")
         if facts.get("kpss_year"): kpss_parts.append(f"{facts['kpss_year']} KPSS")
-        summary_parts.append("KPSS değerlendirmesinde belirtilen koşul: " + ", ".join(kpss_parts) + ".")
+        summary_parts.append("KPSS şartı: " + ", ".join(kpss_parts) + ".")
     elif facts.get("kpss"):
         summary_parts.append(f"Kaynak ilanda KPSS koşulu bulunuyor: {facts['kpss']}. Puan türü veya alt sınır açıkça ayrıştırılamadı.")
     if application_start and application_end:
@@ -479,8 +500,8 @@ def _detail(url, listing_title):
     elif application_start:
         summary_parts.append(f"Başvuru başlangıcı {application_start}; son tarih kaynak sayfada doğrulanamadı.")
     else:
-        summary_parts.append("Başvuru takvimi kaynak sayfadan kesin olarak doğrulanamadı; başvuru öncesinde kurum duyurusu kontrol edilmeli.")
-    summary_parts.append("Adayların yalnızca genel ilana göre değil, başvuracakları kadronun öğrenim düzeyi, bölüm ve özel şartlarına göre değerlendirme yapması önemlidir. Son karar ve bağlayıcı koşullar kurumun resmî duyurusudur.")
+        summary_parts.append("Başvuru tarihleri kaynak sayfadan doğrulanamadı. Güncel takvim için kurumun resmî duyurusunu kontrol edin.")
+    summary_parts.append("Başvurmadan önce ilgili kadronun öğrenim düzeyi, bölüm ve özel şartlarını inceleyin. Bağlayıcı bilgiler kurumun resmî duyurusunda yer alır.")
     editorial_summary = " ".join(summary_parts)
     candidate_checklist = []
     if positions:
