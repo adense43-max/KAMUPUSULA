@@ -69,6 +69,39 @@
     });
   }
   const isRoleTitle = value => /^(?:destek\s+personel(?:i|leri)|büro\s+personel(?:i|leri)|büro\s+görevlisi|koruma\s+ve\s+güvenlik\s+görevlisi|güvenlik\s+görevlisi|şoför|mühendis|mimar|tekniker|teknisyen|memur|uzman(?:\s+yardımcısı)?|öğretmen|hemşire|ebe|sağlık\s+personeli|işçi|hizmetli|aşçı|avukat|operatör|zabıta|itfaiye|akademik\s+personel)\b/i.test(String(value || '').trim()) || /\((?:şoför|sürücü|güvenlik|tekniker|teknisyen)[^)]*\)/i.test(String(value || ''));
+  function sourceFactCard(heading, facts, labels, excludedKeys) {
+    const ignored = new Set(excludedKeys || []);
+    const rows = Object.entries(facts || {}).filter(([key, value]) =>
+      !ignored.has(key) && value != null && value !== '' &&
+      !(Array.isArray(value) && value.length === 0) &&
+      !(typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 0)
+    ).map(([key, value]) => ({
+      label: labels[key] || key.replace(/_/g, ' ').replace(/\\b\\w/g, c => c.toLocaleUpperCase('tr-TR')),
+      value: displayValue(value)
+    })).filter(row => row.value);
+    const seen = new Set();
+    const unique = rows.filter(row => {
+      const key = (row.label + '|' + row.value).replace(/\\s+/g, ' ').toLocaleLowerCase('tr-TR');
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    if (!unique.length) return;
+    const card = el('details', null, 'source-detail-card detail-content-card detail-accordion source-fact-card');
+    const summary = el('summary', null, 'detail-accordion-summary');
+    summary.append(el('span', heading), el('span', unique.length + ' bilgi', 'detail-accordion-count'));
+    card.append(summary);
+    const body = el('div', null, 'detail-accordion-body');
+    const grid = el('dl', null, 'source-detail-facts');
+    unique.forEach(row => {
+      const item = el('div', null, 'source-detail-fact');
+      item.append(el('dt', row.label), el('dd', row.value));
+      grid.append(item);
+    });
+    body.append(grid);
+    card.append(body);
+    root.append(card);
+  }
   function sourceCard(heading, content, links) {
     const values = cleanCardValues(content);
     const validLinks = Array.isArray(links) ? links.map(link => ({
@@ -209,10 +242,7 @@
       sourceCard('Başvuru öncesi aday kontrol listesi', editorialChecklist);
       const extraFacts = sourceFacts;
       const factLabels = {kpss:'KPSS bilgileri',kpss_score_type:'KPSS puan türü',kpss_score_types:'KPSS puan türleri',kpss_min_score:'Asgari KPSS puanı',kpss_year:'KPSS yılı',work_type:'Çalışma şekli',vacancy_count:'Kontenjan',city:'Çalışma yeri',recruitment_type:'İstihdam türü'};
-      const extraFactRows = Object.entries(extraFacts)
-        .filter(([key,value]) => value != null && value !== '' && !['vacancy_count','city','recruitment_type','application_start_date','application_end_date'].includes(key))
-        .map(([key,value]) => (factLabels[key] || key.replace(/_/g,' ')) + ': ' + (Array.isArray(value) ? value.join(', ') : String(value)));
-      sourceCard('Ek ilan bilgileri', extraFactRows);
+      sourceFactCard('Ek ilan bilgileri', extraFacts, factLabels, ['vacancy_count','city','recruitment_type','application_start_date','application_end_date']);
       sourceSections.forEach(s => {
         const title = String(s && s.title || '').trim();
         if (!title || /pdf|resm[iî] belge/i.test(title)) return;
