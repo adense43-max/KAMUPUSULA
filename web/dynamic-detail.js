@@ -129,7 +129,7 @@
         const cleaned = value.replace(/^[\s–—-]+/, '').trim();
         const inlineDeadline = cleaned.match(/^(son başvuru(?: tarihi)?|başvuru bitiş tarihi|başvuru(?: başlangıç)? tarihi|başvuru başlangıcı|başlangıç tarihi)\s*[:：-]\s*(.+)$/i);
         const isDeadlineLabel = /^(?:son başvuru(?: tarihi)?|başvuru bitiş tarihi|başvuru(?: başlangıç)? tarihi|başvuru başlangıcı|başlangıç tarihi)$/i.test(cleaned);
-        if (inlineDeadline || (isDeadlineLabel && values[i + 1])) {
+        if (inlineDeadline || (isDeadlineLabel && values[i + 1] && !/^(?:son başvuru|başvuru|başlangıç)/i.test(String(values[i + 1]).trim()))) {
           const pair = el('li', null, 'source-detail-pair');
           const label = inlineDeadline ? inlineDeadline[1] : cleaned;
           const deadlineValue = inlineDeadline ? inlineDeadline[2] : values[i + 1].replace(/^[\s–—-]+/, '').trim();
