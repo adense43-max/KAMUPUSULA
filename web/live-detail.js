@@ -358,15 +358,15 @@
     const cleanCardValues=values=>{
       const source=(Array.isArray(values)?values:[values]).map(display).filter(Boolean);
       const joined=source.join(' ').toLocaleLowerCase('tr-TR');
-      const hasFilterChips=/\\btümü\\b/.test(joined)&&/\\d+\\s+pozisyon\\b/.test(joined);
+      const hasFilterChips=/\btümü\b/.test(joined)&&/\d+\s+pozisyon\b/.test(joined);
       const filtered=source.filter(value=>{
         const key=value.trim().toLocaleLowerCase('tr-TR');
         if(hasFilterChips&&['tümü','lisans','ortaöğretim','ön lisans'].includes(key))return false;
-        if(/^\\d+\\s+pozisyon(?:\\s*[·•|/]\\s*\\d+)?$/i.test(key))return false;
+        if(/^\d+\s+pozisyon(?:\s*[·•|/]\s*\d+)?$/i.test(key))return false;
         return true;
       });
       const seen=new Set();
-      return filtered.filter(value=>{const key=value.trim().replace(/\\s+/g,' ').toLocaleLowerCase('tr-TR');if(seen.has(key))return false;seen.add(key);return true});
+      return filtered.filter(value=>{const key=value.trim().replace(/\s+/g,' ').toLocaleLowerCase('tr-TR');if(seen.has(key))return false;seen.add(key);return true});
     };
     const appendValues=(body,values)=>{
       values=cleanCardValues(values);
