@@ -1249,8 +1249,6 @@ def main():
 """
     all_cards = "".join(job_card(j) for j in jobs[:8]) or '<div class="empty"><strong>Şu anda yayındaki ilan bulunmuyor.</strong>Yeni duyurular eklendikçe burada listelenecektir.</div>'
     home_ids = {str(j.get("id")) for j in jobs[:8]}
-    upcoming = sorted([j for j in week_deadline_jobs if str(j.get("id")) not in home_ids], key=lambda j: parsed_date(j.get("application_end_date") or j.get("deadline")))[:10]
-    upcoming_cards = "".join(f'<a class="deadline-timeline-item" href="{detail_url(j)}"><span class="timeline-date">{date_label(j.get("application_end_date") or j.get("deadline"))}</span><span class="timeline-content"><b>{esc(j.get("title") or "Personel alımı")}</b><small>{esc(j.get("institution") or "Kurum bilgisi")} · {esc(j.get("city") or "Şehir belirtilmemiş")}</small></span><span class="timeline-arrow" aria-hidden="true">→</span></a>' for j in upcoming) or '<div class="empty"><strong>Yaklaşan son başvuru tarihi bulunamadı.</strong></div>'
     cities = Counter((j.get("city") or "").strip() for j in jobs if (j.get("city") or "").strip())
     kinds = Counter((j.get("recruitment_type") or j.get("institution_type") or "").strip() for j in jobs if (j.get("recruitment_type") or j.get("institution_type") or "").strip())
     city_chips = "".join(f'<a class="chip" href="/ilanlar/?city={slugify(c)}">{esc(c)} <b>{n}</b></a>' for c,n in cities.most_common(8))
@@ -1276,6 +1274,8 @@ def main():
         and today <= parsed_date(j.get("application_end_date") or j.get("deadline")) <= week_end
     ]
     week_deadlines = len(week_deadline_jobs)
+    upcoming = sorted([j for j in week_deadline_jobs if str(j.get("id")) not in home_ids], key=lambda j: parsed_date(j.get("application_end_date") or j.get("deadline")))[:10]
+    upcoming_cards = "".join(f'<a class="deadline-timeline-item" href="{detail_url(j)}"><span class="timeline-date">{date_label(j.get("application_end_date") or j.get("deadline"))}</span><span class="timeline-content"><b>{esc(j.get("title") or "Personel alımı")}</b><small>{esc(j.get("institution") or "Kurum bilgisi")} · {esc(j.get("city") or "Şehir belirtilmemiş")}</small></span><span class="timeline-arrow" aria-hidden="true">→</span></a>' for j in upcoming) or '<div class="empty"><strong>Yaklaşan son başvuru tarihi bulunamadı.</strong></div>'
     institution_chips = "".join(f'<a class="chip institution-chip" href="/ilanlar/?q={slugify(name)}"><span title="{esc(name)}">{esc(name[:42] + ("…" if len(name)>42 else ""))}</span><b>{n} ilan</b></a>' for name,n in institutions.most_common(8)) + '<a class="chip institution-chip institution-all" href="/kurumlar/">Tüm kurumlar <span aria-hidden="true">→</span></a>'
     # Search-intent tag cloud: visible crawlable internal links based on common public recruitment queries.
     popular_searches = [
