@@ -199,7 +199,7 @@ def _extract_article(url, label=""):
         r"\b(?:personel|memur|işçi|zabıta|itfaiye(?: eri)?|mühendis|uzman(?: yardımcısı| erbaş)?|kontrolör|stajyer|polis|jandarma|sağlıkçı|öğretim üyesi|öğretim elemanı|tekniker|teknisyen|şoför|büro personeli|destek personeli|servis personeli|pasta ustası|güvenlik görevlisi|temizlik görevlisi)\b",
         text, re.I))
     recruitment_action = bool(re.search(
-        r"\b(?:alacak|alıyor|alınacak|alımı|alımına|alım yapılacak|istihdam edecek|başvuru(?:ları)?|başvurularını|kadro|kontenjan)\b",
+        r"\b(?:alacak|alıyor|alınacak|alımı|alımına|alım yapılacak|istihdam edecek|başvuru|başvurular|başvuruları|başvurularını|kadro|kontenjan)\b",
         text, re.I))
     specific_detail = bool(vacancy is not None or start_date or end_date or score_types
                            or kpss_thresholds or age_min or age_max or education)
