@@ -64,7 +64,7 @@ class _Page(HTMLParser):
         classes = (attrs.get("class") or "").casefold()
         element_id = (attrs.get("id") or "").casefold()
         ui_container = re.search(
-            r"(?:^|[\\s_-])(?:filters?|filter-bar|filter-tabs|tabs|tab-list|pagination|pager|toolbar|search-tools|position-filters|education-filters|category-filters|listing-count|result-count)(?:$|[\\s_-])",
+            r"(?:^|[\s_-])(?:filters?|filter-bar|filter-tabs|tabs|tab-list|pagination|pager|toolbar|search-tools|position-filters|education-filters|category-filters|listing-count|result-count)(?:$|[\s_-])",
             classes + " " + element_id
         )
         if tag in self.SKIP or ui_container:
@@ -188,11 +188,15 @@ def _is_ui_noise(value):
     """Reject promotional widgets and page controls, never recruitment conditions."""
     text = _clean(value).casefold()
     patterns = (
-        r"^tüm pozisyonları göster(?:\s*\(\d+\))?$",
-        r"^yeni ilanları ilk sen gör[.!]?$",
-        r"^ilgilendiğin kadrolar için anlık bildirim al[.!]?$",
-        r"^uygulamayı indir[.!]?$",
-        r"^bildirimleri aç[.!]?$",
+        r"tüm pozisyonları göster(?:\s*\(\d+\))?",
+        r"yeni ilanları ilk sen gör",
+        r"ilgilendiğin kadrolar için anlık bildirim al",
+        r"uygulamayı indir",
+        r"bildirimleri aç",
+        r"bu ilan hakkında soru sor",
+        r"forumda sor",
+        r"pdf\s*[·|•-]?\s*\d+\s*sayfa",
+        r"uygulamada açılır",
     )
     return not text or any(re.search(pattern, text, re.I) for pattern in patterns)
 
@@ -309,6 +313,25 @@ def _first_value(text, pattern):
     return _clean(match.group(1)) if match else None
 
 
+def _date_after_label(text, label, following_labels):
+    """Read a date only from the segment belonging to its own card label."""
+    stop = "|".join(re.escape(value) for value in following_labels)
+    pattern = rf"{re.escape(label)}\\s*[:：]?\\s*(.{{0,160}}?)(?=\\s+(?:{stop})\\b|$)"
+    match = re.search(pattern, text or "", re.I)
+    return _date(match.group(1)) if match else None
+
+
+def _is_position_title(value):
+    value = _clean(value)
+    return bool(re.match(
+        r"^(?:destek\\s+personel(?:i|leri)|bilgisayar\\s+mühendisi|"
+        r"mühendis|mimar|tekniker|teknisyen|memur|uzman(?:\\s+yardımcısı)?|"
+        r"şoför|aşçı|hemşire|ebe|öğretmen|avukat|operatör|zabıta|itfaiye|"
+        r"koruma\\s+ve\\s+güvenlik\\s+görevlisi|büro\\s+personel(?:i|leri)|"
+        r"işçi|hizmetli)\\b",
+        value, re.I
+    ))
+
 
 # City is accepted only when it matches a Turkish province name. Searching the
 # flattened page for arbitrary text after "İl" can capture unrelated content.
@@ -376,11 +399,11 @@ def _extract_kpss_facts(page, text_all):
     # Collect all score types, not just the first one. A score type is accepted
     # only when its nearby context explicitly refers to KPSS or a score type.
     score_types = []
-    for match in re.finditer(r"\\b(P\\d{1,3})\\b", text, re.I):
+    for match in re.finditer(r"\b(P\d{1,3})\b", text, re.I):
         before = text[max(0, match.start() - 90):match.start()]
         after = text[match.end():min(len(text), match.end() + 90)]
         context = before + " " + after
-        if re.search(r"KPSS|puan\\s*türü|puanı|puan\\s*şartı", context, re.I):
+        if re.search(r"KPSS|puan\s*türü|puanı|puan\s*şartı", context, re.I):
             value = match.group(1).upper()
             if value not in score_types:
                 score_types.append(value)
@@ -388,9 +411,9 @@ def _extract_kpss_facts(page, text_all):
     # Some pages render the KPSS label and its value in separate adjacent spans.
     blocks = [_clean(value) for _, value in page.blocks if _clean(value)]
     for index, block in enumerate(blocks):
-        if re.fullmatch(r"KPSS(?:\\s+puanı|\\s+puan türü|\\s+puan şartı)?\\s*[:：]?", block, re.I):
+        if re.fullmatch(r"KPSS(?:\s+puanı|\s+puan türü|\s+puan şartı)?\s*[:：]?", block, re.I):
             adjacent = " ".join(blocks[index + 1:index + 5])
-            for match in re.finditer(r"\\b(P\\d{1,3})\\b", adjacent, re.I):
+            for match in re.finditer(r"\b(P\d{1,3})\b", adjacent, re.I):
                 value = match.group(1).upper()
                 if value not in score_types:
                     score_types.append(value)
@@ -402,10 +425,10 @@ def _extract_kpss_facts(page, text_all):
 
     # Keep score thresholds distinct from placement results and unrelated numbers.
     score_patterns = (
-        r"KPSS.{0,140}?(?:en\\s*az|asgari|taban|minimum)\\s*[:：]?\\s*(\\d{2}(?:[.,]\\d+)?)",
-        r"KPSS\\s*P\\d{1,3}\\s*puan\\s*türü\\s*[:：]?\\s*(\\d{2}(?:[.,]\\d+)?)",
-        r"(?:en\\s*az|asgari|taban|minimum)\\s*(\\d{2}(?:[.,]\\d+)?)\\s*(?:KPSS\\s*)?(?:puan)?",
-        r"KPSS\\s*(?:(?:puanı|puan\\s*şartı)\\s*)?(?:P\\d{1,3}\\s*)?[:：]?\\s*(\\d{2}(?:[.,]\\d+)?)\\s*(?:puan)?",
+        r"KPSS.{0,140}?(?:en\s*az|asgari|taban|minimum)\s*[:：]?\s*(\d{2}(?:[.,]\d+)?)",
+        r"KPSS\s*P\d{1,3}\s*puan\s*türü\s*[:：]?\s*(\d{2}(?:[.,]\d+)?)",
+        r"(?:en\s*az|asgari|taban|minimum)\s*(\d{2}(?:[.,]\d+)?)\s*(?:KPSS\s*)?(?:puan)?",
+        r"KPSS\s*(?:(?:puanı|puan\s*şartı)\s*)?(?:P\d{1,3}\s*)?[:：]?\s*(\d{2}(?:[.,]\d+)?)\s*(?:puan)?",
     )
     for pattern in score_patterns:
         match = re.search(pattern, text, re.I)
@@ -418,16 +441,16 @@ def _extract_kpss_facts(page, text_all):
             except ValueError:
                 pass
 
-    year_match = re.search(r"KPSS.{0,140}?\\b(20\\d{2})\\b", text, re.I)
+    year_match = re.search(r"KPSS.{0,140}?\b(20\d{2})\b", text, re.I)
     if year_match:
         result["kpss_year"] = year_match.group(1)
 
     # If the page separates the KPSS label from a numeric threshold, read nearby blocks.
     for index, block in enumerate(blocks):
-        if re.fullmatch(r"KPSS(?:\\s+puanı|\\s+puan türü|\\s+puan şartı)?\\s*[:：]?", block, re.I):
+        if re.fullmatch(r"KPSS(?:\s+puanı|\s+puan türü|\s+puan şartı)?\s*[:：]?", block, re.I):
             adjacent = " ".join(blocks[index + 1:index + 4])
             if "kpss_min_score" not in result:
-                match = re.search(r"\\b(\\d{2}(?:[.,]\\d+)?)\\s*(?:puan)?\\b", adjacent, re.I)
+                match = re.search(r"\b(\d{2}(?:[.,]\d+)?)\s*(?:puan)?\b", adjacent, re.I)
                 if match:
                     try:
                         score = float(match.group(1).replace(",", "."))
@@ -489,10 +512,9 @@ def _detail(url, listing_title):
     if vacancy:
         try: vacancy_count = int(re.sub(r"\D", "", vacancy))
         except ValueError: pass
-    start_value = _first_value(text_all, r"Başlangıç\s*[:：]?\s*([^|]{4,120})")
-    end_value = _first_value(text_all, r"Son başvuru\s*[:：]?\s*([^|]{4,120})")
-    application_start = _date(start_value)
-    application_end = _date(end_value)
+    date_labels = ("Başlangıç", "Son başvuru", "Kadro", "Kontenjan", "İstihdam", "Çalışma şekli", "KPSS")
+    application_start = _date_after_label(text_all, "Başlangıç", date_labels[1:])
+    application_end = _date_after_label(text_all, "Son başvuru", date_labels[:1] + date_labels[2:])
     position_section = _find_section(sections, "pozisyon", "kadro")
     positions = []
     if position_section:
@@ -505,7 +527,7 @@ def _detail(url, listing_title):
                 or re.search(r"^\d+\s+pozisyon(?:\s*[·•|/]\s*\d+)?$", value, re.I)
             ):
                 continue
-            if len(value) <= 120 and not re.search(r"\b(kadro|pozisyon|toplam)\b", value, re.I):
+            if len(value) <= 120 and _is_position_title(value) and not _is_ui_noise(value):
                 positions.append(value)
         positions = list(dict.fromkeys(positions))
     official_links = []
