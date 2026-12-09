@@ -313,10 +313,14 @@ def _first_value(text, pattern):
     return _clean(match.group(1)) if match else None
 
 
-def _date_after_label(text, label, following_labels):
-    """Read a date only from the segment belonging to its own card label."""
-    stop = "|".join(re.escape(value) for value in following_labels)
-    pattern = rf"{re.escape(label)}\s*[:：]?\s*(.{{0,160}}?)(?=\s+(?:{stop})\b|$)"
+def _date_after_label(text, label, following_labels=()):
+    """Return a date only when it immediately follows the requested source label."""
+    date_token = (
+        r"(20\d{2}[-/.]\d{1,2}[-/.]\d{1,2}|"
+        r"\d{1,2}[./-]\d{1,2}[./-]20\d{2}|"
+        r"\d{1,2}\s+[a-zçğıöşü]+\s+20\d{2})"
+    )
+    pattern = rf"(?:^|\s){re.escape(label)}(?:\s+tarihi)?\s*[:：-]?\s*({date_token})(?!\d)"
     match = re.search(pattern, text or "", re.I)
     return _date(match.group(1)) if match else None
 
@@ -392,45 +396,53 @@ def _extract_city(page):
 
 
 def _extract_kpss_facts(page, text_all):
-    """Extract every explicitly stated KPSS score type, threshold and exam year."""
+    """Extract KPSS score types only when explicitly attached to a KPSS label."""
     text = _clean(text_all)
     result = {}
-
-    # Collect all score types, not just the first one. A score type is accepted
-    # only when its nearby context explicitly refers to KPSS or a score type.
     score_types = []
-    for match in re.finditer(r"\b(P\d{1,3})\b", text, re.I):
-        before = text[max(0, match.start() - 90):match.start()]
-        after = text[match.end():min(len(text), match.end() + 90)]
-        context = before + " " + after
-        if re.search(r"KPSS|puan\s*türü|puanı|puan\s*şartı", context, re.I):
-            value = match.group(1).upper()
-            if value not in score_types:
-                score_types.append(value)
 
-    # Some pages render the KPSS label and its value in separate adjacent spans.
+    def add_types(value):
+        for match in re.finditer(r"(?<![A-Z0-9])P\d{1,3}(?![A-Z0-9])", str(value or ""), re.I):
+            score = match.group(0).upper()
+            if score not in score_types:
+                score_types.append(score)
+
+    # A score type must immediately follow the KPSS label. Do not scan a broad
+    # window around every P-number: unrelated P3/P93/P94 mentions elsewhere on
+    # the page are not the requirement for this announcement.
+    direct = re.compile(
+        r"\bKPSS\b\s*(?:(?:puan\s*türü|puanı|puan\s*şartı)\s*)?[:：-]?\s*"
+        r"((?:P\d{1,3})(?:\s*(?:,|/|;|ve|&|-)\s*P\d{1,3})*)",
+        re.I
+    )
+    for match in direct.finditer(text):
+        add_types(match.group(1))
+
+    # Also support explicit reverse wording such as "P3 puan türü".
+    for match in re.finditer(r"\b(P\d{1,3})\s+puan\s+türü\b", text, re.I):
+        before = text[max(0, match.start() - 32):match.start()]
+        if re.search(r"\bKPSS\b", before, re.I):
+            add_types(match.group(1))
+
+    # Some source cards render "KPSS Puanı" and its value in adjacent spans.
+    # Read only the immediately following block, not several unrelated blocks.
     blocks = [_clean(value) for _, value in page.blocks if _clean(value)]
-    for index, block in enumerate(blocks):
-        if re.fullmatch(r"KPSS(?:\s+puanı|\s+puan türü|\s+puan şartı)?\s*[:：]?", block, re.I):
-            adjacent = " ".join(blocks[index + 1:index + 5])
-            for match in re.finditer(r"\b(P\d{1,3})\b", adjacent, re.I):
-                value = match.group(1).upper()
-                if value not in score_types:
-                    score_types.append(value)
+    for index, block in enumerate(blocks[:-1]):
+        if re.fullmatch(r"KPSS(?:\s+puanı|\s+puan türü|\s+puan şartı)?\s*[:：-]?", block, re.I):
+            following = blocks[index + 1]
+            if re.fullmatch(r"(?:P\d{1,3})(?:\s*(?:,|/|;|ve|&)\s*P\d{1,3})*", following, re.I):
+                add_types(following)
 
     if score_types:
         result["kpss_score_types"] = score_types
-        # Keep the original scalar field for older API clients and records.
         result["kpss_score_type"] = ", ".join(score_types)
 
-    # Keep score thresholds distinct from placement results and unrelated numbers.
-    score_patterns = (
-        r"KPSS.{0,140}?(?:en\s*az|asgari|taban|minimum)\s*[:：]?\s*(\d{2}(?:[.,]\d+)?)",
-        r"KPSS\s*P\d{1,3}\s*puan\s*türü\s*[:：]?\s*(\d{2}(?:[.,]\d+)?)",
-        r"(?:en\s*az|asgari|taban|minimum)\s*(\d{2}(?:[.,]\d+)?)\s*(?:KPSS\s*)?(?:puan)?",
-        r"KPSS\s*(?:(?:puanı|puan\s*şartı)\s*)?(?:P\d{1,3}\s*)?[:：]?\s*(\d{2}(?:[.,]\d+)?)\s*(?:puan)?",
+    # Thresholds must also be attached to a KPSS statement.
+    threshold_patterns = (
+        r"\bKPSS\b[^.!?]{0,55}?(?:en\s*az|asgari|taban|minimum)\s*[:：]?\s*(\d{2}(?:[.,]\d+)?)",
+        r"\bKPSS\b[^.!?]{0,35}?(?:P\d{1,3}\s*)?(\d{2}(?:[.,]\d+)?)\s*puan",
     )
-    for pattern in score_patterns:
+    for pattern in threshold_patterns:
         match = re.search(pattern, text, re.I)
         if match:
             try:
@@ -441,23 +453,9 @@ def _extract_kpss_facts(page, text_all):
             except ValueError:
                 pass
 
-    year_match = re.search(r"KPSS.{0,140}?\b(20\d{2})\b", text, re.I)
+    year_match = re.search(r"\bKPSS\b[^.!?]{0,100}?\b(20\d{2})\b", text, re.I)
     if year_match:
         result["kpss_year"] = year_match.group(1)
-
-    # If the page separates the KPSS label from a numeric threshold, read nearby blocks.
-    for index, block in enumerate(blocks):
-        if re.fullmatch(r"KPSS(?:\s+puanı|\s+puan türü|\s+puan şartı)?\s*[:：]?", block, re.I):
-            adjacent = " ".join(blocks[index + 1:index + 4])
-            if "kpss_min_score" not in result:
-                match = re.search(r"\b(\d{2}(?:[.,]\d+)?)\s*(?:puan)?\b", adjacent, re.I)
-                if match:
-                    try:
-                        score = float(match.group(1).replace(",", "."))
-                        if 50 <= score <= 100:
-                            result["kpss_min_score"] = str(int(score) if score.is_integer() else score)
-                    except ValueError:
-                        pass
     return result
 
 def _detail(url, listing_title):
