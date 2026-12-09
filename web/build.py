@@ -966,15 +966,24 @@ def publish_preference_robot(jobs):
 def homepage_experience_panel(jobs):
     """Create new visitor-facing career discovery panels from current listings."""
     education_counts = Counter()
+    education_unclassified = 0
     for job in jobs:
         levels = job_education_filter(job)
+        matched = False
         for key, label in (("lise", "Lise"), ("on lisans", "Ön lisans"), ("lisans", "Lisans")):
             if key in levels:
                 education_counts[label] += 1
+                matched = True
+        if not matched:
+            education_unclassified += 1
+    if education_unclassified:
+        education_counts["Belirtilmemiş"] = education_unclassified
     kind_counts = Counter((str(j.get("recruitment_type") or "Türü belirtilmemiş").strip() or "Türü belirtilmemiş") for j in jobs)
-    education_total = sum(education_counts.values())
+    # Percentages use the full active-listing denominator. Multi-level listings
+    # can appear in more than one named category; unclassified is exclusive.
+    education_total = len(jobs)
     education_rows = "".join(
-        f'<div class="career-bar-row"><span>{label}</span><div class="career-bar" role="img" aria-label="{round(count/education_total*100) if education_total else 0}%"><i style="width:{round(count/education_total*100) if education_total else 0}%"></i></div><b>{count}</b><small class="career-bar-percent">{round(count/education_total*100) if education_total else 0}%</small></div>'
+        f'<div class="career-bar-row"><span>{esc(label)}</span><div class="career-bar" role="img" aria-label="{round(count/education_total*100) if education_total else 0}%"><i style="width:{round(count/education_total*100) if education_total else 0}%"></i></div><b>{count}</b><small class="career-bar-percent">{round(count/education_total*100) if education_total else 0}%</small></div>'
         for label, count in education_counts.most_common()
     ) or '<p class="muted small">Öğrenim dağılımı bulunamadı.</p>'
     kind_total = sum(kind_counts.values())
@@ -989,7 +998,7 @@ def homepage_experience_panel(jobs):
     return f"""<section class="career-center section" aria-labelledby="career-center-title">
 <div class="section-heading"><div><span class="widget-kicker">KAMUPUSULA KARİYER MERKEZİ</span><h2 id="career-center-title">Kariyer yolunu keşfet</h2><p>Öğrenim düzeyine, KPSS puan türüne ve kamu istihdam alanına göre doğru başlangıç noktasını seç.</p></div><a class="section-link" href="/kpss-rehberi/">Rehberleri incele →</a></div>
 <div class="career-shortcuts">{cards}</div><div class="career-insights">
-<article class="career-insight-card"><div class="career-insight-head"><div><span class="widget-kicker">CANLI İLAN VERİSİ</span><h3>Öğrenim düzeyine göre fırsatlar</h3></div><strong>{len(jobs):,}<small> aktif ilan</small></strong></div>{education_rows}<p class="career-footnote">Yüzdeler, sınıflandırılmış öğrenim kayıtlarının toplamına göredir. Bir ilan birden fazla düzeyde yer alabilir.</p></article>
+<article class="career-insight-card"><div class="career-insight-head"><div><span class="widget-kicker">CANLI İLAN VERİSİ</span><h3>Öğrenim düzeyine göre fırsatlar</h3></div><strong>{len(jobs):,}<small> aktif ilan</small></strong></div>{education_rows}<p class="career-footnote">Yüzdeler tüm aktif ilan sayısına göredir. Bir ilan birden fazla öğrenim düzeyinde yer alabilir; öğrenim bilgisi bulunmayanlar ayrıca gösterilir.</p></article>
 <article class="career-insight-card"><div class="career-insight-head"><div><span class="widget-kicker">İSTİHDAM PANOSU</span><h3>Alım türleri</h3></div><strong>{len(kind_counts):,}<small> tür</small></strong></div>{kind_rows}<p class="career-footnote">En sık görülen 5 tür gösterilir; yüzdeler tüm türü belirlenmiş ilan kayıtlarının toplamına göredir.</p></article></div>
 <article class="candidate-checklist-panel"><div><span class="widget-kicker">BAŞVURUYA HAZIRLIK</span><h3>Başvuru öncesi kontrol listem</h3><p>İşaretlediklerin bu tarayıcıda saklanır. İlan şartlarını resmî duyurudan kontrol etmeyi unutma.</p></div><div class="candidate-checklist" data-candidate-checklist>{checks}</div><div class="candidate-progress"><span data-check-progress>0 / 6 tamamlandı</span><div class="candidate-progress-meter" role="progressbar" aria-label="Kontrol listesi tamamlanma oranı" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i data-check-progress-bar></i></div><strong data-check-percent>0%</strong><button type="button" data-check-reset>Listeyi sıfırla</button></div></article></section>"""
 
@@ -1240,7 +1249,7 @@ def main():
 """
     all_cards = "".join(job_card(j) for j in jobs[:8]) or '<div class="empty"><strong>Şu anda yayındaki ilan bulunmuyor.</strong>Yeni duyurular eklendikçe burada listelenecektir.</div>'
     home_ids = {str(j.get("id")) for j in jobs[:8]}
-    upcoming = sorted([j for j in jobs if str(j.get("id")) not in home_ids and (j.get("application_end_date") or j.get("deadline")) and parsed_date(j.get("application_end_date") or j.get("deadline")) and parsed_date(j.get("application_end_date") or j.get("deadline")) >= today_local()], key=lambda j: parsed_date(j.get("application_end_date") or j.get("deadline")))[:8]
+    upcoming = sorted([j for j in week_deadline_jobs if str(j.get("id")) not in home_ids], key=lambda j: parsed_date(j.get("application_end_date") or j.get("deadline")))[:10]
     upcoming_cards = "".join(f'<a class="deadline-timeline-item" href="{detail_url(j)}"><span class="timeline-date">{date_label(j.get("application_end_date") or j.get("deadline"))}</span><span class="timeline-content"><b>{esc(j.get("title") or "Personel alımı")}</b><small>{esc(j.get("institution") or "Kurum bilgisi")} · {esc(j.get("city") or "Şehir belirtilmemiş")}</small></span><span class="timeline-arrow" aria-hidden="true">→</span></a>' for j in upcoming) or '<div class="empty"><strong>Yaklaşan son başvuru tarihi bulunamadı.</strong></div>'
     cities = Counter((j.get("city") or "").strip() for j in jobs if (j.get("city") or "").strip())
     kinds = Counter((j.get("recruitment_type") or j.get("institution_type") or "").strip() for j in jobs if (j.get("recruitment_type") or j.get("institution_type") or "").strip())
@@ -1260,7 +1269,13 @@ def main():
             return None
     # "Bugün eklenen" counts records ingested today, not notices published today.
     today_added = sum(1 for j in jobs if record_created_local_date(j.get("created_at")) == today)
-    week_deadlines = sum(1 for j in jobs if parsed_date(j.get("application_end_date") or j.get("deadline")) and today <= parsed_date(j.get("application_end_date") or j.get("deadline")) <= today + timedelta(days=7))
+    week_end = today + timedelta(days=(6 - today.weekday()))
+    week_deadline_jobs = [
+        j for j in jobs
+        if parsed_date(j.get("application_end_date") or j.get("deadline"))
+        and today <= parsed_date(j.get("application_end_date") or j.get("deadline")) <= week_end
+    ]
+    week_deadlines = len(week_deadline_jobs)
     institution_chips = "".join(f'<a class="chip institution-chip" href="/ilanlar/?q={slugify(name)}"><span title="{esc(name)}">{esc(name[:42] + ("…" if len(name)>42 else ""))}</span><b>{n} ilan</b></a>' for name,n in institutions.most_common(8)) + '<a class="chip institution-chip institution-all" href="/kurumlar/">Tüm kurumlar <span aria-hidden="true">→</span></a>'
     # Search-intent tag cloud: visible crawlable internal links based on common public recruitment queries.
     popular_searches = [
@@ -1293,6 +1308,9 @@ def main():
         province_jobs = [j for j in jobs if fold(j.get("city") or "") == fold(province)]
         ending = sum(1 for j in province_jobs if parsed_date(j.get("application_end_date") or j.get("deadline")) and today_local() <= parsed_date(j.get("application_end_date") or j.get("deadline")) <= today_local() + timedelta(days=7))
         city_metrics[province] = {"count": len(province_jobs), "ending": ending}
+    city_province_count = sum(1 for value in city_metrics.values() if value["count"] > 0)
+    city_mapped_records = sum(value["count"] for value in city_metrics.values())
+    city_unmapped_records = max(0, len(jobs) - city_mapped_records)
     city_metrics_json = json.dumps(city_metrics, ensure_ascii=False, separators=(",", ":"))
     js = js.replace("__CITY_COUNTS_JSON__", city_metrics_json)
     (OUT/"assets/site.js").write_text(js, encoding="utf-8")
@@ -1335,9 +1353,9 @@ def main():
     news_empty = '<div class="news-empty">Henüz haber yayımlanmadı. Yeni haberler burada görünecek.</div>'
     news_home_section = f'<section class="section news-home-section"><div class="section-heading"><div><span class="section-kicker">KAMU GÜNDEMİ</span><h2>Son dakika ve güncel haberler</h2><p>Kamu, personel alımı ve sınav gündeminden gelişmeler.</p></div><a class="section-link" href="/haberler/">Tüm haberler →</a></div><div class="breaking-news-strip"><b>SON DAKİKA</b><div id="home-breaking-news">{breaking_links or "Güncel son dakika haberi bulunmuyor."}</div></div><div class="news-home-grid" id="home-news-grid">{news_cards or news_empty}</div></section>'
     province_options = "".join(f'<option value="{esc(c)}">{esc(c)}</option>' for c in all_provinces)
-    home_map_compass = f'''<section class="section discovery-section"><div class="section-heading"><div><h2>Türkiye ilan haritası</h2><p>81 ilin gerçek sınırları ve şehir adlarıyla ilan yoğunluğunu incele. Bir ile dokunarak ilanlarını görüntüle.</p></div><span class="map-legend"><i></i> İlan yoğunluğu</span></div><div class="discovery-grid"><article class="map-panel"><div class="map-panel-top"><b>81 ilde kamu ilanları</b><span>{sum(city_metrics[x]["count"] for x in all_provinces)} şehir bazlı kayıt</span></div><div class="map-canvas-scroll"><svg id="kp-turkey-map" class="turkey-map" viewBox="0 0 980 500" role="img" aria-label="Türkiye’nin 81 il sınırını ve ilan yoğunluğunu gösteren harita"></svg></div><div class="map-footnote">İl renkleri ilan sayısını gösterir; her il adı seçilebilir. Sınır verisi OpenStreetMap katkıcılarından alınmıştır (ODbL 1.0).</div></article><article class="compass-panel"><div class="compass-kicker">KAMUPUSULA · ŞEHRİNİN PUSULASI</div><div class="compass-graphic" aria-hidden="true"><span class="compass-n">K</span><span class="compass-e">D</span><span class="compass-s">G</span><span class="compass-w">B</span><div class="compass-needle" id="kp-compass-needle"><i></i></div><div class="compass-hub"></div></div><label class="compass-select-label" for="kp-city-select">Şehrini seç</label><select id="kp-city-select"><option value="">Şehir seçin</option>{province_options}</select><button type="button" class="compass-location-button" id="kp-location-button">{icon_svg("map-pin")} Konumumu bul</button><p class="compass-summary" id="kp-city-summary" aria-live="polite">Şehrini seç veya konum izni ver; ilan pusulanı ayarlayalım.</p><a id="kp-city-link" class="compass-results-link" href="/ilanlar/">Şehir ilanlarını görüntüle →</a></article></div></section>'''
+    home_map_compass = f'''<section class="section discovery-section"><div class="section-heading"><div><h2>Türkiye ilan haritası</h2><p>81 ilin gerçek sınırları ve şehir adlarıyla ilan yoğunluğunu incele. Bir ile dokunarak ilanlarını görüntüle.</p></div><span class="map-legend"><i></i> İlan yoğunluğu</span></div><div class="discovery-grid"><article class="map-panel"><div class="map-panel-top"><b>Türkiye kamu ilanı haritası</b><span>{city_province_count} ilde {city_mapped_records} ilan kaydı · İl bilgisi yok: {city_unmapped_records}</span></div><div class="map-canvas-scroll"><svg id="kp-turkey-map" class="turkey-map" viewBox="0 0 980 500" role="img" aria-label="Türkiye’nin 81 il sınırını ve ilan yoğunluğunu gösteren harita"></svg></div><div class="map-footnote">İl renkleri ilan sayısını gösterir; her il adı seçilebilir. Sınır verisi OpenStreetMap katkıcılarından alınmıştır (ODbL 1.0).</div></article><article class="compass-panel"><div class="compass-kicker">KAMUPUSULA · ŞEHRİNİN PUSULASI</div><div class="compass-graphic" aria-hidden="true"><span class="compass-n">K</span><span class="compass-e">D</span><span class="compass-s">G</span><span class="compass-w">B</span><div class="compass-needle" id="kp-compass-needle"><i></i></div><div class="compass-hub"></div></div><label class="compass-select-label" for="kp-city-select">Şehrini seç</label><select id="kp-city-select"><option value="">Şehir seçin</option>{province_options}</select><button type="button" class="compass-location-button" id="kp-location-button">{icon_svg("map-pin")} Konumumu bul</button><p class="compass-summary" id="kp-city-summary" aria-live="polite">Şehrini seç veya konum izni ver; ilan pusulanı ayarlayalım.</p><a id="kp-city-link" class="compass-results-link" href="/ilanlar/">Şehir ilanlarını görüntüle →</a></article></div></section>'''
     home = f'''<section class="hero"><div class="container hero-grid"><div><span class="eyebrow"><i class="pulse"></i> KAMU PERSONEL ALIMLARI TEK PLATFORMDA</span><h1>Güncel {len(jobs):,} kamu ilanını tek yerde bul.</h1><p>Memur, sözleşmeli personel ve kamu işçisi alım ilanlarını tek yerde incele. Kurum, şehir ve alım türüne göre ara; başvuru öncesinde resmî kaynağı kontrol et.</p><form class="search-panel home-search" action="/ilanlar/" method="get" role="search" aria-label="Kamu personel ilanı ara"><input name="q" list="institution-options" aria-label="Kurum veya pozisyon" placeholder="Kurum veya pozisyon (örn. zabıt katibi)"><datalist id="institution-options">{institution_options}</datalist><div class="home-search-fields"><label><span>Şehir</span><input name="city" list="city-options" aria-label="Şehir" placeholder="Tüm şehirler"><datalist id="city-options">{city_options}</datalist></label><label><span>İlan türü</span><select name="kind" aria-label="İlan türü"><option value="">Tüm ilan türleri</option>{kind_select_options}</select></label></div><button type="submit">İlan ara&nbsp; →</button></form><div class="hero-note">Ücretsiz ilan keşfi · Resmî kaynak bağlantıları · Türkiye geneli</div></div><aside class="hero-visual"><div class="hero-visual-head"><span><i class="live-dot"></i> YAYINDAKİ DUYURULAR</span><span>GÜNCEL</span></div><div class="hero-count">{len(jobs):,}</div><div class="hero-count-label">güncel ilan yayında</div><div class="hero-mini-list"><div class="hero-mini-row"><span class="mini-icon">{icon_svg("search")}</span> Kurum ve pozisyona göre arama</div><div class="hero-mini-row"><span class="mini-icon">{icon_svg("map-pin")}</span> Şehir ve alım türüne göre filtre</div><div class="hero-mini-row"><span class="mini-icon">{icon_svg("check")}</span> Resmî duyuruya doğrudan bağlantı</div></div></aside></div></section>
-    <div class="container stats-wrap"><div class="stats"><div class="stat"><strong>{len(jobs):,}</strong><span>AKTİF İLAN</span></div><div class="stat"><strong>{today_added:,}</strong><span>BUGÜN EKLENEN</span></div><div class="stat"><strong>{week_deadlines:,}</strong><span>BU HAFTA KAPANAN</span></div><div class="stat"><strong>{len(cities):,}</strong><span>İLAN BULUNAN ŞEHİR</span></div></div><p class="home-updated">İlan tarihleri ve başvuru koşulları düzenli kaynak kontrolleriyle güncellenir. Başvuru öncesinde resmî duyuruyu doğrulayın.</p>{news_ticker}{deadline_ribbon}</div>
+    <div class="container stats-wrap"><div class="stats"><div class="stat"><strong>{len(jobs):,}</strong><span>AKTİF İLAN</span></div><div class="stat"><strong>{today_added:,}</strong><span>BUGÜN EKLENEN</span></div><div class="stat"><strong>{week_deadlines:,}</strong><span>BU HAFTA KAPANAN</span></div><div class="stat"><strong>{city_province_count:,}</strong><span>İLAN BULUNAN İL</span></div></div><p class="home-updated">İlan tarihleri ve başvuru koşulları düzenli kaynak kontrolleriyle güncellenir. Başvuru öncesinde resmî duyuruyu doğrulayın.</p>{news_ticker}{deadline_ribbon}</div>
     <main class="container home-main">
       {ad_slot("home-top","leaderboard")}
       <div class="home-layout">
