@@ -1,0 +1,98 @@
+import json
+import sqlite3
+
+from app import editorial_articles as editorial
+
+
+def test_editorial_pool_has_one_hundred_distinct_focus_briefs():
+    briefs = [editorial.editorial_pool_brief(slot) for slot in range(1, 101)]
+    assert len(briefs) == 100
+    assert len(set(briefs)) == 100
+    assert editorial.ARTICLE_POOL_SIZE == 100
+
+
+def test_editorial_pool_rejects_invalid_slot():
+    for slot in (0, 101, -1):
+        try:
+            editorial.editorial_pool_brief(slot)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid editorial pool slot was accepted")
+
+
+def test_pool_assignment_wraps_after_one_hundred(monkeypatch):
+    db = sqlite3.connect(":memory:")
+    db.row_factory = sqlite3.Row
+    db.execute("""CREATE TABLE listings(
+        id INTEGER PRIMARY KEY,
+        status TEXT NOT NULL,
+        editorial_pool_slot INTEGER,
+        editorial_article_status TEXT NOT NULL DEFAULT 'unassigned'
+    )""")
+    db.executemany(
+        "INSERT INTO listings(id,status) VALUES(?, 'approved')",
+        [(index,) for index in range(1, 206)],
+    )
+    monkeypatch.setattr(editorial, "connect", lambda: db)
+    assert editorial.assign_editorial_pool_slots() == 205
+    rows = db.execute(
+        "SELECT editorial_pool_slot,COUNT(*) AS n FROM listings "
+        "GROUP BY editorial_pool_slot"
+    ).fetchall()
+    counts = {int(row["editorial_pool_slot"]): int(row["n"]) for row in rows}
+    assert set(counts) == set(range(1, 101))
+    assert sum(counts.values()) == 205
+    assert min(counts.values()) == 2
+    assert max(counts.values()) == 3
+    assert db.execute(
+        "SELECT COUNT(*) FROM listings WHERE editorial_article_status='queued'"
+    ).fetchone()[0] == 205
+    db.close()
+
+
+def _sample_article():
+    paragraph = (
+        "Adaylar bu bölümde ilanın kendi koşullarını dikkatle incelemeli ve "
+        "başvuracakları kadronun açıklamasını diğer pozisyonlardan ayrı "
+        "değerlendirmelidir. Kaynakta yer alan bilgiler kişisel durumla "
+        "karşılaştırılmalı, eksik görünen noktalar resmî duyurudan kontrol "
+        "edilmelidir. Böylece başvuru kararı varsayıma değil açık bilgilere "
+        "dayanır ve süreç daha düzenli yürütülebilir."
+    )
+    return {
+        "intro": paragraph,
+        "sections": [
+            {"heading": heading, "paragraphs": [paragraph, paragraph]}
+            for heading in editorial.ARTICLE_HEADINGS
+        ],
+    }
+
+
+def test_article_generator_enforces_fixed_template_and_word_count(monkeypatch):
+    monkeypatch.setattr(editorial, "ai_enabled", lambda: True)
+    monkeypatch.setattr(
+        editorial,
+        "generate_json",
+        lambda *args, **kwargs: (_sample_article(), "gemini", None),
+    )
+    result, error = editorial.generate_editorial_article(
+        {"title": "Örnek personel alımı", "institution": "Örnek kurum"},
+        "Örnek kurum personel alımı duyurusu. Başvuru koşulları kurum sayfasındadır.",
+        1,
+    )
+    assert error is None
+    assert result is not None
+    assert 360 <= result["word_count"] <= 440
+    assert [section["heading"] for section in result["article"]["sections"]] == list(
+        editorial.ARTICLE_HEADINGS
+    )
+    assert result["article"]["disclaimer"] == editorial.ARTICLE_DISCLAIMER
+    json.dumps(result["article"], ensure_ascii=False)
+
+
+def test_article_generator_holds_when_ai_is_disabled(monkeypatch):
+    monkeypatch.setattr(editorial, "ai_enabled", lambda: False)
+    result, error = editorial.generate_editorial_article({}, "", 1)
+    assert result is None
+    assert "kapalı" in error
