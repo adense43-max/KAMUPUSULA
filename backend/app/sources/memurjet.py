@@ -331,6 +331,43 @@ def _extract_city(page):
     return None
 
 
+def _extract_kpss_facts(page, text_all):
+    """Capture explicit KPSS type, minimum score and exam year from detail cards."""
+    text = _clean(text_all)
+    result = {}
+    type_match = re.search(r"\\b(P\\d{1,3})\\b(?=\\s*(?:puan|tür|şart|ile|:|,|\\.|$))", text, re.I)
+    if type_match and re.search(r"KPSS", text[max(0, type_match.start()-100):type_match.start()+100], re.I):
+        result["kpss_score_type"] = type_match.group(1).upper()
+    patterns = (
+        r"KPSS.{0,100}?(?:en az|asgari|taban|minimum)\\s*[:：]?\\s*(\\d{2}(?:[.,]\\d+)?)",
+        r"(?:en az|asgari|taban|minimum)\\s*(\\d{2}(?:[.,]\\d+)?)\\s*KPSS",
+    )
+    for pattern in patterns:
+        match = re.search(pattern, text, re.I)
+        if match:
+            result["kpss_min_score"] = match.group(1).replace(",", ".")
+            break
+    year_match = re.search(r"KPSS.{0,100}?\\b(20\\d{2})\\b", text, re.I)
+    if year_match:
+        result["kpss_year"] = year_match.group(1)
+    blocks = [_clean(value) for _, value in page.blocks if _clean(value)]
+    for index, block in enumerate(blocks):
+        if re.fullmatch(r"KPSS(?: puanı| puan türü| puan şartı)?\\s*[:：]?", block, re.I):
+            adjacent = " ".join(blocks[index+1:index+3])
+            if adjacent:
+                if "kpss_score_type" not in result:
+                    match = re.search(r"\\bP\\d{1,3}\\b", adjacent, re.I)
+                    if match: result["kpss_score_type"] = match.group(0).upper()
+                if "kpss_min_score" not in result:
+                    match = re.search(r"\\b(\\d{2}(?:[.,]\\d+)?)\\s*(?:puan)?\\b", adjacent, re.I)
+                    if match:
+                        try:
+                            score = float(match.group(1).replace(",", "."))
+                            if 50 <= score <= 100:
+                                result["kpss_min_score"] = str(int(score) if score.is_integer() else score)
+                        except ValueError: pass
+    return result
+
 def _detail(url, listing_title):
     page = _Page()
     page.feed(_get(url))
@@ -371,6 +408,7 @@ def _detail(url, listing_title):
     for key, pattern in patterns.items():
         value = _first_value(text_all, pattern)
         if value: facts[key] = value
+    facts.update(_extract_kpss_facts(page, text_all))
     city_value = _extract_city(page)
     if city_value:
         facts["city"] = city_value
