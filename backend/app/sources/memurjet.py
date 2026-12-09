@@ -500,7 +500,7 @@ def _extract_position_details(position_section):
         # Source cards sometimes place the score type and its numeric threshold
         # in adjacent spans (for example, separate "P94" and "50" blocks).
         if current["kpss_min_score"] is None:
-            compact = re.search(r"\\b(P\\d{1,3})\\s*(?:≥|>=|>|en az|asgari|taban|minimum|:)?\\s*(\\d{2,3})\\b", joined, re.I)
+            compact = re.search(r"\b(P\d{1,3})\s*(?:≥|>=|>|en az|asgari|taban|minimum|:)?\s*(\d{2,3})\b", joined, re.I)
             if compact:
                 code = compact.group(1).upper()
                 if code not in record.get("kpss_score_types", []):
