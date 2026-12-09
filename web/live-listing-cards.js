@@ -54,7 +54,25 @@
       const rows=await response.json();if(!Array.isArray(rows))return;
       const sig=JSON.stringify(rows.map(x=>[x.id,x.ai_readable_content,x.vacancy_count,x.city,x.eligibility_rules,x.source_links]));
       if(sig===signature)return;signature=sig;
-      rows.forEach(item=>{const card=cards.get(String(item.id));if(card)update(card,item)});
+      const liveIds=new Set(rows.map(item=>String(item.id)));
+      rows.forEach(item=>{
+        const id=String(item.id);
+        let card=cards.get(id);
+        if(!card){
+          const template=grid.querySelector('[data-job]');
+          if(!template)return;
+          card=template.cloneNode(true);
+          card.removeAttribute('id');
+          card.dataset.id=id;
+          card.dataset.job=id;
+          grid.append(card);
+          cards.set(id,card);
+        }
+        update(card,item);
+      });
+      for(const [id,card] of cards){
+        if(!liveIds.has(id)){card.remove();cards.delete(id);}
+      }
       const form=document.getElementById('listing-search');
       if(form){form.dispatchEvent(new Event('input',{bubbles:true}));form.dispatchEvent(new Event('change',{bubbles:true}));}
     }catch(e){}
