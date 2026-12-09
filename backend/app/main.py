@@ -29,7 +29,6 @@ from .sources.kariyer_kapisi import (
     fetch_kariyer_kapisi_announcements as fetch_memurobotu_announcements,
 )
 from .sources.sbb_kamu_ilan import SOURCE_NAME as SBB_SOURCE_NAME, normalize_sbb_record
-from .sources.sbb_server import scan_sbb_public
 from .sources.official import _get_pdf
 from .ai_parser import ai_enabled, enrich_candidate, enrich_candidate_with_rules, max_ai_candidates, summarize_notice_detailed
 from .summary_queue import summary_queue_stats
@@ -51,65 +50,12 @@ def require_dev_user_routes():
 
 
 
-async def _automatic_memurobotu_loop():
-    """Run the source scanner hourly when explicitly enabled in the service environment."""
-    interval = max(3600, int(os.getenv("KAMUPUSULA_SCAN_INTERVAL_SECONDS", "3600")))
-    while True:
-        try:
-            if (_MEMUROBOTU_JOB.get("status") != "running"
-                    and _MEMUROBOTU_REFRESH_JOB.get("status") != "running"):
-                job_id = uuid.uuid4().hex
-                _MEMUROBOTU_JOB.update({
-                    "status": "running", "job_id": job_id,
-                    "started_at": source_checked_at(), "finished_at": None,
-                    "result": None, "error": None, "progress": 0,
-                    "stage": "scheduled", "completed": 0, "total": 0,
-                    "trigger": "automatic", "inserted_titles": [],
-                })
-                await asyncio.to_thread(_run_memurobotu_scan, job_id, False)
-        except Exception:
-            # A failed scheduled run must not stop future hourly attempts.
-            pass
-        await asyncio.sleep(interval)
-
-
-async def _automatic_sbb_loop():
-    """Fetch public SBB notices from the API server every six hours."""
-    interval = max(3600, int(os.getenv("KAMUPUSULA_SBB_SCAN_INTERVAL_SECONDS", "21600")))
-    while True:
-        try:
-            if _SBB_JOB.get("status") != "running":
-                job_id = uuid.uuid4().hex
-                started = source_checked_at()
-                _SBB_JOB.update({"status":"running","job_id":job_id,"started_at":started,
-                    "finished_at":None,"result":None,"error":None,"progress":5,
-                    "stage":"SBB ilan listesi sunucudan okunuyor","completed":0,"total":0,
-                    "trigger":"automatic_server","inserted_titles":[]})
-                scan = await asyncio.to_thread(scan_sbb_public)
-                _SBB_JOB.update({"progress":55,"stage":"İlan ayrıntıları işlendi",
-                    "completed":len(scan["records"]),"total":scan["found"]})
-                candidates, errors = [], list(scan.get("errors") or [])
-                for record in scan["records"]:
-                    try:
-                        candidates.append(normalize_sbb_record(record))
-                    except Exception as exc:
-                        errors.append(f"{type(exc).__name__}: {str(exc)[:160]}")
-                result = await asyncio.to_thread(_ingest_candidates, candidates, SBB_SOURCE_NAME)
-                result.update({"found":scan["found"],"pages":scan["pages"],
-                    "normalized":len(candidates),"server_failed":scan["failed"],
-                    "errors":errors[:30]})
-                _SBB_JOB.update({"status":"completed" if not errors else "partial",
-                    "finished_at":source_checked_at(),"result":result,"error":None,
-                    "progress":100,"stage":"Tarama tamamlandı",
-                    "completed":len(scan["records"]),"total":scan["found"],
-                    "inserted_titles":result.get("inserted_titles",[])})
-                print(f"[SBB Kamu İlan] sunucu taraması tamamlandı: bulunan={scan['found']} yeni={result.get('inserted_pending',0)}")
-        except Exception as exc:
-            _SBB_JOB.update({"status":"error","finished_at":source_checked_at(),
-                "error":f"{type(exc).__name__}: {str(exc)[:500]}",
-                "progress":100,"stage":"Sunucu taraması başarısız"})
-            print(f"[SBB Kamu İlan] sunucu taraması başarısız: {type(exc).__name__}: {exc}")
-        await asyncio.sleep(interval)
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    seed_default_guide_content()
+    print("[KamuPusula] otomatik ilan tarama botları devre dışı.")
+    yield
 
 
 @asynccontextmanager
@@ -1824,6 +1770,7 @@ def _run_memurobotu_scan(job_id: str, auto_publish: bool = False):
 
 @app.post("/ingest/sbb/browser")
 async def ingest_sbb_from_browser(payload: dict, request: Request):
+    raise HTTPException(410, "SBB tarayıcı botu kaldırıldı.")
     """Accept SBB notice pages and PDF text captured by the user's own browser."""
     expected = os.getenv("SBB_INGEST_TOKEN") or os.getenv("KARIYER_INGEST_TOKEN") or ""
     provided = request.headers.get("authorization", "")
