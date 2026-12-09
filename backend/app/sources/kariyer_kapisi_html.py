@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import re
 import time
+import subprocess
+import sys
 from datetime import datetime, timezone
 from urllib.parse import urljoin, urlparse, parse_qs
 from zoneinfo import ZoneInfo
@@ -50,6 +52,31 @@ def _guid_from_href(href: str):
     return match.group(1) if match else None
 
 
+def _launch_chromium(playwright):
+    try:
+        return playwright.chromium.launch(
+            headless=True,
+            args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu",
+                  "--disable-extensions", "--disable-background-networking",
+                  "--disable-features=Translate,BackForwardCache"],
+        )
+    except Exception as first_error:
+        # Render's filesystem is ephemeral; install the browser once per live instance.
+        install = subprocess.run(
+            [sys.executable, "-m", "playwright", "install", "chromium"],
+            capture_output=True, text=True, timeout=240,
+        )
+        if install.returncode != 0:
+            raise RuntimeError(
+                "Chromium kurulamadı: " + (install.stderr or install.stdout)[-900:]
+            ) from first_error
+        return playwright.chromium.launch(
+            headless=True,
+            args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu",
+                  "--disable-extensions", "--disable-background-networking"],
+        )
+
+
 def _read_list_rows(page):
     return page.evaluate("""() => {
       const anchors = Array.from(document.querySelectorAll('a[href]'));
@@ -65,7 +92,9 @@ def _read_list_rows(page):
           /İlana Git|Detay/i.test(text);
         if (!looksLikeDetail || !href || seen.has(href)) continue;
         seen.add(href);
-        found.push({href, linkText: text, rowText: contextText.slice(0, 5000)});
+        const cells = context ? Array.from(context.querySelectorAll('td')).map(x =>
+          (x.innerText || x.textContent || '').trim()).filter(Boolean) : [];
+        found.push({href, linkText: text, rowText: contextText.slice(0, 5000), cells});
       }
       // Fallback: discover rows whose data attributes or onclick contain a public GUID.
       if (!found.length) {
@@ -106,12 +135,7 @@ def fetch_kariyer_kapisi_html_announcements(progress_callback=None):
     report("browser_start", 2)
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch(
-                headless=True,
-                args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu",
-                      "--disable-extensions", "--disable-background-networking",
-                      "--disable-features=Translate,BackForwardCache"],
-            )
+            browser = _launch_chromium(p)
             context = browser.new_context(
                 locale="tr-TR", timezone_id="Europe/Istanbul",
                 user_agent=("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
@@ -151,7 +175,10 @@ def fetch_kariyer_kapisi_html_announcements(progress_callback=None):
                 if title.casefold() in {"detay", "ilana git"} or len(title) < 5:
                     parts = [x.strip() for x in re.split(r"\s{2,}|\n", row.get("rowText") or "") if x.strip()]
                     title = next((x for x in parts if len(x) > 8), "Kamu personel alım ilanı")
-                institution = row_text[:240] if row_text else "Kariyer Kapısı ilanı"
+                cells = row.get("cells") or []
+                institution = (cells[0] if len(cells) >= 2 else row_text[:180]) or "Kariyer Kapısı ilanı"
+                if len(cells) >= 2:
+                    title = cells[1] or title
                 listing = {
                     "guid": guid,
                     "ilanBaslik": title[:240],
@@ -168,7 +195,11 @@ def fetch_kariyer_kapisi_html_announcements(progress_callback=None):
                         raise RuntimeError(f"Detay sayfası HTTP {detail_response.status}")
                     detail_page.wait_for_timeout(1200)
                     detail_text = detail_page.locator("body").inner_text(timeout=10000)
-                    detail_text = re.sub(r"\n{3,}", "\n\n", detail_text).strip()[:40000]
+                    detail_links = detail_page.locator("a[href]").evaluate_all(
+                        "(els) => els.map(a => a.href).filter(h => h.startsWith('https://')).join('\\n')"
+                    )
+                    detail_text = re.sub(r"\n{3,}", "\n\n",
+                                         (detail_text + "\n\n" + detail_links)).strip()[:40000]
                     if len(detail_text) < 80:
                         raise RuntimeError("İlan detay sayfasının metni okunamadı")
                     detail = {"ilanMetni": detail_text}
