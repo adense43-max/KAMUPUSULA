@@ -7,3 +7,4 @@ psycopg[binary]==3.2.6
 itsdangerous==2.2.0
 pypdf==5.4.0
 cryptography==44.0.2
+requests==2.32.5
