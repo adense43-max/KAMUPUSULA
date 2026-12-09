@@ -6,6 +6,7 @@
   const subtitle = document.getElementById('dynamic-subtitle') || document.querySelector('.page-hero p');
   if (!api || !root) return;
   root.classList.add('dynamic-detail-content');
+  root.setAttribute('aria-live', 'polite');
 
   const params = new URLSearchParams(location.search);
   const id = params.get('id');
@@ -26,7 +27,7 @@
     catch (_) { return ''; }
   };
   function section(heading, content) {
-    const wrap = el('section', null, 'dynamic-detail-section');
+    const wrap = el('section', null, 'dynamic-detail-section detail-content-card');
     wrap.append(el('h2', heading));
     if (Array.isArray(content)) {
       const ul = el('ul');
@@ -44,7 +45,7 @@
       url: safeHttps(link && link.url)
     })).filter(link => link.url) : [];
     if (!String(heading || '').trim() || (!values.length && !validLinks.length)) return;
-    const card = el('article', null, 'source-detail-card');
+    const card = el('article', null, 'source-detail-card detail-content-card');
     card.append(el('h3', heading));
     if (values.length) {
       const ul = el('ul');
@@ -91,16 +92,24 @@
         ['İkamet şartı', rules.residency_requirement], ['Cinsiyet', rules.gender],
         ['Ehliyet', list(rules.driving_license)]
       ];
-      const grid = el('div', null, 'detail-facts');
+      const grid = el('div', null, 'detail-facts detail-facts-modern');
       facts.forEach(([label, value]) => {
         if (value == null || value === '' || /^kurum bilgisi ilan detayında doğrulanacak$/i.test(String(value)) || /^belirtilmemiş$/i.test(String(value))) return;
         const fact = el('div', null, 'fact');
         fact.append(el('span', label), el('strong', value == null || value === '' ? 'Belirtilmemiş' : value));
         grid.append(fact);
       });
-      if (grid.childElementCount) root.append(grid);
+      if (grid.childElementCount) {
+        const factsWrap = el('section', null, 'detail-overview');
+        factsWrap.append(el('div', 'İLANIN ÖNE ÇIKAN BİLGİLERİ', 'detail-section-kicker'));
+        factsWrap.append(el('h2', 'İlan özeti'));
+        factsWrap.append(grid);
+        root.append(factsWrap);
+      }
       const descriptionSection = el('section', null, 'dynamic-detail-section');
-      descriptionSection.append(el('h2', 'KamuPusula’nın özgün ilan özeti'));
+      descriptionSection.classList.add('detail-editorial-card');
+      descriptionSection.append(el('div', 'KAMUPUSULA EDİTÖR NOTU', 'detail-section-kicker'));
+      descriptionSection.append(el('h2', 'İlanın kısa özeti'));
       const descriptionBody = el('div', null, 'listing-description-html');
       const rawDescription = String(item.description || '');
       const parsedDescription = new DOMParser().parseFromString(rawDescription, 'text/html');
@@ -175,7 +184,7 @@
         applicationSection.append(a);
         root.append(applicationSection);
       }
-      const back = el('a', '← Güncel ilanlara dön', 'text-link');
+      const back = el('a', '← Güncel ilanlara dön', 'text-link detail-back-link');
       back.href = '/ilanlar/'; root.append(back);
     } catch (error) {
       root.textContent = error.message || 'İlan bilgileri yüklenemedi.';
