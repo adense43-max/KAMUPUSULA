@@ -26,7 +26,7 @@ _HEADERS = {
     "Content-Type": "application/json",
     "Origin": SITE_URL,
     "Referer": LIST_URL,
-    "User-Agent": "KamuPusula/1.0 (+public Kariyer Kapısı listing index)",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
     "Accept": "application/json, text/plain, */*",
     "Accept-Language": "tr-TR,tr;q=0.9",
 }
