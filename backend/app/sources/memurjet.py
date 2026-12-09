@@ -166,25 +166,38 @@ def _list_page(url):
     page.feed(_get(url))
     page.close()
     links, seen, next_pages = [], set(), []
-    for href, label in page.links:
-        absolute = urljoin(BASE_URL, href)
-        clean_label = _clean(label)
-        is_notice = bool(re.search(r"al[ıi]m[ıi]?|alacak|personel|memur|i[sş]çi|zab[ıi]ta|öğretim (?:üyesi|elemanı)", clean_label, re.I))
-        is_category = bool(re.search(r"(?:il|şehir|kurum|pozisyon)\s+i[sş] ilanlar[ıi]$", clean_label, re.I))
-        if _listing_url(absolute) and absolute not in seen and clean_label and is_notice and not is_category:
-            seen.add(absolute)
-            links.append((absolute, clean_label))
+    current = int(parse_qs(urlparse(url).query).get("sayfa", ["1"])[0] or 1)
+    indexed = []
+    pagination_indexes = []
+    for index, (href, label) in enumerate(page.links):
+        absolute = urljoin(BASE_URL, href or "")
         parsed = urlparse(absolute)
         if parsed.hostname in HOSTS:
             for key in ("sayfa", "page", "paged"):
                 for number in parse_qs(parsed.query).get(key, []):
-                    if number.isdigit(): next_pages.append(int(number))
+                    if number.isdigit():
+                        page_number = int(number)
+                        next_pages.append(page_number)
+                        if page_number > current:
+                            pagination_indexes.append(index)
+        if re.search(r"sonraki\s+\d+\s+ilan", str(label or ""), re.I):
+            pagination_indexes.append(index)
+        indexed.append((absolute, label))
+    # The open-list cards end at the next-page control. The page may then
+    # append recently closed notices, which must not be re-imported as open jobs.
+    cutoff = min(pagination_indexes) if pagination_indexes else len(indexed)
+    for absolute, label in indexed[:cutoff]:
+        clean_label = _clean(label)
+        is_notice = bool(re.search(r"al[ıi]m[ıi]?|alacak|personel|memur|i[sş]çi|zab[ıi]ta|öğretim (?:üyesi|elemanı)", clean_label, re.I))
+        is_closed = bool(re.search(r"başvuru(?:su)?\s+(?:süresi\s+)?sona\s+erdi|başvurular\s+kapandı|başvuru\s+kapandı", clean_label, re.I))
+        is_category = bool(re.search(r"(?:il|şehir|kurum|pozisyon)\s+i[sş] ilanlar[ıi]$", clean_label, re.I))
+        if _listing_url(absolute) and absolute not in seen and clean_label and is_notice and not is_closed and not is_category:
+            seen.add(absolute)
+            links.append((absolute, clean_label))
     count_match = re.search(r"(\d[\d.,]*)\s+başvurusu\s+açık\s+ilan", " ".join(page._all), re.I)
     total = int(re.sub(r"\D", "", count_match.group(1))) if count_match else None
-    current = int(parse_qs(urlparse(url).query).get("sayfa", ["1"])[0] or 1)
     next_page = min((number for number in next_pages if number > current), default=current)
     return links, next_page, total
-
 
 def _date(value):
     value = str(value or "")
