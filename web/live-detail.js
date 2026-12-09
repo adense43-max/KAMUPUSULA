@@ -238,6 +238,34 @@
     const extracted=extractNoticePositions(item);
     const source=sourceFacts(item);
     const details=Array.isArray(rules.position_details)?rules.position_details:[];
+    // When the source parser has preserved the original table rows, keep them
+    // together in a real table instead of turning each cell into a separate card.
+    if(details.length&&details.every(row=>row&&typeof row==='object'&&row.position)){
+      const heading=document.createElement('h2');heading.textContent='Pozisyonlar ve kadrolar';
+      const intro=document.createElement('p');intro.className='position-section-intro';
+      intro.textContent=details.length+' pozisyon · '+details.reduce((sum,row)=>sum+(Number(row.vacancy_count)||0),0)+' kadro';
+      const wrap=document.createElement('div');wrap.className='position-table-wrap';wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Pozisyon ve kadro tablosu');wrap.tabIndex=0;
+      const table=document.createElement('table');table.className='position-source-table';
+      const headers=['Ünvan','Kadro','Öğrenim','Bölüm / aranan şartlar','KPSS puan türü','Asgari puan'];
+      const thead=document.createElement('thead'),headRow=document.createElement('tr');
+      headers.forEach(label=>{const th=document.createElement('th');th.scope='col';th.textContent=label;headRow.append(th)});
+      thead.append(headRow);table.append(thead);
+      const tbody=document.createElement('tbody');
+      details.forEach(row=>{
+        const tr=document.createElement('tr');
+        const values=[
+          row.position,
+          row.vacancy_count,
+          list(row.education_levels||row.education||row.required_education),
+          list(row.departments||row.department||row.duty||row.description),
+          list(row.kpss_score_types||row.exam_type||row.score_types),
+          row.kpss_min_score??row.minimum_kpss_score??row.minimum_score??''
+        ];
+        values.forEach((value,index)=>{const td=document.createElement('td');td.textContent=value==null||value===''?'—':String(value);if(index===1)td.className='position-table-quota';tr.append(td)});
+        tbody.append(tr);
+      });
+      table.append(tbody);wrap.append(table);content.append(heading,intro,wrap);target.replaceChildren(...content.childNodes);return;
+    }
     if(source.has_position_table&&!extracted.length&&!details.length){
       const heading=document.createElement('h2');heading.textContent='Kadro ve bölüm tablosu';
       const note=document.createElement('p');note.className='position-section-intro';
