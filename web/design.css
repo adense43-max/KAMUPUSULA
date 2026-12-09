@@ -664,3 +664,6 @@ button,.job-actions a,.job-actions button,.filter-extra button,.nav-link,.mobile
   .ai-summary-panel .notice-inline-facts{grid-template-columns:minmax(0,1fr)}
   #live-position-section h2,#live-rules h2,#live-application-method h2{font-size:17px}
 }
+
+/* Variable source detail cards (e.g. MemurJet) */
+.source-detail-cards{display:grid;grid-template-columns:1fr;gap:12px;margin:14px 0 20px}.source-detail-card{min-width:0;padding:16px 18px;border:1px solid var(--border,#dce3eb);border-radius:14px;background:var(--surface,#fff);overflow-wrap:anywhere}.source-detail-card h3{margin:0 0 10px;font-size:16px;line-height:1.4}.source-detail-card p{margin:7px 0;line-height:1.65;white-space:normal}.source-detail-card ul{margin:8px 0 0;padding-left:20px}.source-detail-card li{margin:7px 0;line-height:1.6}.source-detail-card a{overflow-wrap:anywhere}.source-detail-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.source-detail-fact{display:flex;flex-direction:column;gap:4px;padding:10px;border-radius:10px;background:var(--page,#f6f8fb)}.source-detail-fact b{font-size:12px;color:var(--muted,#64748b)}.source-detail-fact span{font-size:14px;line-height:1.5}@media(max-width:600px){.source-detail-facts{grid-template-columns:1fr}.source-detail-card{padding:14px}}
