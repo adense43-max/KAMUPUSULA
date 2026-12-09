@@ -1661,8 +1661,18 @@ def _run_memurjet_scan(job_id):
         report_progress({"stage":"connecting","progress":2,"completed":0,"total":0})
         candidates = fetch_memurjet_announcements(progress_callback=report_progress)
         report_progress({"stage":"saving","progress":92,"completed":0,"total":len(candidates)})
-        result = _ingest_candidates(candidates, MEMURJET_SOURCE_NAME, progress_callback=report_progress)
-        # Hazır makaleler kaynak taramasından sonra hem onaylı hem bekleyen ilanlara atanır.
+        result = _ingest_candidates(candidates, MEMURJET_SOURCE_NAME,
+                                    progress_callback=report_progress, auto_publish=True)
+        # This source is configured for automatic publication. Promote only its
+        # previously pending records; never revive listings rejected by an admin.
+        with connect() as db:
+            promoted = db.execute(
+                "UPDATE listings SET status='approved' WHERE status='pending' AND source_name=?",
+                (MEMURJET_SOURCE_NAME,)
+            ).rowcount
+        result["previously_pending_auto_published"] = promoted
+        # Articles are assigned after ingestion; quality findings are logged,
+        # but do not block publication.
         assign_editorial_pool_slots()
         result["article_matching"] = editorial_article_metrics()
         source = memurjet_source_status()
