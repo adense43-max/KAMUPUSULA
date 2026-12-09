@@ -458,10 +458,9 @@ def fetch_memurjet_announcements(progress_callback=None):
                 except Exception: pass
             time.sleep(0.5)
         if discovered_page <= page_number:
-            if has_more:
+            if has_more and (expected_total is None or len(seen_urls) < expected_total):
                 errors.append(f"Liste sayfası {page_number}: kaynak daha fazla ilan olduğunu bildiriyor ancak herkese açık bir sonraki sayfa bağlantısı bulunamadı.")
-                break
-            page_number += 1
+            break
         else:
             page_number = discovered_page
         time.sleep(0.4)
