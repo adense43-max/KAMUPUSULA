@@ -496,6 +496,18 @@ def _extract_position_details(position_section):
         for key in ("education_levels", "departments", "kpss_score_types"):
             if current[key]:
                 record[key] = list(dict.fromkeys(current[key]))
+        joined = " ".join(current.get("_raw", []))
+        # Source cards sometimes place the score type and its numeric threshold
+        # in adjacent spans (for example, separate "P94" and "50" blocks).
+        if current["kpss_min_score"] is None:
+            compact = re.search(r"\\b(P\\d{1,3})\\s*(?:≥|>=|>|en az|asgari|taban|minimum|:)?\\s*(\\d{2,3})\\b", joined, re.I)
+            if compact:
+                code = compact.group(1).upper()
+                if code not in record.get("kpss_score_types", []):
+                    record.setdefault("kpss_score_types", []).append(code)
+                score = int(compact.group(2))
+                if 0 <= score <= 100:
+                    record["kpss_min_score"] = str(score)
         if current["kpss_min_score"] is not None:
             record["kpss_min_score"] = current["kpss_min_score"]
         entries.append(record)
@@ -505,11 +517,12 @@ def _extract_position_details(position_section):
             finish()
             current = {
                 "position": value, "education_levels": [], "departments": [],
-                "kpss_score_types": [], "kpss_min_score": None,
+                "kpss_score_types": [], "kpss_min_score": None, "_raw": [],
             }
             continue
         if current is None:
             continue
+        current["_raw"].append(value)
         score_matches = re.finditer(
             r"(?<![A-Z0-9])(P\d{1,3})(?![A-Z0-9])\s*(?:(?:puan(?:ı)?|puan türü)\s*)?(?:≥|>=|>|en az|asgari|taban|minimum)\s*(\d{2,3}(?:[.,]\d+)?)",
             value, re.I
@@ -638,6 +651,17 @@ def _detail(url, listing_title):
                 positions.append(value)
         positions = list(dict.fromkeys(positions))
     position_details = _extract_position_details(position_section)
+    position_rules = {}
+    if position_details:
+        position_rules["position_details"] = position_details
+        position_score_types = list(dict.fromkeys(
+            score for item in position_details for score in item.get("kpss_score_types", [])
+        ))
+        if position_score_types:
+            position_rules["kpss_score_types"] = position_score_types
+        position_scores = [item.get("kpss_min_score") for item in position_details if item.get("kpss_min_score") not in (None, "")]
+        if position_scores:
+            position_rules["kpss_min_score"] = position_scores[0] if len(position_details) == 1 else "Kadroya göre"
     official_links = []
     application_links = []
     for link in links:
@@ -765,7 +789,7 @@ def _detail(url, listing_title):
         "application_start_date": application_start,
         "application_end_date": application_end,
         "positions": list(dict.fromkeys(positions))[:100],
-        "eligibility_rules": ({"position_details": position_details} if position_details else {}),
+        "eligibility_rules": position_rules,
         "city": city,
         "recruitment_type": recruitment_type,
         "vacancy_count": vacancy_count,
