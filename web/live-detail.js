@@ -276,13 +276,17 @@
       if(rows.length){
         const h=document.createElement('h2');h.textContent='Pozisyon bilgileri';content.append(h);
         const cards=document.createElement('div');cards.className='position-detail-list';
-        rows.forEach(values=>{
-          const card=document.createElement('article');card.className='position-detail-card';
-          const title=document.createElement('h3');title.textContent=values[0];card.append(title);
+        rows.forEach((values,index)=>{
+          const card=document.createElement('details');card.className='position-detail-card position-accordion';
+          const summary=document.createElement('summary');
+          const title=document.createElement('span');title.textContent=values[0];
+          const quota=document.createElement('b');quota.textContent=values[1]&&values[1]!=='Belirtilmemiş'?String(values[1])+' kontenjan':'Pozisyon ayrıntıları';
+          summary.append(title,quota);
+          const body=document.createElement('div');body.className='position-condition';
           [['Kontenjan',values[1]],['Öğrenim',values[2]],['Sınav / KPSS',values[3]],['Asgari KPSS',values[4]],['Görev yeri',values[5]],['Özel şartlar',values[6]],['Tercih sebepleri',values[7]]].filter(([,value])=>value&&String(value).trim()).forEach(([label,value])=>{
-            const p=document.createElement('p');p.className='position-meta';const b=document.createElement('b');b.textContent=label+': ';p.append(b,document.createTextNode(String(value)));card.append(p);
+            const p=document.createElement('p');p.className='position-meta';const b=document.createElement('b');b.textContent=label+': ';p.append(b,document.createTextNode(String(value)));body.append(p);
           });
-          cards.append(card);
+          card.append(summary,body);cards.append(card);
         });
         content.append(cards);
       }
