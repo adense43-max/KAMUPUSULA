@@ -329,6 +329,47 @@
     });
     details.append(summary,ul);current.replaceWith(details);
   }
+  function updateSourceCards(item){
+    const target=$('#live-source-cards');if(!target)return;
+    const data=item.source_details&&typeof item.source_details==='object'?item.source_details:{};
+    const sections=Array.isArray(data.sections)?data.sections:[];
+    const facts=data.facts&&typeof data.facts==='object'?data.facts:{};
+    const links=Array.isArray(data.application_links)?data.application_links:[];
+    const fragment=document.createDocumentFragment();
+    const heading=document.createElement('h2');heading.textContent='İlanın diğer bilgi kartları';
+    const cards=document.createElement('div');cards.className='source-detail-cards';
+    const labels={kpss:'KPSS bilgileri',work_type:'Çalışma şekli',vacancy_count:'Kontenjan',city:'Çalışma yeri',recruitment_type:'İstihdam türü',application_start_date:'Başvuru başlangıcı',application_end_date:'Son başvuru'};
+    const overview=Object.entries(facts).filter(([key,value])=>value!==null&&value!==''&&key!=='vacancy_count'&&key!=='city'&&key!=='recruitment_type'&&key!=='application_start_date'&&key!=='application_end_date');
+    if(overview.length){
+      const card=document.createElement('article');card.className='source-detail-card';
+      const h=document.createElement('h3');h.textContent='Ek ilan bilgileri';card.append(h);
+      const grid=document.createElement('div');grid.className='source-detail-facts';
+      overview.forEach(([key,value])=>{const row=document.createElement('div');row.className='source-detail-fact';const b=document.createElement('b');b.textContent=labels[key]||key.replace(/_/g,' ');const span=document.createElement('span');span.textContent=Array.isArray(value)?value.join(', '):String(value);row.append(b,span);grid.append(row)});
+      card.append(grid);cards.append(card);
+    }
+    sections.forEach(section=>{
+      if(!section||!String(section.title||'').trim()||!Array.isArray(section.content))return;
+      const values=section.content.map(value=>String(value||'').trim()).filter(Boolean);
+      if(!values.length)return;
+      const card=document.createElement('article');card.className='source-detail-card';
+      const h=document.createElement('h3');h.textContent=section.title;card.append(h);
+      const listLike=/pozisyon|kadro|şart|belge|dikkat|sık sorulan|diğer açıklama/i.test(section.title);
+      if(listLike&&values.length>1){
+        const ul=document.createElement('ul');values.forEach(value=>{const li=document.createElement('li');li.textContent=value;ul.append(li)});card.append(ul);
+      }else{
+        values.forEach(value=>{const p=document.createElement('p');p.textContent=value;card.append(p)});
+      }
+      cards.append(card);
+    });
+    const safeLinks=links.map(link=>({label:String(link&&link.label||'Başvuru bağlantısı'),url:safeUrl(link&&link.url)})).filter(link=>link.url);
+    if(safeLinks.length){
+      const card=document.createElement('article');card.className='source-detail-card';
+      const h=document.createElement('h3');h.textContent='İlgili başvuru bağlantıları';card.append(h);
+      const ul=document.createElement('ul');safeLinks.forEach(link=>{const li=document.createElement('li'),a=document.createElement('a');a.href=link.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=link.label||'Başvuru sayfasını aç';li.append(a);ul.append(li)});card.append(ul);cards.append(card);
+    }
+    if(!cards.childElementCount){target.replaceChildren();return}
+    fragment.append(heading,cards);target.replaceChildren(fragment);
+  }
   function updateSources(item,links){
     const box=$('#live-source-box');if(!box)return;
     if(!links.length){box.replaceChildren();return}
@@ -353,7 +394,7 @@
   function apply(item){
     const rules=item.eligibility_rules&&typeof item.eligibility_rules==='object'?item.eligibility_rules:{};
     const links=officialSources(item);
-    updateSummary(item,links);updateFacts(item,rules);updatePositions(item,rules);
+    updateSummary(item,links);updateFacts(item,rules);updatePositions(item,rules);updateSourceCards(item);
     updateRules(rules,item);updateEvidence(item);updateSources(item,links);updateApplication(item,rules);
   }
   let signature='';
@@ -361,7 +402,7 @@
     try{
       const response=await fetch(api+'/listings/'+listingId,{cache:'no-store'});if(!response.ok)return;
       const item=await response.json();if(!item||Number(item.id)!==listingId)return;
-      const next=JSON.stringify([item.ai_readable_content,item.description,item.requirements,item.ai_evidence,item.city,item.vacancy_count,item.institution,item.institution_type,item.recruitment_type,item.announcement_start_date,item.application_start_date,item.application_end_date,item.deadline,item.positions,item.eligibility_rules,item.source_links,item.application_method]);
+      const next=JSON.stringify([item.ai_readable_content,item.description,item.requirements,item.ai_evidence,item.city,item.vacancy_count,item.institution,item.institution_type,item.recruitment_type,item.announcement_start_date,item.application_start_date,item.application_end_date,item.deadline,item.positions,item.eligibility_rules,item.source_links,item.application_method,item.source_details]);
       if(next!==signature){signature=next;apply(item)}
     }catch(e){}
   }
