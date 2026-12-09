@@ -1633,7 +1633,8 @@ def _ingest_candidates(candidates, source_label, progress_callback=None, force_s
             "analysis_mode":"rule_based" + ("+optional_ai" if ai_enabled() else ""),
             "rule_based_candidates_attempted":rule_based_attempted,
             "rule_based_candidates_enriched":rule_based_enriched,
-            "status_counts":counts,"approval_required":not auto_publish,"published_automatically":inserted if auto_publish else 0}
+            "status_counts":counts,"approval_required":not auto_publish,"published_automatically":inserted if auto_publish else 0,
+            "inserted_published":inserted if auto_publish else 0}
 
 def _listing_status_counts():
     with connect() as db:
