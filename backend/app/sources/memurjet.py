@@ -208,10 +208,14 @@ def _list_page(url):
         if _listing_url(absolute) and absolute not in seen and clean_label and is_notice and not is_closed and not is_category:
             seen.add(absolute)
             links.append((absolute, clean_label))
-    count_match = re.search(r"(\d[\d.,]*)\s+başvurusu\s+açık\s+ilan", " ".join(page._all), re.I)
+    page_text = " ".join(page._all)
+    count_match = re.search(r"başvurusu\s+açık\s+ilan\s+(\d[\d.,]*)", page_text, re.I)
+    if not count_match:
+        count_match = re.search(r"(\d[\d.,]*)\s+başvurusu\s+açık\s+ilan", page_text, re.I)
     total = int(re.sub(r"\D", "", count_match.group(1))) if count_match else None
     next_page = min((number for number in next_pages if number > current), default=current)
-    return links, next_page, total
+    has_more = "daha fazla ilan göster" in page_text.casefold()
+    return links, next_page, total, has_more
 
 def _date(value):
     value = str(value or "")
@@ -415,7 +419,7 @@ def fetch_memurjet_announcements(progress_callback=None):
     while page_number <= MAX_PAGES and len(candidates) < MAX_LISTINGS:
         page_url = BASE_URL if page_number == 1 else f"{BASE_URL}?sayfa={page_number}"
         try:
-            links, discovered_page, total = _list_page(page_url)
+            links, discovered_page, total, has_more = _list_page(page_url)
         except Exception as exc:
             errors.append(f"Liste sayfası {page_number}: {type(exc).__name__}: {str(exc)[:240]}")
             break
@@ -437,10 +441,15 @@ def fetch_memurjet_announcements(progress_callback=None):
                 except Exception: pass
             time.sleep(0.25)
         if discovered_page <= page_number:
+            if has_more:
+                errors.append(f"Liste sayfası {page_number}: kaynak daha fazla ilan olduğunu bildiriyor ancak herkese açık bir sonraki sayfa bağlantısı bulunamadı.")
+                break
             page_number += 1
         else:
             page_number = discovered_page
         time.sleep(0.2)
+    if expected_total is not None and len(seen_urls) < expected_total and not any("daha fazla ilan" in error for error in errors):
+        errors.append(f"Kaynak {expected_total} açık ilan bildiriyor; yalnızca {len(seen_urls)} ilan bağlantısı bulundu. Tarama eksik olabilir.")
     if not candidates and errors:
         _LAST_STATUS = {"status":"failed","checked_at":checked,"found":0,"pages_checked":pages_checked,"errors":errors[:30]}
         raise RuntimeError("MemurJet ilanları alınamadı: " + " | ".join(errors[:5]))
