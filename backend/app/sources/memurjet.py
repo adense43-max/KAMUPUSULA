@@ -452,19 +452,35 @@ def _detail(url, listing_title):
     facts["application_start_date"] = application_start
     facts["application_end_date"] = application_end
     facts["vacancy_count"] = vacancy_count
-    # A concise KamuPusula editorial summary: actionable, factual and distinct
-    # from the source's prose. Detailed source cards remain separately available.
+    # Original KamuPusula editorial copy, composed only from verified source facts.
+    # Source cards remain separately available as attributed detail.
     summary_parts = []
-    if vacancy_count: summary_parts.append(f"Bu duyuruda toplam {vacancy_count} kişilik alım bulunuyor.")
-    if facts.get("recruitment_type"): summary_parts.append(f"İstihdam türü: {facts['recruitment_type']}.")
-    if facts.get("city"): summary_parts.append(f"Görev yeri: {facts['city']}.")
-    if application_start or application_end:
-        period = "Başvuru takvimi"
-        if application_start: period += f" {application_start}"
-        if application_end: period += f" – {application_end}"
-        summary_parts.append(period + ".")
-    if positions: summary_parts.append("İlan sayfasında listelenen pozisyonlar: " + ", ".join(positions[:8]) + ".")
-    summary_parts.append("Başvuru yapmadan önce pozisyonunuza ait eğitim, bölüm, puan ve özel şartları aşağıdaki kartlardan kontrol edin; son ve bağlayıcı bilgi kurumun resmî duyurusudur.")
+    opening = [_clean(title)] if _clean(title) else []
+    if vacancy_count: opening.append(f"{vacancy_count} kişilik alım")
+    if facts.get("recruitment_type"): opening.append(facts["recruitment_type"] + " statüsünde")
+    if positions: opening.append("pozisyonlar: " + ", ".join(positions[:5]))
+    if len(opening) > 1:
+        summary_parts.append("Bu duyuru " + "; ".join(opening) + " için yayımlandı.")
+    else:
+        summary_parts.append("Bu duyuru, kamu personeli alımına ilişkin başvuru koşullarını ve kadro bilgilerini içeriyor.")
+    if facts.get("city"): summary_parts.append(f"Görev yeri bilgisi: {facts['city']}.")
+    if facts.get("kpss_score_type") or facts.get("kpss_min_score") or facts.get("kpss_year"):
+        kpss_parts = []
+        if facts.get("kpss_score_type"): kpss_parts.append(f"{facts['kpss_score_type']} puan türü")
+        if facts.get("kpss_min_score"): kpss_parts.append(f"en az {facts['kpss_min_score']} puan")
+        if facts.get("kpss_year"): kpss_parts.append(f"{facts['kpss_year']} KPSS")
+        summary_parts.append("KPSS değerlendirmesinde belirtilen koşul: " + ", ".join(kpss_parts) + ".")
+    elif facts.get("kpss"):
+        summary_parts.append(f"Kaynak ilanda KPSS koşulu bulunuyor: {facts['kpss']}. Puan türü veya alt sınır açıkça ayrıştırılamadı.")
+    if application_start and application_end:
+        summary_parts.append(f"Başvurular {application_start} – {application_end} tarihleri arasında yapılacak.")
+    elif application_end:
+        summary_parts.append(f"Başvuru için son tarih {application_end} olarak belirtilmiş.")
+    elif application_start:
+        summary_parts.append(f"Başvuru başlangıcı {application_start}; son tarih kaynak sayfada doğrulanamadı.")
+    else:
+        summary_parts.append("Başvuru takvimi kaynak sayfadan kesin olarak doğrulanamadı; başvuru öncesinde kurum duyurusu kontrol edilmeli.")
+    summary_parts.append("Adayların yalnızca genel ilana göre değil, başvuracakları kadronun öğrenim düzeyi, bölüm ve özel şartlarına göre değerlendirme yapması önemlidir. Son karar ve bağlayıcı koşullar kurumun resmî duyurusudur.")
     editorial_summary = " ".join(summary_parts)
     candidate_checklist = []
     if positions:
