@@ -1207,7 +1207,7 @@ def submit_listing(payload: ListingCreate, request: Request, x_admin_token: str 
             (title,institution,description,source_url,last_checked_at,deadline,status,eligibility_rules,
              city,institution_type,recruitment_type,vacancy_count,application_method,pdf_url,
              announcement_start_date,application_start_date,application_end_date,positions,ai_readable_content)
-            VALUES(?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?)""",
+            VALUES(?,?,?,?,?,?,'approved',?,?,?,?,?,?,?,?,?,?,?,?)""",
             (payload.title, payload.institution, description, str(payload.source_url),
              payload.last_checked_at, payload.deadline, rules_value,
              payload.city, payload.institution_type, payload.recruitment_type, payload.vacancy_count,
