@@ -169,7 +169,7 @@ def _extract_article(url, label=""):
     title = title[:240]
     institution = _pick(text, [
         r"(?:Kurum|İdare|İşveren)\s*[:：]\s*([^\n]{3,180})",
-        r"^([A-ZÇĞİÖŞÜ][^\n]{2,100}(?:Bakanlığı|Başkanlığı|Üniversitesi|Belediyesi|Genel Müdürlüğü))"
+        r"^([A-ZÇĞİÖŞÜ][^\n]{2,120}(?:Bakanlığı|Başkanlığı|Üniversitesi|Belediyesi|Genel Müdürlüğü|Kalkınma Ajansı|İl Özel İdaresi|Genel Sekreterliği|Müdürlüğü))"
     ])
     if not institution:
         institution = next((v for _, v in blocks if re.search(r"(?:Bakanlığı|Başkanlığı|Üniversitesi|Belediyesi|Genel Müdürlüğü)", v, re.I) and len(v) < 180), None)
@@ -179,10 +179,14 @@ def _extract_article(url, label=""):
         end = _pick(text, [r"son başvuru[^\n]{0,30}?((?:\d{1,2}[./-]\d{1,2}[./-]20\d{2})|(?:\d{1,2}\s+[a-zçğıöşü]+\s+20\d{2}))"])
     start_date, end_date = _date(start), _date(end)
     score_types = sorted(set("P" + x for x in re.findall(r"\bKPSS\s*P\s*(\d{1,3})\b", text, re.I)))
-    minimum = _pick(text, [
-        r"(?:en az|asgari|minimum)\s*(\d{2,3})(?:[,.]\d+)?\s*(?:KPSS\s*)?(?:puan)?",
-        r"KPSS[^\n]{0,80}?\b(\d{2,3})\s*puan"
-    ], lambda x: int(re.search(r"\d{2,3}", x).group()))
+    # Keep a single eligibility threshold only when the article states one.
+    # Multiple scores usually belong to different positions and must not be
+    # collapsed into one misleading minimum.
+    kpss_thresholds = sorted({
+        int(value) for line in text.splitlines() if re.search(r"KPSS", line, re.I)
+        for value in re.findall(r"(?:en az|asgari|minimum)\s*(\d{2,3})", line, re.I)
+    })
+    minimum = kpss_thresholds[0] if len(kpss_thresholds) == 1 else None
     age_min = _pick(text, [r"(?:en az|asgari)\s*(\d{1,2})\s*yaş", r"(\d{1,2})\s*yaşını tamamlamış"])
     age_max = _pick(text, [r"(?:en fazla|azami|üst yaş sınırı)\s*(\d{1,2})\s*yaş", r"(\d{1,2})\s*yaşını doldurmamış"])
     education = []
@@ -191,14 +195,34 @@ def _extract_article(url, label=""):
     cities = ["Adana","Adıyaman","Afyonkarahisar","Ağrı","Aksaray","Amasya","Ankara","Antalya","Ardahan","Artvin","Aydın","Balıkesir","Bartın","Batman","Bayburt","Bilecik","Bingöl","Bitlis","Bolu","Burdur","Bursa","Çanakkale","Çankırı","Çorum","Denizli","Diyarbakır","Edirne","Elazığ","Erzincan","Erzurum","Eskişehir","Gaziantep","Giresun","Gümüşhane","Hakkâri","Hatay","Iğdır","Isparta","İstanbul","İzmir","Kahramanmaraş","Karabük","Karaman","Kars","Kastamonu","Kayseri","Kırıkkale","Kırklareli","Kırşehir","Kilis","Kocaeli","Konya","Kütahya","Malatya","Manisa","Mardin","Mersin","Muğla","Muş","Nevşehir","Niğde","Ordu","Osmaniye","Rize","Sakarya","Samsun","Siirt","Sinop","Sivas","Şanlıurfa","Şırnak","Tekirdağ","Tokat","Trabzon","Tunceli","Uşak","Van","Yalova","Yozgat","Zonguldak"]
     city_hits = [c for c in cities if re.search(r"\b" + re.escape(c) + r"\b", text, re.I)]
     vacancy = _pick(text, [r"(\d[\d.]*)\s+(?:kişi|personel|kadro|işçi)\s+al", r"toplam\s+(\d[\d.]*)\s+(?:kişi|personel|kadro)"], lambda x: int(x.replace(".","")))
+    role_mentioned = bool(re.search(
+        r"\b(?:personel|memur|işçi|zabıta|itfaiye(?: eri)?|mühendis|uzman(?: yardımcısı| erbaş)?|kontrolör|stajyer|polis|jandarma|sağlıkçı|öğretim üyesi|öğretim elemanı|tekniker|teknisyen|şoför|büro personeli|destek personeli|servis personeli|pasta ustası|güvenlik görevlisi|temizlik görevlisi)\b",
+        text, re.I))
+    recruitment_action = bool(re.search(
+        r"\b(?:alacak|alıyor|alınacak|alımı|alımına|alım yapılacak|istihdam edecek|başvuru(?:ları)?|başvurularını|kadro|kontenjan)\b",
+        text, re.I))
+    specific_detail = bool(vacancy is not None or start_date or end_date or score_types
+                           or kpss_thresholds or age_min or age_max or education)
+    generic_title = bool(re.search(r"maaş|hesaplama|takvim|açıklama|akademi|aday|sınav|sonuç|duyuru", title, re.I))
+    # Category sidebars and general news often contain recruitment words.
+    # Only keep articles that identify a job family, an actual hiring action,
+    # and at least one concrete vacancy/eligibility/date detail.
+    if not (role_mentioned and recruitment_action and specific_detail):
+        return None
+    if generic_title and vacancy is None:
+        return None
     recruitment_type = next((v for k,v in (("sözleşmeli","Sözleşmeli Personel"),("sürekli işçi","İşçi"),("işçi","İşçi"),("memur","Memur"),("öğretim elemanı","Akademik Personel")) if k in text.casefold()), "Personel Alımı")
     official_url = next((urljoin(url, href) for href, label_text in parser.links
                           if href and urlparse(urljoin(url, href)).scheme == "https"
-                          and any(x in urlparse(urljoin(url, href)).hostname.lower() for x in ("gov.tr","edu.tr"))
+                          and ((urlparse(urljoin(url, href)).hostname or "").lower().rstrip(".") == "gov.tr"
+                               or (urlparse(urljoin(url, href)).hostname or "").lower().rstrip(".").endswith(".gov.tr")
+                               or (urlparse(urljoin(url, href)).hostname or "").lower().rstrip(".") == "edu.tr"
+                               or (urlparse(urljoin(url, href)).hostname or "").lower().rstrip(".").endswith(".edu.tr"))
                           and ("resm" in label_text.casefold() or "kurum" in label_text.casefold() or "ilan" in label_text.casefold())), None)
     rules = {}
     if score_types: rules["kpss_score_types"] = score_types
     if minimum is not None: rules["kpss_min_score"] = minimum
+    elif kpss_thresholds: rules["kpss_min_scores_mentioned"] = kpss_thresholds
     if education: rules["education_levels"] = education
     if age_min: rules["age_min"] = int(age_min)
     if age_max: rules["age_max"] = int(age_max)
@@ -209,6 +233,7 @@ def _extract_article(url, label=""):
     if vacancy is not None: parts.append(f"İlanda belirtilen toplam kontenjan {vacancy} kişidir.")
     if score_types: parts.append("KPSS puan türleri: " + ", ".join(score_types) + ".")
     if minimum is not None: parts.append(f"Metinde belirtilen asgari KPSS puanı {minimum}.")
+    elif kpss_thresholds: parts.append("Metinde farklı pozisyonlara ait KPSS eşikleri var: " + ", ".join(map(str, kpss_thresholds)) + "; pozisyon bazında resmî ilandan kontrol edilmelidir.")
     if education: parts.append("Eğitim düzeyleri: " + ", ".join(education) + ".")
     if city_hits: parts.append("Metinde geçen görev yeri/şehirler: " + ", ".join(city_hits[:12]) + ".")
     if start_date or end_date: parts.append(f"Başvuru takvimi: {start_date or 'belirtilmemiş'} – {end_date or 'belirtilmemiş'}.")
@@ -262,6 +287,7 @@ def fetch_kamu1_announcements(progress_callback=None, max_articles=MAX_ARTICLES)
         "last_checked_at": datetime.now(timezone.utc).isoformat(),
         "last_result": "success" if candidates and not errors else ("partial" if candidates else "error"),
         "candidates_found": len(candidates), "total_count": len(links),
+        "filtered_non_recruitment": max(0, len(links) - len(candidates) - len(errors)),
         "pages_checked": 1, "pages_expected": 1,
         "error": " | ".join(errors[:10]) if errors else None,
     })
