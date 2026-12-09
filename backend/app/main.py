@@ -11,7 +11,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from starlette.middleware.sessions import SessionMiddleware
 import hmac
+import hashlib
+import unicodedata
 import uuid
+import time
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
@@ -1158,6 +1161,151 @@ def get_listing_detail(listing_id: int):
                           "last_checked_at":item.get("last_checked_at")})
         item["source_links"]=links
         return item
+
+
+
+def _comment_normalize(value: str) -> str:
+    value = str(value or "").casefold().translate(str.maketrans({"ı":"i","ğ":"g","ü":"u","ş":"s","ö":"o","ç":"c"}))
+    value = unicodedata.normalize("NFKD", value)
+    value = "".join(ch for ch in value if not unicodedata.combining(ch))
+    return re.sub(r"[^a-z0-9]+", " ", value).strip()
+
+
+_COMMENT_FLAG_TERMS = {
+    "amk", "aq", "mk", "siktir", "sikeyim", "sikik", "sik", "orospu",
+    "pic", "yav sak", "yavsak", "pezevenk", "kahpe", "serefsiz",
+    "gerizekali", "salak", "aptal", "haysiyetsiz", "ibne", "got",
+    "bok", "fuck", "shit", "bitch", "asshole", "motherfucker",
+}
+
+
+def _comment_moderation_reasons(body: str) -> list[str]:
+    normalized = _comment_normalize(body)
+    words = set(normalized.split())
+    reasons = []
+    if words & _COMMENT_FLAG_TERMS:
+        reasons.append("Küfür, hakaret veya argo ifade kontrolü")
+    if len(re.findall(r"https?://|www\\.", body, re.I)) > 0:
+        reasons.append("Bağlantı içeren yorum")
+    letters = [ch for ch in body if ch.isalpha()]
+    if len(letters) >= 20 and sum(ch.isupper() for ch in letters) / len(letters) > 0.72:
+        reasons.append("Aşırı büyük harf kullanımı")
+    if re.search(r"(.)\\1{7,}", body, re.I):
+        reasons.append("Tekrarlanan karakter / olası spam")
+    return reasons
+
+
+@app.get("/listings/{listing_id}/comments")
+def public_listing_comments(listing_id: int, limit: int = Query(default=50, ge=1, le=100)):
+    with connect() as db:
+        listing = db.execute("SELECT id FROM listings WHERE id=? AND status='approved'", (listing_id,)).fetchone()
+        if not listing:
+            raise HTTPException(404, "Yayımlanmış ilan bulunamadı")
+        rows = db.execute("""SELECT id,listing_id,author_name,body,created_at
+            FROM listing_comments WHERE listing_id=? AND status='published'
+            ORDER BY created_at DESC,id DESC LIMIT ?""", (listing_id, limit)).fetchall()
+        total = db.execute("SELECT COUNT(*) AS n FROM listing_comments WHERE listing_id=? AND status='published'", (listing_id,)).fetchone()
+    return {"comments": [dict(row) for row in rows], "total": int(total["n"] or 0)}
+
+
+@app.post("/listings/{listing_id}/comments", status_code=201)
+def create_listing_comment(listing_id: int, payload: dict, request: Request):
+    # The invisible website field is a honeypot for simple automated form spam.
+    if str(payload.get("website") or "").strip():
+        return {"received": True, "status": "pending", "message": "Yorumunuz alındı."}
+    name = re.sub(r"\\s+", " ", str(payload.get("name") or "").strip())
+    body = re.sub(r"\\r\\n?", "\\n", str(payload.get("body") or "")).strip()
+    if len(name) < 2 or len(name) > 40:
+        raise HTTPException(422, "İsim 2-40 karakter arasında olmalıdır.")
+    if len(body) < 5 or len(body) > 1200:
+        raise HTTPException(422, "Yorum 5-1.200 karakter arasında olmalıdır.")
+    try:
+        started = float(payload.get("form_started_at") or 0) / 1000
+    except (TypeError, ValueError):
+        started = 0
+    elapsed = time.time() - started
+    if not started or elapsed < 2.5 or elapsed > 7200:
+        raise HTTPException(400, "Yorum gönderimi doğrulanamadı. Sayfayı yenileyip tekrar deneyin.")
+    with connect() as db:
+        listing = db.execute("SELECT id FROM listings WHERE id=? AND status='approved'", (listing_id,)).fetchone()
+        if not listing:
+            raise HTTPException(404, "Yayımlanmış ilan bulunamadı")
+        ip = request.client.host if request.client else "unknown"
+        salt = os.getenv("KAMUPUSULA_COMMENT_SALT") or SESSION_SECRET
+        ip_hash = hashlib.sha256((salt + "|" + ip).encode("utf-8")).hexdigest()
+        now_dt = datetime.now(timezone.utc)
+        now = now_dt.isoformat()
+        ten_minutes = (now_dt - timedelta(minutes=10)).isoformat()
+        one_day = (now_dt - timedelta(days=1)).isoformat()
+        recent = db.execute("SELECT COUNT(*) AS n FROM listing_comments WHERE ip_hash=? AND created_at>?",
+                            (ip_hash, ten_minutes)).fetchone()
+        daily = db.execute("SELECT COUNT(*) AS n FROM listing_comments WHERE ip_hash=? AND created_at>?",
+                           (ip_hash, one_day)).fetchone()
+        if int(recent["n"] or 0) >= 3 or int(daily["n"] or 0) >= 8:
+            raise HTTPException(429, "Çok sık yorum gönderiyorsunuz. Bir süre sonra tekrar deneyin.")
+        normalized = _comment_normalize(body)
+        duplicate = db.execute("""SELECT id FROM listing_comments
+            WHERE listing_id=? AND ip_hash=? AND created_at>? AND lower(body)=lower(?) LIMIT 1""",
+            (listing_id, ip_hash, one_day, body)).fetchone()
+        if duplicate:
+            raise HTTPException(409, "Aynı yorumu tekrar gönderemezsiniz.")
+        reasons = _comment_moderation_reasons(body)
+        status = "pending" if reasons else "published"
+        cur = db.execute("""INSERT INTO listing_comments
+            (listing_id,author_name,body,status,moderation_reason,ip_hash,created_at,published_at)
+            VALUES(?,?,?,?,?,?,?,?)""",
+            (listing_id, name, body, status, "; ".join(reasons) if reasons else None,
+             ip_hash, now, now if status == "published" else None))
+    return {"received": True, "id": cur.lastrowid, "status": status,
+            "message": "Yorumunuz yönetici onayına gönderildi." if status == "pending" else "Yorumunuz yayımlandı."}
+
+
+@app.get("/admin/comments")
+def admin_listing_comments(request: Request, status: str | None = Query(default=None, pattern="^(pending|published|rejected)$")):
+    require_admin(request, None)
+    with connect() as db:
+        sql = """SELECT c.id,c.listing_id,c.author_name,c.body,c.status,c.moderation_reason,c.created_at,
+            l.title AS listing_title FROM listing_comments c
+            LEFT JOIN listings l ON l.id=c.listing_id"""
+        params = []
+        if status:
+            sql += " WHERE c.status=?"
+            params.append(status)
+        sql += " ORDER BY CASE WHEN c.status='pending' THEN 0 ELSE 1 END,c.created_at DESC,c.id DESC LIMIT 500"
+        rows = db.execute(sql, tuple(params)).fetchall()
+        counts = db.execute("""SELECT
+            SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) AS pending,
+            SUM(CASE WHEN status='published' THEN 1 ELSE 0 END) AS published,
+            SUM(CASE WHEN status='rejected' THEN 1 ELSE 0 END) AS rejected
+            FROM listing_comments""").fetchone()
+    return {"comments": [dict(row) for row in rows],
+            "counts": {key: int(counts[key] or 0) for key in ("pending","published","rejected")}}
+
+
+@app.post("/admin/comments/{comment_id}/decision")
+def decide_listing_comment(comment_id: int, payload: dict, request: Request):
+    require_admin(request, None)
+    status = str(payload.get("status") or "").strip()
+    if status not in {"published", "rejected"}:
+        raise HTTPException(422, "Yorum durumu published veya rejected olmalıdır.")
+    now = datetime.now(timezone.utc).isoformat()
+    with connect() as db:
+        cur = db.execute("""UPDATE listing_comments SET status=?,published_at=?
+            WHERE id=? AND status='pending'""",
+            (status, now if status == "published" else None, comment_id))
+    if cur.rowcount == 0:
+        raise HTTPException(404, "Bekleyen yorum bulunamadı.")
+    return {"updated": True, "status": status}
+
+
+@app.delete("/admin/comments/{comment_id}")
+def delete_listing_comment(comment_id: int, request: Request):
+    require_admin(request, None)
+    with connect() as db:
+        cur = db.execute("DELETE FROM listing_comments WHERE id=?", (comment_id,))
+    if cur.rowcount == 0:
+        raise HTTPException(404, "Yorum bulunamadı.")
+    return {"deleted": True}
 
 
 @app.post("/listings/{listing_id}/eligibility")
