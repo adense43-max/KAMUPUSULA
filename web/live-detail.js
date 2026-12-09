@@ -45,7 +45,7 @@
       'Aranan şartlar','Diğer şartlar','KPSS puan türü','KPSS taban puanı','ALES'
     ];
     const labelPattern=labels.sort((x,y)=>y.length-x.length).join('|');
-    source=source.replace(new RegExp('\s+(?=('+labelPattern+')\s*(?::|：)?\s)','gi'),'\n');
+    source=source.replace(new RegExp('\\s+(?=('+labelPattern+')\\s*(?::|：)?\\s)','gi'),'\n');
     source=source
       .replace(/\s+(?=(?:\d{1,2}\.\s+(?:GENEL|ÖZEL|BAŞVURU|İLAN|SINAV)|[IVX]+\.\s+[A-ZÇĞİÖŞÜ]))/g,'\n\n')
       .replace(/\s+(?=\b\d{1,2}\s*[).]\s+)/g,'\n')
@@ -133,12 +133,12 @@
       return d.getUTCFullYear()===Number(m[3])&&d.getUTCMonth()===Number(m[2])-1&&d.getUTCDate()===Number(m[1])
         ?String(m[3])+'-'+String(m[2]).padStart(2,'0')+'-'+String(m[1]).padStart(2,'0'):'';
     };
-    const range=new RegExp('(?:başvuru\s+tarihleri|başvuru\s+dönemi)\s*[:：]?\s*'+dateToken+'\s*[-–—]\s*'+dateToken,'i').exec(raw);
+    const range=new RegExp('(?:başvuru\\s+tarihleri|başvuru\\s+dönemi)\\s*[:：]?\\s*'+dateToken+'\\s*[-–—]\\s*'+dateToken,'i').exec(raw);
     if(range){result.application_start_date=parseDate(range[1]);result.application_end_date=parseDate(range[2]);}
     const labelled=[
-      ['application_start_date',new RegExp('(?:başvuru(?:ların)?\s+başlangıç(?:\s+tarihi)?|başvuruların\s+başlayacağı\s+tarih)\s*[:：-]?\s*'+dateToken,'i')],
-      ['application_end_date',new RegExp('(?:son\s+başvuru(?:\s+tarihi)?|başvuru\s+bitiş(?:\s+tarihi)?)\s*[:：-]?\s*'+dateToken,'i')],
-      ['announcement_start_date',new RegExp('(?:ilan|yayın|yayımlanma)\s+tarihi\s*[:：-]?\s*'+dateToken,'i')]
+      ['application_start_date',new RegExp('(?:başvuru(?:ların)?\\s+başlangıç(?:\\s+tarihi)?|başvuruların\\s+başlayacağı\\s+tarih)\\s*[:：-]?\\s*'+dateToken,'i')],
+      ['application_end_date',new RegExp('(?:son\\s+başvuru(?:\\s+tarihi)?|başvuru\\s+bitiş(?:\\s+tarihi)?)\\s*[:：-]?\\s*'+dateToken,'i')],
+      ['announcement_start_date',new RegExp('(?:ilan|yayın|yayımlanma)\\s+tarihi\\s*[:：-]?\\s*'+dateToken,'i')]
     ];
     labelled.forEach(([key,re])=>{const m=re.exec(raw);if(m&&!result[key])result[key]=parseDate(m[1]);});
     // Detect structured recruitment tables generically; do not assign table cells to global conditions.
@@ -177,7 +177,7 @@
       .replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/\s+/g,' ').trim();
     if(!raw)return [];
     const role='Destek\s+Personeli(?:\s*\\([^)]*\\))?|Büro\s+Görevlisi|Koruma\s+ve\s+Güvenlik\s+Görevlisi|Uzman\s+Yardımcısı|Uzman|Mühendis|Mimar|Avukat|Tekniker|Teknisyen|Memur|Şoför|İşçi|Akademik\s+Personel';
-    const headerRe=new RegExp('('+role+')\s+KPSS\s*(P\d{1,3})(?:\s*(\d{2,3})\s*puandan\s*az\s*olmamak|\s*en\s*az\s*(\d{2,3})\s*puan)?','gi');
+    const headerRe=new RegExp('('+role+')\\s+KPSS\\s*(P\\d{1,3})(?:\\s*(\\d{2,3})\\s*puandan\\s*az\\s*olmamak|\\s*en\\s*az\\s*(\\d{2,3})\\s*puan)?','gi');
     const header=value=>{
       const found=[...String(value||'').matchAll(headerRe)];
       if(!found.length)return null;
