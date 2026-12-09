@@ -197,6 +197,12 @@
       } finally { button.disabled=false; }
     });
     document.body.appendChild(button);
+    const last = Number(GM_getValue("sbbLastScan", 0));
+    if (Date.now() - last > 6 * 60 * 60 * 1000) {
+      setTimeout(() => {
+        if (document.body.contains(button) && !button.disabled) button.click();
+      }, 3500);
+    }
   }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",mount,{once:true});
   else mount();
