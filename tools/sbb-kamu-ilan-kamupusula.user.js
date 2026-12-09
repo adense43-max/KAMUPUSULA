@@ -204,7 +204,7 @@
             button.textContent="KamuPusula'ya aktarılıyor: "+Math.min(end,items.length)+"/"+items.length;
             result=await postRecords(batch,scanId,Math.floor(start/batchSize),batchCount,items.length,end===items.length,failed);
             collected+=batch.length;
-          } else if (end===items.length && result) {
+          } else if (end===items.length) {
             result=await postRecords([],scanId,Math.floor(start/batchSize),batchCount,items.length,true,failed);
           }
         }
