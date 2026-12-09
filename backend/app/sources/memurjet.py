@@ -397,7 +397,18 @@ def _extract_city(page):
 
 def _extract_kpss_facts(page, text_all):
     """Extract KPSS score types only when explicitly attached to a KPSS label."""
-    text = _clean(text_all)
+    # Ignore flattened page chrome and navigation. Use semantic announcement
+    # blocks plus the content of requirement-related sections only.
+    semantic_blocks = [
+        _clean(value) for tag, value in page.blocks
+        if tag in {"p", "li", "dd", "td", "th"} and _clean(value)
+    ]
+    relevant_sections = []
+    for section in page.sections:
+        heading = _clean(section.get("title") or "")
+        if re.search(r"kpss|başvuru şart|genel şart|aranan şart|pozisyon|kadro", heading, re.I):
+            relevant_sections.extend([heading] + [_clean(value) for value in section.get("content", []) if _clean(value)])
+    text = _clean(" ".join(semantic_blocks + relevant_sections))
     result = {}
     score_types = []
 
@@ -499,7 +510,10 @@ def _detail(url, listing_title):
     for key, pattern in patterns.items():
         value = _first_value(text_all, pattern)
         if value: facts[key] = value
-    facts.update(_extract_kpss_facts(page, text_all))
+    kpss_facts = _extract_kpss_facts(page, text_all)
+    facts.update(kpss_facts)
+    if kpss_facts.get("kpss_score_type"):
+        facts["kpss"] = kpss_facts["kpss_score_type"]
     city_value = _extract_city(page)
     if city_value:
         facts["city"] = city_value
