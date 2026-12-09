@@ -5,6 +5,7 @@
   const title = document.getElementById('dynamic-title') || document.querySelector('.page-hero h1');
   const subtitle = document.getElementById('dynamic-subtitle') || document.querySelector('.page-hero p');
   if (!api || !root) return;
+  root.classList.add('dynamic-detail-content');
 
   const params = new URLSearchParams(location.search);
   const id = params.get('id');
