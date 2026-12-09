@@ -170,6 +170,14 @@
     ];
     const fragment=document.createDocumentFragment();
     facts.forEach(([label,value])=>{if(value==null||value===''||/^kurum bilgisi ilan detayında doğrulanacak$/i.test(String(value))||/^belirtilmemiş$/i.test(String(value)))return;fragment.append(fact(label,value));});
+    const details=item.source_details&&typeof item.source_details==='object'?item.source_details:{};
+    const applicationLinks=Array.isArray(details.application_links)?details.application_links:[];
+    const applicationUrl=applicationLinks.map(link=>safeUrl(link&&link.url)).find(Boolean)||safeUrl(item.application_method);
+    if(applicationUrl){
+      const action=document.createElement('div');action.className='detail-overview-application';
+      const link=document.createElement('a');link.className='button-primary';link.href=applicationUrl;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Başvuru yap →';
+      action.append(link);fragment.append(action);
+    }
     target.replaceChildren(fragment);
   }
   function extractNoticePositions(item){
@@ -418,12 +426,6 @@
       cards.append(panel.details);
     });
     const safeLinks=links.map(link=>({label:String(link&&link.label||'Başvuru bağlantısı'),url:safeUrl(link&&link.url)})).filter(link=>link.url).slice(0,1);
-    if(safeLinks.length){
-      const panel=makeDisclosure('Başvuru bağlantısı','1 bağlantı');
-      const ul=document.createElement('ul');
-      safeLinks.forEach(link=>{const li=document.createElement('li'),a=document.createElement('a');a.href=link.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=link.label||'Başvuru sayfasını aç';li.append(a);ul.append(li)});
-      panel.body.append(ul);cards.append(panel.details);
-    }
     const appUrls=new Set(safeLinks.map(link=>link.url));
     const officialLinks=(Array.isArray(data.official_links)?data.official_links:[])
       .map(link=>({label:String(link&&link.label||'Resmî kurum duyurusu'),url:safeUrl(link&&link.url)}))
