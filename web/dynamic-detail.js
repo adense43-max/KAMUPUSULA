@@ -148,7 +148,7 @@
         sourceCard(title, Array.isArray(s.content) ? s.content : []);
       });
       sourceCard('Başvuru bağlantıları', [], sourceDetails.application_links);
-      sourceCard('Resmî kurum kaynakları', [], sourceDetails.official_links);
+      sourceCard('Kurum ve duyuru bağlantıları', [], sourceDetails.official_links);
       const sourcePageUrl = safeHttps(sourceDetails.source_page_url || item.source_url);
       if (sourceDetails.content_note || sourcePageUrl || sourceDetails.fetched_at) {
         const note = el('section', null, 'source-detail-card');
