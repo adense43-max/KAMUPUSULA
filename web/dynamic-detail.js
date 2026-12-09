@@ -69,21 +69,21 @@
       const positionConditions = /pozisyon.{0,35}(?:özel|şart)|(?:özel|şart).{0,35}pozisyon/i.test(String(heading || ''));
       for (let i = 0; i < values.length; i++) {
         const value = values[i];
-        const cleaned = value.replace(/^[\\s–—-]+/, '').trim();
-        const inlineDeadline = cleaned.match(/^(son başvuru(?: tarihi)?|başvuru bitiş tarihi)\\s*[:：-]\\s*(.+)$/i);
+        const cleaned = value.replace(/^[\s–—-]+/, '').trim();
+        const inlineDeadline = cleaned.match(/^(son başvuru(?: tarihi)?|başvuru bitiş tarihi)\s*[:：-]\s*(.+)$/i);
         const isDeadlineLabel = /^(?:son başvuru|son başvuru tarihi|başvuru bitiş tarihi)$/i.test(cleaned);
         if (inlineDeadline || (isDeadlineLabel && values[i + 1])) {
           const pair = el('li', null, 'source-detail-pair');
           const label = inlineDeadline ? inlineDeadline[1] : cleaned;
-          const deadlineValue = inlineDeadline ? inlineDeadline[2] : values[i + 1].replace(/^[\\s–—-]+/, '').trim();
+          const deadlineValue = inlineDeadline ? inlineDeadline[2] : values[i + 1].replace(/^[\s–—-]+/, '').trim();
           pair.append(el('strong', label), el('span', deadlineValue));
           ul.append(pair);
           if (!inlineDeadline) i++;
         } else if (positionConditions && (i === 0 || isRoleTitle(cleaned))) {
           const group = el('li', null, 'source-role-group');
           group.append(el('strong', cleaned, 'source-role-title'));
-          while (i + 1 < values.length && !isRoleTitle(values[i + 1].replace(/^[\\s–—-]+/, '').trim())) {
-            const condition = values[++i].replace(/^[\\s–—-]+/, '').trim();
+          while (i + 1 < values.length && !isRoleTitle(values[i + 1].replace(/^[\s–—-]+/, '').trim())) {
+            const condition = values[++i].replace(/^[\s–—-]+/, '').trim();
             if (condition) group.append(el('p', condition, 'source-role-condition'));
           }
           ul.append(group);
