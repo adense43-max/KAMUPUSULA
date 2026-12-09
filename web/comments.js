@@ -28,7 +28,7 @@
   const submit=el('button','Yorumu gönder','button-primary');submit.type='submit';
   const status=el('p','','listing-comment-status');status.setAttribute('role','status');
   form.append(nameLabel,bodyLabel,honeypot,submit,status);
-  section.append(head,intro,list,form);root.append(section);
+  section.append(head,intro,list,form);root.insertAdjacentElement('afterend',section);
   const date=value=>{const d=new Date(value);return Number.isNaN(d.getTime())?'':d.toLocaleString('tr-TR',{dateStyle:'medium',timeStyle:'short'})};
   async function load(){
     try{
