@@ -110,3 +110,13 @@ def test_position_parser_does_not_assign_next_position_conditions_backwards():
     assert "kpss_score_types" not in details[0]
     assert details[1]["kpss_score_types"] == ["P3"]
     assert details[1]["kpss_min_score"] == "70"
+
+
+def test_position_parser_reads_score_type_and_score_from_adjacent_spans():
+    section = {
+        "title": "Pozisyonlar",
+        "content": ["Destek Personeli (Temizlik)", "KPSS", "P94", "50"],
+    }
+    details = memurjet._extract_position_details(section)
+    assert details[0]["kpss_score_types"] == ["P94"]
+    assert details[0]["kpss_min_score"] == "50"
