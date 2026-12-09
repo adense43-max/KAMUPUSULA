@@ -962,10 +962,16 @@ def homepage_experience_panel(jobs):
             if key in levels:
                 education_counts[label] += 1
     kind_counts = Counter((str(j.get("recruitment_type") or "Türü belirtilmemiş").strip() or "Türü belirtilmemiş") for j in jobs)
-    max_education = max(education_counts.values(), default=1)
-    education_rows = "".join(f'<div class="career-bar-row"><span>{label}</span><div class="career-bar"><i style="width:{round(count/max_education*100)}%"></i></div><b>{count}</b></div>' for label, count in education_counts.most_common()) or '<p class="muted small">Öğrenim dağılımı bulunamadı.</p>'
-    max_kind = max((n for _, n in kind_counts.most_common(5)), default=1)
-    kind_rows = "".join(f'<div class="career-bar-row"><span>{esc(label[:32])}</span><div class="career-bar"><i style="width:{round(count/max_kind*100)}%"></i></div><b>{count}</b></div>' for label, count in kind_counts.most_common(5)) or '<p class="muted small">Alım türü verisi bulunamadı.</p>'
+    education_total = sum(education_counts.values())
+    education_rows = "".join(
+        f'<div class="career-bar-row"><span>{label}</span><div class="career-bar" role="img" aria-label="{round(count/education_total*100) if education_total else 0}%"><i style="width:{round(count/education_total*100) if education_total else 0}%"></i></div><b>{count}</b><small class="career-bar-percent">{round(count/education_total*100) if education_total else 0}%</small></div>'
+        for label, count in education_counts.most_common()
+    ) or '<p class="muted small">Öğrenim dağılımı bulunamadı.</p>'
+    kind_total = sum(kind_counts.values())
+    kind_rows = "".join(
+        f'<div class="career-bar-row"><span>{esc(label[:32])}</span><div class="career-bar" role="img" aria-label="{round(count/kind_total*100) if kind_total else 0}%"><i style="width:{round(count/kind_total*100) if kind_total else 0}%"></i></div><b>{count}</b><small class="career-bar-percent">{round(count/kind_total*100) if kind_total else 0}%</small></div>'
+        for label, count in kind_counts.most_common(5)
+    ) or '<p class="muted small">Alım türü verisi bulunamadı.</p>'
     shortcuts = [("KPSS P3","Lisans mezunları","/kpss-p3-lisans/","P3"),("KPSS P93","Ön lisans mezunları","/kpss-p93-onlisans/","P93"),("KPSS P94","Lise mezunları","/kpss-p94-lise/","P94"),("Sözleşmeli","4/B ve diğer pozisyonlar","/sozlesmeli-personel-alimi/","4/B"),("Belediyeler","Memur, işçi ve diğer kadrolar","/belediye-personel-alimi/","81 il"),("Kurum rehberi","Kurumları ve ilan geçmişini keşfet","/kurumlar/","Kurumlar")]
     cards = "".join(f'<a class="career-shortcut" href="{href}"><span>{esc(kicker)}</span><strong>{esc(title)}</strong><small>{esc(tag)} <b aria-hidden="true">→</b></small></a>' for kicker,title,href,tag in shortcuts)
     checklist = ["Mezuniyet ve bölüm şartını kontrol ettim","KPSS puan türü, yılı ve taban puanını kontrol ettim","Yaş, sertifika, ehliyet ve özel şartları okudum","Gerekli belgeleri hazırladım","Son başvuru tarihini ve saatini doğruladım","Başvuruyu yalnızca resmî kurum kanalında yapacağım"]
@@ -975,13 +981,13 @@ def homepage_experience_panel(jobs):
 <div class="career-shortcuts">{cards}</div><div class="career-insights">
 <article class="career-insight-card"><div class="career-insight-head"><div><span class="widget-kicker">CANLI İLAN VERİSİ</span><h3>Öğrenim düzeyine göre fırsatlar</h3></div><strong>{len(jobs):,}<small> aktif ilan</small></strong></div>{education_rows}<p class="career-footnote">Dağılım yapılandırılmış öğrenim bilgilerinden hesaplanır; bir ilan birden fazla düzey içerebilir.</p></article>
 <article class="career-insight-card"><div class="career-insight-head"><div><span class="widget-kicker">İSTİHDAM PANOSU</span><h3>Alım türleri</h3></div><strong>{len(kind_counts):,}<small> tür</small></strong></div>{kind_rows}<p class="career-footnote">Sayılar KamuPusula'da listelenen ilan kayıtlarını gösterir.</p></article></div>
-<article class="candidate-checklist-panel"><div><span class="widget-kicker">BAŞVURUYA HAZIRLIK</span><h3>Başvuru öncesi kontrol listem</h3><p>İşaretlediklerin bu tarayıcıda saklanır. İlan şartlarını resmî duyurudan kontrol etmeyi unutma.</p></div><div class="candidate-checklist" data-candidate-checklist>{checks}</div><div class="candidate-progress"><span data-check-progress>0 / 6 tamamlandı</span><button type="button" data-check-reset>Listeyi sıfırla</button></div></article></section>"""
+<article class="candidate-checklist-panel"><div><span class="widget-kicker">BAŞVURUYA HAZIRLIK</span><h3>Başvuru öncesi kontrol listem</h3><p>İşaretlediklerin bu tarayıcıda saklanır. İlan şartlarını resmî duyurudan kontrol etmeyi unutma.</p></div><div class="candidate-checklist" data-candidate-checklist>{checks}</div><div class="candidate-progress"><span data-check-progress>0 / 6 tamamlandı</span><div class="candidate-progress-meter" role="progressbar" aria-label="Kontrol listesi tamamlanma oranı" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i data-check-progress-bar></i></div><strong data-check-percent>0%</strong><button type="button" data-check-reset>Listeyi sıfırla</button></div></article></section>"""
 
 
 def application_checklist_markup():
     items = ["Mezuniyet ve bölüm şartını doğrula","KPSS puan türü, sınav yılı ve taban puanı kontrol et","Yaş, sertifika, ehliyet ve diğer özel şartları oku","İstenen belgeleri hazırla","Başvuru tarihini ve saatini resmî kaynaktan doğrula","Başvuruyu yalnızca kurumun resmî kanalında tamamla"]
     rows = "".join(f'<label class="candidate-check"><input type="checkbox" data-candidate-check="{i}"><span>{esc(item)}</span></label>' for i,item in enumerate(items,1))
-    return f'<section class="candidate-checklist-panel detail-checklist"><div><span class="widget-kicker">BAŞVURU HAZIRLIĞI</span><h2>Başvuru öncesi kontrol listesi</h2><p>Kontrol ettiklerin bu tarayıcıda saklanır. Bu liste resmî uygunluk kararı değildir.</p></div><div class="candidate-checklist" data-candidate-checklist>{rows}</div><div class="candidate-progress"><span data-check-progress>0 / 6 tamamlandı</span><button type="button" data-check-reset>Listeyi sıfırla</button></div></section>'
+    return f'<section class="candidate-checklist-panel detail-checklist"><div><span class="widget-kicker">BAŞVURU HAZIRLIĞI</span><h2>Başvuru öncesi kontrol listesi</h2><p>Kontrol ettiklerin bu tarayıcıda saklanır. Bu liste resmî uygunluk kararı değildir.</p></div><div class="candidate-checklist" data-candidate-checklist>{rows}</div><div class="candidate-progress"><span data-check-progress>0 / 6 tamamlandı</span><div class="candidate-progress-meter" role="progressbar" aria-label="Kontrol listesi tamamlanma oranı" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i data-check-progress-bar></i></div><strong data-check-percent>0%</strong><button type="button" data-check-reset>Listeyi sıfırla</button></div></section>'
 
 
 def main():
@@ -1121,8 +1127,14 @@ def main():
     input.checked=!!candidateChecklist[String(input.dataset.candidateCheck)];
     if(input.checked)done++;
    });
+   const total=panel.querySelectorAll('[data-candidate-check]').length;
+   const percent=total?Math.round(done/total*100):0;
    const progress=panel.parentElement.querySelector('[data-check-progress]');
-   if(progress)progress.textContent=done+' / 6 tamamlandı';
+   const meter=panel.parentElement.querySelector('.candidate-progress-meter');
+   const percentLabel=panel.parentElement.querySelector('[data-check-percent]');
+   if(progress)progress.textContent=done+' / '+total+' tamamlandı';
+   if(meter){meter.setAttribute('aria-valuenow',String(percent));const fill=meter.querySelector('[data-check-progress-bar]');if(fill)fill.style.width=percent+'%';}
+   if(percentLabel)percentLabel.textContent=percent+'%';
   });
  }
  refreshCandidateChecklist();
