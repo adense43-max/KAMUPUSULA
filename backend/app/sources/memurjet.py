@@ -542,6 +542,13 @@ def _extract_position_table_details(table_rows):
                 index = indexes.get(field)
                 if index is not None and index < len(cells) and cells[index]:
                     item[field] = cells[index]
+            # Normalize score-type cells into the canonical field consumed by
+            # eligibility and filtering. Preserve the source cell as well.
+            if item.get("exam_type"):
+                codes = list(dict.fromkeys(re.findall(r"(?<![A-Z0-9])P(?:3|93|94)(?![A-Z0-9])", item["exam_type"].upper())))
+                if codes:
+                    item["kpss_score_types"] = codes
+                    item["exam_type"] = "KPSS " + ", ".join(codes)
             other = [cell for index, cell in enumerate(cells)
                      if index not in set(indexes.values()) and cell]
             if other:
