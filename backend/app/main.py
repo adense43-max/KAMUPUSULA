@@ -22,9 +22,11 @@ from .eligibility import evaluate_eligibility
 from .schemas import (EligibilityProfile, ListingCreate, ListingOut, FavoriteOut,
                       UserProfile, SavedSearchCreate, ApplicationCreate, ReminderCreate)
 from .sources.kariyer_kapisi import (
-    fetch_kariyer_kapisi_announcements as fetch_memurobotu_announcements,
     source_status, checked_at as source_checked_at,
     normalize_public_record, mark_browser_scan_status,
+)
+from .sources.kariyer_kapisi_html import (
+    fetch_kariyer_kapisi_html_announcements as fetch_memurobotu_announcements,
 )
 from .sources.official import _get_pdf
 from .ai_parser import ai_enabled, enrich_candidate, enrich_candidate_with_rules, max_ai_candidates, summarize_notice_detailed
