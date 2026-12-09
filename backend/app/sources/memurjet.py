@@ -297,8 +297,8 @@ def _detail(url, listing_title):
     if vacancy:
         try: vacancy_count = int(re.sub(r"\D", "", vacancy))
         except ValueError: pass
-    start_value = _first_value(text_all, r"Başlangıç\s*[:：]?\s*([^|]{4,120})")")
-    end_value = _first_value(text_all, r"Son başvuru\s*[:：]?\s*([^|]{4,120})")")
+    start_value = _first_value(text_all, r"Başlangıç\s*[:：]?\s*([^|]{4,120})")
+    end_value = _first_value(text_all, r"Son başvuru\s*[:：]?\s*([^|]{4,120})")
     application_start = _date(start_value)
     application_end = _date(end_value)
     position_section = _find_section(sections, "pozisyon", "kadro")
