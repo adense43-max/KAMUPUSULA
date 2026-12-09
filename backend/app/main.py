@@ -1831,9 +1831,10 @@ async def ingest_sbb_from_browser(payload: dict, request: Request):
                        list(result.get("failure_samples") or []))[:30]
     all_errors = (list(previous.get("errors") or []) + errors)[:100]
     finished = batch_index + 1 >= batch_count
-    status = ("partial" if all_errors or totals.get("failed_candidates") else "completed") if finished else "running"
+    status = ("partial" if all_errors or totals.get("failed_candidates") or int(payload.get("browser_failed") or 0) else "completed") if finished else "running"
     progress = int((batch_index + 1) * 100 / batch_count)
-    aggregate = {**totals, "inserted_titles": inserted_titles,
+    browser_failed = int(payload.get("browser_failed") or 0) if finished else int(previous.get("browser_failed") or 0)
+    aggregate = {**totals, "browser_failed": browser_failed, "inserted_titles": inserted_titles,
                  "failure_samples": failure_samples, "errors": all_errors}
     _SBB_JOB.update({
         "status": status, "job_id": scan_id, "scan_id": scan_id,
