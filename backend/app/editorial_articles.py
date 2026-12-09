@@ -46,7 +46,7 @@ ANGLES = [
 def _safe(v):
     if v is None or v == "": return ""
     if isinstance(v, (dict, list)): return ""
-    return re.sub(r"\\s+", " ", str(v)).strip()
+    return re.sub(r"\s+", " ", str(v)).strip()
 def _listing_facts(row):
     details = row.get("source_details") or {}
     if isinstance(details, str):
@@ -137,7 +137,7 @@ def assign_editorial_pool_slots():
                 continue
             article = _build_article(item, slot)
             text = " ".join([article["intro"]] + [p for s in article["sections"] for p in s["paragraphs"]])
-            words = len(re.findall(r"\\b[\\wçğıöşüÇĞİÖŞÜ]+\\b", text, re.I))
+            words = len(re.findall(r"\b[\wçğıöşüÇĞİÖŞÜ]+\b", text, re.I))
             db.execute("""UPDATE listings SET editorial_pool_slot=?, editorial_article=?,
                 editorial_article_status='ready', editorial_article_word_count=?,
                 editorial_article_hash=?, editorial_source_hash=?, editorial_article_error=NULL,
