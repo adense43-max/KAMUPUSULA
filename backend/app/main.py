@@ -124,6 +124,53 @@ def admin_session(request: Request):
     return {"authenticated": request.session.get("admin_authenticated") is True}
 
 
+@app.post("/contact-messages", status_code=201)
+def create_contact_message(payload: dict):
+    name = str(payload.get("name") or "").strip()[:120]
+    email = str(payload.get("email") or "").strip()
+    subject = str(payload.get("subject") or "").strip()[:180]
+    message = str(payload.get("message") or "").strip()
+    if len(email) > 254 or not re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", email):
+        raise HTTPException(422, "Geçerli bir e-posta adresi zorunludur.")
+    if len(message) < 10 or len(message) > 10000:
+        raise HTTPException(422, "Mesaj 10-10.000 karakter arasında olmalıdır.")
+    now = datetime.now(timezone.utc).isoformat()
+    with connect() as db:
+        cur = db.execute("INSERT INTO contact_messages(name,email,subject,message,created_at) VALUES(?,?,?,?,?)", (name,email,subject,message,now))
+    return {"received": True, "id": cur.lastrowid, "message": "Mesajınız KamuPusula ekibine ulaştı."}
+
+
+@app.get("/admin/contact-messages")
+def admin_contact_messages(request: Request, status: str | None = Query(default=None, pattern="^(new|read)$")):
+    require_admin(request, None)
+    with connect() as db:
+        if status:
+            rows = db.execute("SELECT * FROM contact_messages WHERE status=? ORDER BY created_at DESC,id DESC LIMIT 500", (status,)).fetchall()
+        else:
+            rows = db.execute("SELECT * FROM contact_messages ORDER BY created_at DESC,id DESC LIMIT 500").fetchall()
+    return [dict(row) for row in rows]
+
+
+@app.post("/admin/contact-messages/{message_id}/read")
+def mark_contact_message_read(message_id: int, request: Request):
+    require_admin(request, None)
+    with connect() as db:
+        cur = db.execute("UPDATE contact_messages SET status='read',read_at=? WHERE id=?", (datetime.now(timezone.utc).isoformat(),message_id))
+    if cur.rowcount == 0:
+        raise HTTPException(404, "Mesaj bulunamadı.")
+    return {"updated": True}
+
+
+@app.delete("/admin/contact-messages/{message_id}")
+def delete_contact_message(message_id: int, request: Request):
+    require_admin(request, None)
+    with connect() as db:
+        cur = db.execute("DELETE FROM contact_messages WHERE id=?", (message_id,))
+    if cur.rowcount == 0:
+        raise HTTPException(404, "Mesaj bulunamadı.")
+    return {"deleted": True}
+
+
 def _news_slug(value: str) -> str:
     import re
     value = str(value or "").strip().lower()
