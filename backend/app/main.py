@@ -917,7 +917,7 @@ _ACTIVE_DEADLINE_SQL = """(COALESCE(NULLIF(application_end_date,''),NULLIF(deadl
     OR substr(COALESCE(NULLIF(application_end_date,''),NULLIF(deadline,'')),1,10) >= ?)"""
 
 
-def listing_dict(row):
+def listing_dict(row, include_source_details=True):
     item = dict(row)
     # Older MemurAlım records included a source attribution sentence in the
     # description. Keep source metadata in its dedicated fields, not in prose.
@@ -936,6 +936,9 @@ def listing_dict(row):
             summary = ""
         item["ai_readable_content"] = summary
     for json_field, fallback in (("eligibility_rules", {}), ("positions", []), ("ai_evidence", []), ("source_details", {})):
+        if json_field == "source_details" and not include_source_details:
+            item[json_field] = {}
+            continue
         raw_value = item.get(json_field) or fallback
         try:
             item[json_field] = json.loads(raw_value) if isinstance(raw_value, str) else raw_value
@@ -1070,7 +1073,7 @@ def list_listings(
     sql += """ ORDER BY CASE WHEN announcement_start_date IS NULL OR TRIM(announcement_start_date)='' THEN 1 ELSE 0 END ASC, announcement_start_date DESC, id DESC LIMIT 200"""
     with connect() as db:
         rows = db.execute(sql, args).fetchall()
-        items = [listing_dict(row) for row in rows]
+        items = [listing_dict(row, include_source_details=False) for row in rows]
         # Listing cards need only a few short evidence excerpts; full evidence is served by /listings/{id}.
         for item in items:
             evidence=item.get("ai_evidence") if isinstance(item.get("ai_evidence"),list) else []
