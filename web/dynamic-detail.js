@@ -255,28 +255,10 @@
         if (!title || /pdf|resm[iî] belge/i.test(title)) return;
         sourceCard(title, Array.isArray(s.content) ? s.content : []);
       });
-      sourceCard('Başvuru bağlantıları', [], sourceDetails.application_links);
+      sourceCard('Başvuru bağlantısı', [], (Array.isArray(sourceDetails.application_links) ? sourceDetails.application_links : []).slice(0, 1));
       const applicationUrls = new Set((Array.isArray(sourceDetails.application_links) ? sourceDetails.application_links : []).map(link => safeHttps(link && link.url)).filter(Boolean));
       const otherOfficialLinks = (Array.isArray(sourceDetails.official_links) ? sourceDetails.official_links : []).filter(link => !applicationUrls.has(safeHttps(link && link.url)));
       sourceCard('Kurum ve duyuru bağlantıları', [], otherOfficialLinks);
-      const sourcePageUrl = safeHttps(sourceDetails.source_page_url || item.source_url);
-      if (sourceDetails.content_note || sourcePageUrl || sourceDetails.fetched_at) {
-        const note = el('details', null, 'source-detail-card detail-content-card detail-accordion');
-        const summary = el('summary', null, 'detail-accordion-summary');
-        summary.append(el('span', 'Kaynak ve güncellik'), el('span', 'Kaynak bilgisi', 'detail-accordion-count'));
-        note.append(summary);
-        const body = el('div', null, 'detail-accordion-body');
-        if (sourceDetails.content_note) body.append(el('p', sourceDetails.content_note));
-        if (sourcePageUrl) {
-          const p = el('p');
-          const a = el('a', 'MemurJet ilan detayını aç ↗');
-          a.href = sourcePageUrl; a.target = '_blank'; a.rel = 'nofollow noopener noreferrer';
-          p.append(a); body.append(p);
-        }
-        if (sourceDetails.fetched_at) body.append(el('p', 'KamuPusula son kontrol: ' + date(sourceDetails.fetched_at)));
-        note.append(body);
-        root.append(note);
-      }
       const application = safeHttps(item.application_method);
       if (application && !(Array.isArray(sourceDetails.application_links) && sourceDetails.application_links.length)) {
         const applicationSection = el('section', null, 'dynamic-detail-section');
