@@ -48,6 +48,9 @@ class _Page(HTMLParser):
         self.sections = []
         self._section_parts = []
         self._all = []
+        self.table_rows = []
+        self._table_row = None
+        self._table_cell = None
     def handle_starttag(self, tag, attrs):
         tag = tag.lower()
         attrs = dict(attrs)
@@ -71,6 +74,12 @@ class _Page(HTMLParser):
             self._flush_block()
             self.skip_depth = 1
             return
+        if tag == "tr":
+            self._flush_table_row()
+            self._table_row = []
+        if tag in {"td", "th"} and self._table_row is not None:
+            self._flush_table_cell()
+            self._table_cell = []
         if tag == "a":
             self._flush_link()
             self.current_link = attrs.get("href")
@@ -89,6 +98,8 @@ class _Page(HTMLParser):
         if self.skip_depth:
             self.skip_depth = max(0, self.skip_depth - 1)
             return
+        if tag in {"td", "th"}: self._flush_table_cell()
+        if tag == "tr": self._flush_table_row()
         if tag == "a": self._flush_link()
         if tag in self.BLOCK: self._flush_block()
         if tag in {"h1", "h2", "h3", "h4", "h5", "h6"}: self._flush_heading()
@@ -97,6 +108,7 @@ class _Page(HTMLParser):
         value = " ".join((data or "").split())
         if not value: return
         self._all.append(value)
+        if self._table_cell is not None: self._table_cell.append(value)
         if self.current_link is not None: self.link_text.append(value)
         if self.current_block is not None: self.block_text.append(value)
         if self.current_heading is not None: self.heading_text.append(value)
@@ -113,6 +125,18 @@ class _Page(HTMLParser):
         self._flush_block()
         self._flush_heading()
         self._flush_section()
+        self._flush_table_row()
+    def _flush_table_cell(self):
+        if self._table_cell is not None:
+            value = _clean(" ".join(self._table_cell))
+            if value and self._table_row is not None:
+                self._table_row.append(value)
+        self._table_cell = None
+    def _flush_table_row(self):
+        self._flush_table_cell()
+        if self._table_row:
+            self.table_rows.append(list(self._table_row))
+        self._table_row = None
     def _flush_link(self):
         if self.current_link is not None:
             label = " ".join(self.link_text).strip()
@@ -481,6 +505,51 @@ def _extract_kpss_facts(page, text_all):
         result["kpss_year"] = year_match.group(1)
     return result
 
+def _extract_position_table_details(table_rows):
+    """Convert source HTML table rows into structured position records."""
+    aliases = {
+        "position": ("ünvan", "unvan", "pozisyon", "kadro adı", "kadro unvanı", "görev"),
+        "vacancy_count": ("kadro", "kontenjan", "kişi sayısı", "alınacak kişi", "adet"),
+        "education_levels": ("öğrenim", "ogrenim", "eğitim", "egitim", "öğrenim durumu"),
+        "exam_type": ("sınav", "sinav", "kpss puan türü", "puan türü"),
+        "kpss_min_score": ("asgari kpss", "taban puan", "minimum puan"),
+    }
+    for start, raw_header in enumerate(table_rows or []):
+        header = [_clean(cell).casefold().strip(" :") for cell in raw_header]
+        indexes = {}
+        for field, names in aliases.items():
+            for index, label in enumerate(header):
+                if any(label == name or label.startswith(name + " ") for name in names):
+                    indexes[field] = index
+                    break
+        if "position" not in indexes or "vacancy_count" not in indexes:
+            continue
+        results = []
+        for raw_row in table_rows[start + 1:]:
+            cells = [_clean(cell) for cell in raw_row]
+            if len(cells) <= max(indexes.values(), default=-1):
+                continue
+            title = cells[indexes["position"]]
+            if not title:
+                continue
+            count_raw = cells[indexes["vacancy_count"]]
+            count_match = re.search(r"\d[\d.,]*", count_raw)
+            count = int(re.sub(r"\D", "", count_match.group(0))) if count_match else count_raw
+            item = {"position": title, "vacancy_count": count}
+            for field in ("education_levels", "exam_type", "kpss_min_score"):
+                index = indexes.get(field)
+                if index is not None and index < len(cells) and cells[index]:
+                    item[field] = cells[index]
+            other = [cell for index, cell in enumerate(cells)
+                     if index not in set(indexes.values()) and cell]
+            if other:
+                item["duty"] = " · ".join(other)
+            results.append(item)
+        if results:
+            return results
+    return []
+
+
 def _extract_position_details(position_section):
     """Keep education and KPSS conditions attached to the position they describe."""
     if not position_section:
@@ -650,7 +719,11 @@ def _detail(url, listing_title):
             if len(value) <= 120 and _is_position_title(value) and not _is_ui_noise(value):
                 positions.append(value)
         positions = list(dict.fromkeys(positions))
-    position_details = _extract_position_details(position_section)
+    position_details = _extract_position_table_details(page.table_rows)
+    if not position_details:
+        position_details = _extract_position_details(position_section)
+    if position_details:
+        positions = list(dict.fromkeys(item.get("position") for item in position_details if item.get("position")))
     position_rules = {}
     if position_details:
         position_rules["position_details"] = position_details
