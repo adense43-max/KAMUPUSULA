@@ -21,7 +21,11 @@ from .text_cleaning import clean_listing_text
 from .eligibility import evaluate_eligibility
 from .schemas import (EligibilityProfile, ListingCreate, ListingOut, FavoriteOut,
                       UserProfile, SavedSearchCreate, ApplicationCreate, ReminderCreate)
-from .sources.kariyer_kapisi import fetch_kariyer_kapisi_announcements as fetch_memurobotu_announcements, source_status, checked_at as source_checked_at
+from .sources.kariyer_kapisi import (
+    fetch_kariyer_kapisi_announcements as fetch_memurobotu_announcements,
+    source_status, checked_at as source_checked_at,
+    normalize_public_record, mark_browser_scan_status,
+)
 from .sources.official import _get_pdf
 from .ai_parser import ai_enabled, enrich_candidate, enrich_candidate_with_rules, max_ai_candidates, summarize_notice_detailed
 from .summary_queue import summary_queue_stats
@@ -1694,6 +1698,66 @@ def _run_memurobotu_scan(job_id: str, auto_publish: bool = False):
             _save_automatic_scan_history()
         except Exception:
             pass
+
+
+@app.post("/ingest/kariyer-kapisi/browser")
+async def ingest_kariyer_kapisi_from_browser(payload: dict, request: Request):
+    """Accept public source records fetched by a user's browser in Türkiye."""
+    expected = os.getenv("KARIYER_INGEST_TOKEN", "")
+    provided = request.headers.get("authorization", "")
+    if not expected:
+        raise HTTPException(503, "Tarayıcı aktarım anahtarı yapılandırılmamış")
+    if not provided.startswith("Bearer ") or not hmac.compare_digest(provided[7:], expected):
+        raise HTTPException(401, "Geçersiz aktarım anahtarı")
+    try:
+        content_length = int(request.headers.get("content-length", "0") or 0)
+    except ValueError:
+        content_length = 0
+    if content_length > 25 * 1024 * 1024:
+        raise HTTPException(413, "Aktarım boyutu 25 MB sınırını aşıyor")
+    records = payload.get("records")
+    if not isinstance(records, list) or not records or len(records) > 1200:
+        raise HTTPException(422, "1-1200 arası ilan kaydı gönderilmelidir")
+    candidates = []
+    errors = []
+    for index, record in enumerate(records):
+        if not isinstance(record, dict):
+            errors.append(f"{index + 1}. kayıt biçimi geçersiz")
+            continue
+        try:
+            candidates.append(normalize_public_record(
+                record.get("listing"), record.get("detail"), record.get("positions") or []
+            ))
+        except Exception as exc:
+            errors.append(f"{index + 1}. kayıt: {type(exc).__name__}: {str(exc)[:120]}")
+    if not candidates:
+        mark_browser_scan_status(len(records), 0, "Hiçbir ilan ayrıntısı doğrulanamadı")
+        raise HTTPException(422, "Gönderilen kayıtlardan kullanılabilir ilan üretilemedi")
+    result = await asyncio.to_thread(_ingest_candidates, candidates, "Kariyer Kapısı")
+    error_summary = " | ".join(errors[:15]) if errors else None
+    mark_browser_scan_status(len(records), len(candidates), error_summary)
+    job_id = uuid.uuid4().hex
+    _MEMUROBOTU_JOB.update({
+        "status": "partial" if errors else "completed",
+        "job_id": job_id,
+        "started_at": source_checked_at(),
+        "finished_at": source_checked_at(),
+        "result": result,
+        "error": error_summary,
+        "progress": 100,
+        "stage": "completed",
+        "completed": len(candidates),
+        "total": len(records),
+        "trigger": "browser",
+    })
+    _save_automatic_scan_history()
+    return {
+        "source": "Kariyer Kapısı",
+        "received": len(records),
+        "normalized": len(candidates),
+        "errors": errors[:20],
+        **result,
+    }
 
 
 @app.post("/admin/ingest/kariyer-kapisi", status_code=202)
