@@ -45,6 +45,8 @@
       if(!link){link=document.createElement('a');link.className='source-mini official-listing-link';link.target='_blank';link.rel='noopener noreferrer';card.querySelector('.job-actions')?.append(link)}
       if(link){link.href=official.url;link.textContent='Resmî ilanı aç ↗';link.setAttribute('aria-label','Resmî ilanı yeni sekmede aç')}
       card.querySelectorAll('.institution-kind .source-mini').forEach(oldLink=>oldLink.remove());
+    }else{
+      card.querySelectorAll('.source-mini').forEach(oldLink=>oldLink.remove());
     }
   }
   let signature='';
@@ -52,7 +54,7 @@
     try{
       const response=await fetch(api+'/listings',{cache:'no-store'});if(!response.ok)return;
       const rows=await response.json();if(!Array.isArray(rows))return;
-      const sig=JSON.stringify(rows.map(x=>[x.id,x.ai_readable_content,x.vacancy_count,x.city,x.eligibility_rules,x.source_links]));
+      const sig=JSON.stringify(rows.map(x=>[x.id,x.title,x.institution,x.recruitment_type,x.application_end_date,x.deadline,x.announcement_start_date,x.ai_readable_content,x.vacancy_count,x.city,x.source_links]));
       if(sig===signature)return;signature=sig;
       const liveIds=new Set(rows.map(item=>String(item.id)));
       rows.forEach(item=>{
