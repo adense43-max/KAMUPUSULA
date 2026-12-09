@@ -272,6 +272,65 @@ def _first_value(text, pattern):
     return _clean(match.group(1)) if match else None
 
 
+
+# City is accepted only when it matches a Turkish province name. Searching the
+# flattened page for arbitrary text after "İl" can capture unrelated content.
+_TURKISH_PROVINCES = (
+    "Adana", "Adıyaman", "Afyonkarahisar", "Ağrı", "Aksaray", "Amasya",
+    "Ankara", "Antalya", "Ardahan", "Artvin", "Aydın", "Balıkesir",
+    "Bartın", "Batman", "Bayburt", "Bilecik", "Bingöl", "Bitlis",
+    "Bolu", "Burdur", "Bursa", "Çanakkale", "Çankırı", "Çorum",
+    "Denizli", "Diyarbakır", "Düzce", "Edirne", "Elazığ", "Erzincan",
+    "Erzurum", "Eskişehir", "Gaziantep", "Giresun", "Gümüşhane",
+    "Hakkari", "Hatay", "Iğdır", "Isparta", "İstanbul", "İzmir",
+    "Kahramanmaraş", "Karabük", "Karaman", "Kars", "Kastamonu",
+    "Kayseri", "Kırıkkale", "Kırklareli", "Kırşehir", "Kilis",
+    "Kocaeli", "Konya", "Kütahya", "Malatya", "Manisa", "Mardin",
+    "Mersin", "Muğla", "Muş", "Nevşehir", "Niğde", "Ordu",
+    "Osmaniye", "Rize", "Sakarya", "Samsun", "Siirt", "Sinop",
+    "Sivas", "Şanlıurfa", "Şırnak", "Tekirdağ", "Tokat", "Trabzon",
+    "Tunceli", "Uşak", "Van", "Yalova", "Yozgat", "Zonguldak",
+)
+_CITY_LABEL = re.compile(r"^(?:çalışma yeri|görev yeri|il|şehir)\s*[:：]?\s*(.*)$", re.I)
+_OTHER_FACT_LABEL = re.compile(
+    r"^(?:kurum|ilan sahibi|kadro|kontenjan|istihdam(?: türü)?|çalışma şekli|"
+    r"çalışma düzeni|kpss|başlangıç|son başvuru|başvuru tarihi)\s*[:：]?", re.I
+)
+
+
+def _extract_city(page):
+    province_pattern = re.compile(
+        r"(?<![\wçğıöşü])(" +
+        "|".join(re.escape(x) for x in sorted(_TURKISH_PROVINCES, key=len, reverse=True)) +
+        r")(?![\wçğıöşü])", re.I
+    )
+
+    def provinces(value):
+        found = []
+        for match in province_pattern.finditer(_clean(value)):
+            canonical = next((name for name in _TURKISH_PROVINCES
+                              if name.casefold() == match.group(1).casefold()), None)
+            if canonical and canonical not in found:
+                found.append(canonical)
+        return found
+
+    blocks = [_clean(value) for _, value in page.blocks if _clean(value)]
+    for index, block in enumerate(blocks):
+        label = _CITY_LABEL.match(block)
+        if not label:
+            continue
+        candidates = [label.group(1)]
+        if not label.group(1).strip():
+            for following in blocks[index + 1:index + 4]:
+                if _OTHER_FACT_LABEL.match(following) or _CITY_LABEL.match(following):
+                    break
+                candidates.append(following)
+        matches = provinces(" ".join(candidates))
+        if matches:
+            return ", ".join(matches)
+    return None
+
+
 def _detail(url, listing_title):
     page = _Page()
     page.feed(_get(url))
@@ -305,7 +364,6 @@ def _detail(url, listing_title):
     facts = {}
     patterns = {
         "vacancy_count": r"(?:Kadro|Kontenjan)\s*[:：]?\s*(\d[\d.]*)\s*(?:kişi|kadro)?",
-        "city": r"(?:Çalışma yeri|Görev yeri|İl)\s*[:：]?\s*([A-ZÇĞİÖŞÜ][^|]{1,45}?)(?=\s+(?:KPSS|İstihdam|Çalışma şekli|Başlangıç|Son başvuru)|$)",
         "recruitment_type": r"(?:İstihdam|İstihdam türü)\s*[:：]?\s*([^|]{2,80}?)(?=\s+(?:Çalışma şekli|KPSS|Başlangıç|Son başvuru)|$)",
         "work_type": r"(?:Çalışma şekli|Çalışma düzeni)\s*[:：]?\s*([^|]{2,80}?)(?=\s+(?:KPSS|İstihdam|Başlangıç|Son başvuru)|$)",
         "kpss": r"KPSS\s*[:：]?\s*([^|]{2,100}?)(?=\s+(?:İstihdam|Çalışma şekli|Başlangıç|Son başvuru)|$)",
@@ -313,6 +371,11 @@ def _detail(url, listing_title):
     for key, pattern in patterns.items():
         value = _first_value(text_all, pattern)
         if value: facts[key] = value
+    city_value = _extract_city(page)
+    if city_value:
+        facts["city"] = city_value
+    else:
+        facts.pop("city", None)
     vacancy = facts.get("vacancy_count")
     vacancy_count = None
     if vacancy:
@@ -351,8 +414,6 @@ def _detail(url, listing_title):
     facts["application_start_date"] = application_start
     facts["application_end_date"] = application_end
     facts["vacancy_count"] = vacancy_count
-    if facts.get("city"):
-        facts["city"] = re.split(r"\s{2,}| · ", facts["city"])[0].strip()
     # A concise KamuPusula editorial summary: actionable, factual and distinct
     # from the source's prose. Detailed source cards remain separately available.
     summary_parts = []
