@@ -417,9 +417,9 @@
       }
       cards.append(panel.details);
     });
-    const safeLinks=links.map(link=>({label:String(link&&link.label||'Başvuru bağlantısı'),url:safeUrl(link&&link.url)})).filter(link=>link.url);
+    const safeLinks=links.map(link=>({label:String(link&&link.label||'Başvuru bağlantısı'),url:safeUrl(link&&link.url)})).filter(link=>link.url).slice(0,1);
     if(safeLinks.length){
-      const panel=makeDisclosure('Başvuru bağlantıları',safeLinks.length+' bağlantı');
+      const panel=makeDisclosure('Başvuru bağlantısı','1 bağlantı');
       const ul=document.createElement('ul');
       safeLinks.forEach(link=>{const li=document.createElement('li'),a=document.createElement('a');a.href=link.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=link.label||'Başvuru sayfasını aç';li.append(a);ul.append(li)});
       panel.body.append(ul);cards.append(panel.details);
