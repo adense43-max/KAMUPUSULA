@@ -2096,7 +2096,7 @@ def memurobotu_scan_status(request: Request, x_admin_token: str | None = Header(
 @app.post("/admin/ingest/all")
 def ingest_all(request: Request, x_admin_token: str | None = Header(default=None)):
     require_admin(request, x_admin_token)
-    raise HTTPException(409, "Tek kaynak SBB Kamu İlan. Tarama, SBB portalında açılan tarayıcı aktarım düğmesinden başlatılır.")}
+    raise HTTPException(409, "Tek kaynak SBB Kamu İlan. Tarama, SBB portalında açılan tarayıcı aktarım düğmesinden başlatılır.")
 
 
 
