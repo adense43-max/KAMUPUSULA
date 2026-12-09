@@ -435,6 +435,19 @@ def normalize_public_record(listing, detail, positions=None):
     return _detail_to_candidate(listing, detail, positions if isinstance(positions, list) else [])
 
 
+def mark_browser_scan_status(total_count, candidates_count, error=None):
+    _LAST_STATUS["KARIYER_KAPISI"] = {
+        "last_checked_at": checked_at(),
+        "last_result": "partial" if error else "success",
+        "candidates_found": int(candidates_count),
+        "total_count": int(total_count),
+        "pages_checked": 1,
+        "pages_expected": 1,
+        "error": str(error)[:1000] if error else None,
+        "sort": "source_default",
+    }
+
+
 def source_status():
     last = _LAST_STATUS.get("KARIYER_KAPISI", {})
     return [{
