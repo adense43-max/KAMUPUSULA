@@ -69,6 +69,15 @@ async def _automatic_memurobotu_loop():
 async def lifespan(app: FastAPI):
     # AI enrichment remains disabled; scheduled source scanning is independently configurable.
     init_db()
+    # Keep legacy aggregator records for audit/review, but do not continue publishing
+    # them as if they came from the now-exclusive Kariyer Kapısı source.
+    with connect() as db:
+        db.execute("""UPDATE listings SET status='pending'
+            WHERE source_url LIKE 'https://memurobotu.com/%'
+               OR source_url LIKE 'https://www.memurobotu.com/%'
+               OR source_url LIKE 'https://memuralim.com.tr/%'
+               OR source_name IN ('MemuRobotu','MemuRobotu (ikincil kaynak)','MemurAlım',
+                                  'MemurAlım (ikincil kaynak)','MemurAlım – Tüm kamu personel ilanları')""")
     seed_default_guide_content()
     # Legacy MemuRobotu repair is intentionally disabled: Kariyer Kapısı is the sole source.
     scanner_task = None
@@ -1231,6 +1240,7 @@ def _find_duplicate(db, item):
     institution = _identity_text(item["institution"])
     unknown_institution = " ".join(institution.split()) in {
         _identity_text("İlan sahibi kurum incelemede doğrulanacak"),
+        _identity_text("Kurum bilgisi Kariyer Kapısı kaydında belirtilmemiş"),
         _identity_text("MemurAlım – Tüm kamu personel ilanları"),
     }
     if unknown_institution:
