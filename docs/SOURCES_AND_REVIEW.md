@@ -1,29 +1,35 @@
-# ilan.gov.tr Personel Alımı kaynağı ve yönetici incelemesi
+# Kariyer Kapısı kaynağı ve yönetici incelemesi
 
-## Tek kaynak
+## Tek otomatik kaynak
 
-KamuPusula otomatik ilan toplama işlemi yalnızca Basın İlan Kurumu'nun ilan.gov.tr sitesindeki **Personel Alımı** kategorisini kullanır:
+KamuPusula'nın otomatik ilan toplama sistemi yalnızca Kariyer Kapısı Kamu İşe Alım platformunu kullanır: https://kariyerkapisi.gov.tr/isealim. MemuRobotu, ilan.gov.tr, ÖSYM ve diğer üçüncü taraf ilan siteleri otomatik toplama kaynağı değildir.
 
-- https://www.ilan.gov.tr/ilan/tum-ilanlar/personel-alimi?currentPage=1&order=desc&field=publish_time&ats=5
+Kariyer Kapısı'nın herkese açık web arayüzünün kullandığı JSON servisleri:
+- POST https://api.kariyerkapisi.gov.tr/api/ilan/GetIseAlimPage — aktif ilan listesi.
+- POST https://api.kariyerkapisi.gov.tr/api/ilan/GetIlanPreviewPublic — ilan metni.
+- POST https://api.kariyerkapisi.gov.tr/api/altilan/GetAltIlanInfoByIlanIdPublic — pozisyon/kadro ayrıntıları.
 
-Sıralama yayın tarihine göre azalan düzendedir; en yeni ilanlar önce taranır. İlan listesi HTML içinden değil, ilan.gov.tr'nin `Ad/AdsByFilter` JSON servisinden alınır. Personel alımı için `txv: [73]` filtresi ve `publish_time desc` sıralaması kullanılır. 50 kayıtlık sayfalar, kaynak toplamı kadar sayfa sayfa çekilir (en fazla 500 kayıt). İcra, ihale, tebligat, ÖSYM, Resmî Gazete, SBB, Kariyer Kapısı ve İŞKUR otomatik toplama kapsamından çıkarılmıştır.
+Bu servisler yalnızca herkese açık ilan bilgileri için kullanılır. e-Devlet girişi, aday oturumu, kişisel başvuru verisi veya erişim kontrolünü aşma işlemi yapılmaz.
 
-## Otomatik toplama ve inceleme
+## Tarama ve veri işleme
 
-1. Zamanlanmış tarama varsayılan olarak 6 saatte bir çalışacak şekilde yapılandırılmıştır.
-2. API'nin `result.ads` kayıtları okunur; ilan numarası, başlık, kurum, şehir, yayın tarihi ve mevcut filtre bilgileri alınır.
-3. Yalnızca ilan.gov.tr alan adındaki Personel Alımı detay bağlantıları kabul edilir.
-4. Bulunan ilanlar pending durumunda yönetici inceleme kuyruğuna eklenir.
-5. Yönetici ilan sahibini, pozisyonu, kontenjanı, şehirleri, başvuru tarihlerini, KPSS/özel şartları ve resmî PDF'yi kontrol eder.
-6. Yalnızca yönetici onayından sonra ilan mobil uygulamada yayımlanır.
+1. Aktif ilan listesi alınır; API yanıtının biçimi ve kayıt sayısı doğrulanır.
+2. Her ilan için kamuya açık detay ve alt pozisyon servisleri çağrılır.
+3. Kurum, birim, başlık, başvuru başlangıç/bitiş tarihleri, pozisyon, kontenjan, şehir, KPSS puan türü ve ilan metni mevcutsa ayrıştırılır.
+4. İlanın kalıcı resmî detay adresi https://kariyerkapisi.gov.tr/IlanDetay?i={guid} olarak kaydedilir.
+5. PDF bağlantıları yalnızca ilan metninde gerçekten bulunan HTTPS bağlantılarından çıkarılır; olmayan belge veya şart uydurulmaz.
+6. Aynı ilan, resmî kaynak URL'si ve başlık/kurum benzerliğiyle mükerrer kontrolden geçirilir.
+7. Yeni veya değişmiş kayıtlar yönetici inceleme kuyruğuna alınır. Otomatik yayın yapılmaz.
+8. Kaynak erişilemiyor, yanıt biçimi değişmiş veya detay servisleri başarısızsa tarama error/partial gösterir; doğrulanmamış boş yanıt başarılı sıfır ilan olarak sunulmaz.
 
-## Sınırlar ve doğruluk
+## Doğruluk ve güvenlik
 
-- Yalnızca HTTPS üzerinden herkese açık ilan.gov.tr JSON servisi kullanılır; kimlik doğrulama, CAPTCHA veya erişim kontrolleri aşılmaz.
-- API erişilemezse veya beklenmeyen yanıt döndürürse tarama hata verir; boş sonuç başarılı tarama olarak gösterilmez.
-- API toplam kayıt sayısı ile toplanan kayıt sayısı yönetici panelinde ayrı gösterilir. Yeni kayıtlar veritabanına eski-yeni sırasıyla eklenir; mobil akışta en yeni ilanlar önce görünür.
-- API kart verileri tek başına ilanın tüm şartlarını doğrulamaz. PDF ve ayrıntılı şartlar yönetici tarafından resmî sayfadan kontrol edilmelidir.
-- Otomatik metin çıkarımı yönetici onayı yerine geçmez. Eksik veya belirsiz alanlar tahmin edilmez.
-- Render ücretsiz hizmetinde servis uykuya geçerse zamanlanmış tarama servis yeniden uyanana kadar gecikebilir; 6 saatlik ayar kesintisiz çalışma garantisi değildir.
+- Kaynak alan adı ve HTTPS kontrol edilir.
+- Başvuru tarihleri, yayın tarihiyle karıştırılmaz.
+- Eksik şehir, kontenjan, eğitim veya puan koşulu tahmin edilmez.
+- Otomatik ayrıştırma resmî uygunluk kararı değildir; aday tüm şartları tam duyurudan kontrol etmelidir.
+- Yönetici onayı olmadan yeni kayıtlar halka açık ilan listesine çıkmaz.
+- Eski MemuRobotu/MemurAlım kaynaklı kayıtlar silinmez; denetim için korunur ve yeniden doğrulanana kadar yayın kuyruğuna geri alınır.
+- Render ücretsiz web hizmeti uykuya geçerse zamanlanmış tarama hizmet yeniden uyanana kadar gecikebilir. Saatlik zamanlama kesintisiz çalışma garantisi değildir.
 
-Kaynak durumu GET /sources ve yönetici panelindeki kaynak durumu alanında gösterilir. Elle tarama yönetici panelindeki **ilan.gov.tr ilanlarını tara** düğmesiyle başlatılır.
+Kaynak durumu GET /sources üzerinden, tarama geçmişi ve sonuçları yönetici panelinden görüntülenir.
