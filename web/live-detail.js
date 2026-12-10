@@ -145,6 +145,27 @@
     result.has_position_table=/(?:bölüm|pozisyon|unvan|kadro)[\s\S]{0,180}(?:kpss|puan türü|personel sayısı|kontenjan)[\s\S]{0,180}(?:kontenjan|personel sayısı|sınava çağrılacak|puan türü)/i.test(raw);
     return result;
   }
+  function minimumKpssFromNotice(item){
+    const raw=[item.ai_readable_content,item.requirements,item.application_method,item.description]
+      .filter(Boolean).join('\n').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
+    const patterns=[
+      /KPSS[^.\n;]{0,180}?(?:en az|asgari|taban|minimum)\s*[:：]?\s*(\d{2,3}(?:[,.]\d+)?)/gi,
+      /(?:en az|asgari|taban|minimum)\s*[:：]?\s*(\d{2,3}(?:[,.]\d+)?)\s*(?:KPSS|puan)/gi,
+      /KPSS[^.\n;]{0,180}?(\d{2,3}(?:[,.]\d+)?)\s*(?:puan(?:ı|inin|ının|indan|ından)?\s*)?(?:ve üzeri|ve yukarısı|ve üstü|olması|olmak|altında olmamak)/gi,
+      /(\d{2,3}(?:[,.]\d+)?)\s*puan(?:ı|indan|ından)?\s*(?:ve üzeri|ve yukarısı|ve üstü|altında olmamak|az olmamak)/gi
+    ];
+    for(const pattern of patterns){
+      for(const match of raw.matchAll(pattern)){
+        const score=Number(String(match[1]).replace(',','.'));
+        if(!Number.isFinite(score)||score<0||score>100)continue;
+        const context=raw.slice(Math.max(0,match.index-100),Math.min(raw.length,match.index+match[0].length+100))
+          .toLocaleLowerCase('tr-TR').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
+        if(context.includes('ortalama')&&(context.includes('sinav')||context.includes('aritmetik')))continue;
+        return 'En az '+String(score);
+      }
+    }
+    return '';
+  }
   function updateFacts(item,rules){
     const target=$('#live-detail-facts');if(!target)return;
     const source=sourceFacts(item);
@@ -161,7 +182,7 @@
       ['Kontenjan',vacancy],['İlan tarihi',item.announcement_start_date?date(item.announcement_start_date):''],
       ['Başvuru başlangıcı',start?date(start):''],['Son başvuru',end?date(end):''],
       ...(!hasPositionTable?[['KPSS puan türü',list(rules.kpss_score_types)],
-        ['Asgari KPSS puanı',rules.kpss_min_score],['KPSS yılı',rules.kpss_year],
+        ['Asgari KPSS puanı',minimumKpssFromNotice(item)||rules.kpss_min_score],['KPSS yılı',rules.kpss_year],
         ['Öğrenim',list(rules.education_levels)],['Bölüm',list(rules.departments)]]:[]),
       ...(!hasPositionTable?[
         ['Yaş',rules.age_min||rules.age_max?String(rules.age_min||'—')+' - '+String(rules.age_max||'—'):'' ],
