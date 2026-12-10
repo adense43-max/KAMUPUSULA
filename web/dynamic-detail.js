@@ -29,9 +29,14 @@
     if (value == null || value === '') return '';
     if (Array.isArray(value)) return value.map(displayValue).filter(Boolean).join(', ');
     if (typeof value === 'object') {
-      return Object.entries(value).filter(([, part]) => part != null && part !== '').map(([key, part]) => key.replace(/_/g, ' ') + ': ' + displayValue(part)).join(' · ');
+      return Object.entries(value).map(([key, part]) => {
+        const text = displayValue(part);
+        return text ? key.replace(/_/g, ' ') + ': ' + text : '';
+      }).filter(Boolean).join(' · ');
     }
-    return String(value).trim();
+    return String(value).replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ')
+      .replace(/\\s+/g, ' ').trim();
   };
   const list = value => Array.isArray(value) ? [...new Set(value.map(displayValue).filter(Boolean))].join(', ') : displayValue(value);
   const safeHttps = value => {
@@ -44,12 +49,11 @@
     summary.append(el('span', heading));
     wrap.append(summary);
     const body = el('div', null, 'detail-accordion-body');
-    if (Array.isArray(content)) {
+    const values = cleanCardValues(content);
+    if (values.length) {
       const ul = el('ul');
-      cleanCardValues(content).forEach(value => { const text = displayValue(value); if (text) ul.append(el('li', text)); });
+      values.forEach(value => { const text = displayValue(value); if (text) ul.append(el('li', text)); });
       body.append(ul);
-    } else if (content) {
-      body.append(el('p', content));
     }
     wrap.append(body);
     root.append(wrap);
@@ -285,9 +289,9 @@
         ['Kontenjan', item.vacancy_count], ['Duyuru tarihi', item.announcement_start_date ? date(item.announcement_start_date) : ''],
         ['Başvuru başlangıcı', (sourceFacts.application_start_date || item.application_start_date) ? date(sourceFacts.application_start_date || item.application_start_date) : ''],
         ['Son başvuru', (sourceFacts.application_end_date || item.application_end_date || item.deadline) ? date(sourceFacts.application_end_date || item.application_end_date || item.deadline) : ''],
-        ['Öğrenim düzeyi', list(rules.education_levels)],
-        ['Bölüm', list(rules.departments)], ['KPSS puan türü', list(rules.kpss_score_types) || list(sourceFacts.kpss_score_types || sourceFacts.kpss_score_type)],
-        ['Asgari KPSS puanı', minimumKpssFromNotice(item) || rules.kpss_min_score || sourceFacts.kpss_min_score], ['KPSS yılı', rules.kpss_year || sourceFacts.kpss_year],
+        ['Öğrenim düzeyi', list(rules.education_levels || rules.education_level || sourceFacts.education_levels)],
+        ['Bölüm', list(rules.departments || rules.department || sourceFacts.departments)], ['KPSS puan türü', list(rules.kpss_score_types || rules.kpss_score_type || sourceFacts.kpss_score_types || sourceFacts.kpss_score_type)],
+        ['Asgari KPSS puanı', minimumKpssFromNotice(item) || rules.kpss_min_score || rules.min_kpss_score || rules.minimum_kpss_score || sourceFacts.kpss_min_score], ['KPSS yılı', rules.kpss_year || sourceFacts.kpss_year],
         ['Yaş şartı', rules.age_min || rules.age_max ? (rules.age_min || '—') + ' - ' + (rules.age_max || '—') : ''],
         ['İkamet şartı', rules.residency_requirement], ['Cinsiyet', rules.gender],
         ['Ehliyet', list(rules.driving_license)]
@@ -327,28 +331,35 @@
         descriptionSection.append(editorialArticle);
         root.append(descriptionSection);
       }
-      if (Array.isArray(rules.special_conditions) && rules.special_conditions.length) section('Özel şartlar', rules.special_conditions);
-      if (Array.isArray(rules.required_documents) && rules.required_documents.length) section('Gerekli belgeler', rules.required_documents);
+      if (rules.special_conditions) section('Özel şartlar', rules.special_conditions);
+      if (rules.required_documents) section('Gerekli belgeler', rules.required_documents);
+      if (rules.position_details) section('Pozisyonlara göre şartlar', rules.position_details);
       const sourceSections = Array.isArray(sourceDetails.sections) ? sourceDetails.sections : [];
       const hasPositionCard = sourceSections.some(s => /pozisyon|kadro/i.test(String(s && s.title || '')));
       if (Array.isArray(item.positions) && item.positions.length && !hasPositionCard) section('Pozisyonlar', item.positions);
 
       const editorialChecklist = Array.isArray(sourceDetails.candidate_checklist) ? sourceDetails.candidate_checklist : [];
       sourceCard('Başvuru öncesi aday kontrol listesi', editorialChecklist);
+      if (item.requirements) sourceCard('Başvuru şartları', item.requirements);
       const extraFacts = sourceFacts;
       const factLabels = {kpss:'KPSS bilgileri',kpss_score_type:'KPSS puan türü',kpss_score_types:'KPSS puan türleri',kpss_min_score:'Asgari KPSS puanı',kpss_year:'KPSS yılı',work_type:'Çalışma şekli',vacancy_count:'Kontenjan',city:'Çalışma yeri',recruitment_type:'İstihdam türü'};
       sourceFactCard('Ek ilan bilgileri', extraFacts, factLabels, ['vacancy_count','city','recruitment_type','application_start_date','application_end_date']);
       sourceSections.forEach(s => {
         const title = String(s && s.title || '').trim();
         if (!title || /pdf|resm[iî] belge/i.test(title) || /^aranan bölüm her pozisyonun altında yazılı[.!]?$/i.test(title)) return;
-        const sectionContent = Array.isArray(s.content) ? s.content : [];
+        const sectionContent = s.content ?? s.text ?? s.paragraphs ?? s.items ?? [];
         const isApplicationSection = /nasıl\\s+başvurulur|başvuru\\s+(?:yöntemi|şekli|adresi|bilgileri)/i.test(title);
         sourceCard(title, isApplicationSection ? cleanApplicationSteps(sectionContent) : sectionContent);
       });
       const applicationUrls = new Set((Array.isArray(sourceDetails.application_links) ? sourceDetails.application_links : []).map(link => safeHttps(link && link.url)).filter(Boolean));
       const otherOfficialLinks = (Array.isArray(sourceDetails.official_links) ? sourceDetails.official_links : []).filter(link => !applicationUrls.has(safeHttps(link && link.url)));
       sourceCard('Kurum ve duyuru bağlantıları', [], otherOfficialLinks);
+      if (item.ai_readable_content && !sourceSections.length && !item.requirements) sourceCard('Kaynak ilanın tam metni', item.ai_readable_content);
+      const applicationText = displayValue(item.application_method);
       const application = safeHttps(item.application_method);
+      if (applicationText && !application && !sourceSections.some(s => /başvur/i.test(String(s && s.title || '')))) {
+        sourceCard('Başvuru yöntemi', applicationText);
+      }
       if (application && !(Array.isArray(sourceDetails.application_links) && sourceDetails.application_links.length)) {
         const applicationSection = el('section', null, 'dynamic-detail-section');
         applicationSection.append(el('h2', 'Başvuru'));
