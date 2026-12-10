@@ -257,17 +257,6 @@
       try { data = JSON.parse(data); } catch (_) { return null; }
     }
     if (!data || typeof data !== 'object' || !Array.isArray(data.sections) || !data.intro) return null;
-    const articleText=[data.intro,...data.sections.flatMap(section=>section.paragraphs||[])].join(' ');
-    const boilerplate=[
-      'birden fazla pozisyon içeren duyurularda',
-      'bir kadroya ait şart',
-      'kartta bulunmayan bir ayrıntı',
-      'hafızaya dayalı değerlendirme',
-      'adayın diploma adı, mezuniyet seviyesi',
-      'en güvenilir yaklaşım'
-    ];
-    const boilerplateHits=boilerplate.filter(phrase=>articleText.toLocaleLowerCase('tr-TR').includes(phrase)).length;
-    if(boilerplateHits>=2)return null;
     const expected = [
       'Alım yapılacak kadro ve görev yeri',
       'Başvuru şartları ve adaylarda aranan nitelikler',
