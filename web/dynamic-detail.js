@@ -257,6 +257,9 @@
       try { data = JSON.parse(data); } catch (_) { return null; }
     }
     if (!data || typeof data !== 'object' || !Array.isArray(data.sections) || !data.intro) return null;
+    // The old 100-item pool is generic boilerplate, not a source-verified listing analysis.
+    // Never present it as an original article; fall back to the listing-specific candidate guide.
+    if (Number(data.editorial_pool_slot) > 0) return null;
     const expected = [
       'Alım yapılacak kadro ve görev yeri',
       'Başvuru şartları ve adaylarda aranan nitelikler',
