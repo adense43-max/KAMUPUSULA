@@ -190,3 +190,20 @@ body :where(.deadline-tile strong,.deadline-tile-label){color:var(--kp-navy)!imp
 body :where(.deadline-ribbon-head,.deadline-ribbon-head b,.deadline-ribbon-head>a){color:#fff!important}
 body :where(.deadline-ribbon-head small){color:#e5e9ed!important}
 @media(max-width:700px){body :where(.home-pagination button,.job-actions button,.detail-share-actions a,.detail-share-actions button){min-height:40px}}
+
+
+/* High-specificity correction for dynamically injected listing detail styles */
+body.kp-detail-page #dynamic-detail .kp-detail-hero{background:linear-gradient(118deg,#14243a 0%,#1e3855 72%,#35536a 100%)!important;background-image:linear-gradient(118deg,#14243a 0%,#1e3855 72%,#35536a 100%)!important;color:#fff!important}
+body.kp-detail-page #dynamic-detail .kp-detail-hero :where(h1,h2,p,.kp-detail-tags span){color:#fff!important}
+body.kp-detail-page #dynamic-detail .kp-detail-tabs a{background:#f2e9dd!important;color:#14243a!important;border-color:#e4d5c1!important}
+body.kp-detail-page #dynamic-detail .kp-detail-tabs a:first-child{background:#bd443b!important;color:#fff!important;border-color:#bd443b!important}
+body.kp-detail-page #dynamic-detail .detail-editorial-card{background:linear-gradient(145deg,#f2eadd 0%,#fffdf8 78%)!important;border-color:#e4d7c3!important;color:#344253!important}
+body.kp-detail-page #dynamic-detail .detail-editorial-card :where(h2,h3,.detail-section-kicker){color:#14243a!important}
+body.kp-detail-page #dynamic-detail .detail-editorial-card p{color:#4f5960!important}
+body.kp-detail-page #dynamic-detail .dynamic-detail-section,body.kp-detail-page #dynamic-detail .source-detail-card{background:#fffdf8!important;border-color:#ded7c9!important;color:#344253!important}
+body.kp-detail-page #dynamic-detail .detail-accordion-summary{color:#14243a!important}
+body.kp-detail-page #dynamic-detail .detail-accordion-summary:after{color:#96362f!important}
+body.kp-detail-page #dynamic-detail .detail-accordion-body,body.kp-detail-page #dynamic-detail .detail-accordion-body p,body.kp-detail-page #dynamic-detail .detail-accordion-body li{color:#344253!important}
+body.kp-detail-page #dynamic-detail .kp-icon{background:#f4e9dc!important;color:#96362f!important}
+body.kp-detail-page #dynamic-detail .detail-overview-application .button-primary{background:#bd443b!important;color:#fff!important;border-color:#bd443b!important}
+body.kp-detail-page #dynamic-detail .detail-overview-application .button-primary:hover{background:#96362f!important;color:#fff!important}
