@@ -310,15 +310,27 @@
     root.textContent = 'İlan bilgileri alınıyor…';
     try {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 15000);
-      let response;
+      const timeout = setTimeout(() => controller.abort(), 20000);
+      let item;
       try {
-        response = await fetch(api + '/listings/' + encodeURIComponent(id), { cache: 'no-store', signal: controller.signal });
+        // KamuPusula API'sinin herkese açık sözleşmesi /listings koleksiyonudur.
+        // Tekil /listings/{id} yolu her dağıtımda bulunmayabildiğinden aynı
+        // koleksiyondan ilanı bul; böylece detay sayfası boşta kalmaz.
+        const response = await fetch(api + '/listings', {
+          cache: 'no-store',
+          signal: controller.signal,
+          headers: { Accept: 'application/json' }
+        });
+        if (!response.ok) throw new Error('İlan servisi HTTP ' + response.status + ' yanıtı verdi.');
+        const payload = await response.json();
+        const records = Array.isArray(payload) ? payload
+          : (Array.isArray(payload.items) ? payload.items
+          : (Array.isArray(payload.results) ? payload.results : []));
+        item = records.find(record => String(record && record.id) === String(id));
+        if (!item) throw new Error('İlan listede bulunamadı. İlan yayından kaldırılmış veya henüz yayımlanmamış olabilir.');
       } finally {
         clearTimeout(timeout);
       }
-      if (!response.ok) throw new Error(response.status === 404 ? 'Bu ilan artık yayında değil veya bulunamadı.' : 'İlan servisi HTTP ' + response.status + ' yanıtı verdi.');
-      const item = await response.json();
       const rules = item.eligibility_rules && typeof item.eligibility_rules === 'object' ? item.eligibility_rules : {};
       const sourceDetails = item.source_details && typeof item.source_details === 'object' ? item.source_details : {};
       const sourceFacts = sourceDetails.facts && typeof sourceDetails.facts === 'object' ? sourceDetails.facts : {};
