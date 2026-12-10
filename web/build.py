@@ -1586,7 +1586,7 @@ body{font-family:Inter,system-ui,sans-serif!important;background:var(--kp-cream)
   // Runtime homepage cards must never point to a slug page that may not exist
   // until the next static rebuild after a bot import or title update.
   const url='/ilan-detay/?id='+encodeURIComponent(j.id),r=j.eligibility_rules||{};
-  const cleanTitle=v=>String(v||'Kamu personel alımı').replace(/\\s+/g,' ').replace(/\\s+(?:edilecektir|yapılacaktır|alınacaktır)\\s+20\\d{2}.*$/i,'').replace(/\\s+edilecektir$/i,'').replace(/\\bDAİRE\\b/g,'Daire').replace(/\\bBEDEN İŞÇİ ALIMI\\b/gi,'Beden İşçisi Alımı').trim();
+  const cleanTitle=v=>String(v||'Kamu personel alımı').replace(/\s+/g,' ').replace(/\s+(?:edilecektir|yapılacaktır|alınacaktır)\s+20\d{2}.*$/i,'').replace(/\s+edilecektir$/i,'').replace(/\bDAİRE\b/g,'Daire').replace(/\bBEDEN İŞÇİ ALIMI\b/gi,'Beden İşçisi Alımı').trim();
   const title=cleanTitle(j.title);
   const list=v=>Array.isArray(v)?v.filter(Boolean).join(', '):(v||'');
   const positionText=(Array.isArray(j.positions)?j.positions:[]).map(p=>typeof p==='string'?p:(p&&typeof p==='object'?Object.values(p).filter(v=>v!==null&&v!==undefined).join(' '):'')).join(' ');
@@ -1624,9 +1624,9 @@ body{font-family:Inter,system-ui,sans-serif!important;background:var(--kp-cream)
   let institutionType=j.institution_type||'';
   if(/kurumlara göre|kurumlara gore|belirtilmemiş/i.test(institutionType))institutionType='';
   const kindText=String(j.recruitment_type||'').trim();
-  const kind=/edilecektir|yapılacaktır|20\\d{2}/i.test(kindText)||kindText.length>55?'Personel alımı':(kindText||'Personel alımı');
+  const kind=/edilecektir|yapılacaktır|20\d{2}/i.test(kindText)||kindText.length>55?'Personel alımı':(kindText||'Personel alımı');
   let source='',official='';
-  const officialHost=u=>{try{return /(^|\\.)(gov\\.tr|edu\\.tr|bel\\.tr|k12\\.tr)$/i.test(new URL(u).hostname)}catch(e){return false}};
+  const officialHost=u=>{try{return /(^|\.)(gov\.tr|edu\.tr|bel\.tr|k12\.tr)$/i.test(new URL(u).hostname)}catch(e){return false}};
   (j.source_links||[]).some(x=>{try{const u=new URL(x.source_url),h=u.hostname.toLowerCase();if(/(^|\.)(gov\.tr|edu\.tr|bel\.tr|k12\.tr)$/.test(h)){official=u.href;return true}}catch(e){}return false});
   const direct=j.source_url||'';
   if(!official&&officialHost(direct))official=direct;
