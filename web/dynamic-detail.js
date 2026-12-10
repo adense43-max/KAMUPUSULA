@@ -138,10 +138,12 @@
       label: String(link && link.label || heading),
       url: safeHttps(link && link.url)
     })).filter(link => link.url) : [];
+    const seenLinkUrls = new Set();
+    const uniqueLinks = validLinks.filter(link => { if (seenLinkUrls.has(link.url)) return false; seenLinkUrls.add(link.url); return true; });
     if (!String(heading || '').trim() || (!values.length && !validLinks.length)) return;
     const card = el('details', null, 'source-detail-card detail-content-card detail-accordion' + (heading === 'Başvuru öncesi aday kontrol listesi' ? ' candidate-checklist-card' : ''));
     const summary = el('summary', null, 'detail-accordion-summary');
-    const total = values.length + validLinks.length;
+    const total = values.length + uniqueLinks.length;
     summary.append(el('span', heading), el('span', total + ' bilgi', 'detail-accordion-count'));
     card.append(summary);
     const body = el('div', null, 'detail-accordion-body');
@@ -180,9 +182,9 @@
       }
       body.append(ul);
     }
-    if (validLinks.length) {
+    if (uniqueLinks.length) {
       const ul = el('ul', null, 'source-detail-link-list');
-      validLinks.forEach(link => {
+      uniqueLinks.forEach(link => {
         const li = el('li');
         const a = el('a', link.label || 'Bağlantıyı aç');
         a.href = link.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
@@ -234,6 +236,46 @@
     }
     return article;
   }
+  function candidateGuide(item,rules,sourceDetails,sourceFacts){
+    const guide=el('section',null,'detail-editorial-card dynamic-candidate-guide');
+    guide.append(el('div','KAMUPUSULA ADAY REHBERİ','detail-section-kicker'));
+    guide.append(el('h2','Bu ilanı kolayca anlayın'));
+    const institution=String(item.institution||'').trim();
+    const intro=[institution&&!/^kurumlara göre$/i.test(institution)?institution:'İlgili kurum',item.title||'personel alımı',
+      item.vacancy_count?' · '+list(item.vacancy_count)+' kişilik alım':'',item.city?' · '+list(item.city):''].join('');
+    guide.append(el('p',intro+'. Bu rehber, ilanda kayıtlı bilgileri daha kolay değerlendirmeniz için hazırlanmıştır.'));
+    guide.append(el('h3','Kimler başvurabilir?'));
+    const conditions=[];
+    const education=rules.education_levels||rules.education_level||sourceFacts.education_levels;
+    const departments=rules.departments||rules.department||sourceFacts.departments;
+    const scores=rules.kpss_score_types||rules.kpss_score_type||sourceFacts.kpss_score_types||sourceFacts.kpss_score_type;
+    const min=rules.kpss_min_score||rules.min_kpss_score||rules.minimum_kpss_score||sourceFacts.kpss_min_score;
+    if(education)conditions.push('Öğrenim şartı: '+list(education)+'.');
+    if(departments)conditions.push('Bölüm/program şartı: '+list(departments)+'.');
+    if(scores)conditions.push('KPSS puan türü: '+list(scores)+'.');
+    if(min)conditions.push('Asgari KPSS puanı: '+list(min)+'.');
+    if(!conditions.length)conditions.push('Öğrenim, bölüm ve KPSS koşulları kadroya göre değişebilir. Başvuracağınız pozisyonun özel şartlarını resmî duyurudan kontrol edin.');
+    conditions.forEach(value=>guide.append(el('p',value)));
+    guide.append(el('h3','Başvuru tarihleri ve yöntemi'));
+    const start=sourceFacts.application_start_date||item.application_start_date;
+    const end=sourceFacts.application_end_date||item.application_end_date||item.deadline;
+    if(start)guide.append(el('p','Başvurular '+date(start)+' tarihinde başlıyor.'));
+    if(end)guide.append(el('p','Son başvuru tarihi: '+date(end)+'.'));
+    if(!start&&!end)guide.append(el('p','Başvuru tarihleri bu kayıtta net olarak bulunmuyor; resmî duyurudan kontrol edin.'));
+    const appLinks=Array.isArray(sourceDetails.application_links)?sourceDetails.application_links:[];
+    const appUrl=appLinks.map(link=>safeHttps(link&&link.url)).find(Boolean)||safeHttps(item.application_method);
+    if(appUrl)guide.append(el('p','Başvuru işlemini kurumun başvuru sisteminden tamamlayın. Başvuru sonunda oluşan onay veya başvuru numarasını saklayın.'));
+    else guide.append(el('p','Başvuru kanalını ve başvuru adımlarını resmî duyurudan doğrulayın.'));
+    guide.append(el('h3','Başvurmadan önce kontrol edin'));
+    [
+      'Mezuniyet ve bölümünüzün başvuracağınız kadronun şartlarıyla uyuştuğunu doğrulayın.',
+      'KPSS puan türü, puan yılı ve varsa asgari puan koşulunu kontrol edin.',
+      'İstenen belgeleri hazırlayın ve başvurunuzun tamamlandığını gösteren onayı saklayın.',
+      'Son başvuru tarihini ve varsa saat sınırını kurumun resmî sayfasından yeniden kontrol edin.'
+    ].forEach(value=>guide.append(el('p',value)));
+    guide.append(el('p','Bu açıklama yardımcı rehberdir; resmî ilan şartlarının yerine geçmez. Kadroya özel koşullar ve güncel bilgiler için kurumun resmî duyurusu esastır.','listing-seo-disclaimer'));
+    return guide;
+  }
   function minimumKpssFromNotice(item){
     const raw=[item.ai_readable_content,item.requirements,item.application_method,item.description]
       .filter(Boolean).join('\n').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
@@ -282,10 +324,10 @@
       const name = item.title || 'Kamu personel alımı';
       if (title) title.textContent = name;
       document.title = name + ' | KamuPusula';
-      if (subtitle) subtitle.textContent = [item.institution, item.city].filter(Boolean).join(' · ');
+      if (subtitle) subtitle.textContent = [item.institution, item.city].filter(value => value && !/^kurumlara göre$/i.test(String(value).trim())).join(' · ');
       root.replaceChildren();
       const facts = [
-        ['Kurum', item.institution], ['Şehir', item.city], ['Alım türü', item.recruitment_type],
+        ['Kurum', /^kurumlara göre$/i.test(String(item.institution||'').trim()) ? '' : item.institution], ['Şehir', item.city], ['Alım türü', item.recruitment_type],
         ['Kontenjan', item.vacancy_count], ['Duyuru tarihi', item.announcement_start_date ? date(item.announcement_start_date) : ''],
         ['Başvuru başlangıcı', (sourceFacts.application_start_date || item.application_start_date) ? date(sourceFacts.application_start_date || item.application_start_date) : ''],
         ['Son başvuru', (sourceFacts.application_end_date || item.application_end_date || item.deadline) ? date(sourceFacts.application_end_date || item.application_end_date || item.deadline) : ''],
@@ -330,6 +372,8 @@
         descriptionSection.append(el('h2', 'İlan özeti ve başvuru rehberi'));
         descriptionSection.append(editorialArticle);
         root.append(descriptionSection);
+      } else {
+        root.append(candidateGuide(item,rules,sourceDetails,sourceFacts));
       }
       if (rules.special_conditions) section('Özel şartlar', rules.special_conditions);
       if (rules.required_documents) section('Gerekli belgeler', rules.required_documents);
