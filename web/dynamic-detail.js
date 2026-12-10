@@ -404,7 +404,7 @@
       heroContent.append(el('span', '● İlan bilgileri', 'kp-detail-status'));
       heroContent.append(el('h1', name));
       const heroDescription = displayValue(item.description || item.ai_readable_content || '');
-      if (heroDescription) heroContent.append(el('p', heroDescription.slice(0, 520)));
+      if (heroDescription) heroContent.append(el('p', heroDescription));
       const tags = el('div', null, 'kp-detail-tags');
       [item.recruitment_type, item.vacancy_count ? list(item.vacancy_count) + ' kontenjan' : '', item.city,
         list(rules.kpss_score_types || rules.kpss_score_type || sourceFacts.kpss_score_types || sourceFacts.kpss_score_type)]
