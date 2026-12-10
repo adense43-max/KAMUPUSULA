@@ -1,6 +1,6 @@
 (function(){
   const script=document.currentScript;
-  const api=script&&script.dataset.api;
+  const api=(script&&script.dataset.api)||window.location.origin;
   const params=new URLSearchParams(location.search);
   const listingId=Number((script&&script.dataset.listingId)||params.get('id')||0);
   const root=document.getElementById('dynamic-detail')||document.querySelector('.detail-panel');
