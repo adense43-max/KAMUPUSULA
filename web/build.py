@@ -1096,11 +1096,39 @@ def application_checklist_markup():
     return f'<section class="candidate-checklist-panel detail-checklist"><div><span class="widget-kicker">BAŞVURU HAZIRLIĞI</span><h2>Başvuru öncesi kontrol listesi</h2><p>Kontrol ettiklerin bu tarayıcıda saklanır. Bu liste resmî uygunluk kararı değildir.</p></div><div class="candidate-checklist" data-candidate-checklist>{rows}</div><div class="candidate-progress"><span data-check-progress>0 / 6 tamamlandı</span><div class="candidate-progress-meter" role="progressbar" aria-label="Kontrol listesi tamamlanma oranı" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i data-check-progress-bar></i></div><strong data-check-percent>0%</strong><button type="button" data-check-reset>Listeyi sıfırla</button></div></section>'
 
 
+def deduplicate_jobs(items):
+    """Collapse exact imported copies while keeping distinct city, deadline and quota records."""
+    unique = {}
+    for job in items:
+        key = (
+            fold(clean_job_title(job.get("title"))),
+            fold(job_institution_label(job)),
+            fold(job_city_label(job)),
+            str(job.get("application_end_date") or job.get("deadline") or ""),
+            str(job.get("vacancy_count") if job.get("vacancy_count") is not None else ""),
+        )
+        if key not in unique:
+            unique[key] = dict(job)
+            continue
+        current = unique[key]
+        for field, value in job.items():
+            if current.get(field) in (None, "", [], {}) and value not in (None, "", [], {}):
+                current[field] = value
+        current_text = len(job_source_text(current))
+        incoming_text = len(job_source_text(job))
+        if incoming_text > current_text:
+            current["description"] = job.get("description") or current.get("description")
+            current["ai_readable_content"] = job.get("ai_readable_content") or current.get("ai_readable_content")
+            current["requirements"] = job.get("requirements") or current.get("requirements")
+    return list(unique.values())
+
+
 def main():
     fetched_jobs = fetch_listings()
     news_items = fetch_news()
     fetched_jobs = [j for j in fetched_jobs if j.get("id") is not None]
-    jobs = [j for j in fetched_jobs if job_is_live(j) and job_has_source(j)]
+    jobs_before_dedup = [j for j in fetched_jobs if job_is_live(j) and job_has_source(j)]
+    jobs = deduplicate_jobs(jobs_before_dedup)
     excluded_jobs = len(fetched_jobs) - len(jobs)
     jobs.sort(key=job_publication_sort_key)
     OUT.mkdir(parents=True, exist_ok=True)
@@ -1665,7 +1693,7 @@ body{font-family:Inter,system-ui,sans-serif!important;background:var(--kp-cream)
  const isLive=j=>{const status=fold([j.status,j.publication_status,j.state].filter(Boolean).join(' '));if(/expired|inactive|cancelled|canceled|pasif|iptal|kaldirildi|yayindan kaldirildi/.test(status))return false;const end=j.application_end_date||j.deadline;if(!end)return true;const day=String(end).slice(0,10),d=new Date(day+'T23:59:59+03:00');if(isNaN(d)||d.getTime()<Date.now())return false;if(day===new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul'}).format(new Date())){let time=j.application_end_time||j.deadline_time||j.closing_time||j.last_application_time||'';const source=[j.description,j.ai_readable_content,j.requirements].filter(Boolean).join(' ');if(!time){const m=source.match(/(?:son başvuru|başvuru)[^\n]{0,100}?(?:saat\s*)?([01]?\d|2[0-3])[:.]([0-5]\d)/i);if(m)time=m[1]+':'+m[2]}const m=String(time).match(/([01]?\d|2[0-3])[:.]([0-5]\d)/);if(m){const now=new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Istanbul'}));if(now.getHours()*60+now.getMinutes()>Number(m[1])*60+Number(m[2]))return false}}return true};
 const dedupe=data=>{const seen=new Set();return data.filter(j=>{const key=[fold(cleanTitle(j.title)),fold(j.institution),fold(j.city),String(j.application_end_date||j.deadline||''),String(j.vacancy_count??'')].join('|');if(seen.has(key))return false;seen.add(key);return true})};
 const updateEducation=data=>{const target=document.querySelector('[data-live-education-rows]');if(!target)return;const counts={'Lise':0,'Ön lisans':0,'Lisans':0,'Belirtilmemiş':0};data.forEach(j=>{const r=j.eligibility_rules||{};const raw=r.education_levels||j.education_levels||'';const text=[Array.isArray(raw)?raw.join(' '):raw,j.title,j.description,j.ai_readable_content,j.requirements,JSON.stringify(r),...(Array.isArray(j.positions)?j.positions.map(p=>typeof p==='string'?p:JSON.stringify(p)):[])].filter(Boolean).join(' ').toLocaleLowerCase('tr-TR');let found=false;if(/\blise\b|ortaöğretim|ortaogretim|p94/.test(text)){counts['Lise']++;found=true}if(/ön lisans|on lisans|önlisans|onlisans|p93/.test(text)){counts['Ön lisans']++;found=true}const withoutOn=text.replace(/ön lisans|on lisans|önlisans|onlisans/g,'');if(/\blisans\b|p3/.test(withoutOn)){counts['Lisans']++;found=true}if(!found)counts['Belirtilmemiş']++});const total=data.length||1;target.innerHTML=Object.entries(counts).filter(([k,v])=>v>0).map(([k,v])=>'<div class="career-bar-row"><span>'+esc(k)+'</span><div class="career-bar" role="img" aria-label="'+Math.round(v/total*100)+'%"><i style="width:'+Math.round(v/total*100)+'%"></i></div><b>'+v+'</b><small class="career-bar-percent">'+Math.round(v/total*100)+'%</small></div>').join('')};
-async function refresh(){try{const r=await fetch('https://kamupusula-api.onrender.com/listings?limit=500',{cache:'no-store'});if(!r.ok)return;const raw=await r.json();if(!Array.isArray(raw))return;const data=dedupe(raw.filter(isLive));const ids=JSON.stringify(data.map(x=>[x.id,x.ai_readable_content,x.vacancy_count,x.city,x.positions,x.eligibility_rules,x.source_links]));if(grid.dataset.liveSignature!==ids){grid.innerHTML=data.map(render).join('')||'<p class="muted">Şu anda yayında ilan bulunmuyor.</p>';grid.dataset.liveSignature=ids}const n=data.length.toLocaleString('tr-TR');const count=document.querySelector('.hero-count');if(count)count.textContent=n;const stat=document.querySelector('.stats .stat strong');if(stat)stat.textContent=n;const heading=document.querySelector('.hero h1');if(heading)heading.textContent='Güncel '+n+' kamu ilanını tek yerde bul.';const totalLabel=document.querySelector('.career-insight-head strong');if(totalLabel)totalLabel.firstChild.textContent=n;updateEducation(data);const citySet=new Set(data.map(j=>j.city).filter(Boolean).map(x=>fold(x)));const cityStat=document.querySelectorAll('.stats .stat strong')[3];if(cityStat)cityStat.textContent=citySet.size.toLocaleString('tr-TR');const mapLabel=document.querySelector('.map-panel-top span');if(mapLabel)mapLabel.textContent=citySet.size+' ilde '+data.filter(j=>j.city).length+' ilan kaydı · İl bilgisi yok: '+data.filter(j=>!j.city).length;}catch(e){}}
+async function refresh(){try{const r=await fetch('https://kamupusula-api.onrender.com/listings?limit=500',{cache:'no-store'});if(!r.ok)return;const raw=await r.json();if(!Array.isArray(raw))return;const data=dedupe(raw.filter(isLive));const ids=JSON.stringify(data.map(x=>[x.id,x.ai_readable_content,x.vacancy_count,x.city,x.positions,x.eligibility_rules,x.source_links]));if(grid.dataset.liveSignature!==ids){grid.innerHTML=data.map(render).join('')||'<p class="muted">Şu anda yayında ilan bulunmuyor.</p>';grid.dataset.liveSignature=ids}const n=data.length.toLocaleString('tr-TR');const count=document.querySelector('.hero-count');if(count)count.textContent=n;const stat=document.querySelector('.stats .stat strong');if(stat)stat.textContent=n;const heading=document.querySelector('.hero h1');if(heading)heading.textContent='Güncel '+n+' kamu ilanını tek yerde bul.';const totalLabel=document.querySelector('.career-insight-head strong');if(totalLabel)totalLabel.firstChild.textContent=n;updateEducation(data);const todayKey=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul'}).format(new Date());const todayCount=data.filter(j=>{if(!j.created_at)return false;const d=new Date(j.created_at);return !isNaN(d)&&new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul'}).format(d)===todayKey}).length;const statValues=document.querySelectorAll('.stats .stat strong');if(statValues[1])statValues[1].textContent=todayCount.toLocaleString('tr-TR');const now=new Date(todayKey+'T00:00:00+03:00');const weekCount=data.filter(j=>{const end=j.application_end_date||j.deadline;if(!end)return false;const d=new Date(String(end).slice(0,10)+'T12:00:00+03:00');return !isNaN(d)&&d>=now&&d<=new Date(now.getTime()+7*86400000)}).length;if(statValues[2])statValues[2].textContent=weekCount.toLocaleString('tr-TR');}catch(e){}}
 paginateHome();refresh();setInterval(refresh,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 })();
 </script>
