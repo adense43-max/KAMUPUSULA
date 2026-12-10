@@ -218,7 +218,8 @@ def _detail_to_candidate(url):
     if city and ("—" in city or city.casefold() in {"ilan geneli", "belirtilmemiş"}):
         city = None
     score_types = sorted(set(x.upper() for x in re.findall(r"\bKPSS\s*(P\d{1,3})\b", text, re.I)))
-    score_values = sorted(set(int(x) for x in re.findall(r"KPSS\s*P\d{1,3}[^\n]{0,80}?(?:en az|asgari)\s*(\d{2,3})\b|KPSS Taban Puanı\s*\n\s*En az\s*(\d{2,3})", text, re.I) for x in x if x))
+    score_matches = re.findall(r"KPSS\\s*P\\d{1,3}[^\\n]{0,80}?(?:en az|asgari)\\s*(\\d{2,3})\\b|KPSS Taban Puanı\\s*\\n\\s*En az\\s*(\\d{2,3})", text, re.I)
+    score_values = sorted({int(first or second) for first, second in score_matches if first or second})
     rules = {}
     if score_types:
         rules["kpss_score_types"] = score_types
