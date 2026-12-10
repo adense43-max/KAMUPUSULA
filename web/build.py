@@ -2293,8 +2293,23 @@ paginateHome();refresh();setInterval(refresh,20000);document.addEventListener('v
         if institution_indexable:
             institution_pages.append(institution_path)
         institution_links.append((institution_name,current_count,institution_path))
-    institution_directory = '<div class="institution-directory">' + "".join(f'<a class="institution-row" href="{path}"><span><b>{esc(name)}</b></span><strong>{count} yayındaki ilan →</strong></a>' for name,count,path in institution_links) + '</div><p class="notice">Kurum adları, ilan kaynaklarında yer alan işveren veya duyuruyu yayımlayan birim bilgilerine dayanır. Şirket tüzel kişilikleri için kamu kurumu statüsü ayrıca resmî ilandan doğrulanmalıdır. Kurum geçmişi sayfalarındaki sayılar KamuPusula kayıtlarıyla sınırlıdır.</p>'
-    make_content_page("/kurumlar/","Kamu kurumları ve personel alımı yapan işverenler","KamuPusula'da güncel ilanı bulunan kurumları ve her kurumun yayındaki ilan sayısını inceleyin.","kurumlar",institution_directory,robots="noindex,follow")
+    def institution_icon(name):
+        value = fold(name)
+        if any(term in value for term in ("bakanlik", "cumhurbaskanligi", "genel mudurluk", "baskanlik", "valilik", "kaymakamlik")):
+            icon = "landmark"
+        elif "universite" in value or "fakulte" in value or "rektorluk" in value:
+            icon = "graduation-cap"
+        elif "belediye" in value or "buyuksehir" in value:
+            icon = "building-2"
+        elif any(term in value for term in ("emniyet", "jandarma", "polis", "sahil guvenlik")):
+            icon = "shield-check"
+        elif any(term in value for term in ("hastane", "saglik", "tip fakultesi")):
+            icon = "heart-pulse"
+        else:
+            icon = "building"
+        return icon_svg(icon)
+    institution_directory = '<div class="institution-directory">' + "".join(f'<a class="institution-row" href="{path}"><span class="institution-row-icon" aria-hidden="true">{institution_icon(name)}</span><span class="institution-row-name"><b>{esc(name)}</b></span><strong>{count} yayındaki ilan <span aria-hidden="true">→</span></strong></a>' for name,count,path in institution_links) + '</div><p class="notice">Kurum adları, ilan kaynaklarında yer alan işveren veya duyuruyu yayımlayan birim bilgilerine dayanır. Şirket tüzel kişilikleri için kamu kurumu statüsü ayrıca resmî ilandan doğrulanmalıdır. Kurum geçmişi sayfalarındaki sayılar KamuPusula kayıtlarıyla sınırlıdır.</p>'
+    institution_directory += '<style>\n.institution-directory .institution-row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:13px;padding:13px 16px}\n.institution-row-icon{width:40px;height:40px;display:grid;place-items:center;border-radius:12px;background:#f4ead8;color:#142b4a;border:1px solid #e7d6b8}\n.institution-row-icon svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}\n.institution-row-name{min-width:0}\n.institution-row strong{white-space:nowrap}\n@media(max-width:560px){.institution-directory .institution-row{grid-template-columns:38px minmax(0,1fr);gap:10px}.institution-row-icon{width:36px;height:36px}.institution-row strong{grid-column:2;white-space:normal;font-size:12px}}\n</style>'\n    make_content_page("/kurumlar/","Kamu kurumları ve personel alımı yapan işverenler","KamuPusula'da güncel ilanı bulunan kurumları ve her kurumun yayındaki ilan sayısını inceleyin.","kurumlar",institution_directory,robots="noindex,follow")
     editorial_hub = """<p>Kamu personel alım ilanlarında en önemli adım, duyuruyu doğru okumak ve kendi koşullarınızı resmî şartlarla karşılaştırmaktır. Bu rehber merkezi, adayların sık karşılaştığı işlemleri birbirinden ayrı ve uygulanabilir adımlarla açıklar. Her sayfa genel bilgilendirmedir; güncel ilan ve kılavuzun yerine geçmez.</p>
 <h2>İlanı anlamak ve uygunluğu kontrol etmek</h2><p>İlan başlığından hareketle karar vermek yerine öğrenim, bölüm, KPSS, yaş, belge ve takvim şartlarını birlikte değerlendirin.</p><ul><li><a href="/ilan-okuma-ve-uygunluk-kontrolu/">Kamu personel ilanı nasıl okunur? Uygunluk kontrol rehberi</a></li><li><a href="/ilan-dogrulama/">İlan kaynağı ve doğrulama ilkeleri</a></li><li><a href="/kamu-ilan-duyurusu-degisiklik-takibi/">Düzeltme, erteleme ve iptal duyuruları nasıl takip edilir?</a></li></ul>
 <h2>KPSS ve merkezi tercih süreci</h2><p>Puan türü, öğrenim seviyesi ve nitelik kodları birbirine karıştırılmamalıdır. Döneme ait resmî kılavuzdaki koşullar belirleyicidir.</p><ul><li><a href="/kpss-rehberi/">KPSS P3, P93 ve P94 genel rehberi</a></li><li><a href="/kpss-p3-lisans/">KPSS P3 ve lisans mezunu alımları</a></li><li><a href="/kpss-p93-onlisans/">KPSS P93 ve ön lisans mezunu alımları</a></li><li><a href="/kpss-p94-lise/">KPSS P94 ve ortaöğretim mezunu alımları</a></li><li><a href="/kpss-merkezi-tercih-adimlari/">Merkezi tercih öncesi ve sonrası kontrol listesi</a></li><li><a href="/kpss-tercih-rehberi/">Kılavuz ve nitelik kodları rehberi</a></li><li><a href="/kpss-nitelik-kodu-okuma/">Nitelik kodlarını adım adım okuma rehberi</a></li></ul>
