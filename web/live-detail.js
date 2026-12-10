@@ -110,11 +110,11 @@
     if(noticeText){body.innerHTML=summaryHtml(noticeText)}
     else{body.textContent='Kaynak sayfada okunabilir ilan metni henüz bulunamadı.'}
     const heading=panel.querySelector('h2');
-    if(heading&&!item.ai_readable_content)heading.textContent=noticeText?'İlanın ayrıntıları':'İlan metni henüz alınamadı';
+    if(heading)heading.textContent=item.ai_readable_content?'İlanın kısa özeti':(noticeText?'Kaynak ilanın açıklaması':'İlan metni henüz alınamadı');
     const kicker=panel.querySelector('.ai-summary-kicker');
-    if(kicker&&!item.ai_readable_content)kicker.textContent='KAYNAK SAYFADAN ALINDI';
+    if(kicker)kicker.textContent=item.ai_readable_content?'KAMUPUSULA ÖZETİ':'KAYNAK SAYFADAN ALINDI';
     const note=panel.querySelector('.ai-summary-note');
-    if(note&&!item.ai_readable_content)note.textContent='Kaynak sayfadaki ilan metni aktarılmıştır. Başvuru öncesinde kurumun resmî duyurusunu kontrol edin.';
+    if(note)note.textContent=item.ai_readable_content?'Bu bölüm, ilandaki bilgileri daha kolay inceleyebilmeniz için hazırlanmış yardımcı bir özettir. Kesin koşullar için resmî duyuruyu esas alın.':'Kaynak sayfadaki ilan metni aktarılmıştır. Başvuru öncesinde kurumun resmî duyurusunu kontrol edin.';
     const label=panel.querySelector('.ai-summary-source');
     if(label)label.textContent='Kaynak: '+(links.length?'Kaynak bağlantısı mevcut':'ilan metni');
   }
