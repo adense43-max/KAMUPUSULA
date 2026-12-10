@@ -11,7 +11,8 @@ from datetime import datetime, timezone
 
 from .db import connect, USE_POSTGRES
 
-SEED_KEY = "curated-listings-2026-12-10-v17"
+SEED_KEY = "curated-listings-2026-12-10-v16"
+DELTA_SEED_KEY = "kadro-atlasi-open-listings-2026-12-10-v1"
 
 KARIYER_URL = "https://kariyerkapisi.gov.tr/isealim"
 
@@ -682,19 +683,21 @@ LISTINGS.extend([
 ])
 
 
-def seed_curated_listings() -> dict[str, int | bool]:
-    """Insert the curated starter set once; never recreate it after an admin reset."""
+def seed_curated_listings(items: list[dict] | None = None, seed_key: str | None = None) -> dict[str, int | bool]:
+    """Insert a selected curated batch once; never recreate it after an admin reset."""
+    active_items = LISTINGS if items is None else items
+    active_seed_key = seed_key or SEED_KEY
     with connect() as db:
         marker = db.execute(
             "SELECT id FROM admin_content WHERE seed_key=? LIMIT 1",
-            (SEED_KEY,)
+            (active_seed_key,)
         ).fetchone()
         if marker:
             return {"already_seeded": True, "inserted": 0}
 
         inserted = 0
         now = datetime.now(timezone.utc).isoformat()
-        for item in LISTINGS:
+        for item in active_items:
             # Generic portal homepages are shared by many unrelated notices;
             # matching them as unique source URLs would silently discard valid listings.
             generic_source_urls = {
@@ -787,6 +790,6 @@ def seed_curated_listings() -> dict[str, int | bool]:
         db.execute(
             """INSERT INTO admin_content(content_type,title,body,active,seed_key)
             VALUES(?,?,?,?,?)""",
-            ("onboarding", "İçerik tohumu tamamlandı", "2026-12-10 doğrulanmış ilan başlangıç seti.", False, SEED_KEY)
+            ("onboarding", "İçerik tohumu tamamlandı", f"{active_seed_key} ilan aktarım seti.", False, active_seed_key)
         )
         return {"already_seeded": False, "inserted": inserted}
