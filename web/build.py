@@ -1630,7 +1630,7 @@ body{font-family:Inter,system-ui,sans-serif!important;background:var(--kp-cream)
 </style>
 """
     home_page = home_page.replace("</head>", home_editorial_css + "\n</head>", 1)
-    home_page = home_page.replace("</head>", '<link rel="stylesheet" href="/assets/professional-home.css?v=20261210-1">\n</head>', 1)
+    home_page = home_page.replace("</head>", '<link rel="stylesheet" href="/assets/professional-home.css?v=20261210-2">\n</head>', 1)
     # Refresh the server-rendered homepage feed from the public approved-listings API.
     live_home_script = r"""
 <script>
