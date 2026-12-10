@@ -14,6 +14,9 @@
 
   const params = new URLSearchParams(location.search);
   const id = params.get('id');
+  const query = params.get('q') || '';
+  const normalizeQuery = value => String(value || '').toLocaleLowerCase('tr-TR').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').replace(/[^a-z0-9]+/g, ' ').trim();
+  const queryTokens = normalizeQuery(query).split(/\s+/).filter(Boolean);
   const el = (tag, text, className) => {
     const node = document.createElement(tag);
     if (text != null) node.textContent = String(text);
@@ -335,8 +338,8 @@
     return '';
   }
   async function load() {
-    if (!id || !/^\d+$/.test(id)) {
-      root.textContent = 'İlan numarası bulunamadı. Güncel ilanlara dönerek tekrar deneyin.';
+    if ((!id || !/^\d+$/.test(id)) && !queryTokens.length) {
+      root.textContent = 'İlan numarası veya ilan arama ifadesi bulunamadı. Güncel ilanlara dönerek tekrar deneyin.';
       return;
     }
     root.textContent = 'İlan bilgileri alınıyor…';
@@ -348,7 +351,7 @@
         // KamuPusula API'sinin herkese açık sözleşmesi /listings koleksiyonudur.
         // Tekil /listings/{id} yolu her dağıtımda bulunmayabildiğinden aynı
         // koleksiyondan ilanı bul; böylece detay sayfası boşta kalmaz.
-        const response = await fetch(api + '/listings', {
+        const response = await fetch(api + '/listings?limit=500', {
           cache: 'no-store',
           signal: controller.signal,
           headers: { Accept: 'application/json' }
@@ -358,8 +361,13 @@
         const records = Array.isArray(payload) ? payload
           : (Array.isArray(payload.items) ? payload.items
           : (Array.isArray(payload.results) ? payload.results : []));
-        item = records.find(record => String(record && record.id) === String(id));
-        if (!item) throw new Error('İlan listede bulunamadı. İlan yayından kaldırılmış veya henüz yayımlanmamış olabilir.');
+        item = id && /^\d+$/.test(id)
+          ? records.find(record => String(record && record.id) === String(id))
+          : records.find(record => {
+              const titleKey = normalizeQuery(record && record.title);
+              return queryTokens.every(token => titleKey.includes(token));
+            });
+        if (!item) throw new Error('Aradığınız ilan listede bulunamadı. Güncel ilanlar sayfasından yeniden deneyin.');
       } finally {
         clearTimeout(timeout);
       }
