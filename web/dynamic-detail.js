@@ -34,9 +34,9 @@
         return text ? key.replace(/_/g, ' ') + ': ' + text : '';
       }).filter(Boolean).join(' · ');
     }
-    return String(value).replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, ' ')
+    return String(value).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
       .replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ')
-      .replace(/\\s+/g, ' ').trim();
+      .replace(/\s+/g, ' ').trim();
   };
   const list = value => Array.isArray(value) ? [...new Set(value.map(displayValue).filter(Boolean))].join(', ') : displayValue(value);
   const safeHttps = value => {
@@ -117,7 +117,7 @@
     const values = cleanCardValues(content);
     const seen = new Set();
     return values.filter(value => {
-      const text = String(value || '').replace(/\\s+/g, ' ').trim();
+      const text = String(value || '').replace(/\s+/g, ' ').trim();
       const lower = text.toLocaleLowerCase('tr-TR');
       if (!text || text.length < 3) return false;
       // SEO/footer material and site navigation are never application instructions.
@@ -126,7 +126,7 @@
       // Keep only actionable application facts: dates, method, portal, contact details or application instructions.
       const actionable = /başvur|müracaat|e-devlet|kariyer kapısı|çevrim içi|çevrimiçi|online|internet adres|başlangıç|son başvuru|telefon|iletişim|\\b0\\s*\\(?\\d{3}\\)?[\\s-]*\\d{3}|\\b\\d{1,2}\\s+(?:ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık)\\s+20\\d{2}|\\b\\d{1,2}[./-]\\d{1,2}[./-]20\\d{2}/i.test(text);
       if (!actionable) return false;
-      const key = lower.replace(/[.:;,]/g, '').replace(/\\s+/g, ' ');
+      const key = lower.replace(/[.:;,]/g, '').replace(/\s+/g, ' ');
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
