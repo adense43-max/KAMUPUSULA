@@ -1428,6 +1428,80 @@ def main():
     home = home.replace('      <div class="home-layout">', homepage_experience_panel(jobs) + '\n      <div class="home-layout">', 1)
     home = home.replace('      <section class="cta-band">', news_home_section + '\n      <section class="cta-band">', 1)
     home_page = shell("KamuPusula | Güncel Kamu Personel ve Memur İlanları","Türkiye'deki güncel kamu personel alımı, memur, sözleşmeli personel ve kamu iş ilanlarını kurum, şehir ve alım türüne göre keşfedin.","/",home)
+    home_editorial_css = r"""
+<style id="kamupusula-editorial-home">
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap');
+:root{--kp-ink:#14243a;--kp-navy:#14243a;--kp-cream:#f5f1e8;--kp-paper:#fffdf8;--kp-red:#bd443b;--kp-gold:#c69b51;--kp-green:#477b64;--kp-blue:#577d9b}
+body{font-family:Inter,system-ui,sans-serif!important;background:var(--kp-cream)!important;color:var(--kp-ink)!important}
+.site-header{background:rgba(255,253,248,.96)!important;border-bottom:1px solid #ded7c9!important;backdrop-filter:blur(12px)}
+.brand{font-family:Fraunces,Georgia,serif!important;font-size:23px!important;color:var(--kp-navy)!important;letter-spacing:-.8px!important}
+.brand-mark{background:var(--kp-red)!important;border-radius:50%!important;box-shadow:none!important}
+.brand small{font-family:Inter,sans-serif!important;color:#8b806f!important;letter-spacing:1.6px!important}
+.nav-link,.nav-more summary{color:#4c5664!important;font-weight:700!important}
+.nav-link.active,.nav-link:hover,.nav-more summary:hover{color:var(--kp-red)!important}
+.nav-button,.button-primary{background:var(--kp-red)!important;border-radius:3px!important;box-shadow:none!important}
+.hero{background:var(--kp-cream)!important;padding:76px 0 62px!important;border-bottom:1px solid #e2dacb}
+.hero-grid{grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr)!important;gap:54px!important;align-items:center!important}
+.hero .eyebrow{color:var(--kp-red)!important;font-size:10px!important;letter-spacing:2px!important;font-weight:800!important}
+.hero .pulse{background:var(--kp-red)!important}
+.hero h1{font-family:Fraunces,Georgia,serif!important;font-size:clamp(44px,5.6vw,76px)!important;line-height:1.02!important;letter-spacing:-2.6px!important;font-weight:600!important;color:var(--kp-navy)!important;max-width:760px!important}
+.hero p{font-size:16px!important;line-height:1.85!important;color:#657080!important;max-width:620px!important}
+.hero-note{color:#7f776a!important;font-size:11px!important}
+.hero-visual{display:block!important;background:var(--kp-navy)!important;color:#fff!important;border-radius:4px!important;padding:30px!important;min-height:310px!important;box-shadow:12px 12px 0 #d9cbb4!important}
+.hero-visual-head{color:#e5c88f!important;letter-spacing:1.8px!important;font-size:10px!important}
+.hero-count{font-family:Fraunces,Georgia,serif!important;font-size:86px!important;line-height:1!important;color:#fff!important}
+.hero-count-label{color:#d9dfeb!important}
+.hero-mini-row{border-top:1px solid #ffffff25!important;color:#e6eaf0!important;padding:12px 0!important}
+.hero-mini-row .mini-icon{color:#e5bd77!important}
+.home-search{background:var(--kp-paper)!important;border:1px solid #ddd4c4!important;border-radius:3px!important;box-shadow:0 12px 30px #26364b0c!important;padding:14px!important}
+.home-search input,.home-search select{border:1px solid #e3dccf!important;border-radius:2px!important;background:#fff!important;min-height:48px!important}
+.home-search button,.search-panel button{background:var(--kp-red)!important;border-radius:2px!important;box-shadow:none!important}
+.stats-wrap{padding-top:24px!important}
+.stats{background:var(--kp-paper)!important;border:1px solid #e1d9ca!important;border-radius:3px!important;box-shadow:none!important}
+.stat{padding:22px!important}
+.stat strong{font-family:Fraunces,Georgia,serif!important;color:var(--kp-navy)!important;font-size:35px!important}
+.stat span{font-size:9px!important;letter-spacing:1.4px!important;color:#827969!important}
+.home-updated{color:#827969!important}
+.news-ticker{border-radius:2px!important;background:#e9e1d3!important;color:var(--kp-navy)!important}
+.news-ticker-tag{background:var(--kp-red)!important}
+.home-main{padding-top:28px!important}
+.home-layout{grid-template-columns:minmax(0,1fr) 310px!important;gap:30px!important}
+.section{margin:38px 0!important}
+.section-heading h2,.widget h2{font-family:Fraunces,Georgia,serif!important;font-size:30px!important;letter-spacing:-.6px!important;color:var(--kp-navy)!important}
+.section-heading p{color:#777568!important}
+.section-link,.text-link{color:var(--kp-red)!important;font-weight:800!important}
+.widget,.side-card,.feature,.map-panel,.compass-panel,.job-card{background:var(--kp-paper)!important;border:1px solid #e1d9ca!important;border-radius:3px!important;box-shadow:none!important}
+.widget{padding:22px!important}
+.widget h3,.feature h3{font-family:Fraunces,Georgia,serif!important;color:var(--kp-navy)!important;font-size:21px!important}
+.job-card{padding:22px!important;transition:transform .18s,border-color .18s!important}
+.job-card:hover{transform:translateY(-3px)!important;border-color:#c6a77b!important;box-shadow:0 12px 28px #14243a0d!important}
+.job-card h3{font-family:Fraunces,Georgia,serif!important;font-size:22px!important;line-height:1.2!important}
+.job-card h3 a{color:var(--kp-navy)!important}
+.job-card .pill{background:#f1e6d7!important;color:#8d493e!important;border-radius:2px!important}
+.decision-badge{border-radius:2px!important;background:#f2eee6!important}
+.deadline,.deadline-badge{color:var(--kp-green)!important}
+.home-side .chip,.chip{border-radius:2px!important;background:#f0e9dd!important;color:#514d43!important}
+.discovery-section{background:#ebe4d8!important;padding:28px!important;border:1px solid #ded3c1!important}
+.map-panel,.compass-panel{background:var(--kp-paper)!important}
+.compass-graphic{background:#f0e9dc!important}
+.cta-band{background:var(--kp-navy)!important;border-radius:3px!important}
+.cta-band h2{font-family:Fraunces,Georgia,serif!important;font-size:34px!important}
+.button-light{border-radius:2px!important;color:var(--kp-navy)!important}
+.notice{border-left:4px solid var(--kp-red)!important;background:#f0e8dc!important;border-radius:2px!important}
+.site-footer{background:var(--kp-navy)!important}
+@media(max-width:900px){
+ .hero{padding:48px 0 38px!important}
+ .hero-grid{grid-template-columns:1fr!important;gap:25px!important}
+ .hero-visual{display:block!important;min-height:0!important;padding:22px!important}
+ .hero-count{font-size:60px!important}
+ .home-layout{grid-template-columns:1fr!important}
+ .home-side{display:grid!important;grid-template-columns:1fr!important}
+ .hero h1{font-size:clamp(42px,11vw,58px)!important}
+ .discovery-section{padding:18px!important}
+}
+</style>
+"""
+    home_page = home_page.replace("</head>", home_editorial_css + "\n</head>", 1)
     # Refresh the server-rendered homepage feed from the public approved-listings API.
     live_home_script = r"""
 <script>
