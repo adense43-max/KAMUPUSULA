@@ -4,7 +4,11 @@
   const root = document.getElementById('dynamic-detail');
   const title = document.getElementById('dynamic-title') || document.querySelector('.page-hero h1');
   const subtitle = document.getElementById('dynamic-subtitle') || document.querySelector('.page-hero p');
-  if (!api || !root) return;
+  if (!root) return;
+  if (!api) {
+    root.textContent = 'İlan servisi bağlantısı kurulamadı. Sayfayı yenileyerek tekrar deneyin.';
+    return;
+  }
   root.classList.add('dynamic-detail-content');
   root.setAttribute('aria-live', 'polite');
 
@@ -237,9 +241,17 @@
       root.textContent = 'İlan numarası bulunamadı. Güncel ilanlara dönerek tekrar deneyin.';
       return;
     }
+    root.textContent = 'İlan bilgileri alınıyor…';
     try {
-      const response = await fetch(api + '/listings/' + encodeURIComponent(id), { cache: 'no-store' });
-      if (!response.ok) throw new Error(response.status === 404 ? 'Bu ilan artık yayında değil veya bulunamadı.' : 'İlan bilgileri şu anda alınamıyor.');
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 15000);
+      let response;
+      try {
+        response = await fetch(api + '/listings/' + encodeURIComponent(id), { cache: 'no-store', signal: controller.signal });
+      } finally {
+        clearTimeout(timeout);
+      }
+      if (!response.ok) throw new Error(response.status === 404 ? 'Bu ilan artık yayında değil veya bulunamadı.' : 'İlan servisi HTTP ' + response.status + ' yanıtı verdi.');
       const item = await response.json();
       const rules = item.eligibility_rules && typeof item.eligibility_rules === 'object' ? item.eligibility_rules : {};
       const sourceDetails = item.source_details && typeof item.source_details === 'object' ? item.source_details : {};
@@ -327,7 +339,16 @@
       const back = el('a', '← Güncel ilanlara dön', 'text-link detail-back-link');
       back.href = '/ilanlar/'; root.append(back);
     } catch (error) {
-      root.textContent = error.message || 'İlan bilgileri yüklenemedi.';
+      const message = error && error.name === 'AbortError'
+        ? 'İlan servisi 15 saniye içinde yanıt vermedi. Bağlantıyı kontrol edip yeniden deneyin.'
+        : (error.message || 'İlan bilgileri yüklenemedi.');
+      root.replaceChildren();
+      const p = el('p', message);
+      p.className = 'detail-load-error';
+      const retry = el('button', 'Yeniden dene', 'button-primary');
+      retry.type = 'button';
+      retry.addEventListener('click', load);
+      root.append(p, retry);
     }
   }
   load();
