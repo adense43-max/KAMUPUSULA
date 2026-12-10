@@ -140,7 +140,7 @@ let all=[],map=null,mapLayer=null;
 function card(x){
  const title=safe(x.title||'Kamu personel ilanı'),inst=safe(x.institution||'Kurum bilgisi'),city=safe(x.city||'Türkiye geneli'),type=safe(x.recruitment_type||x.institution_type||'Personel alımı'),deadline=x.application_end_date||x.deadline;
  const logoUrl=x.source_details&&x.source_details.institution_logo_url?String(x.source_details.institution_logo_url):'';
- const institutionMarkup=logoUrl?'<div class="institution institution-with-logo"><img class="institution-logo" src="'+safe(logoUrl)+'" alt="'+inst+' logosu" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><span>'+inst+'</span></div>':'<div class="institution">'+inst+'</div>';
+ const institutionMarkup=logoUrl?'<div class="institution institution-with-logo"><img class="institution-logo" src="'+safe(logoUrl)+'" alt="'+inst+' logosu" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><span>'+inst+'</span></div>':institutionMarkup;
  const rules=x.eligibility_rules||{}, positions=Array.isArray(rules.position_details)?rules.position_details:[];
  const scoreTypes=Array.isArray(rules.kpss_score_types)?rules.kpss_score_types:[];
  const departments=Array.isArray(rules.departments)?rules.departments:[];
