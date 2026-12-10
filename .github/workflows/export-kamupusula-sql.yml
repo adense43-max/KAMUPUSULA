@@ -1,4 +1,6 @@
 name: Export KamuPusula SQL import
+run-name: Build SQL import file
+
 on:
   push:
     branches: [main]
@@ -7,18 +9,43 @@ on:
       - "scripts/export_curated_seed_sql.py"
       - ".github/workflows/export-kamupusula-sql.yml"
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   export:
+    name: Generate and validate SQL
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONUTF8: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Check Python
+        run: |
+          python --version
+          python -m py_compile scripts/export_curated_seed_sql.py backend/app/curated_seed.py backend/app/db.py
+
       - name: Generate SQL import
-        run: python scripts/export_curated_seed_sql.py
+        run: python -u scripts/export_curated_seed_sql.py
+
+      - name: Validate generated SQL file
+        run: |
+          test -s curated_listings.sql
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("curated_listings.sql")
+          sql = p.read_text(encoding="utf-8")
+          required = ["BEGIN;", "DO $kp_import$", "jsonb_array_elements(", "INSERT INTO listings", "INSERT INTO listing_sources", "COMMIT;"]
+          missing = [item for item in required if item not in sql]
+          if missing:
+              raise SystemExit("SQL validation failed; missing: " + ", ".join(missing))
+          print(f"Validated {p.stat().st_size} bytes of SQL.")
+          PY
+
       - name: Upload SQL file
         uses: actions/upload-artifact@v4
         with:
