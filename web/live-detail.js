@@ -9,7 +9,7 @@
     if(value==null||value==='')return '';
     if(Array.isArray(value))return value.map(list).filter(Boolean).join(', ');
     if(typeof value==='object')return Object.entries(value).map(([key,part])=>{const text=list(part);return text?key.replace(/_/g,' ')+': '+text:''}).filter(Boolean).join(' · ');
-    return String(value).replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/\\s+/g,' ').trim();
+    return String(value).replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/\s+/g,' ').trim();
   };
   const safeUrl=value=>{try{const u=new URL(String(value||''));return u.protocol==='https:'?u.href:''}catch(e){return ''}};
   // Keep every secure source link visible; institutional domains are not limited to gov.tr.
@@ -435,8 +435,8 @@
       if(value==null||value==='')return '';
       if(Array.isArray(value))return value.map(display).filter(Boolean).join(', ');
       if(typeof value==='object')return Object.entries(value).filter(([,v])=>v!=null&&v!=='').map(([k,v])=>k.replace(/_/g,' ')+': '+display(v)).join(' · ');
-      return String(value).replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi,' ')
-        .replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/\\s+/g,' ').trim();
+      return String(value).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,' ')
+        .replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/\s+/g,' ').trim();
     };
     const cleanCardValues=values=>{
       const source=(Array.isArray(values)?values:[values]).map(display).filter(Boolean);
