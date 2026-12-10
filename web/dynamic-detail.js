@@ -52,7 +52,7 @@
   }
   function cleanCardValues(content) {
     const values = (Array.isArray(content) ? content : [content]).map(displayValue).filter(Boolean)
-      .filter(value => !/memurjet\\s+forum|adaylar\\s+ve\\s+memurlar\\s+soruyor|foruma\\s+göz\\s+at/i.test(value));
+      .filter(value => !/memurjet\s+forum|adaylar\s+ve\s+memurlar\s+soruyor|foruma\s+göz\s+at/i.test(value));
     const joined = values.join(' ').toLocaleLowerCase('tr-TR');
     const hasFilterChips = /\btümü\b/.test(joined) && /\d+\s+pozisyon\b/.test(joined);
     const filtered = values.filter(value => {
