@@ -32,6 +32,8 @@ SECRETS=(
   kamupusula-admin-password
   kamupusula-admin-token
   kamupusula-session-secret
+  kariyer-ingest-token
+  kariyer-kapisi-feed-url
 )
 for secret in "${SECRETS[@]}"; do
   if ! gcloud secrets describe "${secret}" >/dev/null 2>&1; then
