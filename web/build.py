@@ -441,7 +441,7 @@ def clean_job_title(value):
     title = re.sub(r"(?i)\s+(?:edilecektir|yapılacaktır|alınacaktır)\s+20\d{2}.*$", "", title)
     title = re.sub(r"(?i)\s+edilecektir\s*$", "", title)
     title = re.sub(r"(?i)\bDAİRE\b", "Daire", title)
-    title = re.sub(r"(?i)\bBEDEN İŞÇİS?\s+ALIMI\b", "Beden İşçisi Alımı", title)
+    title = re.sub(r"(?i)\bBEDEN İŞÇİ(?:Sİ)?\s+ALIMI\b", "Beden İşçisi Alımı", title)
     return title.strip(" -–—:;,. ") or "Kamu personel alımı"
 
 
