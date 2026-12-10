@@ -540,6 +540,22 @@ def fetch_listings():
                     raise ListingCompletenessError(
                         "API /listings 200 kayıt sınırına ulaştı. Toplam kayıt sayısı doğrulanamadığı için eksik ilanlarla statik yayın yapılmadı."
                     )
+                try:
+                    editorial_req = Request(API + "/public/editorial-articles",
+                        headers={"Accept": "application/json", "User-Agent": "KamuPusulaSiteBuilder/1.0"})
+                    with urlopen(editorial_req, timeout=25) as editorial_response:
+                        editorial_rows = json.loads(editorial_response.read().decode("utf-8"))
+                    by_id = {str(item.get("id")): item for item in data}
+                    for editorial in editorial_rows if isinstance(editorial_rows, list) else []:
+                        target = by_id.get(str(editorial.get("id")))
+                        if target:
+                            for field in ("editorial_article", "editorial_content",
+                                          "editorial_article_status", "editorial_article_word_count",
+                                          "seo_title", "seo_description", "seo_keywords"):
+                                if editorial.get(field) not in (None, "", {}, []):
+                                    target[field] = editorial[field]
+                except Exception as editorial_error:
+                    print(f"Editoryal içerik servisi okunamadı: {editorial_error}", flush=True)
                 return data
         except ListingCompletenessError:
             raise
@@ -699,11 +715,36 @@ def job_is_live(job):
         return (now.hour, now.minute) <= closing_time
     return True
 
+def job_editorial_text(job):
+    article = job.get("editorial_article") or {}
+    if isinstance(article, str):
+        try:
+            article = json.loads(article)
+        except (TypeError, ValueError):
+            article = {}
+    parts = []
+    if isinstance(article, dict):
+        intro = str(article.get("intro") or "").strip()
+        if intro:
+            parts.append(intro)
+        for section in article.get("sections") or []:
+            if not isinstance(section, dict):
+                continue
+            heading = str(section.get("heading") or "").strip()
+            if heading:
+                parts.append(heading)
+            paragraphs_list = section.get("paragraphs") or []
+            if isinstance(paragraphs_list, str):
+                paragraphs_list = [paragraphs_list]
+            parts.extend(str(value).strip() for value in paragraphs_list if str(value).strip())
+    if parts:
+        return "\n".join(parts).strip()
+    return str(job.get("editorial_content") or job.get("editorial_summary") or "").strip()
+
+
 def job_indexable(job):
-    # Source-syndicated job facts are useful to visitors but are not original
-    # editorial pages. Keep them out of search until an editor adds substantial,
-    # listing-specific analysis that is stored separately from the source text.
-    editorial = str(job.get("editorial_content") or job.get("editorial_summary") or "").strip()
+    # Only substantial, listing-specific editorial articles qualify for indexing.
+    editorial = job_editorial_text(job)
     return (
         job_is_live(job)
         and len(editorial) >= 400
@@ -1895,7 +1936,36 @@ paginateHome();refresh();setInterval(refresh,20000);document.addEventListener('v
         summary_note = ("Bu bölüm otomatik hazırlanmış bilgilendirme özetidir. Kesin koşullar için orijinal ilan metnini ve kurum duyurusunu esas alın."
                         if ai_summary else "Kaynak sayfadaki ilan metni aktarılmıştır. Başvuru öncesinde kurumun resmî duyurusunu kontrol edin.")
         summary_markup = ('<section class="ai-summary-panel original-notice-panel" id="live-ai-summary-panel"><h2>İlanın ayrıntıları</h2><div class="ai-summary-body" id="live-ai-summary">' + paragraphs(desc) + '</div></section>') if desc else '<section class="ai-summary-panel original-notice-panel" id="live-ai-summary-panel"><h2>İlanın ayrıntıları</h2><div class="ai-summary-body" id="live-ai-summary"><p>Orijinal ilan açıklaması kaynak sayfadan alınamadı.</p></div></section>'
-        original_markup = ''
+        original_markup = ""
+        article = j.get("editorial_article") or {}
+        if isinstance(article, str):
+            try:
+                article = json.loads(article)
+            except (TypeError, ValueError):
+                article = {}
+        if isinstance(article, dict):
+            editorial_blocks = []
+            intro = str(article.get("intro") or "").strip()
+            if intro:
+                editorial_blocks.append("<p>" + esc(intro) + "</p>")
+            for section in article.get("sections") or []:
+                if not isinstance(section, dict):
+                    continue
+                heading = str(section.get("heading") or "").strip()
+                paragraphs_list = section.get("paragraphs") or []
+                if isinstance(paragraphs_list, str):
+                    paragraphs_list = [paragraphs_list]
+                section_html = []
+                if heading:
+                    section_html.append("<h3>" + esc(heading) + "</h3>")
+                section_html.extend("<p>" + esc(str(value)) + "</p>"
+                                    for value in paragraphs_list if str(value).strip())
+                if section_html:
+                    editorial_blocks.append("<div class='editorial-section'>" + "".join(section_html) + "</div>")
+            if editorial_blocks:
+                original_markup = ('<section class="editorial-article" id="ilan-analizi">'
+                                   '<h2>İlan hakkında ayrıntılı rehber</h2>'
+                                   + "".join(editorial_blocks) + '</section>')
         city = str(j.get("city") or "Türkiye geneli")
         kind = str(j.get("recruitment_type") or j.get("institution_type") or "Personel alımı")
         deadline = j.get("application_end_date") or j.get("deadline")
