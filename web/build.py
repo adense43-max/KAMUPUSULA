@@ -525,7 +525,7 @@ class ListingCompletenessError(RuntimeError):
     """Raised when the API's hard result cap prevents a complete static build."""
 
 
-# Rebuild after the API's public editorial feed and curated article synchronization.
+# Rebuild v4: include the latest verified announcements and their editorial copy.
 def fetch_listings():
     last = None
     for attempt in range(8):
