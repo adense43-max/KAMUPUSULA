@@ -91,8 +91,6 @@ def apply_curated_link_corrections():
                  curated.get("seo_title"), curated.get("seo_description"), curated.get("seo_keywords"),
                  row["id"])
             )
-            db.execute("UPDATE listing_sources SET source_url=? WHERE listing_id=?",
-                       (curated.get("source_url"), row["id"]))
             changed += 1
     if changed:
         print(f"[KamuPusula] Kaynak ve editoryal kayıtları eşitlendi: {changed}.", flush=True)
