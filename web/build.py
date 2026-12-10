@@ -337,7 +337,7 @@ def job_department_label(job):
         values = []
     if not values:
         match = re.search(r"(?i)([^.\\n]{0,100}(?:bölümünden|programından|mezunu|mezun olmak)[^.\\n]{0,100})", job_source_text(job))
-        values = [re.sub(r"\\s+", " ", match.group(1)).strip()] if match else []
+        values = [re.sub(r"\s+", " ", match.group(1)).strip()] if match else []
     # The home card is a compact preview, not a substitute for the full notice.
     # Long eligibility clauses and large department lists belong on the detail page.
     if not values:
@@ -380,7 +380,7 @@ def job_application_period(job):
 
 def job_institution_type(job):
     raw = str(job.get("institution_type") or "").strip()
-    text = fold(raw + " " + str(job.get("institution") or ""))
+    text = fold(raw + " " + job_institution_label(job))
     if "kurumlara gore" in text or "belirtilmemis" in text: raw = ""
     if "belediye sirket" in text or ("belediye" in text and " a s " in (" "+text+" ")): return "Belediye şirketi"
     if "universite" in text: return "Üniversite"
@@ -396,7 +396,7 @@ def job_institution_label(job):
     if raw and fold(raw) not in {fold(x) for x in generic}: return raw
     title = str(job.get("title") or "")
     source = job_source_text(job)
-    match = re.search(r"(?i)kurum\\s*[:：-]\\s*([^\\n.;]{3,100})", source)
+    match = re.search(r"(?i)kurum\s*[:：-]\s*([^\n.;]{3,100})", source)
     if match and fold(match.group(1)) not in {fold(x) for x in generic}: return re.sub(r"\\s+", " ", match.group(1)).strip()
     for token, name in ((r"İçişleri", "İçişleri Bakanlığı"), (r"Doğa Koruma|Millî Parklar", "Doğa Koruma ve Millî Parklar Genel Müdürlüğü"), (r"DSİ", "Devlet Su İşleri Genel Müdürlüğü"), (r"Boğaziçi", "Boğaziçi Üniversitesi")):
         if re.search(token, title, re.I): return name
@@ -405,10 +405,10 @@ def job_institution_label(job):
 
 def clean_job_title(value):
     title = re.sub(r"\\s+", " ", str(value or "Kamu personel alımı")).strip()
-    title = re.sub(r"(?i)\\s+(?:edilecektir|yapılacaktır|alınacaktır)\\s+20\\d{2}.*$", "", title)
-    title = re.sub(r"(?i)\\s+edilecektir\\s*$", "", title)
-    title = re.sub(r"(?i)\\bDAİRE\\b", "Daire", title)
-    title = re.sub(r"(?i)\\bBEDEN İŞÇİ ALIMI\\b", "Beden İşçisi Alımı", title)
+    title = re.sub(r"(?i)\s+(?:edilecektir|yapılacaktır|alınacaktır)\s+20\d{2}.*$", "", title)
+    title = re.sub(r"(?i)\s+edilecektir\s*$", "", title)
+    title = re.sub(r"(?i)\bDAİRE\b", "Daire", title)
+    title = re.sub(r"(?i)\bBEDEN İŞÇİ ALIMI\b", "Beden İşçisi Alımı", title)
     return title.strip(" -–—:;,. ") or "Kamu personel alımı"
 
 
