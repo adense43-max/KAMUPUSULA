@@ -295,7 +295,11 @@ def job_kpss_min_score(job):
                 continue
             if not 0 <= score <= 100:
                 continue
-            context = fold(raw[max(0, match.start() - 100):min(len(raw), match.end() + 100)])
+            left = max(raw.rfind(mark, 0, match.start()) for mark in (".", "!", "?", "\\n", ";")) + 1
+            stops = [raw.find(mark, match.end()) for mark in (".", "!", "?", "\\n", ";")]
+            stops = [position for position in stops if position >= 0]
+            right = min(stops) if stops else len(raw)
+            context = fold(raw[left:right])
             # A KPSS + oral-exam arithmetic average is a final success rule,
             # not the minimum KPSS score required to apply.
             if "ortalama" in context and ("sinav" in context or "aritmetik" in context):
