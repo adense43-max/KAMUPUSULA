@@ -68,7 +68,7 @@
       if (hasFilterChips && ['tümü','lisans','ortaöğretim','ön lisans'].includes(key)) return false;
       if (/^\d+\s+pozisyon(?:\s*[·•|/]\s*\d+)?$/i.test(key)) return false;
       if (/^aranan bölüm her pozisyonun altında yazılı[.!]?$/i.test(key)) return false;
-      if (/^(?:kurum sitesinde başvur(?:\\s+kurum sitesinde başvur)*|başvuru sayfasına git|başvuru sistemine git)(?:\\s*[→→])?$/i.test(key)) return false;
+      if (/^(?:kurum sitesinde başvur(?:\s+kurum sitesinde başvur)*|başvuru sayfasına git|başvuru sistemine git)(?:\s*[→→])?$/i.test(key)) return false;
       if (/^(?:tüm pozisyonları göster(?:\s*\(\d+\))?|yeni ilanları ilk sen gör|ilgilendiğin kadrolar için anlık bildirim al|uygulamayı indir|bildirimleri aç)[.!]?$/i.test(key)) return false;
       return true;
     });
@@ -122,10 +122,10 @@
       const lower = text.toLocaleLowerCase('tr-TR');
       if (!text || text.length < 3) return false;
       // SEO/footer material and site navigation are never application instructions.
-      if (/^(?:ilgili ilanlar|benzer ilanlar|güncelleme|kaynak|bilgileri nasıl hazırlıyoruz|paylaş|bu sayfada|yeni|atama|kpss|emeklilik|foruma göz at)\\b/i.test(lower)) return false;
+      if (/^(?:ilgili ilanlar|benzer ilanlar|güncelleme|kaynak|bilgileri nasıl hazırlıyoruz|paylaş|bu sayfada|yeni|atama|kpss|emeklilik|foruma göz at)\b/i.test(lower)) return false;
       if (/memurjet|forum açıldı|adaylar ve memurlar soruyor|geçmiş ilanları|iş ilanları$|personel alımı ve geçmiş ilanları/i.test(lower)) return false;
       // Keep only actionable application facts: dates, method, portal, contact details or application instructions.
-      const actionable = /başvur|müracaat|e-devlet|kariyer kapısı|çevrim içi|çevrimiçi|online|internet adres|başlangıç|son başvuru|telefon|iletişim|\\b0\\s*\\(?\\d{3}\\)?[\\s-]*\\d{3}|\\b\\d{1,2}\\s+(?:ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık)\\s+20\\d{2}|\\b\\d{1,2}[./-]\\d{1,2}[./-]20\\d{2}/i.test(text);
+      const actionable = /başvur|müracaat|e-devlet|kariyer kapısı|çevrim içi|çevrimiçi|online|internet adres|başlangıç|son başvuru|telefon|iletişim|\b0\s*\(?\d{3}\)?[\s-]*\d{3}|\b\d{1,2}\s+(?:ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık)\s+20\d{2}|\b\d{1,2}[./-]\d{1,2}[./-]20\d{2}/i.test(text);
       if (!actionable) return false;
       const key = lower.replace(/[.:;,]/g, '').replace(/\s+/g, ' ');
       if (seen.has(key)) return false;
@@ -405,7 +405,7 @@
         const title = String(s && s.title || '').trim();
         if (!title || /pdf|resm[iî] belge/i.test(title) || /^aranan bölüm her pozisyonun altında yazılı[.!]?$/i.test(title)) return;
         const sectionContent = s.content ?? s.text ?? s.paragraphs ?? s.items ?? [];
-        const isApplicationSection = /nasıl\\s+başvurulur|başvuru\\s+(?:yöntemi|şekli|adresi|bilgileri)/i.test(title);
+        const isApplicationSection = /nasıl\s+başvurulur|başvuru\s+(?:yöntemi|şekli|adresi|bilgileri)/i.test(title);
         sourceCard(title, isApplicationSection ? cleanApplicationSteps(sectionContent) : sectionContent);
       });
       const applicationUrls = new Set((Array.isArray(sourceDetails.application_links) ? sourceDetails.application_links : []).map(link => safeHttps(link && link.url)).filter(Boolean));
