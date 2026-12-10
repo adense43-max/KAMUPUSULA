@@ -58,6 +58,7 @@
       const key = value.trim().toLocaleLowerCase('tr-TR');
       if (hasFilterChips && ['tümü','lisans','ortaöğretim','ön lisans'].includes(key)) return false;
       if (/^\d+\s+pozisyon(?:\s*[·•|/]\s*\d+)?$/i.test(key)) return false;
+      if (/^aranan bölüm her pozisyonun altında yazılı[.!]?$/i.test(key)) return false;
       if (/^(?:tüm pozisyonları göster(?:\s*\(\d+\))?|yeni ilanları ilk sen gör|ilgilendiğin kadrolar için anlık bildirim al|uygulamayı indir|bildirimleri aç)[.!]?$/i.test(key)) return false;
       return true;
     });
