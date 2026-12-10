@@ -21,7 +21,7 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 from pathlib import Path
 from .db import connect, init_db, USE_POSTGRES
-from .curated_seed import seed_curated_listings, LISTINGS
+from .curated_seed import seed_curated_listings, LISTINGS, DELTA_SEED_KEY
 from .text_cleaning import clean_listing_text
 from .eligibility import evaluate_eligibility
 from .schemas import (EligibilityProfile, ListingCreate, ListingOut, FavoriteOut,
@@ -54,11 +54,11 @@ def require_dev_user_routes():
         raise HTTPException(503, "Kullanıcı API'si güvenli kimlik doğrulaması kurulana kadar kapalıdır")
 
 
-def apply_curated_link_corrections():
-    """Synchronize verified source links and editorial copy for already-seeded records."""
+def apply_curated_link_corrections(items=None):
+    """Synchronize source links and editorial copy for a selected curated batch."""
     changed = 0
     with connect() as db:
-        for curated in LISTINGS:
+        for curated in (LISTINGS if items is None else items):
             row = db.execute(
                 "SELECT id FROM listings WHERE institution=? AND title=? LIMIT 1",
                 (curated.get("institution"), curated.get("title"))
@@ -102,8 +102,11 @@ def apply_curated_link_corrections():
 async def lifespan(app: FastAPI):
     init_db()
     seed_default_guide_content()
-    seeded = seed_curated_listings()
-    corrected_links = apply_curated_link_corrections()
+    # Only the newly researched Kadro Atlası batch is applied to the live database.
+    # The older starter set is not replayed against an existing production database.
+    delta_items = LISTINGS[-19:]
+    seeded = seed_curated_listings(delta_items, DELTA_SEED_KEY)
+    corrected_links = apply_curated_link_corrections(delta_items)
     print(f"[KamuPusula] Doğrulanmış başlangıç ilanları: {seeded.get('inserted', 0)} yeni kayıt.")
     print(f"[KamuPusula] Düzeltilen resmî kaynak bağlantısı: {corrected_links}.")
     # Fixed editorial pool assignment is intentionally disabled.
