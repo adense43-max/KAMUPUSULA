@@ -475,7 +475,7 @@
       panel.body.append(grid);cards.append(panel.details);
     }
     sections.forEach(section=>{
-      if(!section||!String(section.title||'').trim()||!Array.isArray(section.content))return;
+      if(!section||!String(section.title||'').trim()||!Array.isArray(section.content)||/^aranan bölüm her pozisyonun altında yazılı[.!]?$/i.test(String(section.title).trim()))return;
       const values=cleanCardValues(section.content.filter(value=>value!=null&&value!==''));
       if(!values.length)return;
       const panel=makeDisclosure(String(section.title),values.length+' bilgi');
