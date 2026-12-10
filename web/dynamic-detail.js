@@ -308,7 +308,7 @@
       sourceFactCard('Ek ilan bilgileri', extraFacts, factLabels, ['vacancy_count','city','recruitment_type','application_start_date','application_end_date']);
       sourceSections.forEach(s => {
         const title = String(s && s.title || '').trim();
-        if (!title || /pdf|resm[iî] belge/i.test(title)) return;
+        if (!title || /pdf|resm[iî] belge/i.test(title) || /^aranan bölüm her pozisyonun altında yazılı[.!]?$/i.test(title)) return;
         sourceCard(title, Array.isArray(s.content) ? s.content : []);
       });
       const applicationUrls = new Set((Array.isArray(sourceDetails.application_links) ? sourceDetails.application_links : []).map(link => safeHttps(link && link.url)).filter(Boolean));
