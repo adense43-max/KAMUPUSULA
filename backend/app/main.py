@@ -21,6 +21,7 @@ from zoneinfo import ZoneInfo
 from pathlib import Path
 from .db import connect, init_db, USE_POSTGRES
 from .curated_seed import seed_curated_listings
+from .curated_batch_2026_12_10 import seed_dec10_batch
 from .text_cleaning import clean_listing_text
 from .eligibility import evaluate_eligibility
 from .schemas import (EligibilityProfile, ListingCreate, ListingOut, FavoriteOut,
@@ -59,6 +60,8 @@ async def lifespan(app: FastAPI):
     init_db()
     seed_default_guide_content()
     seeded = seed_curated_listings()
+    batch_seeded = seed_dec10_batch()
+    print('10 Aralik ek ilan paketi:', batch_seeded.get('inserted', 0))
     print(f"[KamuPusula] Doğrulanmış başlangıç ilanları: {seeded.get('inserted', 0)} yeni kayıt.")
     # Fixed editorial pool assignment is intentionally disabled.
     # Listing details now fall back to listing-specific guidance until source-backed analysis is ready.
