@@ -1558,7 +1558,7 @@ body{font-family:Inter,system-ui,sans-serif!important;background:var(--kp-cream)
  const grid=document.querySelector('[data-live-home-feed]');if(!grid)return;
  const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const slug=v=>String(v||'kamu-ilani').toLocaleLowerCase('tr-TR').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,85)||'kamu-ilani';
- const date=v=>{if(!v)return 'Belirtilmemiş';const d=new Date(String(v).slice(0,10)+'T12:00:00+03:00');return isNaN(d)?'Belirtilmemiş':d.toLocaleDateString('tr-TR')};
+ const date=v=>{if(!v)return '';const d=new Date(String(v).slice(0,10)+'T12:00:00+03:00');return isNaN(d)?'':d.toLocaleDateString('tr-TR')};
  const pager=document.querySelector('[data-home-pagination]');
  let homePage=1;
  function paginateHome(){
@@ -1586,6 +1586,8 @@ body{font-family:Inter,system-ui,sans-serif!important;background:var(--kp-cream)
   // Runtime homepage cards must never point to a slug page that may not exist
   // until the next static rebuild after a bot import or title update.
   const url='/ilan-detay/?id='+encodeURIComponent(j.id),r=j.eligibility_rules||{};
+  const cleanTitle=v=>String(v||'Kamu personel alımı').replace(/\\s+/g,' ').replace(/\\s+(?:edilecektir|yapılacaktır|alınacaktır)\\s+20\\d{2}.*$/i,'').replace(/\\s+edilecektir$/i,'').replace(/\\bDAİRE\\b/g,'Daire').replace(/\\bBEDEN İŞÇİ ALIMI\\b/gi,'Beden İşçisi Alımı').trim();
+  const title=cleanTitle(j.title);
   const list=v=>Array.isArray(v)?v.filter(Boolean).join(', '):(v||'');
   const positionText=(Array.isArray(j.positions)?j.positions:[]).map(p=>typeof p==='string'?p:(p&&typeof p==='object'?Object.values(p).filter(v=>v!==null&&v!==undefined).join(' '):'')).join(' ');
   const ruleText=JSON.stringify(r);
@@ -1608,24 +1610,42 @@ body{font-family:Inter,system-ui,sans-serif!important;background:var(--kp-cream)
    minScore=scores.length>1?'Kadroya göre '+scores[0]+'–'+scores[scores.length-1]:scores.length?'En az '+scores[0]:(r.kpss_required===false?'Yok':'Belirtilmemiş');
   }else minScore='En az '+minScore;
   if(positionScores.length>1){const scores=[...new Set(positionScores)].sort((a,b)=>a-b);minScore='Kadroya göre '+scores[0]+'–'+scores[scores.length-1]}
-  const age=r.age_min||r.age_max?(r.age_min||'—')+' - '+(r.age_max||'—')+' yaş':'Belirtilmemiş';
+  const age=r.age_min||r.age_max?(r.age_min||'—')+' - '+(r.age_max||'—')+' yaş':'';
+  const residency=list(r.residency_requirement||r.residence_requirement||r.residency_condition||r.residency||j.residency_requirement||j.residency)||((r.residency_required===false||r.residence_required===false)?'İkamet şartı yok':'');
+  const published=date(j.announcement_start_date||j.published_at||j.publication_date||j.date_published);
+  const posted=published?'<span class="posted-date">Yayın: '+esc(published)+'</span>':'';
   const period=j.application_start_date||j.application_end_date?date(j.application_start_date)+' - '+date(j.application_end_date):'Belirtilmemiş';
   const vacancy=j.vacancy_count==null?'Belirtilmemiş':String(j.vacancy_count);
-  const institutionType=j.institution_type||'Kamu kurumu';
+  let institution=j.institution||'';
+  if(!institution||/kurumlara göre|kurumlara gore|kurum bilgisi/i.test(institution)){
+   const t=fold(j.title||'');
+   institution=t.includes('icisleri')?'İçişleri Bakanlığı':t.includes('doga koruma')?'Doğa Koruma ve Millî Parklar Genel Müdürlüğü':t.includes('dsi')?'Devlet Su İşleri Genel Müdürlüğü':t.includes('bogazici')?'Boğaziçi Üniversitesi':'Kurum adı kaynakta belirtilmemiş';
+  }
+  let institutionType=j.institution_type||'';
+  if(/kurumlara göre|kurumlara gore|belirtilmemiş/i.test(institutionType))institutionType='';
+  const kindText=String(j.recruitment_type||'').trim();
+  const kind=/edilecektir|yapılacaktır|20\\d{2}/i.test(kindText)||kindText.length>55?'Personel alımı':(kindText||'Personel alımı');
   let source='',official='';
+  const officialHost=u=>{try{return /(^|\\.)(gov\\.tr|edu\\.tr|bel\\.tr|k12\\.tr)$/i.test(new URL(u).hostname)}catch(e){return false}};
   (j.source_links||[]).some(x=>{try{const u=new URL(x.source_url),h=u.hostname.toLowerCase();if(/(^|\.)(gov\.tr|edu\.tr|bel\.tr|k12\.tr)$/.test(h)){official=u.href;return true}}catch(e){}return false});
   const direct=j.source_url||'';
+  if(!official&&officialHost(direct))official=direct;
   if(official)source='<a class="source-mini" href="'+esc(official)+'" target="_blank" rel="noopener noreferrer">↗ Resmî ilanı aç</a>';
   else if(direct)source='<a class="source-mini" href="'+esc(direct)+'" target="_blank" rel="noopener noreferrer">↗ Kaynak sayfasını aç</a>';
   else source='<span class="source-mini muted">Kaynak bağlantısı bulunamadı</span>';
 
   const extra=[['KPSS yılı',r.kpss_year],['Ehliyet',r.driving_license],['Cinsiyet',r.gender]].filter(x=>x[1]).map(x=>'<span class="decision-badge"><b>'+esc(x[0])+'</b> '+esc(list(x[1]))+'</span>').join('');
-  const badges=[['KPSS',kpss||'Belirtilmemiş'],['Asgari KPSS',minScore],['Eğitim',edu],['Bölüm',dept],['Başvuru',period]];
+  const badges=[['KPSS',kpss],['Asgari KPSS',minScore],['Eğitim',edu],['Başvuru',period],['İkamet',residency],['Yaş',age]].filter(x=>x[1]&&x[1]!=='Belirtilmemiş'&&x[1]!=='İlanda belirtilmemiş');
   const actions='<button type="button" class="icon-action favorite-action" data-favorite="'+esc(j.id)+'" aria-label="Favorilere ekle" title="Favorilere ekle">☆ <span>Kaydet</span></button><button type="button" class="share-action" data-share-title="'+esc(j.title||'Kamu ilanı')+'" data-share-url="'+esc(location.origin+url)+'" title="Paylaş">↗ <span>Paylaş</span></button><button type="button" class="compare-action" data-compare="'+esc(j.id)+'" aria-pressed="false">Karşılaştır</button><a class="text-link" href="'+url+'">İlan detayları <span aria-hidden="true">→</span></a>'+source;
   const end=j.application_end_date||j.deadline;let deadlineText='Son başvuru: '+date(end),deadlineClass='neutral';if(end){const d=new Date(String(end).slice(0,10)+'T12:00:00+03:00'),now=new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Istanbul'}));now.setHours(0,0,0,0);const days=Math.ceil((d-now)/86400000);if(!isNaN(days)){deadlineText=days<0?'Başvuru süresi dolmuş':days===0?'Bugün son gün':days===1?'1 gün kaldı':days+' gün kaldı';deadlineClass=days>=0&&days<=2?'urgent':''}}
-  return '<article class="job-card" data-job data-id="'+esc(j.id)+'"><div class="job-card-top"><span class="pill">'+esc(j.recruitment_type||'Personel alımı')+'</span><span class="posted-date">'+date(j.announcement_start_date)+'</span></div><h3><a href="'+url+'">'+esc(j.title||'Kamu personel alımı')+'</a></h3><div class="institution" title="'+esc(j.institution||'Kurum bilgisi')+'">'+esc(j.institution||'Kurum bilgisi')+'</div><div class="institution-kind"><span class="institution-type-label">'+esc(institutionType)+'</span><span class="source-trust">'+(official?'Resmî kurum sayfası doğrulandı':'Kaynak kontrol ediliyor')+'</span></div>'+(institutionType==='Şirket tüzel kişiliği'?'<p class="company-note">Şirket tüzel kişiliği: kamu kurumu kadrosu ve işveren statüsünü resmî ilandan doğrulayın.</p>':'')+'<div class="job-meta"><span>⌖ '+esc(j.city||'Belirtilmemiş')+'</span><span>Kontenjan: '+esc(vacancy)+'</span></div><div class="decision-badges" aria-label="Başvuru için önemli koşullar">'+badges.map((x,i)=>'<span class="decision-badge'+(i===0&&kpss!=='Belirtilmemiş'?' known':i===0?' unknown':'')+'"><b>'+esc(x[0])+'</b> '+esc(list(x[1])||'Belirtilmemiş')+'</span>').join('')+extra+'</div><div class="job-card-bottom"><div><strong class="deadline">'+esc(deadlineText)+'</strong><div class="deadline-badge '+deadlineClass+'">'+esc(deadlineText)+'</div></div><div class="job-actions">'+actions+'</div></div></article>';
+  const cityLabel=j.city||'';
+  const institutionTypeHtml=institutionType?'<span class="institution-type-label">'+esc(institutionType)+'</span>':'';
+  const deadlineMarkup=end?'<strong class="deadline">'+esc(deadlineText)+'</strong><div class="deadline-badge '+deadlineClass+'">'+esc(deadlineText)+'</div>':'<strong class="deadline">Son başvuru tarihi kaynakta yok</strong>';
+  return '<article class="job-card" data-job data-id="'+esc(j.id)+'"><div class="job-card-top"><span class="pill">'+esc(kindText&&!/edilecektir|yapılacaktır|20\\d{2}/i.test(kindText)?kindText:'Personel alımı')+'</span>'+posted+'</div><h3><a href="'+url+'">'+esc(title)+'</a></h3><div class="institution" title="'+esc(institution)+'">'+esc(institution)+'</div><div class="institution-kind">'+institutionTypeHtml+'<span class="source-trust">'+(official?'Resmî kurum sayfası doğrulandı':(source?'Kaynak bağlantısı mevcut':'Kaynak bağlantısı eksik'))+'</span></div>'+(institutionType==='Şirket tüzel kişiliği'?'<p class="company-note">Şirket tüzel kişiliği: işveren statüsünü resmî duyurudan kontrol edin.</p>':'')+'<div class="job-meta">'+(cityLabel?'<span>⌖ '+esc(cityLabel)+'</span>':'')+(j.vacancy_count!=null?'<span>Kontenjan: '+esc(vacancy)+'</span>':'')+'</div><div class="decision-badges" aria-label="Kaynakta belirtilen başvuru koşulları">'+badges.map((x,i)=>'<span class="decision-badge'+(i===0&&kpss!=='Belirtilmemiş'?' known':'')+'"><b>'+esc(x[0])+'</b> '+esc(list(x[1]))+'</span>').join('')+extra+'</div><div class="job-card-bottom"><div>'+deadlineMarkup+'</div><div class="job-actions">'+actions+'</div></div></article>';
  }
- async function refresh(){try{const r=await fetch('https://kamupusula-api.onrender.com/listings',{cache:'no-store'});if(!r.ok)return;const data=await r.json();if(!Array.isArray(data))return;const ids=JSON.stringify(data.map(x=>[x.id,x.ai_readable_content,x.vacancy_count,x.city,x.positions,x.eligibility_rules,x.source_links]));if(grid.dataset.liveSignature!==ids){grid.innerHTML=data.map(render).join('')||'<p class="muted">Şu anda yayında ilan bulunmuyor.</p>';grid.dataset.liveSignature=ids}const n=data.length.toLocaleString('tr-TR');const count=document.querySelector('.hero-count');if(count)count.textContent=n;const stat=document.querySelector('.stats .stat strong');if(stat)stat.textContent=n;const heading=document.querySelector('.hero h1');if(heading)heading.textContent='Güncel '+n+' kamu ilanını tek yerde bul.'}catch(e){}}
+ const isLive=j=>{const status=fold([j.status,j.publication_status,j.state].filter(Boolean).join(' '));if(/expired|inactive|cancelled|canceled|pasif|iptal|kaldirildi|yayindan kaldirildi/.test(status))return false;const end=j.application_end_date||j.deadline;if(!end)return true;const d=new Date(String(end).slice(0,10)+'T23:59:59+03:00');return isNaN(d)||d.getTime()>=Date.now()};
+ const dedupe=data=>{const seen=new Set();return data.filter(j=>{const key=[fold(cleanTitle(j.title)),fold(j.institution),fold(j.city),String(j.application_end_date||j.deadline||''),String(j.vacancy_count??'')].join('|');if(seen.has(key))return false;seen.add(key);return true})};
+ async function refresh(){try{const r=await fetch('https://kamupusula-api.onrender.com/listings?limit=500',{cache:'no-store'});if(!r.ok)return;const raw=await r.json();if(!Array.isArray(raw))return;const data=dedupe(raw.filter(isLive));const ids=JSON.stringify(data.map(x=>[x.id,x.ai_readable_content,x.vacancy_count,x.city,x.positions,x.eligibility_rules,x.source_links]));if(grid.dataset.liveSignature!==ids){grid.innerHTML=data.map(render).join('')||'<p class="muted">Şu anda yayında ilan bulunmuyor.</p>';grid.dataset.liveSignature=ids}const n=data.length.toLocaleString('tr-TR');const count=document.querySelector('.hero-count');if(count)count.textContent=n;const stat=document.querySelector('.stats .stat strong');if(stat)stat.textContent=n;const heading=document.querySelector('.hero h1');if(heading)heading.textContent='Güncel '+n+' kamu ilanını tek yerde bul.';const totalLabel=document.querySelector('.career-insight-head strong');if(totalLabel)totalLabel.firstChild.textContent=n;}catch(e){}}
  paginateHome();refresh();setInterval(refresh,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 })();
 </script>
