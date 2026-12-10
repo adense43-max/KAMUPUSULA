@@ -731,7 +731,7 @@ def job_card(job):
       <div class="decision-badges" aria-label="Başvuru için önemli koşullar">
         <span class="decision-badge {kpss_class}"><b>KPSS</b> {esc(kpss_raw)}</span>
         <span class="decision-badge"><b>Asgari KPSS</b> {esc(kpss_min_raw)}</span>
-        <span class="decision-badge"><b>Eğitim</b> {esc(education_label)}</span>\n        <span class="decision-badge"><b>Bölüm</b> {esc(department_raw)}</span>\n        <span class="decision-badge"><b>Başvuru</b> {esc(application_period)}</span>
+        <span class="decision-badge"><b>Eğitim</b> {esc(education_label)}</span>\n        <span class="decision-badge"><b>Başvuru</b> {esc(application_period)}</span>
         <span class="decision-badge"><b>İkamet</b> {esc(residency_raw)}</span>
         <span class="decision-badge"><b>Yaş</b> {esc(age_raw)}</span>
         {extra_badges}
@@ -1489,6 +1489,30 @@ body{font-family:Inter,system-ui,sans-serif!important;background:var(--kp-cream)
 .button-light{border-radius:2px!important;color:var(--kp-navy)!important}
 .notice{border-left:4px solid var(--kp-red)!important;background:#f0e8dc!important;border-radius:2px!important}
 .site-footer{background:var(--kp-navy)!important}
+.home-feed .job-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:17px!important}
+.home-feed .job-card{display:flex!important;flex-direction:column!important;gap:0!important;padding:24px 27px!important;background:#fffdf8!important;border:1px solid #ded5c5!important;border-left:5px solid var(--kp-gold)!important;border-radius:3px!important;box-shadow:0 5px 18px #14243a08!important}
+.home-feed .job-card:hover{border-color:#c6a77b!important;border-left-color:var(--kp-red)!important;transform:translateY(-2px)!important;box-shadow:0 13px 28px #14243a12!important}
+.home-feed .job-card-top{display:flex!important;justify-content:space-between!important;align-items:center!important;margin-bottom:12px!important}
+.home-feed .job-card .pill{display:inline-flex!important;background:#f4e9dc!important;color:#9b493e!important;border-radius:2px!important;padding:7px 10px!important;font-size:9px!important;letter-spacing:.8px!important;text-transform:uppercase!important}
+.home-feed .job-card .posted-date{font-family:'JetBrains Mono',monospace!important;color:#898170!important;font-size:10px!important}
+.home-feed .job-card h3{margin:0 0 8px!important;font-family:Fraunces,Georgia,serif!important;font-size:clamp(21px,2.2vw,27px)!important;line-height:1.18!important;letter-spacing:-.45px!important}
+.home-feed .job-card h3 a{color:#14243a!important}
+.home-feed .job-card .institution{font-size:12px!important;color:#786f61!important;font-weight:700!important;white-space:normal!important}
+.home-feed .job-card .institution-kind{margin-top:8px!important;gap:7px!important;color:#8a806f!important}
+.home-feed .job-card .job-meta{display:flex!important;gap:9px!important;margin:17px 0 0!important}
+.home-feed .job-card .job-meta span{display:inline-flex!important;align-items:center!important;gap:6px!important;padding:7px 10px!important;background:#f1ede5!important;color:#56564f!important;border-radius:2px!important;font-size:10px!important}
+.home-feed .job-card .job-meta svg{width:13px!important;height:13px!important}
+.home-feed .job-card .decision-badges{display:flex!important;flex-wrap:wrap!important;gap:7px!important;margin-top:13px!important}
+.home-feed .job-card .decision-badge{background:#f7f3eb!important;border:1px solid #e8dfd0!important;border-radius:2px!important;padding:7px 9px!important;color:#5c5a53!important;font-size:10px!important;line-height:1.4!important}
+.home-feed .job-card .decision-badge b{color:#8e493f!important;font-weight:800!important}
+.home-feed .job-card .decision-badge.known{background:#edf3ec!important;border-color:#dce8d9!important}
+.home-feed .job-card .job-card-bottom{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:16px!important;margin-top:19px!important;padding-top:15px!important;border-top:1px solid #e8e0d3!important}
+.home-feed .job-card .deadline{font-size:11px!important;color:#477b64!important}
+.home-feed .job-card .deadline-badge{border-radius:2px!important;padding:5px 8px!important}
+.home-feed .job-card .job-actions{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:8px!important}
+.home-feed .job-card .icon-action,.home-feed .job-card .compare-action,.home-feed .job-card .share-action{border:1px solid #ded5c5!important;background:transparent!important;border-radius:2px!important;color:#5b6470!important;padding:8px 10px!important;font-size:10px!important}
+.home-feed .job-card .text-link{display:inline-flex!important;align-items:center!important;gap:5px!important;padding:9px 13px!important;background:#bd443b!important;color:white!important;border-radius:2px!important}
+@media(max-width:900px){.home-feed .job-card{padding:19px!important}.home-feed .job-card .job-card-bottom{align-items:flex-start!important;flex-direction:column!important}.home-feed .job-card .job-actions{justify-content:flex-start!important}.home-feed .job-card h3{font-size:22px!important}}
 @media(max-width:900px){
  .hero{padding:48px 0 38px!important}
  .hero-grid{grid-template-columns:1fr!important;gap:25px!important}
