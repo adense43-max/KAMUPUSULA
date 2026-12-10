@@ -5,6 +5,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     KAMUPUSULA_STATIC_DIR=/app/public
 
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates tzdata && rm -rf /var/lib/apt/lists/*
+ENV TZ=Europe/Istanbul
+
 WORKDIR /app
 
 COPY backend/requirements.txt ./requirements.txt
