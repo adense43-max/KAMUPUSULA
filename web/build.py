@@ -625,13 +625,33 @@ def safe_http_url(value):
 
 
 def job_is_live(job):
-    # Keep expired/cancelled announcements out of discovery pages and the sitemap.
+    # Exclude cancelled and expired listings. A date-only deadline remains valid until 23:59 Istanbul time.
     statuses = " ".join(str(job.get(k) or "") for k in ("status", "publication_status", "state"))
     status = fold(statuses)
     if any(term in status for term in ("expired", "inactive", "cancelled", "canceled", "pasif", "iptal", "kaldirildi", "yayindan kaldirildi")):
         return False
     deadline = parsed_date(job.get("application_end_date") or job.get("deadline"))
-    return not deadline or deadline >= today_local()
+    if not deadline:
+        return True
+    today = today_local()
+    if deadline < today:
+        return False
+    if deadline > today:
+        return True
+    closing_time = None
+    for key in ("application_end_time", "deadline_time", "closing_time", "last_application_time"):
+        match = re.search(r"(?<!\d)([01]?\d|2[0-3])[:.]([0-5]\d)(?!\d)", str(job.get(key) or ""))
+        if match:
+            closing_time = (int(match.group(1)), int(match.group(2)))
+            break
+    if not closing_time:
+        match = re.search(r"(?i)(?:son başvuru|başvuru)[^\n]{0,100}?(?:saat\s*)?([01]?\d|2[0-3])[:.]([0-5]\d)", job_source_text(job))
+        if match:
+            closing_time = (int(match.group(1)), int(match.group(2)))
+    if closing_time:
+        now = datetime.now(ZoneInfo("Europe/Istanbul"))
+        return (now.hour, now.minute) <= closing_time
+    return True
 
 def job_indexable(job):
     # Source-syndicated job facts are useful to visitors but are not original
