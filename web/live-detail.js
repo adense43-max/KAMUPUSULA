@@ -118,6 +118,86 @@
     const label=panel.querySelector('.ai-summary-source');
     if(label)label.textContent='Kaynak: '+(links.length?'Kaynak bağlantısı mevcut':'ilan metni');
   }
+  function editorialArticleData(item){
+    let article=item.editorial_article;
+    if(typeof article==='string'){try{article=JSON.parse(article)}catch(e){article=null}}
+    if(article&&typeof article==='object'&&typeof article.intro==='string'&&Array.isArray(article.sections)){
+      return {intro:article.intro,sections:article.sections.filter(s=>s&&String(s.heading||s.title||'').trim()).map(s=>({
+        heading:String(s.heading||s.title),paragraphs:Array.isArray(s.paragraphs)?s.paragraphs.map(list).filter(Boolean):[list(s.content||s.text)].filter(Boolean)
+      })).filter(s=>s.paragraphs.length),disclaimer:String(article.disclaimer||'')};
+    }
+    const rules=item.eligibility_rules&&typeof item.eligibility_rules==='object'?item.eligibility_rules:{};
+    const details=item.source_details&&typeof item.source_details==='object'?item.source_details:{};
+    const positions=Array.isArray(rules.position_details)?rules.position_details:(Array.isArray(item.positions)?item.positions:[]);
+    const education=list(rules.education_levels||rules.education_level||rules.required_education);
+    const departments=list(rules.departments||rules.department);
+    const scores=list(rules.kpss_score_types||rules.kpss_score_type);
+    const minScore=rules.kpss_min_score??rules.min_kpss_score??rules.minimum_kpss_score??'';
+    const dates=[];
+    if(item.application_start_date)dates.push('Başvurular '+date(item.application_start_date)+' tarihinde başlıyor.');
+    const deadline=item.application_end_date||item.deadline;
+    if(deadline)dates.push('Son başvuru tarihi '+date(deadline)+'.');
+    const intro=[item.institution||'İlgili kurum',item.title||'personel alımı ilanı',
+      item.vacancy_count?' kapsamında '+list(item.vacancy_count)+' kişilik alım':'',
+      item.city?' için '+list(item.city)+' bölgesinde':'',
+      ' hakkında adayların ilanı daha kolay değerlendirebilmesi için hazırlanan açıklama.'].join('');
+    const review=[];
+    if(education)review.push('Öğrenim şartı: '+education+'.');
+    if(departments)review.push('Bölüm/program şartı: '+departments+'.');
+    if(scores)review.push('İstenen KPSS puan türü: '+scores+'.');
+    if(minScore!=='')review.push('İlanda yapılandırılmış olarak görünen asgari KPSS puanı: '+list(minScore)+'.');
+    if(positions.length)review.push('İlanda '+positions.length+' pozisyon/kadro kaydı bulunuyor. Her kadronun öğrenim, bölüm, puan ve kontenjan koşullarını ayrı ayrı inceleyin.');
+    if(dates.length)review.push(...dates);
+    const applicationLinks=Array.isArray(details.application_links)?details.application_links:[];
+    const applicationUrl=applicationLinks.map(x=>safeUrl(x&&x.url)).find(Boolean)||safeUrl(item.application_method);
+    const applicationText=typeof item.application_method==='string'&&!applicationUrl?item.application_method:'';
+    const sections=[
+      {heading:'İlanı değerlendirirken nelere bakmalısınız?',paragraphs:review.length?review:[
+        'İlanın kadro/unvan bilgilerini, öğrenim düzeyini, bölüm şartlarını ve varsa KPSS koşullarını resmî duyuruda kontrol edin.',
+        'Birden fazla kadro varsa her kadronun koşulları farklı olabilir. Genel şartları tüm pozisyonlara otomatik olarak uygulamayın.'
+      ]},
+      {heading:'Başvuru sürecinde nasıl ilerlemelisiniz?',paragraphs:[
+        applicationUrl?'Başvuru işlemi için ilanda yer alan başvuru bağlantısını kullanın. Bağlantıyı açtığınızda kurumun istediği adımları ve başvuru onayını kontrol edin.':
+        (applicationText?'Kaynakta belirtilen başvuru yöntemi: '+applicationText:'Başvuru yöntemi bu kayıtta net olarak ayrıştırılamadı. Başvuru kanalını resmî duyurudan doğrulayın.'),
+        dates.length?dates.join(' '):'Başvuru başlangıç ve bitiş tarihleri bu kayıtta doğrulanamadı. Güncel tarihleri resmî duyurudan kontrol edin.'
+      ]},
+      {heading:'Başvurmadan önce kontrol listesi',paragraphs:[
+        'Mezuniyet düzeyinizin ve bölüm/program adınızın ilandaki koşullarla aynı olduğundan emin olun.',
+        'KPSS puan türü, puan yılı ve varsa asgari puan koşulunu kontrol edin.',
+        'İstenen belgeleri ve başvurunun tamamlandığını gösteren onay/başvuru numarasını saklayın.',
+        'Son başvuru tarihini ve varsa saat sınırını kurumun resmî sayfasından yeniden doğrulayın.'
+      ]}
+    ];
+    return {intro,sections,disclaimer:'Bu rehber, KamuPusula kaydında bulunan bilgilerden oluşturulmuş açıklayıcı bir yardımcı metindir. Resmî ilan şartlarının yerine geçmez; eksik veya kadroya özel koşullar için kurumun duyurusu ve ekleri esastır.'};
+  }
+  function updateEditorialArticle(item){
+    const existing=$('#live-editorial-article');
+    if(existing)existing.remove();
+    const data=editorialArticleData(item);
+    if(!data||!data.sections.length)return;
+    const styleId='live-editorial-article-style';
+    if(!document.getElementById(styleId)){
+      const style=document.createElement('style');style.id=styleId;
+      style.textContent='.live-editorial-article{margin:22px 0;padding:22px;background:#f7f9fd;border:1px solid #e1e8f2;border-radius:16px;color:#243650;line-height:1.75}.live-editorial-article .article-kicker{font-size:11px;font-weight:800;letter-spacing:.07em;color:#315da8}.live-editorial-article h2{font-size:21px;margin:7px 0 12px}.live-editorial-article h3{font-size:16px;margin:19px 0 6px}.live-editorial-article p{margin:7px 0}.live-editorial-article ul{padding-left:21px}.live-editorial-article .article-disclaimer{margin-top:17px;padding:11px 13px;background:#fff8e9;border-radius:9px;font-size:12px;color:#72551c}';
+      document.head.append(style);
+    }
+    const article=document.createElement('section');article.id='live-editorial-article';article.className='live-editorial-article';
+    const kicker=document.createElement('div');kicker.className='article-kicker';kicker.textContent='KAMUPUSULA ADAY REHBERİ';
+    const heading=document.createElement('h2');heading.textContent='Bu ilanı kolayca anlayın';
+    const intro=document.createElement('p');intro.textContent=data.intro;
+    article.append(kicker,heading,intro);
+    data.sections.forEach(section=>{
+      const h=document.createElement('h3');h.textContent=section.heading;article.append(h);
+      section.paragraphs.forEach(value=>{const p=document.createElement('p');p.textContent=value;article.append(p)});
+    });
+    if(data.disclaimer){const note=document.createElement('p');note.className='article-disclaimer';note.textContent=data.disclaimer;article.append(note)}
+    const summary=$('#live-ai-summary-panel');
+    if(summary&&summary.parentNode)summary.insertAdjacentElement('afterend',article);
+    else{
+      const facts=$('#live-detail-facts');
+      if(facts&&facts.parentNode)facts.insertAdjacentElement('afterend',article);
+    }
+  }
   function sourceFacts(item){
     const raw=String(item.ai_readable_content||item.description||item.requirements||'')
       .replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/\s+/g,' ').trim();
@@ -532,7 +612,7 @@
   function apply(item){
     const rules=item.eligibility_rules&&typeof item.eligibility_rules==='object'?item.eligibility_rules:{};
     const links=officialSources(item);
-    updateSummary(item,links);updateFacts(item,rules);updatePositions(item,rules);updateSourceCards(item);
+    updateSummary(item,links);updateEditorialArticle(item);updateFacts(item,rules);updatePositions(item,rules);updateSourceCards(item);
     updateRules(rules,item);updateEvidence(item);updateSources(item,links);updateApplication(item,rules);
   }
   let signature='';
@@ -540,7 +620,7 @@
     try{
       const response=await fetch(api+'/listings/'+listingId,{cache:'no-store'});if(!response.ok)return;
       const item=await response.json();if(!item||Number(item.id)!==listingId)return;
-      const next=JSON.stringify([item.ai_readable_content,item.description,item.requirements,item.ai_evidence,item.city,item.vacancy_count,item.institution,item.institution_type,item.recruitment_type,item.announcement_start_date,item.application_start_date,item.application_end_date,item.deadline,item.positions,item.eligibility_rules,item.source_links,item.application_method,item.source_details]);
+      const next=JSON.stringify([item.ai_readable_content,item.description,item.requirements,item.ai_evidence,item.city,item.vacancy_count,item.institution,item.institution_type,item.recruitment_type,item.announcement_start_date,item.application_start_date,item.application_end_date,item.deadline,item.positions,item.eligibility_rules,item.source_links,item.application_method,item.source_details,item.editorial_article,item.editorial_article_status]);
       if(next!==signature){signature=next;apply(item)}
     }catch(e){}
   }
