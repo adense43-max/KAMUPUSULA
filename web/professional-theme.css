@@ -207,3 +207,11 @@ body.kp-detail-page #dynamic-detail .detail-accordion-body,body.kp-detail-page #
 body.kp-detail-page #dynamic-detail .kp-icon{background:#f4e9dc!important;color:#96362f!important}
 body.kp-detail-page #dynamic-detail .detail-overview-application .button-primary{background:#bd443b!important;color:#fff!important;border-color:#bd443b!important}
 body.kp-detail-page #dynamic-detail .detail-overview-application .button-primary:hover{background:#96362f!important;color:#fff!important}
+
+
+/* Institution directory icon layout */
+.institution-directory .institution-row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:13px;padding:13px 16px}
+.institution-row-icon{width:40px;height:40px;display:grid;place-items:center;border-radius:12px;background:#f4e9dc!important;color:#96362f!important;border:1px solid #e7d6c3}
+.institution-row-icon svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.institution-row-name{min-width:0}.institution-row strong{white-space:nowrap}
+@media(max-width:560px){.institution-directory .institution-row{grid-template-columns:38px minmax(0,1fr);gap:10px}.institution-row-icon{width:36px;height:36px}.institution-row strong{grid-column:2;white-space:normal;font-size:12px}}
