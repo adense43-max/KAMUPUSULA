@@ -68,6 +68,10 @@ gcloud run deploy "${SERVICE}" \
   --set-secrets="DATABASE_URL=kamupusula-database-url:latest,KAMUPUSULA_ADMIN_PASSWORD=kamupusula-admin-password:latest,KAMUPUSULA_ADMIN_TOKEN=kamupusula-admin-token:latest,KAMUPUSULA_SESSION_SECRET=kamupusula-session-secret:latest,KARIYER_INGEST_TOKEN=kariyer-ingest-token:latest${OPTIONAL_FEED_SECRET}" \
   --set-env-vars="KAMUPUSULA_ENABLE_UNAUTHENTICATED_USER_ROUTES=false,KAMUPUSULA_AUTO_SCAN_ENABLED=false,KAMUPUSULA_AI_ENABLED=false,KAMUPUSULA_SCAN_INTERVAL_SECONDS=3600"
 
+SERVICE_URL="$(gcloud run services describe "${SERVICE}" --region "${REGION}" --format="value(status.url)")"
+# Regenerate canonical URLs, sitemap and SEO metadata against the final Cloud Run URL.
+gcloud run services update "${SERVICE}" --region "${REGION}" --update-env-vars="SITE_URL=${SERVICE_URL}" >/dev/null
+
 echo
-echo "Deployment request completed. Verify /health and /docs before switching traffic."
-gcloud run services describe "${SERVICE}" --region "${REGION}" --format="value(status.url)"
+echo "Deployment request completed. Verify /health, /docs, /, /ilanlar/ and /admin."
+echo "${SERVICE_URL}"
