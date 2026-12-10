@@ -133,14 +133,34 @@ def job_source_text(job):
 
 def job_education(job):
     rules = job_rule_data(job)
-    vals = rules.get("education_levels") or job.get("education_levels") or []
-    if isinstance(vals, str):
-        vals = [x.strip() for x in re.split(r"[,;/|]", vals) if x.strip()]
-    if vals:
-        return ", ".join(str(x) for x in vals if x)
+    values = []
+    def add_values(value):
+        if isinstance(value, str):
+            values.extend(x.strip() for x in re.split(r"[,;/|]", value) if x.strip())
+        elif isinstance(value, (list, tuple)):
+            for item in value:
+                if isinstance(item, dict):
+                    add_values(item.get("education_levels") or item.get("required_education") or item.get("education") or item.get("level") or "")
+                elif item not in (None, ""):
+                    values.append(str(item).strip())
+        elif isinstance(value, dict):
+            add_values(value.get("education_levels") or value.get("required_education") or value.get("education") or value.get("level") or "")
+    add_values(rules.get("education_levels") or job.get("education_levels") or [])
+    for position in (rules.get("position_details") or []) + (rules.get("positions") or []) + (job.get("positions") or []):
+        if isinstance(position, dict):
+            add_values(position.get("education_levels") or position.get("required_education") or position.get("education") or position.get("education_level") or "")
+    if values:
+        return ", ".join(dict.fromkeys(x for x in values if x))
     raw = fold(job_source_text(job))
     found = []
-    for needles, label in (( ("ortaogretim", "lise mezunu", "lise veya dengi"), "Lise"), (("onlisans", "on lisans"), "Ön lisans"), (("lisans mezunu", "lisans program"), "Lisans"), (("yuksek lisans",), "Yüksek lisans"), (("doktora",), "Doktora")):
+    patterns = (
+        (("ortaogretim", "orta ogretim", "lise", "meslek lisesi"), "Lise"),
+        (("onlisans", "on lisans", "iki yillik"), "Ön lisans"),
+        (("lisans mezunu", "lisans program", "lisans duzey", "universitelerin lisans"), "Lisans"),
+        (("yuksek lisans",), "Yüksek lisans"),
+        (("doktora",), "Doktora"),
+    )
+    for needles, label in patterns:
         if any(term in raw for term in needles):
             found.append(label)
     return ", ".join(found) if found else "İlanda belirtilmemiş"
@@ -169,7 +189,7 @@ def job_kpss_label(job):
     values = job_kpss(job)
     if values != "Belirtilmemiş":
         return values
-    text = fold(" ".join(str(job.get(k) or "") for k in ("description", "requirements")))
+    text = fold(job_source_text(job))
     explicit_free = ("kpss siz", "kpss sizdir", "kpss siz olarak", "kpss puani aranmaz", "kpss puani istenmez", "kpss puani istenmemektedir", "kpss sarti aranmaz", "kpss sarti aranmaksizin", "kpss sarti aranmamaktadir", "kpss sarti yoktur", "kpss olmadan")
     return "KPSS'siz" if any(term in text for term in explicit_free) else "Belirtilmemiş"
 
@@ -220,7 +240,7 @@ def job_residency(job):
             return str(value)
     if rules.get("residency_required") is True or job.get("residency_required") is True:
         return "İkamet şartı var (il belirtilmemiş)"
-    text = " ".join(str(job.get(k) or "") for k in ("description", "requirements"))
+    text = job_source_text(job)
     match = re.search(r"(?i)([^.!?]{0,70}(?:ikamet|adres kaydı)[^.!?]{0,90})", text)
     return re.sub(r"\s+", " ", match.group(1)).strip() if match else "Belirtilmemiş"
 
