@@ -28,9 +28,7 @@ from .sources.kariyer_kapisi import (
     source_status, checked_at as source_checked_at,
     normalize_public_record, mark_browser_scan_status,
 )
-from .sources.kariyer_kapisi import (
-    fetch_kariyer_kapisi_announcements as fetch_memurobotu_announcements,
-)
+from .sources.memurobotu import fetch_memurobotu_announcements, source_status as memurobotu_source_status
 from .sources.sbb_kamu_ilan import SOURCE_NAME as SBB_SOURCE_NAME, normalize_sbb_record
 from .sources.official import _get_pdf
 from .sources.memurjet import SOURCE_NAME as MEMURJET_SOURCE_NAME, fetch_memurjet_announcements, source_status as memurjet_source_status
@@ -1820,7 +1818,6 @@ def _run_memurjet_scan(job_id):
         result["previously_pending_auto_published"] = promoted
         # Articles are assigned after ingestion; quality findings are logged,
         # but do not block publication.
-        assign_editorial_pool_slots()
         result["article_matching"] = editorial_article_metrics()
         source = memurjet_source_status()
         errors = source.get("errors") or []
@@ -1875,7 +1872,6 @@ def replace_memurjet_listings(background_tasks: BackgroundTasks, request: Reques
 def memurjet_ingest_status(request: Request, x_admin_token: str | None = Header(default=None)):
     require_admin(request, x_admin_token)
     try:
-        assign_editorial_pool_slots()
         matching = editorial_article_metrics()
     except Exception as exc:
         matching = {"error": str(exc)[:300]}
@@ -2134,131 +2130,84 @@ async def ingest_kariyer_kapisi_from_github_actions(payload: dict, request: Requ
     }
 
 
+def _run_memurobotu_scan(job_id: str, force_summary_refresh: bool = False):
+    if _MEMUROBOTU_JOB.get("job_id") != job_id:
+        return
+    def report_progress(values):
+        if _MEMUROBOTU_JOB.get("job_id") == job_id:
+            _MEMUROBOTU_JOB.update(values)
+    try:
+        print("[MemuRobotu] herkese açık ilan listesi taraması başladı:", job_id)
+        report_progress({"stage":"connecting","progress":2,"completed":0,"total":0})
+        candidates = fetch_memurobotu_announcements(progress_callback=report_progress)
+        report_progress({"stage":"saving","progress":92,"completed":0,"total":len(candidates)})
+        result = _ingest_candidates(
+            candidates, "MemuRobotu", progress_callback=report_progress,
+            force_summary_refresh=force_summary_refresh,
+        )
+        source = memurobotu_source_status()
+        errors = source.get("detail_errors") or []
+        result["source_check"] = {
+            "pages_checked": source.get("pages_checked"),
+            "expected_total": source.get("expected_total"),
+            "details_found": source.get("found"),
+            "details_normalized": source.get("normalized"),
+            "detail_errors": errors[:30],
+        }
+        partial = (source.get("status") != "completed" or bool(errors)
+                   or bool(result.get("failed_candidates")))
+        _MEMUROBOTU_JOB.update({
+            "status":"partial" if partial else "completed",
+            "finished_at":source_checked_at(), "result":result,
+            "error":" | ".join(str(x.get("error") or x) for x in errors[:12]) if errors else None,
+            "progress":100, "stage":"partial" if partial else "completed",
+            "completed":len(candidates), "total":source.get("expected_total") or len(candidates),
+            "inserted_titles":(result.get("inserted_titles") or [])[:200],
+        })
+        print("[MemuRobotu] tarama tamamlandı:", result)
+    except Exception as exc:
+        _MEMUROBOTU_JOB.update({
+            "status":"failed", "finished_at":source_checked_at(), "result":None,
+            "error":f"{type(exc).__name__}: {str(exc)[:1200]}",
+            "progress":100, "stage":"failed",
+        })
+        print("[MemuRobotu] tarama hatası:", type(exc).__name__, str(exc)[:500])
+
+
 @app.post("/admin/ingest/kariyer-kapisi", status_code=202)
 @app.post("/admin/ingest/memuralim", status_code=202)
 @app.post("/admin/ingest/memurobotu", status_code=202)
 def ingest_memurobotu(background_tasks: BackgroundTasks, request: Request,
                        x_admin_token: str | None = Header(default=None)):
     require_admin(request, x_admin_token)
-    raise HTTPException(410, "Eski kaynak taraması kapatıldı. Tek kaynak SBB Kamu İlan.")
     if _MEMUROBOTU_JOB.get("status") == "running":
-        return {"status": "running", "job_id": _MEMUROBOTU_JOB.get("job_id")}
+        return {"status":"running", "job_id":_MEMUROBOTU_JOB.get("job_id")}
     job_id = uuid.uuid4().hex
-    _MEMUROBOTU_JOB.update({"status": "running", "job_id": job_id,
-                            "started_at": source_checked_at(), "finished_at": None,
-                            "result": None, "error": None, "progress": 0,
-                            "stage": "queued", "completed": 0, "total": 0,
-                            "trigger": "manual", "inserted_titles": []})
+    _MEMUROBOTU_JOB.update({
+        "status":"running", "job_id":job_id, "started_at":source_checked_at(),
+        "finished_at":None, "result":None, "error":None, "progress":0,
+        "stage":"queued", "completed":0, "total":0, "trigger":"manual",
+        "inserted_titles":[],
+    })
     background_tasks.add_task(_run_memurobotu_scan, job_id)
-    return {"status": "started", "job_id": job_id}
+    return {"status":"started", "job_id":job_id, "source":"MemuRobotu"}
 
 
-_MEMUROBOTU_REFRESH_JOB = {"status":"idle","started_at":None,"finished_at":None,"result":None,"error":None}
-
-def _run_memurobotu_notice_repair_once():
-    """Re-import current MemurAlım pages once after the notice parser correction."""
-    with connect() as db:
-        db.execute("""CREATE TABLE IF NOT EXISTS app_migrations (
-            name TEXT PRIMARY KEY, applied_at TEXT NOT NULL
-        )""")
-        applied = db.execute("SELECT name FROM app_migrations WHERE name=?",
-                             ("memurobotu_notice_parser_v2",)).fetchone()
-    if applied:
-        return {"status":"skipped","reason":"already_applied"}
-    candidates = fetch_memurobotu_announcements()
-    result = _ingest_candidates(candidates, "MemurAlım")
-    with connect() as db:
-        db.execute("INSERT INTO app_migrations(name,applied_at) VALUES(?,?)",
-                   ("memurobotu_notice_parser_v2", source_checked_at()))
-    return result
-
-
-async def _startup_memurobotu_notice_repair():
-    """Refresh existing public records once so the corrected notice parser reaches live pages."""
-    if _MEMUROBOTU_REFRESH_JOB.get("status") == "running":
-        return
-    _MEMUROBOTU_REFRESH_JOB.update({"status":"running","started_at":source_checked_at(),
-                                    "finished_at":None,"result":None,"error":None})
-    try:
-        result = await asyncio.to_thread(_run_memurobotu_notice_repair_once)
-        _MEMUROBOTU_REFRESH_JOB.update({"status":"completed","finished_at":source_checked_at(),
-                                        "result":result,"error":None})
-    except Exception as exc:
-        _MEMUROBOTU_REFRESH_JOB.update({"status":"failed","finished_at":source_checked_at(),
-                                        "result":None,"error":f"{type(exc).__name__}: {str(exc)[:1200]}"})
-
-
-def _run_memurobotu_refresh(force_summary_refresh=False):
-    """Refresh only current public Kariyer Kapısı listings; never revisit legacy aggregators."""
-    try:
-        candidates = fetch_memurobotu_announcements()
-        result = _ingest_candidates(
-            candidates, "Kariyer Kapısı",
-            force_summary_refresh=force_summary_refresh,
-        )
-        _MEMUROBOTU_REFRESH_JOB.update({
-            "status": "completed", "finished_at": source_checked_at(),
-            "result": result, "error": None,
-        })
-    except Exception as exc:
-        _MEMUROBOTU_REFRESH_JOB.update({
-            "status": "failed", "finished_at": source_checked_at(),
-            "result": None, "error": f"{type(exc).__name__}: {str(exc)[:1200]}",
-        })
-
-
-@app.post("/admin/refresh/kariyer-kapisi", status_code=202)
-@app.post("/admin/refresh/memuralim", status_code=202)
 @app.post("/admin/refresh/memurobotu", status_code=202)
 def refresh_memurobotu_listings(background_tasks: BackgroundTasks, request: Request,
                                 x_admin_token: str | None = Header(default=None)):
     require_admin(request, x_admin_token)
-    raise HTTPException(410, "Eski kaynak yenileme işlemi kapatıldı. Tek kaynak SBB Kamu İlan.")
     if _MEMUROBOTU_JOB.get("status") == "running":
-        raise HTTPException(409, "MemurAlım taraması devam ediyor; bitince tüm ilanları güncelleyebilirsiniz.")
-    if _MEMUROBOTU_REFRESH_JOB.get("status") == "running":
-        return {"status":"running"}
-    _MEMUROBOTU_REFRESH_JOB.update({"status":"running","started_at":source_checked_at(),
-                                    "finished_at":None,"result":None,"error":None})
-    background_tasks.add_task(_run_memurobotu_refresh)
-    return {"status":"started"}
-
-@app.post("/admin/summaries/backfill")
-def backfill_all_notice_summaries(request: Request,
-                                  x_admin_token: str | None = Header(default=None)):
-    """Queue original 400-word articles for approved listings using saved card data."""
-    require_admin(request, x_admin_token)
-    assigned = assign_editorial_pool_slots()
-    enabled = ai_enabled()
-    status = "queued" if enabled else "awaiting_ai"
-    with connect() as db:
-        cur = db.execute("""UPDATE listings SET editorial_article_status=?,editorial_article_error=NULL
-            WHERE status='approved' AND editorial_article IS NULL
-            AND editorial_article_status IN ('unassigned','queued','awaiting_ai')""", (status,))
-        queued_count = max(0, cur.rowcount or 0)
-    return {
-        "status": status,
-        "assigned_pool_slots": assigned,
-        "queued": queued_count if enabled else 0,
-        "ai_enabled": enabled,
-        "message": ("Özgün makaleler üretim kuyruğuna alındı." if enabled else
-                    "Makale havuzu hazır. Üretimi başlatmak için sunucuda yapay zekâ özelliği etkinleştirilmelidir."),
-    }
-
-
-@app.get("/admin/summaries/queue/status")
-def notice_summary_queue_status(request: Request,
-                                x_admin_token: str | None = Header(default=None)):
-    require_admin(request, x_admin_token)
-    return summary_queue_stats()
-
-
-@app.get("/admin/refresh/kariyer-kapisi/status")
-@app.get("/admin/refresh/memuralim/status")
-@app.get("/admin/refresh/memurobotu/status")
-def memurobotu_refresh_status(request: Request, x_admin_token: str | None = Header(default=None)):
-    require_admin(request, x_admin_token)
-    raise HTTPException(410, "Eski kaynak durumu kaldırıldı. Tek kaynak SBB Kamu İlan.")
+        raise HTTPException(409, "MemuRobotu taraması zaten çalışıyor.")
+    job_id = uuid.uuid4().hex
+    _MEMUROBOTU_JOB.update({
+        "status":"running", "job_id":job_id, "started_at":source_checked_at(),
+        "finished_at":None, "result":None, "error":None, "progress":0,
+        "stage":"queued", "completed":0, "total":0, "trigger":"refresh",
+        "inserted_titles":[],
+    })
+    background_tasks.add_task(_run_memurobotu_scan, job_id, True)
+    return {"status":"started", "job_id":job_id, "source":"MemuRobotu"}
 
 
 @app.get("/admin/ingest/kariyer-kapisi/status")
@@ -2266,7 +2215,13 @@ def memurobotu_refresh_status(request: Request, x_admin_token: str | None = Head
 @app.get("/admin/ingest/memurobotu/status")
 def memurobotu_scan_status(request: Request, x_admin_token: str | None = Header(default=None)):
     require_admin(request, x_admin_token)
-    raise HTTPException(410, "Eski kaynak durumu kaldırıldı. SBB aktarım durumu /admin/ingest/sbb/status adresindedir.")
+    return {**_MEMUROBOTU_JOB, "source":"MemuRobotu", "source_status":memurobotu_source_status()}
+
+
+@app.get("/admin/refresh/memurobotu/status")
+def memurobotu_refresh_status(request: Request, x_admin_token: str | None = Header(default=None)):
+    require_admin(request, x_admin_token)
+    return {**_MEMUROBOTU_JOB, "source":"MemuRobotu", "source_status":memurobotu_source_status()}
 
 
 @app.post("/admin/ingest/all")
