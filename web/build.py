@@ -389,6 +389,28 @@ def job_institution_type(job):
     if "anonim sirket" in text or "limited sirket" in text or " ltd " in (" "+text+" ") or " a s " in (" "+text+" ") or " company " in (" "+text+" "): return "Şirket tüzel kişiliği"
     return raw or "Kurum türü belirtilmemiş"
 
+def job_institution_label(job):
+    raw = re.sub(r"\\s+", " ", str(job.get("institution") or "").strip())
+    generic = {"kurumlara gore", "kurumlara göre", "kamu kurumu", "kurum bilgisi", "belirtilmemis", "belirtilmemiş"}
+    if raw and fold(raw) not in {fold(x) for x in generic}: return raw
+    title = str(job.get("title") or "")
+    source = job_source_text(job)
+    match = re.search(r"(?i)kurum\\s*[:：-]\\s*([^\\n.;]{3,100})", source)
+    if match and fold(match.group(1)) not in {fold(x) for x in generic}: return re.sub(r"\\s+", " ", match.group(1)).strip()
+    for token, name in ((r"İçişleri", "İçişleri Bakanlığı"), (r"Doğa Koruma|Millî Parklar", "Doğa Koruma ve Millî Parklar Genel Müdürlüğü"), (r"DSİ", "Devlet Su İşleri Genel Müdürlüğü"), (r"Boğaziçi", "Boğaziçi Üniversitesi")):
+        if re.search(token, title, re.I): return name
+    return "Kurum adı kaynakta belirtilmemiş"
+
+
+def clean_job_title(value):
+    title = re.sub(r"\\s+", " ", str(value or "Kamu personel alımı")).strip()
+    title = re.sub(r"(?i)\\s+(?:edilecektir|yapılacaktır|alınacaktır)\\s+20\\d{2}.*$", "", title)
+    title = re.sub(r"(?i)\\s+edilecektir\\s*$", "", title)
+    title = re.sub(r"(?i)\\bDAİRE\\b", "Daire", title)
+    title = re.sub(r"(?i)\\bBEDEN İŞÇİ ALIMI\\b", "Beden İşçisi Alımı", title)
+    return title.strip(" -–—:;,. ") or "Kamu personel alımı"
+
+
 def deadline_badge(value):
     d = parsed_date(value)
     if not d: return '<span class="deadline-badge neutral">Son tarih belirtilmemiş</span>'
@@ -648,17 +670,20 @@ def job_posting_schema(job, title, description, institution, path, deadline):
     return data
 
 def job_card(job):
-    title_raw = str(job.get("title") or "Kamu personel alımı")
+    title_raw = clean_job_title(job.get("title"))
     title = esc(title_raw)
-    institution_raw = str(job.get("institution") or "Kurum bilgisi")
+    institution_raw = job_institution_label(job)
     institution = esc(institution_raw)
     city_raw = job_city_label(job)
-    city = esc(city_raw)
-    kind = esc(job.get("recruitment_type") or "Personel alımı")
+    city = esc(city_raw if city_raw not in ("Belirtilmemiş", "İlanda belirtilmemiş") else "Konum kaynakta belirtilmemiş")
+    kind_raw = str(job.get("recruitment_type") or "").strip()
+    if not kind_raw or len(kind_raw) > 55 or re.search(r"(?i)edilecektir|yapılacaktır|20\\d{2}", kind_raw): kind_raw = "Personel alımı"
+    kind = esc(kind_raw)
     institution_type_raw = job_institution_type(job)
     institution_type = esc(institution_type_raw)
     deadline = job.get("application_end_date") or job.get("deadline")
-    posted = relative_date_label(job.get("announcement_start_date"))
+    published_for_card = job_publication_date(job)
+    posted = relative_date_label(published_for_card.isoformat()) if published_for_card else ""
     education_raw = job_education(job)
     education_label = education_raw if education_raw not in ("İlanda belirtilmemiş", "Belirtilmemiş") else "Belirtilmemiş"
     kpss_raw = job_kpss_label(job)
@@ -667,6 +692,7 @@ def job_card(job):
     residency_raw = job_residency(job)
     department_raw = job_department_label(job)
     application_period = job_application_period(job)
+    condition_badges = "".join('<span class="decision-badge"><b>'+esc(label)+'</b> '+esc(value)+'</span>' for label, value in (("KPSS", kpss_raw), ("Asgari KPSS", kpss_min_raw), ("Eğitim", education_label), ("Başvuru", application_period), ("İkamet", residency_raw), ("Yaş", age_raw)) if value and value not in ("Belirtilmemiş", "İlanda belirtilmemiş", "Tarih belirtilmemiş"))
     rules = job_rule_data(job)
     kpss_year = str(rules.get("kpss_year") or "").strip()
     license_values = rules.get("driving_license") or []
@@ -712,7 +738,9 @@ def job_card(job):
     else:
         source_html = '<span class="source-mini muted">Kaynak bağlantısı bulunamadı</span>'
     company_note = '<p class="company-note">Şirket tüzel kişiliği: kamu kurumu kadrosu ve işveren statüsünü resmî ilandan doğrulayın.</p>' if institution_type_raw == "Şirket tüzel kişiliği" else ""
-    posted_date = job_publication_date(job)
+    posted_date = published_for_card
+    posted_html = f'<span class="posted-date">Yayın: {esc(posted)}</span>' if posted else ""
+    institution_type_html = f'<span class="institution-type-label">{institution_type}</span>' if institution_type_raw and fold(institution_type_raw) not in ("kurum türü belirtilmemiş", "belirtilmemiş") else ""
     deadline_date = parsed_date(deadline)
     whatsapp_svg = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M20.5 3.5A11.8 11.8 0 0 0 12.1 0C5.6 0 .3 5.3.3 11.8c0 2.1.5 4.1 1.6 5.9L.2 24l6.4-1.7a11.8 11.8 0 0 0 5.5 1.4h.1c6.5 0 11.8-5.3 11.8-11.8 0-3.2-1.2-6.2-3.5-8.4ZM12.1 21.7a9.8 9.8 0 0 1-5-1.4l-.4-.2-3.8 1 1-3.7-.2-.4a9.8 9.8 0 0 1-1.5-5.2c0-5.4 4.4-9.8 9.9-9.8a9.8 9.8 0 0 1 7 2.9 9.8 9.8 0 0 1 2.9 7c0 5.4-4.5 9.8-9.9 9.8Zm5.4-7.4c-.3-.1-1.8-.9-2-.9-.3-.1-.5-.2-.7.1-.2.3-.8 1-1 1.2-.1.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.2-.7-1.7-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.3-.7.3-1.3.2-1.4-.1-.1-.3-.2-.6-.4Z"/></svg>'
     star_svg = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 2.7 2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.26l-5.7 3 1.09-6.35-4.62-4.5 6.38-.93L12 2.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>'
@@ -722,19 +750,13 @@ def job_card(job):
     search_index = esc(fold(search_text)[:12000])
     kpss_class = "known" if kpss_raw != "Belirtilmemiş" else "unknown"
     return f'''<article class="job-card" data-job data-id="{esc(job.get("id"))}" data-search="{search_index}" data-city="{esc(fold(city_raw))}" data-kind="{esc(fold(kind))}" data-education="{education_filter}" data-kpss="{kpss_filter}" data-kpss-min="{kpss_min_filter}" data-deadline="{esc(deadline_date.isoformat() if deadline_date else "")}" data-posted="{esc(posted_date.isoformat() if posted_date else "")}" data-vacancy="{esc(job.get("vacancy_count") if job.get("vacancy_count") is not None else "")}" data-residency="{esc(fold(residency_raw))}">
-      <div class="job-card-top"><span class="pill">{kind}</span><span class="posted-date">{esc(posted)}</span></div>
+      <div class="job-card-top"><span class="pill">{kind}</span>{posted_html}</div>
       <h3><a href="{url}">{title}</a></h3>
       <div class="institution" title="{institution}">{institution}</div>
-      <div class="institution-kind"><span class="institution-type-label">{institution_type}</span><span class="source-trust">{esc(job_source_label(job))}</span></div>
+      <div class="institution-kind">{institution_type_html}<span class="source-trust">{esc(job_source_label(job))}</span></div>
       {company_note}
       <div class="job-meta"><span>{pin_svg} {city}</span><span>Kontenjan: {vacancy}</span></div>
-      <div class="decision-badges" aria-label="Başvuru için önemli koşullar">
-        <span class="decision-badge {kpss_class}"><b>KPSS</b> {esc(kpss_raw)}</span>
-        <span class="decision-badge"><b>Asgari KPSS</b> {esc(kpss_min_raw)}</span>
-        <span class="decision-badge"><b>Eğitim</b> {esc(education_label)}</span>\n        <span class="decision-badge"><b>Başvuru</b> {esc(application_period)}</span>
-        <span class="decision-badge"><b>İkamet</b> {esc(residency_raw)}</span>
-        <span class="decision-badge"><b>Yaş</b> {esc(age_raw)}</span>
-        {extra_badges}
+      <div class="decision-badges" aria-label="Kaynakta belirtilen başvuru koşulları">{condition_badges}{extra_badges}
       </div>
       <div class="job-card-bottom"><div><strong class="deadline">{esc("Son başvuru: "+date_label(deadline) if deadline else "Son başvuru tarihi belirtilmemiş")}</strong><div>{deadline_badge(deadline)}</div></div><div class="job-actions"><button type="button" class="icon-action favorite-action" data-favorite="{esc(job.get("id"))}" aria-label="Favorilere ekle" title="Favorilere ekle">{star_svg}<span>Kaydet</span></button><button type="button" class="share-action" data-share-title="{title}" data-share-url="{esc(BASE+url)}" title="WhatsApp'ta paylaş">{whatsapp_svg}<span>WhatsApp'ta paylaş</span></button><button type="button" class="compare-action" data-compare="{esc(job.get("id"))}" aria-pressed="false">Karşılaştır</button><a class="text-link" href="{url}">İlan detayları <span aria-hidden="true">→</span></a>{source_html}</div></div>
 
@@ -1292,7 +1314,7 @@ def main():
 """
     all_cards = "".join(job_card(j) for j in jobs[:8]) or '<div class="empty"><strong>Şu anda yayındaki ilan bulunmuyor.</strong>Yeni duyurular eklendikçe burada listelenecektir.</div>'
     home_ids = {str(j.get("id")) for j in jobs[:8]}
-    cities = Counter((j.get("city") or "").strip() for j in jobs if (j.get("city") or "").strip())
+    cities = Counter(job_city_label(j) for j in jobs if job_city_label(j) not in ("Belirtilmemiş", "İlanda belirtilmemiş"))
     kinds = Counter((j.get("recruitment_type") or j.get("institution_type") or "").strip() for j in jobs if (j.get("recruitment_type") or j.get("institution_type") or "").strip())
     city_chips = "".join(f'<a class="chip" href="/ilanlar/?city={slugify(c)}">{esc(c)} <b>{n}</b></a>' for c,n in cities.most_common(8))
     kind_chips = "".join(f'<a class="chip" href="/ilanlar/?kind={slugify(k)}">{esc(k)}</a>' for k,n in kinds.most_common(10))
@@ -1348,7 +1370,7 @@ def main():
     from datetime import timedelta
     city_metrics = {}
     for province in all_provinces:
-        province_jobs = [j for j in jobs if fold(j.get("city") or "") == fold(province)]
+        province_jobs = [j for j in jobs if fold(job_city_label(j)) == fold(province)]
         ending = sum(1 for j in province_jobs if parsed_date(j.get("application_end_date") or j.get("deadline")) and today_local() <= parsed_date(j.get("application_end_date") or j.get("deadline")) <= today_local() + timedelta(days=7))
         city_metrics[province] = {"count": len(province_jobs), "ending": ending}
     city_province_count = sum(1 for value in city_metrics.values() if value["count"] > 0)
@@ -1373,7 +1395,7 @@ def main():
         news_ticker = (
             '<div class="news-ticker" role="region" aria-label="KamuPusula güncel haberleri">'
             '<span class="news-ticker-tag">KAMU HABERLERİ</span>'
-            f'<div class="news-ticker-window"><div class="news-ticker-motion">{news_ticker_track} <span class="news-ticker-separator" aria-hidden="true">✦</span> {news_ticker_track}</div></div>'
+            f'<div class="news-ticker-window"><div class="news-ticker-motion">{news_ticker_track}</div></div>'
             '<a class="news-ticker-more" href="/haberler/">Tüm haberler →</a></div>'
         )
     else:
@@ -1666,7 +1688,7 @@ body{font-family:Inter,system-ui,sans-serif!important;background:var(--kp-cream)
     for j in jobs:
         jid = int(j.get("id"))
         path = job_url(j)
-        title = str(j.get("title") or "Kamu personel alımı")
+        title = clean_job_title(j.get("title"))
         title = re.split(r"\s+(?=Bölüm\s*[:：])", title, maxsplit=1, flags=re.I)[0].strip()
         title = re.sub(r"\s+", " ", title).strip(" -–—:;,.")
         seo_page_title = str(j.get("seo_title") or "").strip() or (title+" | "+str(j.get("institution") or "KamuPusula")+" | KamuPusula")
