@@ -50,25 +50,83 @@ footer{background:#101f3b;color:#d8e2f3;padding:35px 0 25px}.foot{display:flex;j
 .leaflet-popup-content{font-family:Inter,system-ui,sans-serif;min-width:170px}
 .map-popup-title{font-weight:800;font-size:13px;margin-bottom:5px}.map-popup-sub{font-size:11px;color:#66758c}.map-popup-link{display:inline-block;margin-top:8px;color:#1746a2;font-weight:800;font-size:12px}
 @media(max-width:760px){.filters input,.filters select{width:100%;min-width:100%}#listingMap{height:290px}.map-heading{flex-direction:column}}
+
+/* KamuPusula editorial redesign */
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap');
+:root{--blue:#142b4a;--blue2:#25496c;--ink:#182a3d;--muted:#687786;--bg:#f7f5ef;--line:#e8e2d7;--white:#fff;--green:#3e755e;--amber:#a76a28;--red:#c74b3d;--shadow:0 14px 38px rgba(27,42,57,.07);--cream:#f7f5ef;--gold:#c69b52}
+body{background:var(--cream);color:var(--ink);font-family:Inter,system-ui,sans-serif}
+.wrap{width:min(1220px,calc(100% - 48px))}
+header{background:rgba(250,249,245,.96);border-bottom:1px solid #e5dfd4;backdrop-filter:blur(14px)}
+.nav{height:78px}.brand{font-size:20px;letter-spacing:-.7px}.logo{background:#142b4a;border-radius:50%;box-shadow:none;position:relative}
+.logo:after{content:"";position:absolute;width:19px;height:2px;background:#d8ad65;transform:rotate(-48deg);left:11px;top:20px;border-radius:2px}
+.navlinks{gap:28px;color:#536273;font-size:13px}.nav-cta{background:#c74b3d;border-radius:3px;padding:12px 18px;letter-spacing:.1px}
+.hero{background:var(--cream);color:var(--ink);padding:66px 0 92px;position:relative;overflow:hidden}
+.hero:before{content:"";position:absolute;right:-110px;top:-210px;width:540px;height:540px;border:1px solid #e8dfd0;border-radius:50%;box-shadow:0 0 0 48px #f3efe6,0 0 0 49px #e8dfd0,0 0 0 100px #f3efe6,0 0 0 101px #e8dfd0;opacity:.8}
+.hero-grid{position:relative;z-index:1;grid-template-columns:1.3fr .7fr;gap:64px}
+.eyebrow{border:0;border-radius:2px;background:#eee9df;color:#a24c3e;padding:8px 12px;font-size:10px;letter-spacing:1.4px}
+.dot{background:#4d876a;box-shadow:0 0 0 4px #4d876a20}
+.hero h1{font-family:Fraunces,Georgia,serif;font-size:clamp(46px,6vw,76px);font-weight:600;line-height:.99;letter-spacing:-2.2px;margin:23px 0 18px;max-width:700px}
+.hero h1 br{display:none}.hero h1:after{content:"doğru adımı at.";display:block;color:#c74b3d;font-style:italic}
+.hero p{color:#66717b;font-size:16px;max-width:560px;line-height:1.8;margin-bottom:27px}
+.searchbox{border:1px solid #e5dfd4;border-radius:4px;padding:7px;background:#fff;box-shadow:0 10px 30px #1a2b3d0c;max-width:660px}
+.searchbox input{font-family:Inter,sans-serif;padding:14px 13px}.searchbox button{background:#142b4a;color:white;border-radius:3px;padding:0 22px}
+.hero-card{justify-self:end;width:min(100%,330px);background:#142b4a;border:0;border-radius:3px;padding:28px;box-shadow:0 20px 55px #142b4a22}
+.hero-card strong{font-family:Fraunces,Georgia,serif;font-size:60px;font-weight:500;color:#f6f1e7}
+.hero-card span{color:#c4ced7}.hero-card .mini{border-color:#ffffff28;color:#e9dfcc}.hero-card .mini b{color:#e4bd79}
+main{padding:22px 0 70px}.stats{margin-top:-56px;gap:0;grid-template-columns:repeat(3,1fr);background:#fff;border:1px solid var(--line);box-shadow:var(--shadow)}
+.stat{border:0;border-right:1px solid var(--line);border-radius:0;box-shadow:none;padding:21px 26px}.stat:last-child{border:0}.stat b{font-family:Fraunces,Georgia,serif;font-size:29px;color:#142b4a;font-weight:600}.stat span{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:1px;color:#8b8275}
+.section-head{margin:50px 0 20px}.section-head h2{font-family:Fraunces,Georgia,serif;font-size:32px;font-weight:600;letter-spacing:-.7px}.section-head p{font-size:13px;color:#77818a}.detail-link{color:#b34c40}
+.news-home{margin:38px 0 20px}.breaking-strip{border-radius:3px;border:1px solid #ead8d1;background:#fff;padding:11px 14px}.breaking-label{border-radius:2px;background:#c74b3d;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:1px}
+.news-home-grid{gap:14px}.news-home-card{border:1px solid var(--line);border-radius:3px;padding:19px;background:#fff}.news-home-card .tagline{color:#b64c40;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:1px}.news-home-card h3{font-family:Fraunces,Georgia,serif;font-size:19px;font-weight:600}.news-home-card p{font-size:12px;line-height:1.7}.news-home-card a{color:#b64c40}
+#ilanlar>.section-head{margin-top:55px}
+.listing-layout{display:grid;grid-template-columns:270px minmax(0,1fr);gap:22px;align-items:start}
+.filter-panel{background:#fff;border:1px solid var(--line);padding:19px;position:sticky;top:98px}
+.filter-panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:17px}
+.filter-panel-head strong{font-family:Fraunces,Georgia,serif;font-size:21px}
+.filter-kicker{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:1px;color:#b34c40;text-transform:uppercase}
+.filters{display:grid;grid-template-columns:1fr;gap:9px;margin:0}
+.filters input,.filters select{width:100%;min-width:0;background:#fbfaf7;border:1px solid #e7e1d7;border-radius:3px;padding:12px 11px;font-size:12px}
+.filters button{width:100%;border-radius:3px;padding:12px}
+.filter-note{font-size:10px;color:#8b918f;line-height:1.6;margin:13px 0 0}
+.results-column{min-width:0}
+.map-panel{border:1px solid var(--line);border-radius:3px;padding:10px;background:#fff;box-shadow:none}
+.map-heading{padding:5px 5px 12px}.map-heading strong{font-family:Fraunces,Georgia,serif;font-size:19px}.map-heading span{font-family:'JetBrains Mono',monospace;font-size:9px}
+#listingMap{height:270px;border-radius:2px;filter:saturate(.78)}
+.listings{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.listing{border:1px solid var(--line);border-radius:3px;padding:17px;box-shadow:none;background:#fff}
+.listing:hover{transform:translateY(-2px);border-color:#d5c4a7;box-shadow:0 12px 28px #263b4d10}
+.tag{border-radius:2px;background:#f4eee3;color:#9c583e;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:.3px}
+.date{font-family:'JetBrains Mono',monospace;font-size:9px}
+.listing h3{font-family:Fraunces,Georgia,serif;font-size:20px;font-weight:600;line-height:1.22;letter-spacing:-.2px}
+.institution{font-size:11px;color:#6c7882}
+.meta span,.listing-facts span{border-radius:2px;font-size:10px}
+.meta span{background:#f5f3ee;color:#6f756f}.listing-facts span{background:#f2f5f3;border:1px solid #e7ece7;color:#496454}
+.card-more summary{color:#a74e42}.listing-bottom{font-size:10px}.deadline{color:#a76a28}
+.notice{border-radius:3px;background:#f2ecdf;border-color:#e6d8bd;color:#75603d}
+.info-grid{gap:12px}.info{border-radius:3px;border:1px solid var(--line)}.info .ico{border-radius:2px;background:#f2ede3;color:#a34c3f}.info h3{font-family:Fraunces,Georgia,serif;font-size:19px}
+.faq{gap:10px}.faq details{border-radius:3px;border:1px solid var(--line)}.faq summary{font-family:Fraunces,Georgia,serif;font-size:17px}
+footer{background:#142b4a;padding:42px 0 25px}.footlinks a:hover{color:#e4bd79}
+@media(max-width:900px){.listing-layout{grid-template-columns:230px minmax(0,1fr)}.listings{grid-template-columns:1fr}.hero-grid{gap:28px}}
+@media(max-width:700px){.wrap{width:min(100% - 30px,1220px)}.nav{height:66px}.hero{padding:48px 0 78px}.hero-grid{grid-template-columns:1fr}.hero h1{font-size:49px}.hero h1 br{display:none}.hero-card{display:block;justify-self:stretch;width:100%;padding:18px 21px}.hero-card strong{font-size:43px}.hero-card .mini{margin-top:10px;padding-top:10px}.stats{grid-template-columns:repeat(3,1fr)}.stat{padding:13px 9px}.stat b{font-size:22px}.stat span{font-size:8px;letter-spacing:.4px}.section-head h2{font-size:27px}.listing-layout{grid-template-columns:1fr;gap:14px}.filter-panel{position:static;padding:15px}.filters{grid-template-columns:1fr 1fr}.filters input:first-child{grid-column:1/-1}.filters button{width:100%}.filter-note{display:none}#listingMap{height:230px}.listings{grid-template-columns:1fr}.news-home-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <header><div class="wrap nav"><a class="brand" href="/"><span class="logo">K</span><span>KamuPusula</span></a><nav class="navlinks"><a href="/haberler/">Haberler</a><a href="#ilanlar">İlanlar</a><a href="#nasil-calisir">Nasıl çalışır?</a><a href="#sss">Sık sorulanlar</a></nav><a class="nav-cta" href="#ilanlar">İlanları keşfet</a></div></header>
-<section class="hero"><div class="wrap hero-grid"><div><span class="eyebrow"><i class="dot"></i> KAMU PERSONEL ALIMLARI TEK YERDE</span><h1>Kamu kariyerindeki<br>yeni fırsatı keşfet.</h1><p>Memur, sözleşmeli personel ve kamu personel alım ilanlarını tek yerde incele. Şehrine ve aradığın pozisyona göre filtrele.</p><form class="searchbox" id="searchForm"><input id="q" name="q" placeholder="Kurum, pozisyon veya ilan ara..." aria-label="İlan ara"><button type="submit">İlan ara&nbsp; →</button></form></div><div class="hero-card"><strong id="heroCount">—</strong><span>yayındaki ilan</span><div class="mini"><span>Güncel duyurular</span><b>Ücretsiz keşfet</b></div></div></div></section>
+<section class="hero"><div class="wrap hero-grid"><div><span class="eyebrow"><i class="dot"></i> KAMU İSTİHDAMININ GÜNCEL PUSULASI</span><h1>Kamu kariyerinde<br>yeni fırsatları keşfet.</h1><p>Türkiye genelindeki kamu personel alımlarını tek noktadan takip et. Sana uygun ilanı bul, şartları incele ve resmî başvuru kaynağına güvenle ulaş.</p><form class="searchbox" id="searchForm"><input id="q" name="q" placeholder="Kurum, pozisyon veya ilan ara..." aria-label="İlan ara"><button type="submit">İlan ara&nbsp; →</button></form></div><div class="hero-card"><strong id="heroCount">—</strong><span>yayındaki ilan</span><div class="mini"><span>Güncel duyurular</span><b>Ücretsiz keşfet</b></div></div></div></section>
 <main class="wrap">
 <div class="stats"><div class="stat"><b id="countAll">—</b><span>YAYINDAKİ İLAN</span></div><div class="stat"><b>81 il</b><span>TÜRKİYE GENELİ</span></div><div class="stat"><b>Ücretsiz</b><span>İLAN KEŞFİ</span></div></div>
 <section class="news-home" id="son-dakika"><div class="section-head"><div><h2>Son dakika ve güncel haberler</h2><p>Kamu, personel alımı ve sınav gündeminden yönetici tarafından yayımlanan haberler.</p></div><a class="detail-link" href="/haberler/">Tüm haberler →</a></div><div id="breaking-strip" class="breaking-strip"><span class="breaking-label">SON DAKİKA</span><div class="breaking-items">Haberler yükleniyor…</div></div><div id="home-news" class="news-home-grid" style="margin-top:12px"><div class="news-home-empty">Güncel haberler yükleniyor…</div></div></section>
 <section id="ilanlar"><div class="section-head"><div><h2>Güncel kamu ilanları</h2><p>Başvuru öncesinde resmî ilan metnini mutlaka kontrol edin.</p></div></div>
-<div class="filters">
+<div class="listing-layout"><aside class="filter-panel"><div class="filter-panel-head"><strong>İlanı daralt</strong><span class="filter-kicker">FİLTRELER</span></div><div class="filters">
 <input id="city" placeholder="Şehir (örn. Ankara)" aria-label="Şehre göre filtrele">
 <select id="type" aria-label="İlan türü"><option value="">Tüm ilan türleri</option><option>Memur</option><option>Sözleşmeli Personel</option><option>İşçi</option><option>Uzman Yardımcısı</option></select>
 <select id="educationFilter" aria-label="Öğrenim düzeyi"><option value="">Tüm öğrenim düzeyleri</option><option value="ortaöğretim">Ortaöğretim / Lise</option><option value="ön lisans">Ön lisans</option><option value="lisans">Lisans</option><option value="yüksek lisans">Yüksek lisans</option><option value="doktora">Doktora</option></select>
 <select id="scoreTypeFilter" aria-label="KPSS puan türü"><option value="">Tüm KPSS puan türleri</option><option>P3</option><option>P93</option><option>P94</option></select>
 <select id="minScoreFilter" aria-label="Asgari KPSS puanı"><option value="">Asgari puan: tümü</option><option value="50">50 ve üzeri</option><option value="60">60 ve üzeri</option><option value="65">65 ve üzeri</option><option value="70">70 ve üzeri</option><option value="75">75 ve üzeri</option><option value="80">80 ve üzeri</option><option value="85">85 ve üzeri</option><option value="90">90 ve üzeri</option></select>
 <button id="filterBtn" type="button">Filtrele</button><button id="clearBtn" type="button" style="background:#eaf0fa;color:#31527f">Temizle</button></div>
-<div class="map-panel"><div class="map-heading"><strong>İlanların haritadaki konumları</strong><span id="mapCount">Konum bilgisi bulunan ilanlar gösterilir.</span></div><div id="listingMap" role="application" aria-label="Kamu personel ilanlarının Türkiye haritası"></div></div>
+</div><p class="filter-note">Aradığın kamu ilanlarını şehir, öğrenim ve KPSS şartlarına göre süz. Filtreler mevcut ilan verileriyle çalışır.</p></aside><div class="results-column"><div class="map-panel"><div class="map-heading"><strong>İlanların haritadaki konumları</strong><span id="mapCount">Konum bilgisi bulunan ilanlar gösterilir.</span></div><div id="listingMap" role="application" aria-label="Kamu personel ilanlarının Türkiye haritası"></div></div>
 <div id="listings" class="listings" aria-live="polite"><div class="empty"><b>İlanlar yükleniyor…</b>Güncel duyurular getiriliyor.</div></div>
-<div class="notice">Bilgilendirme: KamuPusula bağımsız bir ilan keşif platformudur; resmî kurum değildir. İlan koşulları, başvuru tarihleri ve başvuru işlemlerinde ilgili kurumun resmî duyurusu esastır. KamuPusula üzerinden başvuru veya ödeme alınmaz.</div></section>
+</div></div><div class="notice">Bilgilendirme: KamuPusula bağımsız bir ilan keşif platformudur; resmî kurum değildir. İlan koşulları, başvuru tarihleri ve başvuru işlemlerinde ilgili kurumun resmî duyurusu esastır. KamuPusula üzerinden başvuru veya ödeme alınmaz.</div></section>
 <section id="nasil-calisir"><div class="section-head"><div><h2>KamuPusula nasıl yardımcı olur?</h2><p>Kamu personel ilanlarını daha kolay takip etmen için.</p></div></div><div class="info-grid"><article class="info"><span class="ico">⌕</span><h3>Tek yerden keşfet</h3><p>Farklı kurumların kamu personel duyurularını tek listede ara.</p></article><article class="info"><span class="ico">⌖</span><h3>İlanları filtrele</h3><p>Şehir ve alım türüne göre aradığın fırsatlara odaklan.</p></article><article class="info"><span class="ico">✓</span><h3>Resmî kaynağı kontrol et</h3><p>Başvuru yapmadan önce kurumun kendi ilan metnini incele.</p></article></div></section>
 <section id="sss"><div class="section-head"><div><h2>Sık sorulan sorular</h2><p>Kamu personel alımları hakkında kısa bilgiler.</p></div></div><div class="faq"><details><summary>KamuPusula üzerinden doğrudan başvuru yapabilir miyim?</summary><p>Hayır. KamuPusula ilanları keşfetmenize yardımcı olur. Başvurunuzu yalnızca ilanda belirtilen kurumun veya ÖSYM'nin resmî sistemi üzerinden yapın.</p></details><details><summary>İlanların güncelliğini nasıl doğrularım?</summary><p>Başvuru yapmadan önce ilanın resmî kaynak bağlantısını açın ve kurumun yayımladığı güncel duyuruyu esas alın.</p></details><details><summary>KPSS puan türleri birbirinin yerine kullanılabilir mi?</summary><p>Hayır. P3, P93 ve P94 farklı öğrenim düzeyleri için kullanılan puan türleridir. İlanda istenen puan türünü kontrol edin.</p></details><details><summary>KamuPusula ücretli mi?</summary><p>Bu web sayfasındaki ilan keşif ve filtreleme özellikleri ücretsizdir. Başvuru işlemleri ilgili kurumun resmî kanallarında yapılır.</p></details></div></section>
 </main>
