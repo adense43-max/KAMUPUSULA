@@ -1642,7 +1642,7 @@ body{font-family:Inter,system-ui,sans-serif!important;background:var(--kp-cream)
  const date=v=>{if(!v)return '';const raw=String(v).trim();let d;const m=raw.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);if(m)d=new Date(m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0')+'T12:00:00+03:00');else d=new Date(raw.slice(0,10)+'T12:00:00+03:00');return isNaN(d)?'':d.toLocaleDateString('tr-TR')};
   const publicationDay=j=>{let v=j.announcement_start_date||j.published_at||j.publication_date||j.date_published||j.published_date||j.announcement_date;if(!v){const t=[j.description,j.ai_readable_content,j.requirements,j.full_text,j.source_text].filter(Boolean).join(' ');const m=t.match(/(?:ilan|yayın|duyuru)\s+tarihi\s*[:：-]?\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4}|\d{4}-\d{2}-\d{2})/i);if(m)v=m[1]}if(!v)return '';const raw=String(v).trim(),m=raw.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');const d=new Date(raw.slice(0,10)+'T12:00:00+03:00');return isNaN(d)?'':d.toLocaleDateString('sv-SE',{timeZone:'Europe/Istanbul'})};
  const pager=document.querySelector('[data-home-pagination]');
- const cleanTitle=v=>String(v||'Kamu personel alımı').replace(/\s+/g,' ').replace(/\s+(?:edilecektir|yapılacaktır|alınacaktır)\s+20\d{2}.*$/i,'').replace(/\s+edilecektir$/i,'').replace(/\bDAİRE\b/gi,'Daire').replace(/\bBEDEN İŞÇİ ALIMI\b/gi,'Beden İşçisi Alımı').replace(/\bBEDEN İŞÇİSİ ALIMI\b/gi,'Beden İşçisi Alımı').trim();
+ const cleanTitle=v=>String(v||'Kamu personel alımı').replace(/\s+/g,' ').replace(/\s+(?:edilecektir|yapılacaktır|alınacaktır)\s+20\d{2}.*$/i,'').replace(/\s+edilecektir$/i,'').replace(/\bDAİRE\b/gi,'Daire').replace(/\bBEDEN İŞÇİ(?:Sİ)? ALIMI\b/gi,'Beden İşçisi Alımı').replace(/\bBEDEN İŞÇİ(?:Sİ)? ALIMI\b/gi,'Beden İşçisi Alımı').trim();
  let homePage=1;
  function paginateHome(){
   if(!grid)return;
@@ -1650,13 +1650,13 @@ body{font-family:Inter,system-ui,sans-serif!important;background:var(--kp-cream)
   const pageSize=8;
   const total=Math.max(1,Math.ceil(cards.length/pageSize));
   homePage=Math.min(Math.max(1,homePage),total);
-  cards.forEach((card,index)=>{card.hidden=index<((homePage-1)*pageSize)||index>=(homePage*7)});
+  cards.forEach((card,index)=>{card.hidden=index<((homePage-1)*pageSize)||index>=(homePage*pageSize)});
   const label=pager?.querySelector('[data-home-page-label]');
   const prev=pager?.querySelector('[data-home-prev]'),next=pager?.querySelector('[data-home-next]');
   if(label)label.textContent='Sayfa '+homePage+' / '+total;
   if(prev)prev.disabled=homePage===1;
   if(next)next.disabled=homePage===total;
-  if(pager)pager.hidden=cards.length<=7;
+  if(pager)pager.hidden=cards.length<=8;
  }
  pager?.addEventListener('click',e=>{
   if(e.target.closest('[data-home-prev]'))homePage=Math.max(1,homePage-1);
