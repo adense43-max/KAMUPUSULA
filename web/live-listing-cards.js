@@ -1,5 +1,5 @@
 (function(){
-  const script=document.currentScript,api=script&&script.dataset.api;
+  const script=document.currentScript,api=(script&&script.dataset.api)||window.location.origin;
   const grid=document.querySelector('.listing-page-grid .job-grid');
   if(!api||!grid)return;
   const norm=value=>String(value==null?'':value).toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim();
