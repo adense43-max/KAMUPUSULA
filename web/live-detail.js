@@ -286,7 +286,20 @@
           list(row.kpss_score_types||row.exam_type||row.score_types),
           row.kpss_min_score??row.minimum_kpss_score??row.minimum_score??''
         ];
-        values.forEach((value,index)=>{const td=document.createElement('td');td.textContent=value==null||value===''?'—':String(value);if(index===1)td.className='position-table-quota';tr.append(td)});
+        values.forEach((value,index)=>{
+          const td=document.createElement('td');td.dataset.label=headers[index];
+          const text=value==null||value===''?'—':String(value);
+          if(index===1){td.className='position-table-quota';td.textContent=text;}
+          else if(index===3&&text.length>190){
+            const preview=document.createElement('span');preview.className='position-department-preview';
+            preview.textContent=text.slice(0,170).replace(/[,;\\s]+$/,'')+'… ';
+            const more=document.createElement('details');more.className='position-department-more';
+            const toggle=document.createElement('summary');toggle.textContent='Tüm bölümleri göster';
+            const full=document.createElement('p');full.textContent=text;
+            more.append(toggle,full);td.append(preview,more);
+          }else td.textContent=text;
+          tr.append(td);
+        });
         tbody.append(tr);
       });
       table.append(tbody);wrap.append(table);content.append(heading,intro,wrap);target.replaceChildren(...content.childNodes);return;
