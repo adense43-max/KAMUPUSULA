@@ -1369,7 +1369,7 @@ def main():
     kinds = Counter((j.get("recruitment_type") or j.get("institution_type") or "").strip() for j in jobs if (j.get("recruitment_type") or j.get("institution_type") or "").strip())
     city_chips = "".join(f'<a class="chip" href="/ilanlar/?city={slugify(c)}">{esc(c)} <b>{n}</b></a>' for c,n in cities.most_common(8))
     kind_chips = "".join(f'<a class="chip" href="/ilanlar/?kind={slugify(k)}">{esc(k)}</a>' for k,n in kinds.most_common(10))
-    institutions = Counter((j.get("institution") or "").strip() for j in jobs if (j.get("institution") or "").strip())
+    institutions = Counter(job_institution_label(j) for j in jobs if job_institution_label(j) and job_institution_label(j) != "Kurum adı kaynakta belirtilmemiş")
     today = today_local()
     from datetime import timedelta
     def record_created_local_date(value):
