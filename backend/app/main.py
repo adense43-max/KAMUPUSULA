@@ -1059,6 +1059,42 @@ def health():
     }
 
 
+@app.get("/public/editorial-articles")
+def public_editorial_articles():
+    """Expose only public, listing-specific editorial copy for static SEO rendering."""
+    with connect() as db:
+        rows = db.execute(
+            f"""SELECT id,editorial_article,editorial_content,editorial_article_status,
+                       editorial_article_word_count,seo_title,seo_description,seo_keywords
+                FROM listings
+                WHERE status='approved' AND {_ACTIVE_DEADLINE_SQL}
+                ORDER BY id DESC LIMIT 500""",
+            (_istanbul_today(),)
+        ).fetchall()
+    result = []
+    for row in rows:
+        item = dict(row)
+        raw = item.get("editorial_article") or {}
+        try:
+            article = json.loads(raw) if isinstance(raw, str) else raw
+        except (TypeError, ValueError):
+            article = {}
+        if not isinstance(article, dict):
+            article = {}
+        if article or (item.get("editorial_content") and len(str(item.get("editorial_content"))) >= 400):
+            result.append({
+                "id": item["id"],
+                "editorial_article": article,
+                "editorial_content": item.get("editorial_content"),
+                "editorial_article_status": item.get("editorial_article_status"),
+                "editorial_article_word_count": item.get("editorial_article_word_count"),
+                "seo_title": item.get("seo_title"),
+                "seo_description": item.get("seo_description"),
+                "seo_keywords": item.get("seo_keywords"),
+            })
+    return result
+
+
 @app.get("/listings", response_model=list[ListingOut])
 def list_listings(
     q: str | None = Query(default=None, max_length=120),
