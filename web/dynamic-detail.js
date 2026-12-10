@@ -1,6 +1,6 @@
 (() => {
   const script = document.currentScript;
-  const api = script && script.dataset.api;
+  const api = (script && script.dataset.api) || window.location.origin;
   const root = document.getElementById('dynamic-detail');
   const title = document.getElementById('dynamic-title') || document.querySelector('.page-hero h1');
   const subtitle = document.getElementById('dynamic-subtitle') || document.querySelector('.page-hero p');
