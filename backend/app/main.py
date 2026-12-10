@@ -53,13 +53,61 @@ def require_dev_user_routes():
         raise HTTPException(503, "Kullanıcı API'si güvenli kimlik doğrulaması kurulana kadar kapalıdır")
 
 
+def apply_curated_link_corrections():
+    """Repair a verified source URL in already-seeded public records without duplicating them."""
+    corrections = [{
+        "institution": "Kültür ve Turizm Bakanlığı",
+        "title": "Kültür ve Turizm Bakanlığı 20 Uzman Yardımcısı Alımı 2026",
+        "url": "https://www.resmigazete.gov.tr/eskiler/2026/11/20261124.pdf#page=69",
+    }]
+    changed = 0
+    with connect() as db:
+        for correction in corrections:
+            row = db.execute(
+                "SELECT id,source_details FROM listings WHERE institution=? AND title=? LIMIT 1",
+                (correction["institution"], correction["title"])
+            ).fetchone()
+            if not row:
+                continue
+            details = row["source_details"] or {}
+            if isinstance(details, str):
+                try:
+                    details = json.loads(details)
+                except (TypeError, ValueError):
+                    details = {}
+            if not isinstance(details, dict):
+                details = {}
+            for document in details.get("source_documents") or []:
+                if isinstance(document, dict) and "resm" in str(document.get("label") or "").casefold():
+                    document["url"] = correction["url"]
+            if USE_POSTGRES:
+                from psycopg.types.json import Jsonb
+                details_value = Jsonb(details)
+            else:
+                details_value = json.dumps(details, ensure_ascii=False)
+            db.execute(
+                "UPDATE listings SET source_url=?,pdf_url=?,source_details=? WHERE id=?",
+                (correction["url"], correction["url"], details_value, row["id"])
+            )
+            db.execute("UPDATE listing_sources SET source_url=? WHERE listing_id=?",
+                       (correction["url"], row["id"]))
+            db.execute("UPDATE listing_ai_sources SET source_url=? WHERE listing_id=?",
+                       (correction["url"], row["id"]))
+            changed += 1
+    if changed:
+        print(f"[KamuPusula] Düzeltilen resmî kaynak bağlantısı: {changed}.", flush=True)
+    return changed
+
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
     seed_default_guide_content()
     seeded = seed_curated_listings()
+    corrected_links = apply_curated_link_corrections()
     print(f"[KamuPusula] Doğrulanmış başlangıç ilanları: {seeded.get('inserted', 0)} yeni kayıt.")
+    print(f"[KamuPusula] Düzeltilen resmî kaynak bağlantısı: {corrected_links}.")
     # Fixed editorial pool assignment is intentionally disabled.
     # Listing details now fall back to listing-specific guidance until source-backed analysis is ready.
     print("[KamuPusula] Sabit makale havuzu devre dışı; kaynak doğrulamalı ilan analizi kullanılacak.")
