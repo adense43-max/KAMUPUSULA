@@ -89,7 +89,6 @@ function card(x){
  const documentText=documentItems.join(' · ');
 
  const details=[
-  departmentText?'<p><strong>Bölüm şartı:</strong> '+safe(departmentText)+'</p>':'',
   rules.yds_language?'<p><strong>Yabancı dil:</strong> '+safe(rules.yds_language)+'</p>':'',
   rules.pdf_extraction_status==='text_unavailable'?'<p><strong>Belge notu:</strong> PDF bulundu ancak metni otomatik okunamadı; şartlar resmî belgeden manuel kontrol edilmelidir.</p>':'',
   rules.application_place?'<p><strong>Başvuru yeri:</strong> '+safe(rules.application_place)+'</p>':'',
