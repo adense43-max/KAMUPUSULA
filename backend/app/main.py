@@ -2227,10 +2227,42 @@ def memurobotu_refresh_status(request: Request, x_admin_token: str | None = Head
     return {**_MEMUROBOTU_JOB, "source":"MemuRobotu", "source_status":memurobotu_source_status()}
 
 
-@app.post("/admin/ingest/all")
-def ingest_all(request: Request, x_admin_token: str | None = Header(default=None)):
+@app.post("/admin/ingest/all", status_code=202)
+def ingest_all(background_tasks: BackgroundTasks, request: Request,
+               x_admin_token: str | None = Header(default=None)):
+    """Run independent public collectors together; each source keeps its own status."""
     require_admin(request, x_admin_token)
-    raise HTTPException(409, "Tek kaynak SBB Kamu İlan. Tarama, SBB portalında açılan tarayıcı aktarım düğmesinden başlatılır.")
+    started = []
+    if _MEMUROBOTU_JOB.get("status") != "running":
+        job_id = uuid.uuid4().hex
+        _MEMUROBOTU_JOB.update({
+            "status":"running", "job_id":job_id, "started_at":source_checked_at(),
+            "finished_at":None, "result":None, "error":None, "progress":0,
+            "stage":"queued", "completed":0, "total":0, "trigger":"all-sources",
+            "inserted_titles":[],
+        })
+        background_tasks.add_task(_run_memurobotu_scan, job_id)
+        started.append("MemuRobotu")
+    if _MEMURJET_JOB.get("status") != "running":
+        job_id = uuid.uuid4().hex
+        _MEMURJET_JOB.update({
+            "status":"running", "job_id":job_id, "started_at":source_checked_at(),
+            "finished_at":None, "result":None, "error":None, "progress":0,
+            "stage":"queued", "completed":0, "total":0, "trigger":"all-sources",
+            "inserted_titles":[],
+        })
+        background_tasks.add_task(_run_memurjet_scan, job_id)
+        started.append("MemurJet")
+    return {
+        "status":"started" if started else "running",
+        "started_sources":started,
+        "source_status":{
+            "MemuRobotu":_MEMUROBOTU_JOB.get("status"),
+            "MemurJet":_MEMURJET_JOB.get("status"),
+            "SBB Kamu İlan":"Tarayıcı aktarımıyla ayrı doğrulama gerekir",
+        },
+        "message":"Birden fazla bağımsız kaynak taraması başlatıldı. Yinelenen ilanlar ortak kayıt eşleştirmesiyle kontrol edilir.",
+    }
 
 
 
