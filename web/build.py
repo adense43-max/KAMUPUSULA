@@ -552,7 +552,16 @@ def fetch_news():
         req = Request(API + "/news?limit=100", headers={"Accept": "application/json", "User-Agent": "KamuPusulaSiteBuilder/1.0"})
         with urlopen(req, timeout=20) as response:
             data = json.loads(response.read().decode("utf-8"))
-        return data if isinstance(data, list) else []
+        if not isinstance(data, list):
+            return []
+        unique, seen = [], set()
+        for item in data:
+            key = fold(item.get("slug") or item.get("title") or "")
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            unique.append(item)
+        return unique
     except Exception as exc:
         print(f"Haber API'si okunamadı; canlı haber akışı istemci tarafından yüklenecek: {exc}", flush=True)
         return []
@@ -1397,7 +1406,7 @@ def main():
 
 """
     all_cards = "".join(job_card(j) for j in jobs) or '<div class="empty"><strong>Şu anda yayındaki ilan bulunmuyor.</strong>Yeni duyurular eklendikçe burada listelenecektir.</div>'
-    home_ids = {str(j.get("id")) for j in jobs}
+    home_ids = {str(j.get("id")) for j in jobs[:8]}
     cities = Counter(job_city_label(j) for j in jobs if job_city_label(j) not in ("Belirtilmemiş", "İlanda belirtilmemiş"))
     kinds = Counter((j.get("recruitment_type") or j.get("institution_type") or "").strip() for j in jobs if (j.get("recruitment_type") or j.get("institution_type") or "").strip())
     city_chips = "".join(f'<a class="chip" href="/ilanlar/?city={slugify(c)}">{esc(c)} <b>{n}</b></a>' for c,n in cities.most_common(8))
