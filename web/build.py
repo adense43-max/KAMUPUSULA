@@ -34,7 +34,8 @@ def icon_svg(name):
         "search", "map-pin", "check", "refresh-cw", "compass", "building-2",
         "arrow-up-right", "calendar-days", "bookmark", "clock-3", "menu",
         "file-text", "external-link", "heart", "sliders-horizontal", "bell",
-        "graduation-cap", "briefcase-business", "filter", "chevron-right",\n        "landmark", "shield-check", "heart-pulse", "building",
+        "graduation-cap", "briefcase-business", "filter", "chevron-right",
+        "landmark", "shield-check", "heart-pulse", "building",
     }
     icon_name = aliases.get(str(name or "").strip(), str(name or "").strip())
     if icon_name not in allowed:
