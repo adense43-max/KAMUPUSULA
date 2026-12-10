@@ -1111,7 +1111,7 @@ def public_editorial_articles():
     """Expose only public, listing-specific editorial copy for static SEO rendering."""
     with connect() as db:
         rows = db.execute(
-            f"""SELECT id,editorial_article,editorial_content,editorial_article_status,
+            f"""SELECT id,editorial_article,editorial_article_status,
                        editorial_article_word_count,seo_title,seo_description,seo_keywords
                 FROM listings
                 WHERE status='approved' AND {_ACTIVE_DEADLINE_SQL}
@@ -1128,11 +1128,10 @@ def public_editorial_articles():
             article = {}
         if not isinstance(article, dict):
             article = {}
-        if article or (item.get("editorial_content") and len(str(item.get("editorial_content"))) >= 400):
+        if article:
             result.append({
                 "id": item["id"],
                 "editorial_article": article,
-                "editorial_content": item.get("editorial_content"),
                 "editorial_article_status": item.get("editorial_article_status"),
                 "editorial_article_word_count": item.get("editorial_article_word_count"),
                 "seo_title": item.get("seo_title"),
