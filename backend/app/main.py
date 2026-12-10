@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 import hmac
 import hashlib
@@ -2668,3 +2669,12 @@ def ai_developer_create_task(payload: dict, request: Request, x_admin_token: str
         cur=db.execute("INSERT INTO ai_dev_tasks(title,description,priority,status) VALUES(?,?,?,'new')",(title,description,priority))
         row=db.execute("SELECT id,title,description,priority,status,created_at FROM ai_dev_tasks WHERE id=?",(cur.lastrowid,)).fetchone()
     return dict(row)
+
+
+# Serve the public website from the same Cloud Run service as the API.
+# In the repository this resolves to /web; in the container it resolves to /app/app/web.
+_STATIC_WEB_DIR = Path(__file__).resolve().parent / "web"
+if not _STATIC_WEB_DIR.is_dir():
+    _STATIC_WEB_DIR = Path(__file__).resolve().parents[2] / "web"
+if _STATIC_WEB_DIR.is_dir():
+    app.mount("/", StaticFiles(directory=str(_STATIC_WEB_DIR), html=True), name="website")
