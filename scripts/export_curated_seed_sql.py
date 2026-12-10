@@ -127,3 +127,5 @@ COMMIT;
 """
 Path("curated_listings.sql").write_text(sql, encoding="utf-8")
 print(f"Exported {len(LISTINGS)} source records to curated_listings.sql")
+
+# Workflow trigger verification.
