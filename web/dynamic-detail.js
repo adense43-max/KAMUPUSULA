@@ -27,24 +27,44 @@
     const paths = {
       info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9h.01"/>',
       positions:'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18m-12 0v2h6v-2"/>',
-      conditions:'<path d="m5 12 4 4L19 6"/><circle cx="12" cy="12" r="9"/>',
+      conditions:'<path d="m5 12 4 4L19 6"/>',
       apply:'<path d="M4 12h15m-6-6 6 6-6 6"/><path d="M4 5v14"/>',
       dates:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
       documents:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v6h5M10 13h6m-6 4h6"/>',
       links:'<path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1"/><path d="M14 11a5 5 0 0 0-7.1 0l-2 2a5 5 0 0 0 7.1 7.1l1.1-1.1"/>',
-      default:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8m-4-4h8"/>'
+      institution:'<path d="m3 10 9-7 9 7M5 10v10m4-10v10m6-10v10m4-10v10M3 21h18"/>',
+      location:'<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
+      recruitment:'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18"/>',
+      vacancy:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1m2-9a3 3 0 1 0 0-6m1 9a5 5 0 0 1 3 5"/>',
+      education:'<path d="m2 9 10-5 10 5-10 5L2 9Z"/><path d="M6 11v5c4 3 8 3 12 0v-5m4-2v7"/>',
+      department:'<path d="M4 4h16v16H4zM8 8h8m-8 4h8m-8 4h5"/>',
+      score:'<path d="M12 3 14.8 8.7 21 9.6l-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9L12 3Z"/>',
+      age:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+      residency:'<path d="m3 11 9-8 9 8M5 10v10h14V10m-9 10v-6h4v6"/>',
+      gender:'<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0m2-14h5m-2.5-2.5v5"/>',
+      driving:'<path d="m5 11 1.5-5h11L19 11m-16 0h18v7H3zM6 18v2m12-2v2M6 14h.01M18 14h.01"/>'
     };
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-    svg.setAttribute('viewBox','0 0 24 24'); svg.setAttribute('aria-hidden','true');
-    svg.innerHTML='<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(paths[kind]||paths.default)+'</g>';
-    return svg;
+    svg.setAttribute('viewBox','0 0 24 24'); svg.setAttribute('aria-hidden','true'); svg.setAttribute('focusable','false');
+    const group=document.createElementNS('http://www.w3.org/2000/svg','g');
+    group.setAttribute('fill','none'); group.setAttribute('stroke','currentColor'); group.setAttribute('stroke-width','1.8'); group.setAttribute('stroke-linecap','round'); group.setAttribute('stroke-linejoin','round');
+    group.innerHTML=paths[kind]||paths.info; svg.append(group); return svg;
   };
   const iconKind = heading => /pozisyon|kadro/i.test(heading)?'positions':/şart|koşul|nitelik/i.test(heading)?'conditions':/başvur/i.test(heading)?'apply':/tarih/i.test(heading)?'dates':/belge/i.test(heading)?'documents':/kaynak|bağlantı/i.test(heading)?'links':'info';
+  const factIconKind = label => /kurum/i.test(label)?'institution':/şehir|görev yeri|çalışma yeri|ikamet/i.test(label)?'location':/alım türü|istihdam|çalışma şekli/i.test(label)?'recruitment':/kontenjan|pozisyon sayısı/i.test(label)?'vacancy':/tarih|başvuru başlangıcı|son başvuru/i.test(label)?'dates':/öğrenim|eğitim/i.test(label)?'education':/bölüm|program/i.test(label)?'department':/kpss puan türü|puan türü/i.test(label)?'score':/asgari kpss|kpss puanı|puan şartı/i.test(label)?'score':/kpss yılı|sınav yılı/i.test(label)?'dates':/yaş/i.test(label)?'age':/ikamet/i.test(label)?'residency':/cinsiyet/i.test(label)?'gender':/ehliyet|sürücü/i.test(label)?'driving':'info';
   const decorateHeading = (node, heading) => { node.classList.add('kp-icon-heading'); const icon=el('span',null,'kp-icon'); icon.append(iconSvg(iconKind(heading))); node.append(icon); };
   const date = value => {
     if (!value) return 'Belirtilmemiş';
-    const d = new Date(String(value).slice(0, 10) + 'T12:00:00+03:00');
-    return Number.isNaN(d.getTime()) ? 'Belirtilmemiş' : d.toLocaleDateString('tr-TR');
+    const raw=String(value).trim();
+    let match=raw.match(/^(\\d{1,2})[./-](\\d{1,2})[./-](\\d{4})$/);
+    let d;
+    if(match) d=new Date(Number(match[3]),Number(match[2])-1,Number(match[1]),12);
+    else {
+      match=raw.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})/);
+      if(match) d=new Date(Number(match[1]),Number(match[2])-1,Number(match[3]),12);
+      else d=new Date(raw.slice(0,10)+'T12:00:00+03:00');
+    }
+    return Number.isNaN(d.getTime())?'Belirtilmemiş':d.toLocaleDateString('tr-TR');
   };
   const fieldLabels = {
     position:'Pozisyon', positions:'Pozisyonlar', title:'Başlık', institution:'Kurum',
@@ -483,7 +503,9 @@
       facts.forEach(([label, value]) => {
         if (value == null || value === '' || /^kurum bilgisi ilan detayında doğrulanacak$/i.test(String(value)) || /^belirtilmemiş$/i.test(String(value))) return;
         const fact = el('div', null, 'fact');
-        fact.append(el('span', label), el('strong', value == null || value === '' ? 'Belirtilmemiş' : value));
+        const icon = el('span', null, 'kp-fact-icon');
+        icon.append(iconSvg(factIconKind(label)));
+        fact.append(icon, el('span', label, 'fact-label'), el('strong', value == null || value === '' ? 'Belirtilmemiş' : value));
         grid.append(fact);
       });
       if (grid.childElementCount) {
