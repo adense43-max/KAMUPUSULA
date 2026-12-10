@@ -59,11 +59,9 @@ def require_dev_user_routes():
 async def lifespan(app: FastAPI):
     init_db()
     seed_default_guide_content()
-    try:
-        assign_editorial_pool_slots()
-    except Exception as exc:
-        print(f"[KamuPusula] makale havuzu atanamadı: {str(exc)[:180]}")
-    print("[KamuPusula] 100 makalelik sabit havuz etkin; çalışma anında AI içerik üretimi kapalı.")
+    # Fixed editorial pool assignment is intentionally disabled.
+    # Listing details now fall back to listing-specific guidance until source-backed analysis is ready.
+    print("[KamuPusula] Sabit makale havuzu devre dışı; kaynak doğrulamalı ilan analizi kullanılacak.")
     print("[KamuPusula] otomatik ilan tarama botları devre dışı.")
     yield
 
