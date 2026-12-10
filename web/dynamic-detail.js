@@ -109,6 +109,25 @@
     card.append(body);
     root.append(card);
   }
+  function cleanApplicationSteps(content) {
+    const values = cleanCardValues(content);
+    const seen = new Set();
+    return values.filter(value => {
+      const text = String(value || '').replace(/\\s+/g, ' ').trim();
+      const lower = text.toLocaleLowerCase('tr-TR');
+      if (!text || text.length < 3) return false;
+      // SEO/footer material and site navigation are never application instructions.
+      if (/^(?:ilgili ilanlar|benzer ilanlar|güncelleme|kaynak|bilgileri nasıl hazırlıyoruz|paylaş|bu sayfada|yeni|atama|kpss|emeklilik|foruma göz at)\\b/i.test(lower)) return false;
+      if (/memurjet|forum açıldı|adaylar ve memurlar soruyor|geçmiş ilanları|iş ilanları$|personel alımı ve geçmiş ilanları/i.test(lower)) return false;
+      // Keep only actionable application facts: dates, method, portal, contact details or application instructions.
+      const actionable = /başvur|müracaat|e-devlet|kariyer kapısı|çevrim içi|çevrimiçi|online|internet adres|başlangıç|son başvuru|telefon|iletişim|\\b0\\s*\\(?\\d{3}\\)?[\\s-]*\\d{3}/i.test(text);
+      if (!actionable) return false;
+      const key = lower.replace(/[.:;,]/g, '').replace(/\\s+/g, ' ');
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
   function sourceCard(heading, content, links) {
     const values = cleanCardValues(content);
     const validLinks = Array.isArray(links) ? links.map(link => ({
@@ -322,7 +341,9 @@
       sourceSections.forEach(s => {
         const title = String(s && s.title || '').trim();
         if (!title || /pdf|resm[iî] belge/i.test(title) || /^aranan bölüm her pozisyonun altında yazılı[.!]?$/i.test(title)) return;
-        sourceCard(title, Array.isArray(s.content) ? s.content : []);
+        const sectionContent = Array.isArray(s.content) ? s.content : [];
+        const isApplicationSection = /nasıl\\s+başvurulur|başvuru\\s+(?:yöntemi|şekli|adresi|bilgileri)/i.test(title);
+        sourceCard(title, isApplicationSection ? cleanApplicationSteps(sectionContent) : sectionContent);
       });
       const applicationUrls = new Set((Array.isArray(sourceDetails.application_links) ? sourceDetails.application_links : []).map(link => safeHttps(link && link.url)).filter(Boolean));
       const otherOfficialLinks = (Array.isArray(sourceDetails.official_links) ? sourceDetails.official_links : []).filter(link => !applicationUrls.has(safeHttps(link && link.url)));
