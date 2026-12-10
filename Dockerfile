@@ -12,8 +12,20 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY backend/app ./app
 COPY web ./web
+
+# Build the crawlable pages once per image, using the currently live API.
+# Browser scripts are configured for same-origin API requests after migration.
+ARG BUILD_API_URL=https://kamupusula-api.onrender.com
+ARG BUILD_SITE_URL=https://kamupusula.onrender.com
+RUN mkdir -p /app/public && \
+    BUILD_API_URL="${BUILD_API_URL}" \
+    CLIENT_API_URL="" \
+    SITE_URL="${BUILD_SITE_URL}" \
+    PUBLISH_DIR=/app/public \
+    python /app/web/build.py
+
 COPY entrypoint.sh ./entrypoint.sh
-RUN mkdir -p /app/public && chmod +x /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh
 
 EXPOSE 8080
 
