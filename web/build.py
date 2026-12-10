@@ -5,6 +5,8 @@ The build intentionally fails if the live listings API cannot be read. This prev
 an API outage from silently publishing an empty sitemap and deleting job pages.
 """
 from __future__ import annotations
+
+# Kadro Atlası curated listing refresh 2026-12-10
 import html, json, os, re, sys, time, unicodedata
 from collections import Counter, defaultdict
 from datetime import datetime, date, timedelta
