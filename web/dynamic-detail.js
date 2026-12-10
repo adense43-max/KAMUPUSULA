@@ -120,7 +120,7 @@
       if (/^(?:ilgili ilanlar|benzer ilanlar|güncelleme|kaynak|bilgileri nasıl hazırlıyoruz|paylaş|bu sayfada|yeni|atama|kpss|emeklilik|foruma göz at)\\b/i.test(lower)) return false;
       if (/memurjet|forum açıldı|adaylar ve memurlar soruyor|geçmiş ilanları|iş ilanları$|personel alımı ve geçmiş ilanları/i.test(lower)) return false;
       // Keep only actionable application facts: dates, method, portal, contact details or application instructions.
-      const actionable = /başvur|müracaat|e-devlet|kariyer kapısı|çevrim içi|çevrimiçi|online|internet adres|başlangıç|son başvuru|telefon|iletişim|\\b0\\s*\\(?\\d{3}\\)?[\\s-]*\\d{3}/i.test(text);
+      const actionable = /başvur|müracaat|e-devlet|kariyer kapısı|çevrim içi|çevrimiçi|online|internet adres|başlangıç|son başvuru|telefon|iletişim|\\b0\\s*\\(?\\d{3}\\)?[\\s-]*\\d{3}|\\b\\d{1,2}\\s+(?:ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık)\\s+20\\d{2}|\\b\\d{1,2}[./-]\\d{1,2}[./-]20\\d{2}/i.test(text);
       if (!actionable) return false;
       const key = lower.replace(/[.:;,]/g, '').replace(/\\s+/g, ' ');
       if (seen.has(key)) return false;
