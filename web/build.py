@@ -441,7 +441,7 @@ def clean_job_title(value):
     title = re.sub(r"(?i)\s+(?:edilecektir|yapılacaktır|alınacaktır)\s+20\d{2}.*$", "", title)
     title = re.sub(r"(?i)\s+edilecektir\s*$", "", title)
     title = re.sub(r"(?i)\bDAİRE\b", "Daire", title)
-    title = re.sub(r"(?i)\bBEDEN İŞÇİ ALIMI\b", "Beden İşçisi Alımı", title)
+    title = re.sub(r"(?i)\bBEDEN İŞÇİS?\s+ALIMI\b", "Beden İşçisi Alımı", title)
     return title.strip(" -–—:;,. ") or "Kamu personel alımı"
 
 
@@ -1396,8 +1396,8 @@ def main():
 })();
 
 """
-    all_cards = "".join(job_card(j) for j in jobs[:28]) or '<div class="empty"><strong>Şu anda yayındaki ilan bulunmuyor.</strong>Yeni duyurular eklendikçe burada listelenecektir.</div>'
-    home_ids = {str(j.get("id")) for j in jobs[:28]}
+    all_cards = "".join(job_card(j) for j in jobs) or '<div class="empty"><strong>Şu anda yayındaki ilan bulunmuyor.</strong>Yeni duyurular eklendikçe burada listelenecektir.</div>'
+    home_ids = {str(j.get("id")) for j in jobs}
     cities = Counter(job_city_label(j) for j in jobs if job_city_label(j) not in ("Belirtilmemiş", "İlanda belirtilmemiş"))
     kinds = Counter((j.get("recruitment_type") or j.get("institution_type") or "").strip() for j in jobs if (j.get("recruitment_type") or j.get("institution_type") or "").strip())
     city_chips = "".join(f'<a class="chip" href="/ilanlar/?city={slugify(c)}">{esc(c)} <b>{n}</b></a>' for c,n in cities.most_common(8))
@@ -1646,9 +1646,10 @@ body{font-family:Inter,system-ui,sans-serif!important;background:var(--kp-cream)
  function paginateHome(){
   if(!grid)return;
   const cards=[...grid.children].filter(el=>el.matches('.job-card'));
-  const total=Math.max(1,Math.ceil(cards.length/7));
+  const pageSize=8;
+  const total=Math.max(1,Math.ceil(cards.length/pageSize));
   homePage=Math.min(Math.max(1,homePage),total);
-  cards.forEach((card,index)=>{card.hidden=index<((homePage-1)*7)||index>=(homePage*7)});
+  cards.forEach((card,index)=>{card.hidden=index<((homePage-1)*pageSize)||index>=(homePage*7)});
   const label=pager?.querySelector('[data-home-page-label]');
   const prev=pager?.querySelector('[data-home-prev]'),next=pager?.querySelector('[data-home-next]');
   if(label)label.textContent='Sayfa '+homePage+' / '+total;
@@ -1720,7 +1721,7 @@ body{font-family:Inter,system-ui,sans-serif!important;background:var(--kp-cream)
   const badges=[['KPSS',kpss],['Asgari KPSS',minScore],['Eğitim',edu],['Başvuru',period],['İkamet',residency],['Yaş',age]].filter(x=>x[1]&&!['Belirtilmemiş','İlanda belirtilmemiş','Tarih belirtilmemiş'].includes(String(x[1]).trim()));
   const actions='<button type="button" class="icon-action favorite-action" data-favorite="'+esc(j.id)+'" aria-label="Favorilere ekle" title="Favorilere ekle">☆ <span>Kaydet</span></button><button type="button" class="share-action" data-share-title="'+esc(j.title||'Kamu ilanı')+'" data-share-url="'+esc(location.origin+url)+'" title="Paylaş">↗ <span>Paylaş</span></button><button type="button" class="compare-action" data-compare="'+esc(j.id)+'" aria-pressed="false">Karşılaştır</button><a class="text-link" href="'+url+'">İlan detayları <span aria-hidden="true">→</span></a>'+source;
   const end=j.application_end_date||j.deadline;let deadlineText='Son başvuru: '+date(end),deadlineClass='neutral';if(end){const d=new Date(String(end).slice(0,10)+'T12:00:00+03:00'),now=new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Istanbul'}));now.setHours(0,0,0,0);const days=Math.ceil((d-now)/86400000);if(!isNaN(days)){deadlineText=days<0?'Başvuru süresi dolmuş':days===0?'Bugün son gün':days===1?'1 gün kaldı':days+' gün kaldı';deadlineClass=days>=0&&days<=2?'urgent':''}}
-  let cityLabel=j.city||'';
+  let cityLabel=j.city||'';if(/^(belirtilmemiş|belirtilmemis|ilanda belirtilmemiş|türkiye geneli)$/i.test(String(cityLabel).trim()))cityLabel='';
   if(!cityLabel){const m=sourceText.match(/(?:görev|çalışma|istihdam)\s+yeri\s*[:：-]\s*([^.;\n]{2,70})/i);if(m)cityLabel=m[1].trim();else{const m2=sourceText.match(/\b(Ankara|İstanbul|İzmir|Bursa|Antalya|Konya|Adana|Mersin|Eskişehir|Samsun|Trabzon|Erzurum|Kayseri|Gaziantep|Kocaeli|Sakarya|Aydın|Balıkesir|Muğla|Denizli)\s+ilinde\s+(?:görev|çalış|istihdam)/i);if(m2)cityLabel=m2[1]}}
   const institutionTypeHtml=institutionType?'<span class="institution-type-label">'+esc(institutionType)+'</span>':'';
   const deadlineMarkup=end?'<strong class="deadline">'+esc(deadlineText)+'</strong><div class="deadline-badge '+deadlineClass+'">'+esc(deadlineText)+'</div>':'<strong class="deadline">Son başvuru tarihi kaynakta yok</strong>';
