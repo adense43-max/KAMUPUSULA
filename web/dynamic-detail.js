@@ -56,11 +56,11 @@
   const date = value => {
     if (!value) return 'Belirtilmemiş';
     const raw=String(value).trim();
-    let match=raw.match(/^(\\d{1,2})[./-](\\d{1,2})[./-](\\d{4})$/);
+    let match=raw.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
     let d;
     if(match) d=new Date(Number(match[3]),Number(match[2])-1,Number(match[1]),12);
     else {
-      match=raw.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})/);
+      match=raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
       if(match) d=new Date(Number(match[1]),Number(match[2])-1,Number(match[3]),12);
       else d=new Date(raw.slice(0,10)+'T12:00:00+03:00');
     }
