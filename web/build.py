@@ -1744,7 +1744,7 @@ def main():
     # hata mesajını ve yeniden deneme kontrolünü gösterir.
     dynamic_detail_page = dynamic_detail_page.replace(
         "</body>",
-        '<script defer src="/assets/dynamic-detail.js?v=20261210-8" data-api="'+esc(API)+'"></script><script defer src="/assets/comments.js" data-api="'+esc(API)+'"></script></body>',
+        '<script defer src="/assets/dynamic-detail.js?v=20261210-9" data-api="'+esc(API)+'"></script><script defer src="/assets/comments.js" data-api="'+esc(API)+'"></script></body>',
         1,
     )
     (OUT/"ilan-detay"/"index.html").parent.mkdir(parents=True, exist_ok=True)
