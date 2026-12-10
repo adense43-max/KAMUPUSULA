@@ -275,35 +275,34 @@ def job_kpss_label(job):
     return ", ".join(types) if types else "Belirtilmemiş"
 
 def job_kpss_min_score(job):
-    """Prefer the minimum score stated in the announcement text for every listing."""
+    """Extract only an actual KPSS admission threshold, not the exam success average."""
     rules = job_rule_data(job)
     raw = job_source_text(job)
-
-    # Match explicit minimum-threshold language, including common official-notice
-    # variants. Deliberately do not treat percentages/weighting (for example,
-    # "KPSS puanının %70'i") as a minimum exam score.
     number = r"(\d{2,3}(?:[,.]\d+)?)"
     patterns = (
-        rf"(?i)KPSS[^.\n;]{{0,160}}?(?:en az|asgari|taban|minimum)\s*[:：]?\s*{number}",
+        rf"(?i)KPSS[^.\n;]{{0,180}}?(?:en az|asgari|taban|minimum)\s*[:：]?\s*{number}",
         rf"(?i)(?:en az|asgari|taban|minimum)\s*[:：]?\s*{number}\s*(?:KPSS|puan)",
-        rf"(?i)KPSS[^.\n;]{{0,160}}?{number}\s*(?:puan(?:ı|inin|ının|indan|ından)?\s*)?(?:ve üzeri|ve yukarısı|ve üstü|olması|olmak|altında olmamak)",
+        rf"(?i)KPSS[^.\n;]{{0,180}}?{number}\s*(?:puan(?:ı|inin|ının|indan|ından)?\s*)?(?:ve üzeri|ve yukarısı|ve üstü|olması|olmak|altında olmamak)",
         rf"(?i){number}\s*puan(?:ı|indan|ından)?\s*(?:ve üzeri|ve yukarısı|ve üstü|altında olmamak|az olmamak)",
-        rf"(?i)KPSS[^.\n;]{{0,160}}?{number}\s*(?:puanından|puanindan)\s*(?:az|düşük|dusuk)\s*olmamak",
-        # Some notices assign a default KPSS score to applicants without a score document.
-        rf"(?i)KPSS[^.\n;]{{0,220}}?{number}\s*(?:olarak\s*)?(?:dikkate alınır|kabul edilir|esas alınır)",
+        rf"(?i)KPSS[^.\n;]{{0,180}}?{number}\s*(?:puanından|puanindan)\s*(?:az|düşük|dusuk)\s*olmamak",
     )
+    average_scores = set()
     for pattern in patterns:
-        match = re.search(pattern, raw)
-        if match:
+        for match in re.finditer(pattern, raw):
             try:
                 score = float(match.group(1).replace(",", "."))
-                if 0 <= score <= 100:
-                    return f"En az {int(score) if score.is_integer() else score}"
             except (TypeError, ValueError):
                 continue
+            if not 0 <= score <= 100:
+                continue
+            context = fold(raw[max(0, match.start() - 100):min(len(raw), match.end() + 100)])
+            # A KPSS + oral-exam arithmetic average is a final success rule,
+            # not the minimum KPSS score required to apply.
+            if "ortalama" in context and ("sinav" in context or "aritmetik" in context):
+                average_scores.add(score)
+                continue
+            return f"En az {int(score) if score.is_integer() else score}"
 
-    # Fall back to structured eligibility data only when the notice text does
-    # not contain an explicit minimum score.
     if rules.get("kpss_required") is False or job.get("kpss_required") is False:
         return "Yok"
     value = rules.get("kpss_min_score")
@@ -314,6 +313,10 @@ def job_kpss_min_score(job):
     if value not in (None, ""):
         try:
             score = float(value)
+            # Do not relabel a structured value if its only source occurrence
+            # is the final exam average.
+            if score in average_scores:
+                return "Belirtilmemiş"
             return f"En az {int(score) if score.is_integer() else score}"
         except (TypeError, ValueError):
             return str(value)
@@ -1727,12 +1730,11 @@ def main():
     # City landing pages only when they contain enough live listings to be useful.
     city_groups=defaultdict(list)
     for j in jobs:
-        c=(j.get("city") or "").strip()
-        if c and c.casefold() not in ("türkiye","türkiye geneli","genel"):
+        c=job_city_label(j).strip()
+        if c and fold(c) not in ("turkiye","turkiye geneli","genel","belirtilmemis","ilanda belirtilmemis"):
             city_groups[c].append(j)
     city_pages=[]
     for city, group in city_groups.items():
-        if len(group)<3: continue
         path="/sehir/"+slugify(city)+"/"
         cards_html="".join(job_card(j) for j in group)
         content=page_hero(city+" kamu personel ilanları",f"{city} için yayındaki kamu personel alım duyuruları. İlanların resmî başvuru şartlarını ve tarihlerini kurum kaynaklarından doğrulayın.",path,"Şehirler")
