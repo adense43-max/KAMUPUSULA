@@ -1638,7 +1638,7 @@ body{font-family:Inter,system-ui,sans-serif!important;background:var(--kp-cream)
  const grid=document.querySelector('[data-live-home-feed]');if(!grid)return;
  const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const slug=v=>String(v||'kamu-ilani').toLocaleLowerCase('tr-TR').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,85)||'kamu-ilani';
- const date=v=>{if(!v)return '';const d=new Date(String(v).slice(0,10)+'T12:00:00+03:00');return isNaN(d)?'':d.toLocaleDateString('tr-TR')};
+ const date=v=>{if(!v)return '';const raw=String(v).trim();let d;const m=raw.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);if(m)d=new Date(m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0')+'T12:00:00+03:00');else d=new Date(raw.slice(0,10)+'T12:00:00+03:00');return isNaN(d)?'':d.toLocaleDateString('tr-TR')};
  const pager=document.querySelector('[data-home-pagination]');
  let homePage=1;
  function paginateHome(){
@@ -1692,7 +1692,7 @@ body{font-family:Inter,system-ui,sans-serif!important;background:var(--kp-cream)
   if(positionScores.length>1){const scores=[...new Set(positionScores)].sort((a,b)=>a-b);minScore='Kadroya göre '+scores[0]+'–'+scores[scores.length-1]}
   const age=r.age_min||r.age_max?(r.age_min||'—')+' - '+(r.age_max||'—')+' yaş':'';
   const residency=list(r.residency_requirement||r.residence_requirement||r.residency_condition||r.residency||j.residency_requirement||j.residency)||((r.residency_required===false||r.residence_required===false)?'İkamet şartı yok':'');
-  const published=date(j.announcement_start_date||j.published_at||j.publication_date||j.date_published);
+  let published=date(j.announcement_start_date||j.published_at||j.publication_date||j.date_published);if(!published){const m=sourceText.match(/(?:ilan|yayın|duyuru)\s+tarihi\s*[:：-]?\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4}|\d{4}-\d{2}-\d{2})/i);if(m)published=date(m[1])}
   const posted=published?'<span class="posted-date">Yayın: '+esc(published)+'</span>':'';
   const period=j.application_start_date||j.application_end_date?date(j.application_start_date)+' - '+date(j.application_end_date):'Belirtilmemiş';
   const vacancy=j.vacancy_count==null?'Belirtilmemiş':String(j.vacancy_count);
