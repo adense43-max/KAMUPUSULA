@@ -33,7 +33,6 @@ SECRETS=(
   kamupusula-admin-token
   kamupusula-session-secret
   kariyer-ingest-token
-  kariyer-kapisi-feed-url
 )
 for secret in "${SECRETS[@]}"; do
   if ! gcloud secrets describe "${secret}" >/dev/null 2>&1; then
@@ -45,6 +44,14 @@ for secret in "${SECRETS[@]}"; do
     --member="serviceAccount:${RUNTIME_SA}" \
     --role="roles/secretmanager.secretAccessor" >/dev/null
 done
+
+OPTIONAL_FEED_SECRET=""
+if gcloud secrets describe kariyer-kapisi-feed-url >/dev/null 2>&1; then
+  gcloud secrets add-iam-policy-binding kariyer-kapisi-feed-url \
+    --member="serviceAccount:${RUNTIME_SA}" \
+    --role="roles/secretmanager.secretAccessor" >/dev/null
+  OPTIONAL_FEED_SECRET=",KARIYER_KAPISI_FEED_URL=kariyer-kapisi-feed-url:latest"
+fi
 
 gcloud run deploy "${SERVICE}" \
   --source . \
@@ -58,7 +65,7 @@ gcloud run deploy "${SERVICE}" \
   --timeout 300 \
   --min 0 \
   --max 2 \
-  --set-secrets="DATABASE_URL=kamupusula-database-url:latest,KAMUPUSULA_ADMIN_PASSWORD=kamupusula-admin-password:latest,KAMUPUSULA_ADMIN_TOKEN=kamupusula-admin-token:latest,KAMUPUSULA_SESSION_SECRET=kamupusula-session-secret:latest,KARIYER_INGEST_TOKEN=kariyer-ingest-token:latest,KARIYER_KAPISI_FEED_URL=kariyer-kapisi-feed-url:latest" \
+  --set-secrets="DATABASE_URL=kamupusula-database-url:latest,KAMUPUSULA_ADMIN_PASSWORD=kamupusula-admin-password:latest,KAMUPUSULA_ADMIN_TOKEN=kamupusula-admin-token:latest,KAMUPUSULA_SESSION_SECRET=kamupusula-session-secret:latest,KARIYER_INGEST_TOKEN=kariyer-ingest-token:latest${OPTIONAL_FEED_SECRET}" \
   --set-env-vars="KAMUPUSULA_ENABLE_UNAUTHENTICATED_USER_ROUTES=false,KAMUPUSULA_AUTO_SCAN_ENABLED=false,KAMUPUSULA_AI_ENABLED=false,KAMUPUSULA_SCAN_INTERVAL_SECONDS=3600"
 
 echo
