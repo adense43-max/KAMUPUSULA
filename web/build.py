@@ -146,11 +146,24 @@ def job_education(job):
         elif isinstance(value, dict):
             add_values(value.get("education_levels") or value.get("required_education") or value.get("education") or value.get("level") or "")
     add_values(rules.get("education_levels") or job.get("education_levels") or [])
-    for position in (rules.get("position_details") or []) + (rules.get("positions") or []) + (job.get("positions") or []):
-        if isinstance(position, dict):
-            add_values(position.get("education_levels") or position.get("required_education") or position.get("education") or position.get("education_level") or "")
+    for collection in (rules.get("position_details"), rules.get("positions"), job.get("positions")):
+        if isinstance(collection, dict):
+            collection = [collection]
+        if not isinstance(collection, (list, tuple)):
+            continue
+        for position in collection:
+            if isinstance(position, dict):
+                add_values(position.get("education_levels") or position.get("required_education") or position.get("education") or position.get("education_level") or "")
     if values:
         return ", ".join(dict.fromkeys(x for x in values if x))
+    score_values = rules.get("kpss_score_types") or job.get("kpss_score_types") or []
+    if isinstance(score_values, str):
+        score_values = re.split(r"[,;/|]", score_values)
+    score_codes = {str(x).upper().strip() for x in score_values if x}
+    mapped = {"P3": "Lisans", "P93": "Ön lisans", "P94": "Lise"}
+    mapped_levels = [mapped[x] for x in ("P3", "P93", "P94") if x in score_codes]
+    if mapped_levels:
+        return ", ".join(mapped_levels)
     raw = fold(job_source_text(job))
     found = []
     patterns = (
