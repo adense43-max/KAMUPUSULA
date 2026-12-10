@@ -290,7 +290,17 @@ class WebBuildTests(unittest.TestCase):
         job = {
             "ai_readable_content": "KPSS puanı olmayan veya belge ibraz etmeyen adayın KPSS puanı 70 olarak dikkate alınır."
         }
-        self.assertEqual(build.job_kpss_min_score(job), "En az 70")
+        self.assertEqual(build.job_kpss_min_score(job), "Belirtilmemiş")
+
+    def test_kpss_success_average_is_not_misread_as_application_minimum(self):
+        job = {
+            "ai_readable_content": (
+                "2026 KPSS P3 puan türünde asgari 80 puan almış olmak gerekir. "
+                "Başarı için KPSS puanı ile sözlü sınav puanının aritmetik ortalaması en az 70 olmalıdır."
+            ),
+            "eligibility_rules": {"kpss_score_types": ["P3"], "kpss_min_score": 70},
+        }
+        self.assertEqual(build.job_kpss_min_score(job), "En az 80")
 
     def test_source_text_helper_includes_full_pdf_notice_content(self):
         job = {
