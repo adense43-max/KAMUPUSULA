@@ -330,14 +330,14 @@ def job_department_label(job):
     rules = job_rule_data(job)
     values = rules.get("departments") or job.get("departments") or []
     if isinstance(values, str):
-        values = [x.strip(" \\t\\r\\n;,.") for x in re.split(r"\\s*(?:[,;|]|\\s+\\/\\s+)\\s*", values) if x.strip(" \\t\\r\\n;,.")]
+        values = [x.strip(" \\t\\r\\n;,.") for x in re.split(r"\s*(?:[,;|]|\\s+\\/\\s+)\\s*", values) if x.strip(" \\t\\r\\n;,.")]
     elif isinstance(values, (list, tuple)):
         values = [str(x).strip() for x in values if x not in (None, "")]
     else:
         values = []
     if not values:
         match = re.search(r"(?i)([^.\\n]{0,100}(?:bölümünden|programından|mezunu|mezun olmak)[^.\\n]{0,100})", job_source_text(job))
-        values = [re.sub(r"\\s+", " ", match.group(1)).strip()] if match else []
+        values = [re.sub(r"\s+", " ", match.group(1)).strip()] if match else []
     # The home card is a compact preview, not a substitute for the full notice.
     # Long eligibility clauses and large department lists belong on the detail page.
     if not values:
@@ -401,8 +401,8 @@ def deadline_badge(value):
 def paragraphs(value):
     text = str(value or "").strip()
     # Strip unrelated community/forum promos captured from the source site's footer.
-    text = re.sub(r"\\bYeni\\s+MemurJet\\s+Forum\\s+açıldı[\\s\\S]{0,500}?\\bForuma\\s+göz\\s+at\\b[\\s\\S]{0,100}", " ", text, flags=re.I)
-    text = re.sub(r"\\s+", " ", text).strip()
+    text = re.sub(r"\bYeni\\s+MemurJet\\s+Forum\\s+açıldı[\\s\\S]{0,500}?\\bForuma\\s+göz\\s+at\\b[\\s\\S]{0,100}", " ", text, flags=re.I)
+    text = re.sub(r"\s+", " ", text).strip()
     if not text:
         return "<p>İlanın ayrıntılı açıklaması kaynak sayfada yer almaktadır. Başvuru öncesinde resmî duyuruyu mutlaka inceleyin.</p>"
     chunks = re.split(r"\n\s*\n|\r\n", text)
