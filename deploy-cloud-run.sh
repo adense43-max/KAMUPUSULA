@@ -58,7 +58,7 @@ gcloud run deploy "${SERVICE}" \
   --timeout 300 \
   --min 0 \
   --max 2 \
-  --set-secrets="DATABASE_URL=kamupusula-database-url:latest,KAMUPUSULA_ADMIN_PASSWORD=kamupusula-admin-password:latest,KAMUPUSULA_ADMIN_TOKEN=kamupusula-admin-token:latest,KAMUPUSULA_SESSION_SECRET=kamupusula-session-secret:latest" \
+  --set-secrets="DATABASE_URL=kamupusula-database-url:latest,KAMUPUSULA_ADMIN_PASSWORD=kamupusula-admin-password:latest,KAMUPUSULA_ADMIN_TOKEN=kamupusula-admin-token:latest,KAMUPUSULA_SESSION_SECRET=kamupusula-session-secret:latest,KARIYER_INGEST_TOKEN=kariyer-ingest-token:latest,KARIYER_KAPISI_FEED_URL=kariyer-kapisi-feed-url:latest" \
   --set-env-vars="KAMUPUSULA_ENABLE_UNAUTHENTICATED_USER_ROUTES=false,KAMUPUSULA_AUTO_SCAN_ENABLED=false,KAMUPUSULA_AI_ENABLED=false,KAMUPUSULA_SCAN_INTERVAL_SECONDS=3600"
 
 echo
