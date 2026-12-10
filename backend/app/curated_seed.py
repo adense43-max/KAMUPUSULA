@@ -778,7 +778,7 @@ def seed_curated_listings() -> dict[str, int | bool]:
             listing_id = cur.lastrowid
             db.execute(
                 """INSERT INTO listing_sources(listing_id,source_url,source_name,last_checked_at)
-                VALUES(?,?,?,?)""",
+                VALUES(?,?,?,?) ON CONFLICT(source_url) DO NOTHING""",
                 (listing_id, item["source_url"], item.get("source_name", "Kadro Atlası / Resmî ilan"), now)
             )
             inserted += 1
