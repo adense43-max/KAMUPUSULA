@@ -381,6 +381,7 @@ def job_application_period(job):
 def job_institution_type(job):
     raw = str(job.get("institution_type") or "").strip()
     text = fold(raw + " " + str(job.get("institution") or ""))
+    if "kurumlara gore" in text or "belirtilmemis" in text: raw = ""
     if "belediye sirket" in text or ("belediye" in text and " a s " in (" "+text+" ")): return "Belediye şirketi"
     if "universite" in text: return "Üniversite"
     if "belediye" in text: return "Belediye"
@@ -1312,8 +1313,8 @@ def main():
 })();
 
 """
-    all_cards = "".join(job_card(j) for j in jobs[:8]) or '<div class="empty"><strong>Şu anda yayındaki ilan bulunmuyor.</strong>Yeni duyurular eklendikçe burada listelenecektir.</div>'
-    home_ids = {str(j.get("id")) for j in jobs[:8]}
+    all_cards = "".join(job_card(j) for j in jobs[:28]) or '<div class="empty"><strong>Şu anda yayındaki ilan bulunmuyor.</strong>Yeni duyurular eklendikçe burada listelenecektir.</div>'
+    home_ids = {str(j.get("id")) for j in jobs[:28]}
     cities = Counter(job_city_label(j) for j in jobs if job_city_label(j) not in ("Belirtilmemiş", "İlanda belirtilmemiş"))
     kinds = Counter((j.get("recruitment_type") or j.get("institution_type") or "").strip() for j in jobs if (j.get("recruitment_type") or j.get("institution_type") or "").strip())
     city_chips = "".join(f'<a class="chip" href="/ilanlar/?city={slugify(c)}">{esc(c)} <b>{n}</b></a>' for c,n in cities.most_common(8))
