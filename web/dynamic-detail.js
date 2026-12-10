@@ -339,6 +339,79 @@
       document.title = name + ' | KamuPusula';
       if (subtitle) subtitle.textContent = [item.institution, item.city].filter(value => value && !/^kurumlara göre$/i.test(String(value).trim())).join(' · ');
       root.replaceChildren();
+      document.body.classList.add('kp-detail-page');
+      const style = document.createElement('style');
+      style.id = 'kp-detail-design';
+      style.textContent = `
+        body.kp-detail-page{background:#f5f7ff;color:#101d50}
+        body.kp-detail-page .page-hero{display:none}
+        body.kp-detail-page main.container{max-width:1180px;padding:18px 22px 56px}
+        body.kp-detail-page #dynamic-detail{background:transparent;border:0;box-shadow:none;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+        .kp-detail-hero{position:relative;overflow:hidden;border-radius:24px;padding:28px 30px;color:#fff;background:linear-gradient(112deg,#102d68 0%,#1555b8 58%,#79a9ed 100%);box-shadow:0 12px 30px #174a9a24}
+        .kp-detail-hero:after{content:"";position:absolute;width:360px;height:360px;border-radius:50%;right:-90px;top:-170px;border:1px solid #ffffff35;box-shadow:0 0 0 35px #ffffff0d,0 0 0 75px #ffffff0a}
+        .kp-detail-hero-content{position:relative;z-index:1;max-width:850px}
+        .kp-detail-status{display:inline-flex;align-items:center;gap:7px;border-radius:30px;background:#c9f8df;color:#087747;padding:7px 12px;font-size:12px;font-weight:850;margin-bottom:12px}
+        .kp-detail-hero h1{font-size:clamp(25px,4vw,39px);line-height:1.13;letter-spacing:-1px;margin:0 0 10px;color:#fff}
+        .kp-detail-hero p{color:#e6efff;font-size:14px;line-height:1.65;margin:0 0 17px;max-width:760px}
+        .kp-detail-tags{display:flex;flex-wrap:wrap;gap:8px}
+        .kp-detail-tags span{display:inline-flex;padding:8px 12px;border:1px solid #ffffff38;background:#ffffff18;border-radius:30px;font-size:12px;font-weight:750;color:#fff}
+        .detail-overview{background:#fff;border:1px solid #e1e8fb;border-radius:20px;padding:18px 20px;box-shadow:0 5px 18px #18366b0a}
+        .detail-overview>.detail-section-kicker,.detail-overview>h2{display:none}
+        .detail-facts-modern{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0}
+        .detail-facts-modern .fact{background:#f2f6ff;border:1px solid #e4ebfc;border-radius:14px;padding:14px;min-width:0}
+        .detail-facts-modern .fact span{font-size:10px;letter-spacing:.25px;text-transform:none;color:#4c5f91}
+        .detail-facts-modern .fact strong{font-size:14px;line-height:1.4;color:#101d50;overflow-wrap:anywhere}
+        .detail-overview-application{margin-top:14px}
+        .dynamic-detail-section,.source-detail-card,.detail-editorial-card{background:#fff;border:1px solid #e1e8fb;border-radius:18px;padding:19px 21px;box-shadow:0 5px 18px #18366b09;min-width:0}
+        .dynamic-detail-section h2,.source-detail-card summary,.detail-editorial-card h2{font-size:18px;font-weight:850;color:#101d50;margin:0 0 12px;line-height:1.35}
+        .detail-accordion{padding:0;overflow:hidden}
+        .detail-accordion-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none;padding:17px 19px;color:#101d50;font-weight:850}
+        .detail-accordion-summary::-webkit-details-marker{display:none}
+        .detail-accordion-summary:after{content:"⌄";font-size:20px;color:#1c5ac1}
+        .detail-accordion[open]>.detail-accordion-summary{border-bottom:1px solid #e9eef9}
+        .detail-accordion-body{padding:16px 20px 20px;color:#25365f;font-size:14px;line-height:1.75;overflow-wrap:anywhere}
+        .detail-accordion-body ul{margin:0;padding-left:20px}
+        .detail-accordion-body li{padding:3px 0;line-height:1.7}
+        .source-detail-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0}
+        .source-detail-fact{background:#f5f7fd;border-radius:12px;padding:12px;min-width:0}
+        .source-detail-fact dt{font-size:11px;color:#60719b;margin-bottom:4px}
+        .source-detail-fact dd{margin:0;font-size:13px;font-weight:750;color:#142653;overflow-wrap:anywhere}
+        .detail-editorial-card{background:linear-gradient(135deg,#f1f5ff,#f7f2ff);border-color:#e1ddff}
+        .detail-editorial-card p,.dynamic-detail-section p{font-size:14px;line-height:1.75;color:#354568;overflow-wrap:anywhere}
+        .detail-section-kicker{font-size:10px;letter-spacing:1px;font-weight:900;color:#2463c5;margin-bottom:7px}
+        .detail-back-link{display:inline-flex;padding:10px 14px;border-radius:12px;background:#eaf0ff;color:#174caa;font-weight:800}
+        .detail-load-error{background:#fff;border:1px solid #f2d5d5;border-radius:14px;padding:18px;color:#8a2525}
+        .kp-detail-legal{background:#142f6d;color:#fff;border-radius:16px;padding:16px 19px;font-size:12px;line-height:1.6}
+        .kp-detail-legal a{color:#fff;font-weight:850;text-decoration:underline}
+        @media(max-width:760px){
+          body.kp-detail-page main.container{padding:12px 14px 36px}
+          .kp-detail-hero{border-radius:20px;padding:23px 19px}
+          .kp-detail-hero h1{font-size:27px}
+          .kp-detail-hero p{font-size:13px}
+          .detail-overview{padding:12px}
+          .detail-facts-modern{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+          .detail-facts-modern .fact{padding:11px}
+          .detail-facts-modern .fact strong{font-size:13px}
+          .dynamic-detail-section,.source-detail-card,.detail-editorial-card{border-radius:16px;padding:15px}
+          .detail-accordion-summary{padding:15px}
+          .detail-accordion-body{padding:13px 15px 17px}
+          .source-detail-facts{grid-template-columns:1fr}
+        }
+      `;
+      if (!document.getElementById(style.id)) document.head.append(style);
+      const hero = el('section', null, 'kp-detail-hero');
+      const heroContent = el('div', null, 'kp-detail-hero-content');
+      heroContent.append(el('span', '● İlan bilgileri', 'kp-detail-status'));
+      heroContent.append(el('h1', name));
+      const heroDescription = displayValue(item.description || item.ai_readable_content || '');
+      if (heroDescription) heroContent.append(el('p', heroDescription.slice(0, 520)));
+      const tags = el('div', null, 'kp-detail-tags');
+      [item.recruitment_type, item.vacancy_count ? list(item.vacancy_count) + ' kontenjan' : '', item.city,
+        list(rules.kpss_score_types || rules.kpss_score_type || sourceFacts.kpss_score_types || sourceFacts.kpss_score_type)]
+        .filter(Boolean).forEach(value => tags.append(el('span', value)));
+      if (tags.childElementCount) heroContent.append(tags);
+      hero.append(heroContent);
+      root.append(hero);
       const facts = [
         ['Kurum', /^kurumlara göre$/i.test(String(item.institution||'').trim()) ? '' : item.institution], ['Şehir', item.city], ['Alım türü', item.recruitment_type],
         ['Kontenjan', item.vacancy_count], ['Duyuru tarihi', item.announcement_start_date ? date(item.announcement_start_date) : ''],
