@@ -1,6 +1,6 @@
 (function(){
   const script=document.currentScript;
-  const api=script&&script.dataset.api;
+  const api=(script&&script.dataset.api)||window.location.origin;
   const listingId=Number(script&&script.dataset.listingId);
   if(!api||!listingId)return;
   const $=selector=>document.querySelector(selector);
