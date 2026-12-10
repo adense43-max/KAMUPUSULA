@@ -1073,6 +1073,7 @@ def main():
     (OUT/"assets/dynamic-detail.js").write_text((ROOT/"dynamic-detail.js").read_text(encoding="utf-8"), encoding="utf-8")
     (OUT/"assets/comments.js").write_text((ROOT/"comments.js").read_text(encoding="utf-8"), encoding="utf-8")
     (OUT/"assets/site.css").write_text(CSS + "\n" + (ROOT/"design.css").read_text(encoding="utf-8"), encoding="utf-8")
+    (OUT/"assets/professional-home.css").write_text((ROOT/"professional-home.css").read_text(encoding="utf-8"), encoding="utf-8")
     preference_robot_path = publish_preference_robot(jobs)
     js = r"""
 (function(){
@@ -1526,6 +1527,7 @@ body{font-family:Inter,system-ui,sans-serif!important;background:var(--kp-cream)
 </style>
 """
     home_page = home_page.replace("</head>", home_editorial_css + "\n</head>", 1)
+    home_page = home_page.replace("</head>", '<link rel="stylesheet" href="/assets/professional-home.css?v=20261210-1">\n</head>', 1)
     # Refresh the server-rendered homepage feed from the public approved-listings API.
     live_home_script = r"""
 <script>
