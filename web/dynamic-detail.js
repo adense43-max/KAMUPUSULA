@@ -218,8 +218,12 @@
       for(const match of raw.matchAll(pattern)){
         const score=Number(String(match[1]).replace(',','.'));
         if(!Number.isFinite(score)||score<0||score>100)continue;
-        const context=raw.slice(Math.max(0,match.index-100),Math.min(raw.length,match.index+match[0].length+100))
-          .toLocaleLowerCase('tr-TR').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
+        const left=Math.max(raw.lastIndexOf('.',match.index),raw.lastIndexOf('!',match.index),
+          raw.lastIndexOf('?',match.index),raw.lastIndexOf('\n',match.index),raw.lastIndexOf(';',match.index))+1;
+        const stops=['.','!','?','\n',';'].map(mark=>raw.indexOf(mark,match.index+match[0].length)).filter(pos=>pos>=0);
+        const right=stops.length?Math.min(...stops):raw.length;
+        const context=raw.slice(left,right).toLocaleLowerCase('tr-TR')
+          .normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
         if(context.includes('ortalama')&&(context.includes('sinav')||context.includes('aritmetik')))continue;
         return 'En az '+String(score);
       }
