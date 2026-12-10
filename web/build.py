@@ -1142,7 +1142,19 @@ def deduplicate_jobs(items):
     """Collapse exact imported copies while keeping distinct city, deadline and quota records."""
     unique = {}
     for job in items:
-        key = (
+        source_identity = safe_http_url(job.get("source_url"))
+        if not source_identity:
+            for entry in job.get("source_links") or []:
+                if isinstance(entry, dict) and job_source_is_official(entry.get("source_url")):
+                    source_identity = safe_http_url(entry.get("source_url"))
+                    if source_identity:
+                        break
+        if source_identity:
+            parsed_source = urlparse(source_identity)
+            if (parsed_source.hostname or "").lower() == "memurobotu.com" and parsed_source.path.rstrip("/") == "/ilanlar/tumu":
+                source_identity = ""
+        key = ("source", source_identity) if source_identity else (
+            "details",
             fold(clean_job_title(job.get("title"))),
             fold(job_institution_label(job)),
             fold(job_city_label(job)),
