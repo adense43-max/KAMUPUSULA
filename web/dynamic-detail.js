@@ -56,7 +56,7 @@
     special_conditions:'Özel şartlar', description:'Açıklama', work_type:'Çalışma şekli'
   };
   const humanizeKey = key => fieldLabels[String(key).toLocaleLowerCase('en-US')]
-    || String(key).replace(/_/g, ' ').replace(/\\b\\w/g, c => c.toLocaleUpperCase('tr-TR'));
+    || String(key).replace(/_/g, ' ').replace(/\b\w/g, c => c.toLocaleUpperCase('tr-TR'));
   const displayValue = value => {
     if (value == null || value === '') return '';
     if (Array.isArray(value)) return value.map(displayValue).filter(Boolean).join(', ');
