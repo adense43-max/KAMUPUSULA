@@ -633,7 +633,7 @@ def seed_curated_listings() -> dict[str, int | bool]:
                 "https://esube.iskur.gov.tr/",
                 "https://kariyer.ibb.istanbul/",
             }
-            if item["source_url"].rstrip("/") + "/" in generic_source_urls:
+            if item["source_url"].rstrip("/") in {url.rstrip("/") for url in generic_source_urls}:
                 existing = db.execute(
                     "SELECT id, source_details FROM listings WHERE institution=? AND title=? LIMIT 1",
                     (item["institution"], item["title"])
