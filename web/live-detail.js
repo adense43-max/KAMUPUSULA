@@ -5,7 +5,12 @@
   if(!api||!listingId)return;
   const $=selector=>document.querySelector(selector);
   const esc=value=>String(value==null?'':value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-  const list=value=>Array.isArray(value)?value.filter(Boolean).join(', '):(value==null?'':String(value));
+  const list=value=>{
+    if(value==null||value==='')return '';
+    if(Array.isArray(value))return value.map(list).filter(Boolean).join(', ');
+    if(typeof value==='object')return Object.entries(value).map(([key,part])=>{const text=list(part);return text?key.replace(/_/g,' ')+': '+text:''}).filter(Boolean).join(' · ');
+    return String(value).replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/\s+/g,' ').trim();
+  };
   const safeUrl=value=>{try{const u=new URL(String(value||''));return u.protocol==='https:'?u.href:''}catch(e){return ''}};
   // Keep every secure source link visible; institutional domains are not limited to gov.tr.
   // A link being present does not itself mean the notice content was independently verified.
@@ -188,9 +193,9 @@
       ['Kurum',item.institution],['Şehir / çalışma bölgesi',city],['Alım türü',item.recruitment_type],
       ['Kontenjan',vacancy],['İlan tarihi',item.announcement_start_date?date(item.announcement_start_date):''],
       ['Başvuru başlangıcı',start?date(start):''],['Son başvuru',end?date(end):''],
-      ...(!hasPositionTable?[['KPSS puan türü',list(rules.kpss_score_types)],
-        ['Asgari KPSS puanı',minimumKpssFromNotice(item)||rules.kpss_min_score],['KPSS yılı',rules.kpss_year],
-        ['Öğrenim',list(rules.education_levels)],['Bölüm',list(rules.departments)]]:[]),
+      ...(!hasPositionTable?[['KPSS puan türü',list(rules.kpss_score_types||rules.kpss_score_type)],
+        ['Asgari KPSS puanı',minimumKpssFromNotice(item)||rules.kpss_min_score||rules.min_kpss_score||rules.minimum_kpss_score],['KPSS yılı',rules.kpss_year],
+        ['Öğrenim',list(rules.education_levels||rules.education_level)],['Bölüm',list(rules.departments||rules.department)]]:[]),
       ...(!hasPositionTable?[
         ['Yaş',rules.age_min||rules.age_max?String(rules.age_min||'—')+' - '+String(rules.age_max||'—'):'' ],
         ['Cinsiyet',rules.gender],['Ehliyet',list(rules.driving_license)],['İkamet şartı',rules.residency_requirement]
@@ -430,7 +435,8 @@
       if(value==null||value==='')return '';
       if(Array.isArray(value))return value.map(display).filter(Boolean).join(', ');
       if(typeof value==='object')return Object.entries(value).filter(([,v])=>v!=null&&v!=='').map(([k,v])=>k.replace(/_/g,' ')+': '+display(v)).join(' · ');
-      return String(value).trim();
+      return String(value).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,' ')
+        .replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/\s+/g,' ').trim();
     };
     const cleanCardValues=values=>{
       const source=(Array.isArray(values)?values:[values]).map(display).filter(Boolean);
@@ -480,7 +486,8 @@
     }
     sections.forEach(section=>{
       if(!section||!String(section.title||'').trim()||!Array.isArray(section.content)||/^aranan bölüm her pozisyonun altında yazılı[.!]?$/i.test(String(section.title).trim()))return;
-      const values=cleanCardValues(section.content.filter(value=>value!=null&&value!==''));
+      const rawContent=section.content??section.text??section.paragraphs??section.items??[];
+      const values=cleanCardValues(rawContent);
       if(!values.length)return;
       const panel=makeDisclosure(String(section.title),values.length+' bilgi');
       const dateCard=/başvuru.*tarih|tarih.*başvuru/i.test(String(section.title));
