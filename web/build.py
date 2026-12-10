@@ -455,6 +455,10 @@ def ai_summary_html(value):
     flush()
     return "".join(output) or "<p>İlanın açıklama metni kaynakta ayrı bir bölüm olarak bulunmuyor. Temel bilgiler yukarıdaki ilan kartlarında listelenmiştir. Ayrıntılı koşullar için kaynak duyuruyu inceleyin.</p>"
 
+class ListingCompletenessError(RuntimeError):
+    """Raised when the API's hard result cap prevents a complete static build."""
+
+
 def fetch_listings():
     last = None
     for attempt in range(8):
@@ -466,7 +470,13 @@ def fetch_listings():
                 data = json.loads(response.read().decode("utf-8"))
                 if not isinstance(data, list):
                     raise RuntimeError("API /listings yanıtı liste değil")
+                if len(data) >= 200:
+                    raise ListingCompletenessError(
+                        "API /listings 200 kayıt sınırına ulaştı. Toplam kayıt sayısı doğrulanamadığı için eksik ilanlarla statik yayın yapılmadı."
+                    )
                 return data
+        except ListingCompletenessError:
+            raise
         except Exception as exc:
             last = exc
             print(f"API bağlantısı {attempt+1}/8 başarısız: {exc}", flush=True)
