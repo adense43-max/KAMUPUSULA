@@ -2671,10 +2671,9 @@ def ai_developer_create_task(payload: dict, request: Request, x_admin_token: str
     return dict(row)
 
 
-# Serve the public website from the same Cloud Run service as the API.
-# In the repository this resolves to /web; in the container it resolves to /app/app/web.
-_STATIC_WEB_DIR = Path(__file__).resolve().parent / "web"
-if not _STATIC_WEB_DIR.is_dir():
-    _STATIC_WEB_DIR = Path(__file__).resolve().parents[2] / "web"
-if _STATIC_WEB_DIR.is_dir():
-    app.mount("/", StaticFiles(directory=str(_STATIC_WEB_DIR), html=True), name="website")
+# Serve the SEO-built public website from the same Cloud Run service as the API.
+_STATIC_WEB_DIR = Path(os.getenv(
+    "KAMUPUSULA_STATIC_DIR",
+    str(Path(__file__).resolve().parents[1] / "public"),
+))
+app.mount("/", StaticFiles(directory=str(_STATIC_WEB_DIR), html=True, check_dir=False), name="website")
