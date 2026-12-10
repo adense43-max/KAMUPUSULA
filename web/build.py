@@ -28,14 +28,17 @@ def today_local():
 
 
 def icon_svg(name):
-    """Render a Lucide icon placeholder; the shared shell loads the Lucide runtime."""
+    """Return a Lucide placeholder only for an explicitly supported, semantically matched icon."""
+    aliases = {"clock": "clock-3", "refresh": "refresh-cw"}
     allowed = {
         "search", "map-pin", "check", "refresh-cw", "compass", "building-2",
         "arrow-up-right", "calendar-days", "bookmark", "clock-3", "menu",
         "file-text", "external-link", "heart", "sliders-horizontal", "bell",
         "graduation-cap", "briefcase-business", "filter", "chevron-right",
     }
-    icon_name = name if name in allowed else "check"
+    icon_name = aliases.get(str(name or "").strip(), str(name or "").strip())
+    if icon_name not in allowed:
+        return ""
     return (
         '<i class="ui-icon" data-lucide="' + icon_name
         + '" aria-hidden="true" style="width:18px;height:18px;vertical-align:middle"></i>'
