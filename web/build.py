@@ -400,6 +400,8 @@ def deadline_badge(value):
 
 def paragraphs(value):
     text = str(value or "").strip()
+    # Strip unrelated community/forum promos captured from the source site's footer.
+    text = re.sub(r"\bYeni\s+MemurJet\s+Forum\s+açıldı[\s\S]{0,500}?\bForuma\s+göz\s+at\b[\s\S]{0,100}", " ", text, flags=re.I)
     if not text:
         return "<p>İlanın ayrıntılı açıklaması kaynak sayfada yer almaktadır. Başvuru öncesinde resmî duyuruyu mutlaka inceleyin.</p>"
     chunks = re.split(r"\n\s*\n|\r\n", text)

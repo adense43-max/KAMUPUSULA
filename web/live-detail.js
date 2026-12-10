@@ -22,6 +22,9 @@
     let source=String(value||'').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,' ');
     source=source.replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ');
     source=source.replace(/\s+/g,' ').trim();
+    // Remove unrelated source-site community promotions accidentally captured with the notice.
+    source=source.replace(/\bYeni\s+MemurJet\s+Forum\s+açıldı[\s\S]{0,500}?\bForuma\s+göz\s+at\b[\s\S]{0,100}/gi,' ')
+      .replace(/\s+/g,' ').trim();
     source=source
       .replace(/(?:Resm[iî])\s+ilan\s+metni\s*\(?(?:PDF|pdf)\)?\s*(?:PDF)?\s*[·•|—-]?\s*Kaynak\s*:\s*[^.]{0,180}/gi,' ')
       .replace(/(?:Resm[iî])\s+ilan\s+sayfası\s*\(\s*PDF\s+kaydı\s*\)\s*PDF\s*[·•|—-]?\s*Kaynak\s*:\s*[^.]{0,180}/gi,' ')
@@ -437,6 +440,7 @@
         const key=value.trim().toLocaleLowerCase('tr-TR');
         if(hasFilterChips&&['tümü','lisans','ortaöğretim','ön lisans'].includes(key))return false;
         if(/^\d+\s+pozisyon(?:\s*[·•|/]\s*\d+)?$/i.test(key))return false;
+        if(/memurjet\s+forum|adaylar\s+ve\s+memurlar\s+soruyor|foruma\s+göz\s+at/i.test(key))return false;
         if(/^(?:tüm pozisyonları göster(?:\s*\(\d+\))?|yeni ilanları ilk sen gör|ilgilendiğin kadrolar için anlık bildirim al|uygulamayı indir|bildirimleri aç)[.!]?$/i.test(key))return false;
         return true;
       });
