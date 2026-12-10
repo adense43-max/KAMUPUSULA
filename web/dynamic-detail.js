@@ -20,6 +20,24 @@
     if (className) node.className = className;
     return node;
   };
+  const iconSvg = (kind) => {
+    const paths = {
+      info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9h.01"/>',
+      positions:'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18m-12 0v2h6v-2"/>',
+      conditions:'<path d="m5 12 4 4L19 6"/><circle cx="12" cy="12" r="9"/>',
+      apply:'<path d="M4 12h15m-6-6 6 6-6 6"/><path d="M4 5v14"/>',
+      dates:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+      documents:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v6h5M10 13h6m-6 4h6"/>',
+      links:'<path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1"/><path d="M14 11a5 5 0 0 0-7.1 0l-2 2a5 5 0 0 0 7.1 7.1l1.1-1.1"/>',
+      default:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8m-4-4h8"/>'
+    };
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 24 24'); svg.setAttribute('aria-hidden','true');
+    svg.innerHTML='<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(paths[kind]||paths.default)+'</g>';
+    return svg;
+  };
+  const iconKind = heading => /pozisyon|kadro/i.test(heading)?'positions':/şart|koşul|nitelik/i.test(heading)?'conditions':/başvur/i.test(heading)?'apply':/tarih/i.test(heading)?'dates':/belge/i.test(heading)?'documents':/kaynak|bağlantı/i.test(heading)?'links':'info';
+  const decorateHeading = (node, heading) => { node.classList.add('kp-icon-heading'); const icon=el('span',null,'kp-icon'); icon.append(iconSvg(iconKind(heading))); node.append(icon); };
   const date = value => {
     if (!value) return 'Belirtilmemiş';
     const d = new Date(String(value).slice(0, 10) + 'T12:00:00+03:00');
@@ -46,7 +64,7 @@
   function section(heading, content) {
     const wrap = el('details', null, 'dynamic-detail-section detail-content-card detail-accordion');
     const summary = el('summary', null, 'detail-accordion-summary');
-    summary.append(el('span', heading));
+    decorateHeading(summary, heading); summary.append(el('span', heading));
     wrap.append(summary);
     const body = el('div', null, 'detail-accordion-body');
     const values = cleanCardValues(content);
@@ -101,7 +119,7 @@
     if (!unique.length) return;
     const card = el('details', null, 'source-detail-card detail-content-card detail-accordion source-fact-card');
     const summary = el('summary', null, 'detail-accordion-summary');
-    summary.append(el('span', heading), el('span', unique.length + ' bilgi', 'detail-accordion-count'));
+    decorateHeading(summary, heading); summary.append(el('span', heading), el('span', unique.length + ' bilgi', 'detail-accordion-count'));
     card.append(summary);
     const body = el('div', null, 'detail-accordion-body');
     const grid = el('dl', null, 'source-detail-facts');
@@ -145,7 +163,7 @@
     const card = el('details', null, 'source-detail-card detail-content-card detail-accordion' + (heading === 'Başvuru öncesi aday kontrol listesi' ? ' candidate-checklist-card' : ''));
     const summary = el('summary', null, 'detail-accordion-summary');
     const total = values.length + uniqueLinks.length;
-    summary.append(el('span', heading), el('span', total + ' bilgi', 'detail-accordion-count'));
+    decorateHeading(summary, heading); summary.append(el('span', heading), el('span', total + ' bilgi', 'detail-accordion-count'));
     card.append(summary);
     const body = el('div', null, 'detail-accordion-body');
     if (values.length) {
@@ -343,6 +361,21 @@
       const style = document.createElement('style');
       style.id = 'kp-detail-design';
       style.textContent = `
+        .kp-detail-hero{min-height:250px;background-image:linear-gradient(90deg,#102d68f5 0%,#1555b8dc 55%,#1555b844 100%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 700 300'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%23dceaff'/%3E%3Cstop offset='1' stop-color='%2389b4e8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23g)' d='M0 0h700v300H0z'/%3E%3Cpath fill='%23f3f7ff' d='M180 90h450v190H180z'/%3E%3Cpath fill='%2397b6dc' d='m160 90 245-65 245 65z'/%3E%3Cpath fill='%237d9fc9' d='M200 110h410v170H200z'/%3E%3Cg fill='%23dceaff'%3E%3Cpath d='M220 130h35v48h-35zm60 0h35v48h-35zm60 0h35v48h-35zm60 0h35v48h-35zm60 0h35v48h-35zm60 0h35v48h-35zM220 200h35v48h-35zm60 0h35v48h-35zm60 0h35v48h-35zm60 0h35v48h-35zm60 0h35v48h-35zm60 0h35v48h-35z'/%3E%3C/g%3E%3Cpath fill='%231b3e72' d='M0 265h700v35H0z'/%3E%3C/svg%3E");background-position:center;background-size:cover}
+        .kp-icon-heading{display:flex;align-items:center;gap:11px}
+        .kp-icon{display:inline-grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:11px;background:#e9f0ff;color:#1555c5}
+        .kp-icon svg{width:19px;height:19px}
+        .detail-facts-modern .fact{position:relative;padding-left:54px;min-height:74px}
+        .detail-facts-modern .fact:before{content:"";position:absolute;left:13px;top:17px;width:30px;height:30px;border-radius:50%;background:#e0ebff}
+        .detail-facts-modern .fact:after{content:"";position:absolute;left:22px;top:26px;width:12px;height:12px;border:2px solid #1a58c7;border-radius:3px}
+        .kp-detail-tabs{display:flex;gap:8px;overflow-x:auto;padding:3px 2px 9px;scrollbar-width:none}
+        .kp-detail-tabs a{white-space:nowrap;text-decoration:none;border-radius:30px;padding:11px 16px;background:#e9eefb;color:#162d68;font-size:13px;font-weight:800}
+        .kp-detail-tabs a:first-child{background:#1453c5;color:#fff}
+        .kp-detail-summary{display:flex;align-items:flex-start;gap:15px;background:linear-gradient(100deg,#fff,#f0f5ff);border:1px solid #dfe8ff;border-radius:18px;padding:18px 20px}
+        .kp-detail-summary-icon{display:grid;place-items:center;flex:0 0 44px;height:44px;border-radius:15px;background:#e5efff;color:#1656c5}
+        .kp-detail-summary-icon svg{width:25px;height:25px}
+        .kp-detail-summary h2{margin:0 0 7px;font-size:18px;color:#10265e}
+        .kp-detail-summary p{margin:0;color:#354568;line-height:1.7;font-size:14px}
         body.kp-detail-page{background:#f5f7ff;color:#101d50}
         body.kp-detail-page .page-hero{display:none}
         body.kp-detail-page main.container{max-width:1180px;padding:18px 22px 56px}
@@ -498,6 +531,25 @@
         applicationSection.append(a);
         root.append(applicationSection);
       }
+      const tabDefs = [
+        ['Genel Bilgiler', '.detail-overview'], ['Kadrolar', '[data-kp-section="positions"]'],
+        ['Şartlar', '[data-kp-section="conditions"]'], ['Başvuru', '[data-kp-section="apply"]'], ['Kaynaklar', '[data-kp-section="links"]']
+      ];
+      root.querySelectorAll('.source-detail-card,.dynamic-detail-section').forEach(card => {
+        const h=card.querySelector('summary span:last-of-type, h2');
+        if(!h) return;
+        const k=iconKind(h.textContent);
+        card.dataset.kpSection = k==='positions'?'positions':k==='conditions'?'conditions':k==='apply'?'apply':k==='links'?'links':'other';
+      });
+      const tabs=el('nav',null,'kp-detail-tabs');
+      tabDefs.forEach(([label,selector],index)=>{
+        if(index>0&&!root.querySelector(selector)) return;
+        const a=el('a',label); a.href=selector; a.addEventListener('click',event=>{
+          const target=root.querySelector(selector); if(target){event.preventDefault();target.scrollIntoView({behavior:'smooth',block:'start'});}
+        }); tabs.append(a);
+      });
+      const overview=root.querySelector('.detail-overview');
+      if(overview) overview.insertAdjacentElement('beforebegin',tabs); else root.insertBefore(tabs,root.children[1]||null);
       const back = el('a', '← Güncel ilanlara dön', 'text-link detail-back-link');
       back.href = '/ilanlar/'; root.append(back);
     } catch (error) {
