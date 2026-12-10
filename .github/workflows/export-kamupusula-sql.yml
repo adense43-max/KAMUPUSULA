@@ -1,0 +1,28 @@
+name: Export KamuPusula SQL import
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/app/curated_seed.py"
+      - "scripts/export_curated_seed_sql.py"
+      - ".github/workflows/export-kamupusula-sql.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Generate SQL import
+        run: python scripts/export_curated_seed_sql.py
+      - name: Upload SQL file
+        uses: actions/upload-artifact@v4
+        with:
+          name: kamupusula-sql-import
+          path: curated_listings.sql
+          if-no-files-found: error
+          retention-days: 7
