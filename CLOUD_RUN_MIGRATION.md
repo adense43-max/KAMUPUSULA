@@ -21,11 +21,14 @@ Aşağıdaki sırları mevcut Render ortamındaki **aynı değerlerle** oluştur
 | `kamupusula-admin-token` | Render `KAMUPUSULA_ADMIN_TOKEN` |
 | `kamupusula-session-secret` | Render `KAMUPUSULA_SESSION_SECRET` |
 | `kariyer-ingest-token` | Render `KARIYER_INGEST_TOKEN` |
-| `kariyer-kapisi-feed-url` | Render `KARIYER_KAPISI_FEED_URL` |
+| `kariyer-kapisi-feed-url` *(isteğe bağlı)* | Render `KARIYER_KAPISI_FEED_URL` (yalnızca tanımlıysa) |
 
 **Kritik:** `KAMUPUSULA_SESSION_SECRET` değerini değiştirme. Yönetim panelinde veritabanına şifreli kaydedilmiş sağlayıcı anahtarları bu değerden türetilen anahtarla korunuyor. Farklı bir değer kullanılırsa bu kayıtlı anahtarlar çözülemez.
 
 `KAMU1_BOOTSTRAP_SCAN_ONCE` tek seferlik başlatma işaretidir; yeni ortama kopyalanmamalıdır. İstenirse tarama ayarı, geçiş sonrası ayrıca değerlendirilir.
+
+
+İlk Docker imajı oluşturulurken SEO sayfaları, mevcut Render API'sinden alınan canlı ilanlarla bir kez üretilir. Bu nedenle ilk Cloud Run dağıtımı tamamlanana kadar eski Render API'sini açık tut. Uygulama Cloud Run'da açıldığında ana sayfa ve API aynı alan adından sunulur; oluşturulan canonical/sitemap adresleri dağıtım betiğinin ikinci aşamasında yeni Cloud Run adresine çevrilir.
 
 ## Dağıtım
 
