@@ -20,7 +20,7 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 from pathlib import Path
 from .db import connect, init_db, USE_POSTGRES
-from .curated_seed import seed_curated_listings
+from .curated_seed import seed_curated_listings, LISTINGS
 from .text_cleaning import clean_listing_text
 from .eligibility import evaluate_eligibility
 from .schemas import (EligibilityProfile, ListingCreate, ListingOut, FavoriteOut,
@@ -54,50 +54,49 @@ def require_dev_user_routes():
 
 
 def apply_curated_link_corrections():
-    """Repair a verified source URL in already-seeded public records without duplicating them."""
-    corrections = [{
-        "institution": "Kültür ve Turizm Bakanlığı",
-        "title": "Kültür ve Turizm Bakanlığı 20 Uzman Yardımcısı Alımı 2026",
-        "url": "https://www.resmigazete.gov.tr/eskiler/2026/11/20261124.pdf#page=69",
-    }]
+    """Synchronize verified source links and editorial copy for already-seeded records."""
     changed = 0
     with connect() as db:
-        for correction in corrections:
+        for curated in LISTINGS:
             row = db.execute(
-                "SELECT id,source_details FROM listings WHERE institution=? AND title=? LIMIT 1",
-                (correction["institution"], correction["title"])
+                "SELECT id FROM listings WHERE institution=? AND title=? LIMIT 1",
+                (curated.get("institution"), curated.get("title"))
             ).fetchone()
             if not row:
                 continue
-            details = row["source_details"] or {}
-            if isinstance(details, str):
-                try:
-                    details = json.loads(details)
-                except (TypeError, ValueError):
-                    details = {}
-            if not isinstance(details, dict):
-                details = {}
-            for document in details.get("source_documents") or []:
-                if isinstance(document, dict) and "resm" in str(document.get("label") or "").casefold():
-                    document["url"] = correction["url"]
+            article = curated.get("editorial_article") or {}
+            if not isinstance(article, dict):
+                article = {}
+            article_parts = [str(article.get("intro") or "")]
+            for section in article.get("sections") or []:
+                if isinstance(section, dict):
+                    article_parts.append(str(section.get("heading") or ""))
+                    values = section.get("paragraphs") or []
+                    article_parts.extend([values] if isinstance(values, str) else [str(value) for value in values])
+            word_count = len(" ".join(article_parts).split())
+            source_details = curated.get("source_details") or {}
             if USE_POSTGRES:
                 from psycopg.types.json import Jsonb
-                details_value = Jsonb(details)
+                article_value = Jsonb(article)
+                details_value = Jsonb(source_details)
             else:
-                details_value = json.dumps(details, ensure_ascii=False)
+                article_value = json.dumps(article, ensure_ascii=False)
+                details_value = json.dumps(source_details, ensure_ascii=False)
             db.execute(
-                "UPDATE listings SET source_url=?,pdf_url=?,source_details=? WHERE id=?",
-                (correction["url"], correction["url"], details_value, row["id"])
+                """UPDATE listings SET source_url=?,pdf_url=?,source_details=?,
+                   editorial_article=?,editorial_article_status=?,editorial_article_word_count=?,
+                   seo_title=?,seo_description=?,seo_keywords=? WHERE id=?""",
+                (curated.get("source_url"), curated.get("pdf_url"), details_value,
+                 article_value, curated.get("editorial_article_status") or "ready", word_count,
+                 curated.get("seo_title"), curated.get("seo_description"), curated.get("seo_keywords"),
+                 row["id"])
             )
             db.execute("UPDATE listing_sources SET source_url=? WHERE listing_id=?",
-                       (correction["url"], row["id"]))
-            db.execute("UPDATE listing_ai_sources SET source_url=? WHERE listing_id=?",
-                       (correction["url"], row["id"]))
+                       (curated.get("source_url"), row["id"]))
             changed += 1
     if changed:
-        print(f"[KamuPusula] Düzeltilen resmî kaynak bağlantısı: {changed}.", flush=True)
+        print(f"[KamuPusula] Kaynak ve editoryal kayıtları eşitlendi: {changed}.", flush=True)
     return changed
-
 
 
 @asynccontextmanager
