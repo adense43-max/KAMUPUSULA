@@ -254,8 +254,10 @@ def _detail_to_candidate(url):
             pdf_url = absolute
         if p.hostname.endswith(("ilan.gov.tr", "gov.tr", "bel.tr", "edu.tr")):
             official_links.append({"url": absolute, "label": label.strip() or "Resmî kurum duyurusu"})
+    notice_start = text.casefold().find("ilan metni")
+    notice_text = text[notice_start:] if notice_start >= 0 else text
     source_details = {
-        "sections": [{"title": "MemuRobotu kaynak ilan metni", "content": text[:30000]}],
+        "sections": [{"title": "Resmî ilan metni", "content": notice_text[:30000]}],
         "official_links": official_links,
         "application_links": [],
         "source_page": url,
