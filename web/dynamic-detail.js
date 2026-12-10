@@ -43,13 +43,27 @@
     const d = new Date(String(value).slice(0, 10) + 'T12:00:00+03:00');
     return Number.isNaN(d.getTime()) ? 'Belirtilmemiş' : d.toLocaleDateString('tr-TR');
   };
+  const fieldLabels = {
+    position:'Pozisyon', positions:'Pozisyonlar', title:'Başlık', institution:'Kurum',
+    kpss_min_score:'Asgari KPSS puanı', min_kpss_score:'Asgari KPSS puanı',
+    minimum_kpss_score:'Asgari KPSS puanı', kpss_score_types:'KPSS puan türü',
+    kpss_score_type:'KPSS puan türü', education_levels:'Öğrenim düzeyi',
+    education_level:'Öğrenim düzeyi', department:'Mezuniyet alanı / bölümü',
+    departments:'Mezuniyet alanı / bölümleri', vacancy_count:'Kontenjan',
+    city:'Görev yeri', recruitment_type:'Alım türü', age_min:'En az yaş',
+    age_max:'En fazla yaş', application_start_date:'Başvuru başlangıcı',
+    application_end_date:'Son başvuru tarihi', required_documents:'Gerekli belgeler',
+    special_conditions:'Özel şartlar', description:'Açıklama', work_type:'Çalışma şekli'
+  };
+  const humanizeKey = key => fieldLabels[String(key).toLocaleLowerCase('en-US')]
+    || String(key).replace(/_/g, ' ').replace(/\\b\\w/g, c => c.toLocaleUpperCase('tr-TR'));
   const displayValue = value => {
     if (value == null || value === '') return '';
     if (Array.isArray(value)) return value.map(displayValue).filter(Boolean).join(', ');
     if (typeof value === 'object') {
       return Object.entries(value).map(([key, part]) => {
         const text = displayValue(part);
-        return text ? key.replace(/_/g, ' ') + ': ' + text : '';
+        return text ? humanizeKey(key) + ': ' + text : '';
       }).filter(Boolean).join(' · ');
     }
     return String(value).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
