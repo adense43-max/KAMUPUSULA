@@ -1739,7 +1739,7 @@ def main():
     dynamic_detail_body = page_hero("İlan detayları", "İlanın güncel bilgileri ve resmî başvuru kaynakları.", "/ilan-detay/", "İlan detayı")
     dynamic_detail_body += '<main class="container"><article class="detail-panel" id="dynamic-detail"><p>İlan bilgileri yükleniyor…</p></article></main>'
     dynamic_detail_page = shell("İlan detayları | KamuPusula", "Kamu personel ilanı ayrıntıları ve resmî başvuru bağlantıları.", "/ilan-detay/", dynamic_detail_body, "ilanlar", "noindex,follow", ads_enabled=False)
-    dynamic_detail_page = dynamic_detail_page.replace("</body>", '<script defer src="/assets/dynamic-detail.js" data-api="'+esc(API)+'"></script><script defer src="/assets/comments.js" data-api="'+esc(API)+'"></script></body>', 1)
+    dynamic_detail_page = dynamic_detail_page.replace("</body>", '<script defer src="/assets/dynamic-detail.js?v=20261210-2" data-api="'+esc(API)+'" onerror="var r=document.getElementById(\\'dynamic-detail\\');if(r)r.textContent=\\'İlan detay dosyası yüklenemedi. Sayfayı yenileyerek tekrar deneyin.\\'"></script><script defer src="/assets/comments.js" data-api="'+esc(API)+'"></script><script>setTimeout(function(){var r=document.getElementById("dynamic-detail");if(r&&/yükleniyor|alınıyor/i.test(r.textContent)){r.textContent="İlan detayları başlatılamadı. İnternet bağlantısını kontrol edip sayfayı yenileyin."; }},20000);</script></body>', 1)
     (OUT/"ilan-detay"/"index.html").parent.mkdir(parents=True, exist_ok=True)
     (OUT/"ilan-detay"/"index.html").write_text(dynamic_detail_page, encoding="utf-8")
 
