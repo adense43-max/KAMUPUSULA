@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 
 from .db import connect, USE_POSTGRES
 
-SEED_KEY = "curated-listings-2026-12-10-v15"
+SEED_KEY = "curated-listings-2026-12-10-v16"
 
 KARIYER_URL = "https://kariyerkapisi.gov.tr/isealim"
 
@@ -625,10 +625,24 @@ def seed_curated_listings() -> dict[str, int | bool]:
         inserted = 0
         now = datetime.now(timezone.utc).isoformat()
         for item in LISTINGS:
-            existing = db.execute(
-                "SELECT id, source_details FROM listings WHERE source_url=? OR (institution=? AND title=?) LIMIT 1",
-                (item["source_url"], item["institution"], item["title"])
-            ).fetchone()
+            # Generic portal homepages are shared by many unrelated notices;
+            # matching them as unique source URLs would silently discard valid listings.
+            generic_source_urls = {
+                "https://www.resmigazete.gov.tr/",
+                "https://kariyerkapisi.gov.tr/isealim",
+                "https://esube.iskur.gov.tr/",
+                "https://kariyer.ibb.istanbul/",
+            }
+            if item["source_url"].rstrip("/") + "/" in generic_source_urls:
+                existing = db.execute(
+                    "SELECT id, source_details FROM listings WHERE institution=? AND title=? LIMIT 1",
+                    (item["institution"], item["title"])
+                ).fetchone()
+            else:
+                existing = db.execute(
+                    "SELECT id, source_details FROM listings WHERE source_url=? OR (institution=? AND title=?) LIMIT 1",
+                    (item["source_url"], item["institution"], item["title"])
+                ).fetchone()
             if existing:
                 # Keep the existing listing (no duplicate), but enrich it with the
                 # verified institution logo when the curated review has one.
