@@ -485,10 +485,30 @@ def seed_curated_listings() -> dict[str, int | bool]:
         now = datetime.now(timezone.utc).isoformat()
         for item in LISTINGS:
             existing = db.execute(
-                "SELECT id FROM listings WHERE source_url=? OR (institution=? AND title=?) LIMIT 1",
+                "SELECT id, source_details FROM listings WHERE source_url=? OR (institution=? AND title=?) LIMIT 1",
                 (item["source_url"], item["institution"], item["title"])
             ).fetchone()
             if existing:
+                # Keep the existing listing (no duplicate), but enrich it with the
+                # verified institution logo when the curated review has one.
+                logo_url = (item.get("source_details") or {}).get("institution_logo_url")
+                if logo_url:
+                    current_details = existing["source_details"] or {}
+                    if isinstance(current_details, str):
+                        try:
+                            current_details = json.loads(current_details)
+                        except (TypeError, ValueError):
+                            current_details = {}
+                    current_details = dict(current_details) if isinstance(current_details, dict) else {}
+                    if not current_details.get("institution_logo_url"):
+                        current_details["institution_logo_url"] = logo_url
+                        current_details["institution_logo_source"] = (item.get("source_details") or {}).get("institution_logo_source", "")
+                        if USE_POSTGRES:
+                            from psycopg.types.json import Jsonb
+                            details_value = Jsonb(current_details)
+                        else:
+                            details_value = json.dumps(current_details, ensure_ascii=False)
+                        db.execute("UPDATE listings SET source_details=? WHERE id=?", (details_value, existing["id"]))
                 continue
 
             rules = item["eligibility_rules"]
