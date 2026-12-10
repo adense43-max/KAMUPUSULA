@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 
 from .db import connect, USE_POSTGRES
 
-SEED_KEY = "curated-listings-2026-12-10-v7"
+SEED_KEY = "curated-listings-2026-12-10-v8"
 
 KARIYER_URL = "https://kariyerkapisi.gov.tr/isealim"
 
