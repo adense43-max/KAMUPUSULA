@@ -4,12 +4,29 @@
     "institution": "Munzur Üniversitesi Rektörlüğü",
     "description": "9 Aralık 2026 tarihinde yayımlanan 4-B sözleşmeli personel alımı. Toplam 10 kişi alınacaktır: mühendis, şoför, destek personeli ve tekniker pozisyonları. Lisans, ön lisans ve ortaöğretim düzeyleri için ilgili 2026 KPSS B grubu P3, P93 ve P94 puanları esas alınır. Başvurular Kariyer Kapısı üzerinden yapılır; Aday Başvuru Bilgileri belgesinin ayrıca üniversiteye teslim edilmesi gerekir. Son başvuru 23.12.2026 saat 13:00.",
     "source_url": "https://kadroatlasi.com.tr/ilan/munzur-universitesi-2026-12-09-1ddda5",
-    "last_checked_at": "2026-12-11T00:00:00+03:00",
+    "last_checked_at": "2026-12-11T16:00:00+03:00",
     "deadline": "2026-12-23",
     "application_start_date": "2026-12-09",
     "application_end_date": "2026-12-23",
-    "positions": ["Mühendis", "Şoför", "Destek Personeli", "Tekniker"],
-    "eligibility_rules": {"kpss_required": true, "score_types": ["P3", "P93", "P94"], "education_levels": ["Lisans", "Ön lisans", "Ortaöğretim"]},
+    "positions": [
+      "Mühendis",
+      "Şoför",
+      "Destek Personeli",
+      "Tekniker"
+    ],
+    "eligibility_rules": {
+      "kpss_required": true,
+      "score_types": [
+        "P3",
+        "P93",
+        "P94"
+      ],
+      "education_levels": [
+        "Lisans",
+        "Ön lisans",
+        "Ortaöğretim"
+      ]
+    },
     "city": "Tunceli",
     "institution_type": "Üniversite",
     "recruitment_type": "Sözleşmeli Personel",
@@ -21,12 +38,24 @@
     "institution": "Bursa Teknik Üniversitesi Rektörlüğü",
     "description": "7 Aralık 2026 tarihli, 2026/3-1 ilan numaralı alım. Ortaöğretim (lise ve dengi) mezunu 2 sözleşmeli destek personeli alınacaktır. 2026 KPSS P94 puanından en az 70 puan şartı belirtilmiştir. Başvurular 10.12.2026 tarihinde başlamış olup 28.12.2026 saat 13:00'te sona erer.",
     "source_url": "https://kadroatlasi.com.tr/ilan/bursa-teknik-universitesi-2026-12-07-821e19",
-    "last_checked_at": "2026-12-11T00:00:00+03:00",
+    "last_checked_at": "2026-12-11T16:00:00+03:00",
     "deadline": "2026-12-28",
     "application_start_date": "2026-12-10",
     "application_end_date": "2026-12-28",
-    "positions": ["Destek Personeli"],
-    "eligibility_rules": {"kpss_required": true, "score_types": ["P94"], "minimum_score": 70, "education_levels": ["Ortaöğretim"], "age_minimum": 18},
+    "positions": [
+      "Destek Personeli"
+    ],
+    "eligibility_rules": {
+      "kpss_required": true,
+      "score_types": [
+        "P94"
+      ],
+      "minimum_score": 70,
+      "education_levels": [
+        "Ortaöğretim"
+      ],
+      "age_minimum": 18
+    },
     "city": "Bursa",
     "institution_type": "Üniversite",
     "recruitment_type": "Sözleşmeli Personel",
@@ -38,12 +67,24 @@
     "institution": "TCDD İşletmesi Genel Müdürlüğü",
     "description": "8 Aralık 2026 tarihli Resmî Gazete ilanı. TCDD Teftiş Kurulu Başkanlığında görevlendirilmek üzere 3 müfettiş yardımcısı alınacaktır. Hukuk, Siyasal, İktisat, İşletme veya İİBF ve denkliği kabul edilen en az dört yıllık fakülte mezuniyeti; 2025 veya 2026 KPSS A Grubu P48 puan türünden en az 70 puan şartı vardır. 01.01.2027 itibarıyla 35 yaşını doldurmamış olmak gerekir. Son başvuru 08.01.2027; yazılı sınav 24.01.2027.",
     "source_url": "https://kadroatlasi.com.tr/ilan/tcdd-isletmesi-genel-mudurlugu-2026-12-08-rg12701",
-    "last_checked_at": "2026-12-11T00:00:00+03:00",
+    "last_checked_at": "2026-12-11T16:00:00+03:00",
     "deadline": "2027-01-08",
     "application_start_date": "2026-12-09",
     "application_end_date": "2027-01-08",
-    "positions": ["Müfettiş Yardımcısı"],
-    "eligibility_rules": {"kpss_required": true, "score_types": ["P48"], "minimum_score": 70, "education_levels": ["Lisans"], "age_maximum": 34},
+    "positions": [
+      "Müfettiş Yardımcısı"
+    ],
+    "eligibility_rules": {
+      "kpss_required": true,
+      "score_types": [
+        "P48"
+      ],
+      "minimum_score": 70,
+      "education_levels": [
+        "Lisans"
+      ],
+      "age_maximum": 34
+    },
     "city": "Ankara",
     "institution_type": "Kamu Kurumu",
     "recruitment_type": "Memur Alımı",
@@ -55,12 +96,29 @@
     "institution": "Karayolları Genel Müdürlüğü",
     "description": "3 Aralık 2026 tarihli Kariyer Kapısı ilanı. Merkez ve taşra teşkilatında toplam 14 sözleşmeli personel alınacaktır: 2 elektrik-elektronik mühendisi, 4 inşaat mühendisi, 2 harita mühendisi, 1 makine mühendisi, 1 inşaat teknikeri ve 4 büro personeli. Lisans mezunları için KPSS P3, ön lisans mezunları için P93 puanları esas alınır. Başvurular Kariyer Kapısı üzerinden 17.12.2026 saat 23:59'a kadar yapılır.",
     "source_url": "https://kadroatlasi.com.tr/ilan/karayollari-genel-mudurlugu-2026-12-02-8b27a0",
-    "last_checked_at": "2026-12-11T00:00:00+03:00",
+    "last_checked_at": "2026-12-11T16:00:00+03:00",
     "deadline": "2026-12-17",
     "application_start_date": "2026-12-03",
     "application_end_date": "2026-12-17",
-    "positions": ["Elektrik-Elektronik Mühendisi", "İnşaat Mühendisi", "Harita Mühendisi", "Makine Mühendisi", "İnşaat Teknikeri", "Büro Personeli"],
-    "eligibility_rules": {"kpss_required": true, "score_types": ["P3", "P93"], "education_levels": ["Lisans", "Ön lisans"]},
+    "positions": [
+      "Elektrik-Elektronik Mühendisi",
+      "İnşaat Mühendisi",
+      "Harita Mühendisi",
+      "Makine Mühendisi",
+      "İnşaat Teknikeri",
+      "Büro Personeli"
+    ],
+    "eligibility_rules": {
+      "kpss_required": true,
+      "score_types": [
+        "P3",
+        "P93"
+      ],
+      "education_levels": [
+        "Lisans",
+        "Ön lisans"
+      ]
+    },
     "institution_type": "Genel Müdürlük",
     "recruitment_type": "Sözleşmeli Personel",
     "vacancy_count": 14,
