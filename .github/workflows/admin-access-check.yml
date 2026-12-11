@@ -1,0 +1,36 @@
+name: KamuPusula admin access check
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/admin-access-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify old production API admin access
+        env:
+          ADMIN_TOKEN: ${{ secrets.KAMUPUSULA_ADMIN_TOKEN }}
+        shell: bash
+        run: |
+          set +x
+          if [ -z "$ADMIN_TOKEN" ]; then
+            echo "ADMIN_SECRET_MISSING"
+            exit 1
+          fi
+          code=$(curl --silent --show-error --output /tmp/admin-check.json --write-out "%{http_code}" \
+            --header "x-admin-token: $ADMIN_TOKEN" \
+            "https://kamupusula-api.onrender.com/admin/dashboard/stats")
+          unset ADMIN_TOKEN
+          if [ "$code" != "200" ]; then
+            echo "ADMIN_ACCESS_FAILED_HTTP_$code"
+            exit 1
+          fi
+          echo "ADMIN_ACCESS_OK"
