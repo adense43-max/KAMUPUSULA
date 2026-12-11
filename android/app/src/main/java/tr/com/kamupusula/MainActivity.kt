@@ -106,10 +106,11 @@ import java.net.URI
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
+private data class OfficialSourceLink(val url: String, val name: String)
 private data class JobListing(
     val id: Int, val institution: String, val title: String, val description: String, val aiReadableContent: String?,
     val deadline: String?, val announcementStartDate: String?, val applicationStartDate: String?, val applicationEndDate: String?,
-    val positions: List<String>, val sourceUrl: String, val lastCheckedAt: String,
+    val positions: List<String>, val sourceUrl: String, val officialSourceLinks: List<OfficialSourceLink>, val lastCheckedAt: String,
     val recruitmentType: String?, val vacancyCount: Int?, val applicationMethod: String?, val pdfUrl: String?,
     val city: String?, val institutionType: String?,
     val allowedEducation: List<String>, val allowedDepartments: List<String>, val allowedKpssTypes: List<String>, val minKpssScore: Double?,
@@ -486,6 +487,28 @@ private fun jsonStringList(json: JSONObject?, key: String): List<String> {
     return buildList { for (i in 0 until array.length()) add(array.optString(i)) }
 }
 
+private fun isOfficialGovernmentSource(rawUrl: String): Boolean {
+    return runCatching {
+        val uri = Uri.parse(rawUrl)
+        val host = (uri.host ?: "").lowercase().removePrefix("www.")
+        uri.scheme == "https" && listOf("gov.tr", "edu.tr", "bel.tr", "k12.tr")
+            .any { host == it || host.endsWith(".$it") }
+    }.getOrDefault(false)
+}
+
+private fun parseOfficialSourceLinks(item: JSONObject): List<OfficialSourceLink> {
+    val array = item.optJSONArray("source_links") ?: return emptyList()
+    val found = linkedMapOf<String, OfficialSourceLink>()
+    for (index in 0 until array.length()) {
+        val entry = array.optJSONObject(index) ?: continue
+        val url = entry.optString("source_url").takeIf { it.isNotBlank() && it != "null" } ?: continue
+        if (isOfficialGovernmentSource(url)) {
+            found[url] = OfficialSourceLink(url, entry.optString("source_name").takeIf { it.isNotBlank() && it != "null" } ?: "Resmî kurum duyurusu")
+        }
+    }
+    return found.values.toList()
+}
+
 private fun parseMinimumKpssScore(rules: JSONObject?): Double? {
     if (rules == null) return null
     for (key in listOf("kpss_min_score", "minimum_kpss_score")) {
@@ -531,6 +554,7 @@ private suspend fun fetchListings(query: String): ListingState = withContext(Dis
                     item.optString("application_end_date").takeIf { it.isNotBlank() && it != "null" },
                     item.optJSONArray("positions")?.let { array -> buildList { for (index in 0 until array.length()) add(array.optString(index)) } } ?: emptyList(),
                     item.optString("source_url", ""),
+                    parseOfficialSourceLinks(item),
                     item.optString("last_checked_at", ""),
                     item.optString("recruitment_type").takeIf { it.isNotBlank() && it != "null" },
                     item.optInt("vacancy_count").takeIf { it > 0 },
@@ -706,6 +730,18 @@ private fun KamuPusulaApp() {
             }
         }) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF2F8))
+                ) {
+                    Text(
+                        "KamuPusula bağımsız bir bilgilendirme uygulamasıdır; hiçbir devlet kurumunu temsil etmez ve resmî devlet hizmeti sunmaz. Başvuru için ilgili kurumun resmî duyurusunu esas alın.",
+                        modifier = Modifier.padding(12.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF18354D)
+                    )
+                }
                 if (onboardingStep >= 0) {
                     OnboardingFlow(step=onboardingStep, education=onboardingEducation, onEducation={onboardingEducation=it}, kpssType=onboardingKpss, onKpssType={onboardingKpss=it}, score=onboardingScore, onScore={onboardingScore=it}, cities=onboardingCities, onCities={onboardingCities=it}, interests=onboardingInterests, onInterests={onboardingInterests=it}, onNext={ next -> if(next<0){onboardingStep=-1;prefs.edit().putBoolean("onboarding_complete",true).apply()} else onboardingStep=next }, onFinish={ education=onboardingEducation;kpssType=onboardingKpss;kpssScore=onboardingScore;city=onboardingCities.joinToString(", ");prefs.edit().putString("profile_education",onboardingEducation).putString("profile_kpss_type",onboardingKpss).putString("profile_kpss_score",onboardingScore).putString("profile_city",city).putBoolean("profile_completed",true).putBoolean("onboarding_complete",true).apply();onboardingStep=-1 })
                 } else if (selected != null) {
@@ -1006,6 +1042,17 @@ private fun KamuPusulaApp() {
                             Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)){Text("Karanlık mod",fontWeight=FontWeight.Bold);Text("Düşük ışıkta daha rahat kullanım.",style=MaterialTheme.typography.bodySmall,color=muted)}
                                 Switch(checked=darkMode,onCheckedChange={darkMode=it;prefs.edit().putBoolean("dark_mode",it).apply()})
+                            }
+                        }
+                        Card(Modifier.fillMaxWidth(), shape=RoundedCornerShape(16.dp), colors=CardDefaults.cardColors(containerColor=pale)) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                Text("KamuPusula hakkında", style=MaterialTheme.typography.titleMedium, fontWeight=FontWeight.Bold, color=brandDark)
+                                Text("KamuPusula bağımsız bir bilgilendirme ve ilan takip uygulamasıdır. Herhangi bir devlet kurumunu, bakanlığı veya belediyeyi temsil etmez. Resmî devlet hizmeti sunmaz, başvuru kabul etmez ve kamu kurumlarıyla resmî bağlantısı veya ortaklığı bulunmaz.", style=MaterialTheme.typography.bodySmall, color=ink)
+                                Text("İlanlar keşif amacıyla listelenir. Başvuru şartları, tarihler ve güncellik için ilgili kurumun kendi resmî duyurusu esas alınmalıdır.", style=MaterialTheme.typography.bodySmall, color=ink)
+                                Text("Resmî bilgi kaynakları", fontWeight=FontWeight.Bold, color=brandDark)
+                                TextButton(onClick={runCatching { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://kariyerkapisi.gov.tr/isealim"))) }}) { Text("Kariyer Kapısı – Resmî ilanlar ↗") }
+                                TextButton(onClick={runCatching { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://www.osym.gov.tr/"))) }}) { Text("ÖSYM – Resmî duyurular ↗") }
+                                Text("Diğer ilanlarda ilgili kamu kurumunun kendi resmî internet sitesi kaynak alınır.", style=MaterialTheme.typography.bodySmall, color=muted)
                             }
                         }
                         OutlinedButton(onClick={confirmClear=true},modifier=Modifier.fillMaxWidth()){Text("Cihazımdaki verileri sil")}
@@ -1493,11 +1540,37 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } ?: Text("Bu ilan için doğrulanmış doğrudan başvuru bağlantısı bulunamadı. Kaynak ilanı inceleyin.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedButton(onClick = {
-            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(listing.sourceUrl))) }
-                .onFailure { Toast.makeText(context, "Kaynak bağlantısı açılamadı.", Toast.LENGTH_SHORT).show() }
-        }, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
-            Text("Kaynak ilanı incele")
+        Text("Resmî kurum kaynakları", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        if (listing.officialSourceLinks.isNotEmpty()) {
+            listing.officialSourceLinks.forEach { official ->
+                OutlinedButton(
+                    onClick = {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(official.url))) }
+                            .onFailure { Toast.makeText(context, "Resmî kaynak bağlantısı açılamadı.", Toast.LENGTH_SHORT).show() }
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)
+                ) {
+                    Text(official.name + " · Resmî duyuruyu aç ↗")
+                }
+            }
+        } else {
+            Text(
+                "Bu ilan için doğrudan resmî kurum bağlantısı sistemde bulunamadı. Başvuru yapmadan önce ilgili kurumun kendi internet sitesindeki güncel duyuruyu doğrulayın.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+        val sourceIsOfficial = isOfficialGovernmentSource(listing.sourceUrl)
+        if (listing.sourceUrl.isNotBlank()) {
+            OutlinedButton(
+                onClick = {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(listing.sourceUrl))) }
+                        .onFailure { Toast.makeText(context, "Kaynak bağlantısı açılamadı.", Toast.LENGTH_SHORT).show() }
+                },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)
+            ) {
+                Text(if (sourceIsOfficial) "İlanın resmî kaynak sayfasını aç ↗" else "İlanın keşif kaynağını aç (resmî değildir) ↗")
+            }
         }
         val key = listing.id.toString()
         val favorites = localPrefs.getStringSet("favorite_ids", emptySet()) ?: emptySet()
