@@ -1661,7 +1661,7 @@ def main():
     </main>'''
     home = home.replace('      <div class="home-layout">', homepage_experience_panel(jobs) + '\n      <div class="home-layout">', 1)
     home = home.replace('      <section class="cta-band">', news_home_section + '\n      <section class="cta-band">', 1)
-    home_page = shell("KamuPusula | Güncel Kamu Personel ve Memur İlanları","Türkiye'deki güncel kamu personel alımı, memur, sözleşmeli personel ve kamu iş ilanlarını kurum, şehir ve alım türüne göre keşfedin.","/",home)
+    home_page = shell("KamuPusula | Güncel Kamu Personel ve Memur İlanları","KamuPusula bağımsız bir ilan takip platformudur; devlet kurumu değildir ve resmî hizmet sunmaz. Kamu personel ilanlarını keşfedin, başvuru için ilgili kurumun resmî duyurusunu kontrol edin.","/",home)
     home_editorial_css = r"""
 <style id="kamupusula-editorial-home">
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap');
