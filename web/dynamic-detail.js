@@ -98,6 +98,14 @@
     try { const u = new URL(String(value || '')); return u.protocol === 'https:' ? u.href : ''; }
     catch (_) { return ''; }
   };
+  const officialInstitutionUrl = value => {
+    const url = safeHttps(value);
+    if (!url) return '';
+    try {
+      const host = new URL(url).hostname.toLowerCase().replace(/^www\\./, '');
+      return ['gov.tr', 'edu.tr', 'bel.tr', 'k12.tr'].some(domain => host === domain || host.endsWith('.' + domain)) ? url : '';
+    } catch (_) { return ''; }
+  };
   function section(heading, content) {
     const wrap = el('details', null, 'dynamic-detail-section detail-content-card detail-accordion');
     const summary = el('summary', null, 'detail-accordion-summary');
@@ -311,7 +319,7 @@
     if(end)guide.append(el('p','Son başvuru tarihi: '+date(end)+'.'));
     if(!start&&!end)guide.append(el('p','Başvuru tarihleri bu kayıtta net olarak bulunmuyor; resmî duyurudan kontrol edin.'));
     const appLinks=Array.isArray(sourceDetails.application_links)?sourceDetails.application_links:[];
-    const appUrl=appLinks.map(link=>safeHttps(link&&link.url)).find(Boolean)||safeHttps(item.application_method);
+    const appUrl=appLinks.map(link=>officialInstitutionUrl(link&&link.url)).find(Boolean)||officialInstitutionUrl(item.application_method);
     if(appUrl)guide.append(el('p','Başvuru işlemini kurumun başvuru sisteminden tamamlayın. Başvuru sonunda oluşan onay veya başvuru numarasını saklayın.'));
     else guide.append(el('p','Başvuru kanalını ve başvuru adımlarını resmî duyurudan doğrulayın.'));
     guide.append(el('h3','Başvurmadan önce kontrol edin'));
@@ -506,7 +514,7 @@
         factsWrap.append(el('h2', 'İlan özeti'));
         factsWrap.append(grid);
         const applicationLinks = Array.isArray(sourceDetails.application_links) ? sourceDetails.application_links : [];
-        const primaryApplicationUrl = applicationLinks.map(link => safeHttps(link && link.url)).find(Boolean) || safeHttps(item.application_method);
+        const primaryApplicationUrl = applicationLinks.map(link => officialInstitutionUrl(link && link.url)).find(Boolean) || officialInstitutionUrl(item.application_method);
         if (primaryApplicationUrl) {
           const action = el('div', null, 'detail-overview-application');
           const link = el('a', 'Başvuru yap →', 'button-primary');
@@ -550,12 +558,12 @@
         const isApplicationSection = /nasıl\s+başvurulur|başvuru\s+(?:yöntemi|şekli|adresi|bilgileri)/i.test(title);
         sourceCard(title, isApplicationSection ? cleanApplicationSteps(sectionContent) : sectionContent);
       });
-      const applicationUrls = new Set((Array.isArray(sourceDetails.application_links) ? sourceDetails.application_links : []).map(link => safeHttps(link && link.url)).filter(Boolean));
-      const otherOfficialLinks = (Array.isArray(sourceDetails.official_links) ? sourceDetails.official_links : []).filter(link => !applicationUrls.has(safeHttps(link && link.url)));
+      const applicationUrls = new Set((Array.isArray(sourceDetails.application_links) ? sourceDetails.application_links : []).map(link => officialInstitutionUrl(link && link.url)).filter(Boolean));
+      const otherOfficialLinks = (Array.isArray(sourceDetails.official_links) ? sourceDetails.official_links : []).filter(link => officialInstitutionUrl(link && link.url) && !applicationUrls.has(officialInstitutionUrl(link && link.url)));
       sourceCard('Kurum ve duyuru bağlantıları', [], otherOfficialLinks);
       if (item.ai_readable_content && !sourceSections.length && !item.requirements) sourceCard('Kaynak ilanın tam metni', item.ai_readable_content);
       const applicationText = displayValue(item.application_method);
-      const application = safeHttps(item.application_method);
+      const application = officialInstitutionUrl(item.application_method);
       if (applicationText && !application && !sourceSections.some(s => /başvur/i.test(String(s && s.title || '')))) {
         sourceCard('Başvuru yöntemi', applicationText);
       }
