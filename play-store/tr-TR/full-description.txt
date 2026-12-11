@@ -1,0 +1,28 @@
+KamuPusula, Türkiye'deki kamu personel alımı ve memur ilanlarını takip etmenize yardımcı olan bağımsız bir bilgilendirme uygulamasıdır.
+
+ÖNEMLİ BİLGİLENDİRME
+KamuPusula herhangi bir devlet kurumu, bakanlık, belediye veya kamu kuruluşu tarafından işletilmemektedir. Herhangi bir devlet kurumunu temsil etmez. Resmî devlet hizmeti sunmaz, başvuru kabul etmez ve kamu kurumlarıyla resmî bağlantısı veya kurumsal ortaklığı bulunmaz.
+
+UYGULAMA ÖZELLİKLERİ
+• Kamu personel alım ilanlarını görüntüleme
+• Yeni yayımlanan ilanları takip etme
+• Şehre ve eğitim düzeyine göre filtreleme
+• KPSS puan türü ve puan şartlarına göre arama
+• İlanların başvuru tarihlerini ve şartlarını inceleme
+• Kişisel kriterlere göre ilanları keşfetme
+• İlan detaylarında mevcut kaynak bağlantılarına ulaşma
+
+BİLGİ KAYNAKLARI
+İlan keşfi ve bilgilendirme amacıyla MemuRobotu ilan listesi, Kariyer Kapısı ve kamu kurumlarının yayımladığı duyurulardan yararlanılır. Üçüncü taraf ilan siteleri devletin resmî kaynağı değildir.
+
+Resmî bilgi ve doğrulama kaynakları:
+• Kariyer Kapısı: https://kariyerkapisi.gov.tr/isealim
+• ÖSYM: https://www.osym.gov.tr/
+• İlgili kamu kurumlarının kendi resmî internet siteleri ve duyuruları.
+
+Her ilanın detayında sistemde mevcut olan orijinal kaynak bağlantıları gösterilir. Doğrudan resmî kurum bağlantısı bulunmayan ilanlarda başvuru öncesinde ilgili kurumun resmî duyurusunu kendiniz kontrol etmeniz gerekir.
+
+BAŞVURU VE SORUMLULUK
+KamuPusula üzerinden doğrudan kamu personeli başvurusu yapılmaz. Başvurular yalnızca ilgili kamu kurumunun veya yetkili resmî başvuru sisteminin internet sitesi üzerinden gerçekleştirilir.
+
+İlan bilgilerinin güncelliği, başvuru koşulları ve son tarihler konusunda ilgili kurumun yayımladığı en güncel duyuru esas alınmalıdır. KamuPusula atama, işe alım veya başvuru garantisi vermez.
