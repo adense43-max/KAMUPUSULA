@@ -2063,8 +2063,8 @@ paginateHome();refresh();setInterval(refresh,20000);document.addEventListener('v
                     bits.append("<li><b>"+label+":</b> "+esc("; ".join(map(str,vals)))+"</li>")
             if bits: rules_html='<h2 id="live-rules-heading">Yapılandırılmış başvuru koşulları</h2><ul id="live-rules-list">'+"".join(bits)+"</ul><p>Bu alanlar resmî duyuru metninden yapılandırılmıştır. İlanın bütün özel şartları için resmî metni okuyun.</p>"
         application = str(j.get("application_method") or "").strip()
-        application_url = safe_http_url(application)
-        application_markup = ('<h2>Başvuru sistemi</h2><p><a class="button-primary" href="'+esc(application_url)+'" target="_blank" rel="noopener noreferrer">Doğrudan başvuru portalına git →</a></p>') if application_url else (('<h2>Başvuru yöntemi</h2>'+paragraphs(application)) if application else '')
+        application_url = safe_http_url(application) if job_source_is_official(application) else ""
+        application_markup = ('<h2>Resmî başvuru sistemi</h2><p><a class="button-primary" href="'+esc(application_url)+'" target="_blank" rel="noopener noreferrer">Resmî başvuru sayfasına git →</a></p>') if application_url else (('<h2>Başvuru yöntemi</h2>'+paragraphs(application)) if application else '<p>Doğrudan resmî başvuru bağlantısı doğrulanamadı. Başvuru için ilgili kurumun kendi resmî duyurusunu kullanın.</p>')
         application_markup = '<div id="live-application-method">'+application_markup+'</div>'
         pdf = safe_http_url(j.get("pdf_url"))
         source_items = official_links[:8]
