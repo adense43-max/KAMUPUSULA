@@ -8,14 +8,18 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   import:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
-      - name: Import new, non-expired listings into the existing production API
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Diagnose API and import approved listings
+        id: importer
         env:
           ADMIN_TOKEN: ${{ secrets.KAMUPUSULA_ADMIN_TOKEN }}
           API_BASE: https://kamupusula-api.onrender.com
@@ -26,54 +30,86 @@ jobs:
           from zoneinfo import ZoneInfo
 
           token = os.environ.get("ADMIN_TOKEN", "")
-          if not token:
-              print("ADMIN_SECRET_MISSING")
-              sys.exit(1)
-
-          headers = {"x-admin-token": token, "Accept": "application/json"}
           base = os.environ["API_BASE"].rstrip("/")
-          def request(path, method="GET", payload=None):
+          result = {"status": "failed", "stage": "startup", "added": 0, "duplicates": 0, "expired": 0}
+          def save():
+              with open("data/import-result.json", "w", encoding="utf-8") as f:
+                  json.dump(result, f, ensure_ascii=False, indent=2)
+          def call(path, method="GET", payload=None, auth=True):
               data = None if payload is None else json.dumps(payload, ensure_ascii=False).encode()
-              h = dict(headers)
-              if data is not None: h["Content-Type"] = "application/json"
-              req = urllib.request.Request(base + path, data=data, headers=h, method=method)
-              with urllib.request.urlopen(req, timeout=25) as res:
-                  raw = res.read().decode("utf-8")
-                  return res.status, json.loads(raw) if raw else None
+              headers = {"Accept": "application/json"}
+              if auth and token:
+                  headers["x-admin-token"] = token
+              if data is not None:
+                  headers["Content-Type"] = "application/json"
+              req = urllib.request.Request(base + path, data=data, headers=headers, method=method)
+              try:
+                  with urllib.request.urlopen(req, timeout=45) as response:
+                      raw = response.read().decode("utf-8")
+                      return response.status, json.loads(raw) if raw else None
+              except urllib.error.HTTPError as e:
+                  body = e.read().decode("utf-8", "replace")[:500].replace(token, "[REDACTED]") if token else e.read().decode("utf-8", "replace")[:500]
+                  raise RuntimeError(f"HTTP_{e.code}: {body}")
+              except Exception as e:
+                  raise RuntimeError(type(e).__name__ + ": " + str(e)[:250])
 
           try:
-              status, existing = request("/admin/listings?limit=5000")
-              if status != 200 or not isinstance(existing, list):
-                  raise RuntimeError("ADMIN_LISTINGS_READ_FAILED")
+              result["stage"] = "health"
+              health_code, health = call("/health", auth=False)
+              result["health_http"] = health_code
+              result["health"] = health
+              if not token:
+                  raise RuntimeError("ADMIN_SECRET_MISSING_IN_GITHUB_ACTIONS")
+              result["stage"] = "admin_auth_and_read"
+              read_code, existing = call("/admin/listings?limit=5000")
+              result["admin_list_http"] = read_code
+              if not isinstance(existing, list):
+                  raise RuntimeError("ADMIN_LISTINGS_RESPONSE_NOT_A_LIST")
+              result["existing_count"] = len(existing)
               with open("data/approved-listings.json", encoding="utf-8") as f:
                   batch = json.load(f)
+              result["batch_count"] = len(batch)
               today = datetime.now(ZoneInfo("Europe/Istanbul")).date()
               def norm(v):
-                  s = unicodedata.normalize("NFKD", str(v or "").casefold())
-                  return "".join(c for c in s if not unicodedata.combining(c)).strip()
+                  value = unicodedata.normalize("NFKD", str(v or "").casefold())
+                  return "".join(c for c in value if not unicodedata.combining(c)).strip()
               known = {(norm(x.get("title")), norm(x.get("institution"))) for x in existing}
-              added = skipped = expired = 0
               for item in batch:
                   deadline = item.get("deadline")
                   if deadline and date.fromisoformat(deadline[:10]) < today:
-                      expired += 1
+                      result["expired"] += 1
                       continue
                   key = (norm(item.get("title")), norm(item.get("institution")))
                   if key in known:
-                      skipped += 1
+                      result["duplicates"] += 1
                       continue
-                  code, created = request("/admin/listings", "POST", item)
+                  result["stage"] = "insert"
+                  code, created = call("/admin/listings", "POST", item)
                   if code != 201 or not isinstance(created, dict) or not created.get("id"):
-                      raise RuntimeError("LISTING_INSERT_FAILED")
+                      raise RuntimeError("INSERT_RESPONSE_INVALID")
+                  result["added"] += 1
                   known.add(key)
-                  added += 1
-              print(f"IMPORT_OK added={added} duplicates={skipped} expired={expired}")
-          except urllib.error.HTTPError as e:
-              print(f"IMPORT_HTTP_ERROR status={e.code}")
-              sys.exit(1)
+              result["status"] = "success"
+              result["stage"] = "complete"
           except Exception as e:
-              print("IMPORT_FAILED " + type(e).__name__ + ": " + str(e)[:180])
-              sys.exit(1)
+              result["error"] = str(e)[:600].replace(token, "[REDACTED]") if token else str(e)[:600]
           finally:
-              token = None
+              save()
+          if result["status"] != "success":
+              print("IMPORT_FAILED stage=" + result["stage"] + " error=" + result.get("error", "unknown"))
+              sys.exit(1)
+          print("IMPORT_OK added={added} duplicates={duplicates} expired={expired}".format(**result))
           PY
+
+      - name: Save sanitized import result to repository
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/import-result.json
+          if git diff --cached --quiet; then
+            echo "No diagnostic result file to commit."
+          else
+            git commit -m "Record KamuPusula import diagnostic result"
+            git push
+          fi
