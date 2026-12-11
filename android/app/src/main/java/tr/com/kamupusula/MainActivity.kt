@@ -1523,22 +1523,20 @@ private fun ListingDetailPage(listing: JobListing, profile: JSONObject, localPre
         }
         Text("Başvuruyu yalnızca resmî kurum bağlantısından yapın. Ödeme isteyen şüpheli ilanlara dikkat edin.",
             color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        listing.applicationMethod?.takeIf { raw ->
-            runCatching { Uri.parse(raw).let { it.scheme == "https" && !it.host.isNullOrBlank() } }.getOrDefault(false)
-        }?.let { applicationUrl ->
+        listing.applicationMethod?.takeIf { raw -> isOfficialGovernmentSource(raw) }?.let { applicationUrl ->
             Button(
                 onClick = {
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(applicationUrl))) }
-                        .onFailure { Toast.makeText(context, "Başvuru bağlantısı açılamadı.", Toast.LENGTH_SHORT).show() }
+                        .onFailure { Toast.makeText(context, "Resmî başvuru bağlantısı açılamadı.", Toast.LENGTH_SHORT).show() }
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                 shape = RoundedCornerShape(14.dp)
             ) {
-                Text("Başvuruya Git  ↗", fontWeight = FontWeight.Bold)
+                Text("Resmî başvuru sayfasına git  ↗", fontWeight = FontWeight.Bold)
             }
-            Text("Başvuru adresi kaynak ilan sayfasından çıkarılmıştır. Başvuru koşullarını resmî ilanda tekrar kontrol edin.",
+            Text("Bağlantı resmî kurum alan adı üzerinden açılır. Başvuru koşullarını ve son tarihi kurumun güncel duyurusundan doğrulayın.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } ?: Text("Bu ilan için doğrulanmış doğrudan başvuru bağlantısı bulunamadı. Kaynak ilanı inceleyin.",
+        } ?: Text("KamuPusula başvuru kabul etmez. Bu ilan için doğrulanmış resmî başvuru bağlantısı bulunamadı; başvuru için ilgili kurumun resmî duyurusunu kullanın.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("Resmî kurum kaynakları", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         if (listing.officialSourceLinks.isNotEmpty()) {
