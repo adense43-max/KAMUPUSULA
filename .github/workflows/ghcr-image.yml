@@ -61,5 +61,3 @@ jobs:
           build-args: |
             BUILD_API_URL=https://kamupusula-api.onrender.com
             BUILD_SITE_URL=https://kamupusula.onrender.com
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
