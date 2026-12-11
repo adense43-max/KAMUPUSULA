@@ -15,8 +15,8 @@ android {
         applicationId = "tr.com.kamupusula"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.6.0"
+        versionCode = 7
+        versionName = "0.7.0"
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         manifestPlaceholders["admobAppId"] = "ca-app-pub-6778423087693284~5347534633"
         buildConfigField("String", "BANNER_AD_UNIT_ID", "\"ca-app-pub-6778423087693284/9921204462\"")
