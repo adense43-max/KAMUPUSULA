@@ -102,7 +102,7 @@
     const url = safeHttps(value);
     if (!url) return '';
     try {
-      const host = new URL(url).hostname.toLowerCase().replace(/^www\\./, '');
+      const host = new URL(url).hostname.toLowerCase().replace(/^www\./, '');
       return ['gov.tr', 'edu.tr', 'bel.tr', 'k12.tr'].some(domain => host === domain || host.endsWith('.' + domain)) ? url : '';
     } catch (_) { return ''; }
   };
